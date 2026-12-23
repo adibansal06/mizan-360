@@ -1,6 +1,6 @@
 # Discovery Script and Session Protocol
 
-> Simulated customer engagement. **Interviewer:** Aditya. **Customer:** a classmate playing the AP Executive (and Finance Manager where noted), using `customer-brief.md` as their role card. They should answer from the role and may **disagree with the brief**. Disagreements are valuable and must be recorded.
+> Simulated session: the project owner role-plays the AP Executive (using customer-brief.md as the role card); Claude interviews. Answers come only from the owner; nothing is invented. Before/after timing is done by the owner; this is stated as a limitation. The owner should answer from the role and may **disagree with the brief**. Disagreements are valuable and must be recorded.
 > **Rules:** show, don't tell. Never write an answer the participant didn't give. Write notes up within 24 hours. Remove real names (use roles).
 
 ---
@@ -67,7 +67,7 @@
 - **Clock starts** when the participant opens the invoice; **clock stops** when the decision and reason are recorded **and** a correct vendor email draft is ready (or "no email needed" is recorded).
 - **Record per case:** time (mm:ss), decision, whether the discrepancy was correctly identified, any errors in the email.
 - **Report:** median and range per method, plus missed discrepancies. Raw sheet committed to `docs/impact/`.
-- **Known limitation to state in the report:** the participant is a classmate in role, not a working AP professional; n = 5 per method.
+- **Known limitation to state in the report:** the participant is the project owner in role, who also does the before/after timing, not a working AP professional; n = 5 per method.
 
 ### Scorecard (score together; 0 / 1 / 2 each)
 
@@ -89,7 +89,7 @@
 
 ```markdown
 # Discovery Session N — YYYY-MM-DD
-Format: simulated customer engagement · Interviewer: Aditya · Participant: classmate in role of AP Executive
+Format: simulated customer engagement · Interviewer: Claude · Participant: project owner in role of AP Executive
 Duration: __ min · Written up: YYYY-MM-DD HH:MM (within 24 h)
 
 ## Observed workflow (steps as seen)

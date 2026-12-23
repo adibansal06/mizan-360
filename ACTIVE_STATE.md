@@ -13,8 +13,8 @@
 
 ## Next (in order)
 1. Owner: send the customer brief to the mentor for approval; paste the reply into the brief.
-2. Owner + classmate: **Discovery Session 1** using `docs/discovery/discovery-script.md`; notes within 24 h.
-3. Owner: run the disk-usage commands (README) and share the output; deletion only after explicit approval.
+2. Owner + Claude: **Discovery Session 1** using `docs/discovery/discovery-script.md`; notes within 24 h. Simulated session: the project owner role-plays the AP Executive (using customer-brief.md as the role card); Claude interviews. Answers come only from the owner; nothing is invented. Before/after timing is done by the owner; this is stated as a limitation.
+3. Check free disk space before Day 2–3 (needed for local Docker); not urgent.
 4. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist, spend-capped API keys, hosting choice.
 5. Claude: Day 1 code foundation (skeleton, auth, job queue, CI) — starts after Session 1 notes are committed.
 

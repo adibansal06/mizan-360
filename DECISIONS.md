@@ -64,7 +64,7 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 
 ### ADR-013 · Simulated customer brief authored by the team, mentor-approved — Accepted
 - **Context:** mentor permitted the team to author the brief through discussion.
-- **Decision:** brief in `docs/discovery/customer-brief.md`; two documented sessions with a classmate playing the AP Executive; labelled "simulated customer engagement" everywhere.
+- **Decision:** brief in `docs/discovery/customer-brief.md`; two documented sessions, labelled "simulated customer engagement" everywhere. Simulated session: the project owner role-plays the AP Executive (using customer-brief.md as the role card); Claude interviews. Answers come only from the owner; nothing is invented. Before/after timing is done by the owner; this is stated as a limitation.
 
 ### ADR-014 · Early end-to-end slice on Day 3 — Accepted
 - **Decision:** by Day 3, one complete flow on digital PDFs: upload → extraction → three-way matching (first two rules, written in the final module) → exception → human review decision. Later days extend it instead of replacing it.
