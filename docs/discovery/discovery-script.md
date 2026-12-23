@@ -1,6 +1,6 @@
 # Discovery Script and Session Protocol
 
-> Simulated session: the project owner role-plays the AP Executive (using customer-brief.md as the role card); Claude interviews. Answers come only from the owner; nothing is invented. Before/after timing is done by the owner; this is stated as a limitation. The owner should answer from the role and may **disagree with the brief**. Disagreements are valuable and must be recorded.
+> Simulated session: the project owner role-plays the AP Executive (using customer-brief.md as the role card); Claude interviews. The owner may also role-play the Finance Manager where noted. Answers come only from the owner; nothing is invented. Before/after timing is done by the owner; this is stated as a limitation. The owner should answer from the role and may **disagree with the brief**. Disagreements are valuable and must be recorded.
 > **Rules:** show, don't tell. Never write an answer the participant didn't give. Write notes up within 24 hours. Remove real names (use roles).
 
 ---

@@ -17,6 +17,7 @@
 10. Ask Mizan never executes model-generated SQL.
 11. Commits: use the owner's git identity; plain Conventional Commit messages with no AI attribution trailers. Never `git push --force` or rewrite history without the owner's approval.
 12. Never read or print `.env` or anything in `data/private/` (also denied in `.claude/settings.json`).
+13. Commit cadence: one commit per complete, working unit (tests passing). Batch small doc fixes into one commit; no commits for half-done work.
 
 ## Commands (added as the code lands)
 `make dev` · `make test` · `make lint` · `make eval` · `make seed` · `make reset-demo`

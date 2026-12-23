@@ -21,7 +21,6 @@
 ## Blockers / waiting on
 - Mentor approval of the customer brief.
 - Hosting decision (O1): Render vs EC2.
-- Disk space for local Docker and the Claude desktop shell.
 
 ## Open decisions
 | ID | Decision | Status |
