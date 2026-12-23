@@ -603,13 +603,14 @@ class EmbeddingProvider(Protocol):
   - The UI shows a "Synthetic demo data" banner whenever synthetic records are displayed.
   - Real documents never enter the repo; if the mentor shares any, they stay in git-ignored `data/private/`, and only derived anonymised fixtures are committed after review.
 - **FDE requirement 2 and the mentor confirmation needed [M]:** the guidelines ask for "at least 50 real (anonymised) or realistic examples with real-world problems", and they say to "use real public documents where you can, and generate the rest with deliberate mess". Our reading is that a 70-case synthetic corpus with deliberate mess counts as "realistic". **The mentor must confirm that in writing**, ideally while also (a) supplying or approving 5–10 authorised-anonymised examples, and (b) reviewing 3–5 synthetic samples and saying whether they look realistic. The answer goes into `docs/discovery/` and `SOURCES.md`.
-- **Suites:** `extraction`, `reconciliation_gold` (deterministic, must be 100%), `reconciliation_e2e` (from extracted data), `retrieval`, `investigation`, `ask_mizan`.
+- **Suites:** `extraction`, `reconciliation_gold` (deterministic, must be 100%), `reconciliation_e2e` (from extracted data), `retrieval`, `investigation`, `email_draft`, `ask_mizan`.
 - **Metrics:**
   - Per-field exact match after normalisation, reported per field with counts.
   - Line-item precision/recall with Hungarian alignment on (description similarity, amount).
   - Outcome accuracy and confusion matrix.
   - Exception precision/recall.
   - **Incorrectly-accepted count (target 0, actual reported)**.
+  - `email_draft`: each draft from the eval cases is scored against the checklist in `docs/PRODUCT_REQUIREMENTS.md` §4 (discrepancy type/line, amounts and quantities, references, correct request, correct vendor), plus "every number in the body exists in the case data". Reported per version alongside the other suites.
   - Cost/doc, p50/p95 latency, schema-valid rate, and the retrieval/answer metrics from F7–F9.
 - **Runner:** `python -m eval run --suite extraction --tag v1 [--provider …] [--replay]` → `eval/results/<suite>/<tag>.json` with git sha, dataset hash, config versions, cost. `python -m eval report` → `eval/REPORT.md` diff table across versions.
 - **Honesty mechanics:** small n → show counts alongside %; LLM nondeterminism → rerun a 10-case subset 3× and report the spread; failures are listed with examples.

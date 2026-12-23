@@ -18,6 +18,7 @@
 11. Commits: use the owner's git identity; plain Conventional Commit messages with no AI attribution trailers. Never `git push --force` or rewrite history without the owner's approval.
 12. Never read or print `.env` or anything in `data/private/` (also denied in `.claude/settings.json`).
 13. Commit cadence: one commit per complete, working unit (tests passing). Batch small doc fixes into one commit; no commits for half-done work.
+14. TDD for all backend logic: write a failing test first, make it pass with the smallest change, then refactor. Mention the failing test in the commit/PR notes.
 
 ## Commands (added as the code lands)
 No `make`. Database, from the repo root: `docker compose up -d --wait db` (Postgres on port 5433).
