@@ -1,10 +1,10 @@
 # Reconciliation Policy Specification
 
-> **Status:** v1 · 2026-12-23. Defaults are **confirmed (simulated)** in Discovery Session 2A unless marked *assumption*. Engine design: `docs/ARCHITECTURE.md` F5. Decisions: ADR-004, ADR-018, ADR-019.
+> **Status:** v2 · 2026-12-23 (owner decisions Q4–Q11 applied). Defaults are **confirmed (simulated)** in Discovery Session 2A unless marked *assumption*. Engine design: `docs/ARCHITECTURE.md` F5. Decisions: ADR-004, ADR-018, ADR-019.
 
 ## 1. Principles
 1. Rules are **deterministic code**. The LLM never evaluates, overrides or explains-away a rule result.
-2. Money and quantities are `Decimal` / `NUMERIC`. Rounding: half-up to 2 decimals per line *(assumption, not yet confirmed; listed in PRD §6)*.
+2. Money and quantities are `Decimal` / `NUMERIC`. Rounding: **half-up to 2 decimals at invoice-line level**, applied identically everywhere (confirmed Q9).
 3. Missing or untrusted inputs produce `INCOMPLETE` or `NEEDS_REVIEW`, **never a pass**.
 4. Within-tolerance on one rule never authorises payment if any other rule fails.
 5. Every result records: rule id, rule version, **policy version**, inputs compared, actual variance, threshold applied, outcome, reason.
@@ -27,6 +27,8 @@
 | `QTY_VS_ORDERED` | Cumulative invoiced ≤ ordered (two-way) | Tolerance 0 | Yes, guarded | `MISMATCH` |
 | `LINE_ARITHMETIC` | qty × price − discount = line amount | ≤ ₹1.00 | Yes (₹) | `MISMATCH` |
 | `TOTALS` | Σ lines, tax, round-off, grand total | ≤ **₹1.00** | Yes (₹) | `MISMATCH` |
+| `EXTRA_CHARGE` | Freight, packing or other charge lines not supported by the PO | Always flagged; never absorbed by price tolerance (Q6) | **Protected** | `NEEDS_REVIEW` |
+| `PARTIAL_INVOICE` | Invoiced qty below accepted qty | Allowed (Q7); counts toward cumulative invoiced | — | Pass |
 | `GST_RATE` | Line rate vs header rate; rate is a valid GST slab | Exact | **Protected** | `NEEDS_REVIEW` |
 | `GST_HEAD` | Intra-state → CGST+SGST; inter-state → IGST | Exact | **Protected** | `NEEDS_REVIEW` |
 | `GSTIN_VALID` | Supplier GSTIN structure + checksum; state code consistent | Exact | **Protected** | `NEEDS_REVIEW` |
@@ -34,7 +36,7 @@
 | `CURRENCY` | Invoice currency = PO currency | Exact | **Protected** | `MISMATCH` |
 | `UNIT` | Invoice unit = PO unit (no conversion) | Exact | **Protected** | `NEEDS_REVIEW` |
 | `DUPLICATE_HARD` | Same supplier + normalised invoice number + financial year | Exact | **Protected** | `HOLD (duplicate)`; blocked if confirmed |
-| `DUPLICATE_SOFT` | Same supplier and PO, similar amount, close dates, or near-identical number | Amount within ±1%, dates within 7 days *(assumption)* | Window and % configurable | `NEEDS_REVIEW (possible_duplicate)` |
+| `DUPLICATE_SOFT` | Same supplier and PO, similar amount, close dates, or near-identical number | Same supplier, amount within ±1%, invoice dates within 7 days, plus invoice-number similarity and same PO as extra signals (confirmed Q8) | Window and % configurable | `NEEDS_REVIEW (possible_duplicate)` |
 | `TRUST_GATE` | All critical extracted fields verified or human-confirmed | Required | **Protected** | `NEEDS_REVIEW` |
 
 **Outcomes:** `MATCHED` · `MATCHED_WITHIN_TOLERANCE` · `MISMATCH` · `INCOMPLETE` · `NEEDS_REVIEW` · `HOLD`. Invoice outcome = worst line/rule outcome.
@@ -43,7 +45,7 @@
 - A revised invoice is linked to the original via `supersedes_invoice_id`, with a reason. The original is kept with status `superseded`; nothing is overwritten.
 - The revised invoice is **reconciled again** from scratch; the original's decisions don't carry over.
 - The hard-duplicate rule ignores a declared supersession pair; any other match still triggers review.
-- Credit notes: detected → `NEEDS_REVIEW (credit_note)`. Can be attached to a case as supporting evidence; **no credit-note arithmetic in the MVP** *(PRD §6 question)*.
+- Credit notes (confirmed Q10): attached to the related case as **supporting evidence**, viewable beside the invoice. They **never automatically change** the original invoice, PO or any payment record; no credit-note arithmetic in the MVP.
 
 ## 5. Policy configuration (settings screen)
 - **Who:** Finance Manager or Admin only (server-side permission check).
@@ -57,8 +59,9 @@
 | Action | AP Executive (clerk) | Finance Manager (manager) | Admin |
 |---|---|---|---|
 | Investigate, correct extracted fields, assign/follow up, recommend | ✓ | ✓ | — |
+| **Clear a fully matched invoice** (`MATCHED` / within tolerance, no open duplicate review) | ✓ | ✓ | — |
 | Clear a **suspected** duplicate (with reason) | ✓ | ✓ | — |
-| Approve / hold / reject a held invoice; authorise exceptions | — | ✓ (not if they last corrected the data) | — |
+| Approve / hold / reject **any held invoice, regardless of amount** (no threshold, Q5); authorise exceptions | — | ✓ (not if they last corrected the data) | — |
 | Change policy settings | — | ✓ | ✓ |
 | Confirm and send a vendor email | ✓ | ✓ | — |
 

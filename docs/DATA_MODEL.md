@@ -1,0 +1,60 @@
+# Data Model — MVP (v1, 2026-12-23)
+
+> Canonical table list after discovery. Detail and rationale: `docs/ARCHITECTURE.md` §4 and the feature sections; rules: `docs/RECONCILIATION_POLICY.md`; sync: `docs/SHEETS_SYNC.md`.
+> **Conventions:** UUID primary keys · `timestamptz` · money `NUMERIC(18,2)` · quantities `NUMERIC(18,4)` · currency `CHAR(3)` · status columns with CHECK constraints · `org_id` on tenant-owned roots (single org in the MVP) · `audit_events` append-only (no UPDATE/DELETE grant).
+
+## Entity relationships (core)
+
+```mermaid
+erDiagram
+  VENDOR ||--o{ VENDOR_IDENTIFIER : has
+  VENDOR ||--o{ PURCHASE_ORDER : supplies
+  PURCHASE_ORDER ||--o{ PO_LINE : contains
+  PURCHASE_ORDER ||--o{ GOODS_RECEIPT : received_by
+  GOODS_RECEIPT ||--o{ GRN_LINE : contains
+  PO_LINE ||--o{ GRN_LINE : accepted_against
+  VENDOR ||--o{ INVOICE : bills
+  INVOICE ||--o{ INVOICE_LINE : contains
+  INVOICE }o--o| PURCHASE_ORDER : references
+  INVOICE |o--o| INVOICE : supersedes
+  DOCUMENT ||--o| INVOICE : source_of
+  INVOICE ||--o{ RECONCILIATION_RUN : evaluated_by
+  RULE_CONFIG ||--o{ RECONCILIATION_RUN : applied_in
+  RECONCILIATION_RUN ||--o{ DISCREPANCY : finds
+  INVOICE ||--o{ CASE : raises
+  CASE ||--o{ CASE_EVENT : history
+  CASE ||--o{ INVESTIGATION : investigated_by
+  CASE ||--o{ EMAIL_MESSAGE : communicates
+  CASE ||--o{ APPROVAL : decided_by
+  CASE ||--o| TRACKER_ROW : mirrored_in
+  APPROVAL ||--o{ SHEET_SYNC_RECORD : synced_by
+```
+
+## Tables by domain
+
+| Domain | Table | Key columns (new or changed after discovery in **bold**) |
+|---|---|---|
+| Identity | `users`, `sessions`, `login_attempts` | role ∈ {clerk, manager, admin} |
+| Documents | `documents`, `document_blobs`, `document_pages`, `jobs` | doc_type ∈ {invoice, purchase_order, goods_receipt, **credit_note**, policy, other}; sha256 UNIQUE |
+| Extraction | `extraction_runs`, `extracted_fields`, `extracted_lines`, `field_corrections` | field: value, page, evidence, confidence_class, null_reason; corrections keep the original |
+| Vendors | `vendors`, `vendor_identifiers`, `vendor_aliases`, `vendor_contacts` | identifier kind ∈ {gstin, pan, vendor_code, email_domain}, UNIQUE(org, kind, value) |
+| Procurement | `purchase_orders`, `po_lines`, `goods_receipts`, `grn_lines`, `invoices`, `invoice_lines`, `document_links` | po_line.receipt_required; grn_line.accepted_qty, rejected_qty; **invoices.supersedes_invoice_id, supersede_reason, status incl. `superseded`**; **invoice_lines.line_kind ∈ {item, freight, packing, other_charge, discount, round_off}** |
+| Policy | `rule_configs` | immutable versions: params jsonb (price_pct, price_abs, total_abs, qty_tol, **dup_amount_pct, dup_days**), **protected rules list (code constant, not editable)**, created_by, **reason**, **diff_from_previous**, activated_at |
+| Reconciliation | `reconciliation_runs`, `line_results`, `discrepancies` | run: mode per line, rule_config_id, snapshot jsonb + hash; discrepancy: rule_id, rule_version, values, variance, threshold, reason |
+| Cases | `cases`, **`case_events`**, `case_comments` | **assignee_user_id or assignee_team, waiting_on ∈ {none, supplier, procurement, warehouse, finance}, waiting_since, last_follow_up_at, next_follow_up_at, active_seconds, waiting_seconds**, status ∈ {open, investigating, waiting, ready_for_decision, decided, superseded, **imported_pending**} |
+| Decisions | `approvals` | decision ∈ {**cleared** (clerk, matched only), approve_as_invoiced, approve_with_adjustment, hold, reject}; approved_amount, reason_code, basis; run_id; approver ≠ last corrector |
+| Duplicates | **`duplicate_reviews`** | invoice_id, candidate_invoice_id, kind ∈ {hard, soft}, signals jsonb, status ∈ {open, confirmed_duplicate, cleared}, reason, reviewer |
+| Retrieval | `text_chunks`, `embedding_models`, `chunk_embeddings` | vector(768); identifiers text[]; tsvector |
+| AI | `investigations`, `ask_sessions`, `ask_turns` (P1) | output jsonb, evidence ids, validator results |
+| Email | `email_messages` | draft → confirmed (body_sha256) → sending → sent / failed / unknown; provider_message_id; case_id |
+| Google | `oauth_credentials`, **`tracker_connections`**, **`tracker_rows`**, `sheet_sync_records`, `integration_calls` | see `docs/SHEETS_SYNC.md` §4 |
+| Observability | `llm_calls`, `embedding_calls`, `error_events`, `audit_events` | latency, tokens, estimated cost, error_type |
+
+## Key invariants (enforced in DB and/or tested)
+1. `approvals` for `cleared` only when the current run outcome is `MATCHED` or `MATCHED_WITHIN_TOLERANCE` and no open duplicate review exists.
+2. `sheet_sync_records` require an `approval_id` (no write-back without a decision).
+3. `email_messages.status = 'sending'` only from `confirmed` with a matching `body_sha256`.
+4. A `superseded` invoice can't receive new approvals.
+5. `rule_configs` rows are never updated after creation.
+6. `field_corrections` never delete the extracted original.
+7. `tracker_rows.mizan_case_id` is unique; at most one tracker row per case.

@@ -90,5 +90,13 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 - **Decision:** hard duplicates → `HOLD`, blocked if confirmed; soft duplicates (same supplier/PO, similar amount, close dates or near-identical number) → `NEEDS_REVIEW`; an authorised reviewer clears with a recorded reason. Never auto-approved, never deleted.
 
 ### ADR-020 · MVP priority order — Accepted (owner, 23 Dec)
-- **Decision:** P0 order: ingestion/extraction → PO/GRN matching → configurable rules → exceptions with ownership → revised invoices/duplicates → approval/audit → Sheets tracker → dashboard. Ask Mizan and vendor profile → P1. AI investigation and vendor email: **proposed P0, pending owner confirmation** (PRD §6 Q1). Full scope: `docs/PRODUCT_REQUIREMENTS.md`.
+- **Decision:** P0 order: ingestion/extraction → PO/GRN matching → configurable rules → exceptions with ownership → revised invoices/duplicates → approval/audit → Sheets tracker → dashboard. Ask Mizan and vendor profile → P1. **Updated (Q1, 23 Dec): AI investigation and vendor email drafting confirmed P0;** final 10-item P0 list in `docs/PRODUCT_REQUIREMENTS.md` §3.
+
+### ADR-021 · Tracker sync: import + controlled write-back by hidden key — Accepted (Q2/Q3, 23 Dec)
+- **Context:** the customer's tracker goes stale; Mizan must keep it consistent without unrestricted control.
+- **Decision:** hidden `mizan_case_id` column; rows always found by key; write only allow-listed cells (Status, Resolution, Decided by/at, Last follow-up); write only after a recorded decision; absolute-value updates + key-checked appends make retries safe; conflict detection against the last written/imported value; deleted rows not recreated; header fingerprint pauses sync on layout change; per-spreadsheet lock; everything audited; failures leave the decision safe with "Sync pending". Full design: `docs/SHEETS_SYNC.md`.
+- **Alternatives:** import only (doesn't fix staleness); overwrite whole rows (destroys user data); row-number addressing (breaks on sort/insert).
+
+### ADR-022 · Vendor email: AI draft, human confirmation, no auto-send — Accepted (Q1)
+- **Decision:** drafts are generated only from verified case data; a numeric check compares the body with the case; the AP Executive edits and explicitly confirms (body hash); sent via Gmail `gmail.send`; no automatic sending; no retry after an uncertain send (`unknown`).
 

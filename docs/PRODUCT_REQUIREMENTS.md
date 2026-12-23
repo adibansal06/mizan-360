@@ -1,64 +1,76 @@
 # Product Requirements — Mizan 360 MVP
 
-> **Status:** v1 draft for owner review · 2026-12-23. Based on the consolidated discovery record (`docs/discovery/discovery-summary.md`) and owner decisions D1–D4. Architecture: `docs/ARCHITECTURE.md`. Rules: `docs/RECONCILIATION_POLICY.md`.
-> Items marked **⚠ owner to confirm** depend on the open questions in §6.
+> **Status:** v2 · **approved scope** · 2026-12-23. Sources: discovery (`docs/discovery/discovery-summary.md`), owner decisions D1–D4 and Q1–Q11 (`docs/discovery/session-2a-2026-12-23.md`, addendum). Rules: `docs/RECONCILIATION_POLICY.md` · Sync: `docs/SHEETS_SYNC.md` · Data: `docs/DATA_MODEL.md` · Architecture: `docs/ARCHITECTURE.md`.
 
-## 1. Users
-- **AP Executive (clerk):** primary user; investigates and recommends.
-- **Finance Manager (manager):** approves held invoices and exceptions; edits policy.
-- **Admin:** users, integrations, policy.
-- Procurement and warehouse are external "waiting on" parties, not users.
+## 1. Users and permissions
+- **AP Executive (clerk):** ingests, corrects, investigates, assigns and follows up, drafts and sends confirmed emails, **clears fully matched invoices**, clears suspected duplicates with a reason.
+- **Finance Manager (manager):** decides **all held invoices** regardless of amount (no threshold); edits policies; cannot approve a case whose source data they last corrected.
+- **Admin:** users, Google connection, policies.
+- Procurement, warehouse, supplier: external "waiting on" parties (not users).
 
-## 2. MVP scope
+## 2. The one workflow (what the demo shows)
+Supplier invoice arrives → upload → AI extraction with evidence → link PO and GRNs → deterministic two/three-way matching under the active policy → if matched: AP clears it → if not: a case opens with owner and "waiting on" → **AI investigation** explains what's wrong, with cited evidence and what's missing → **AI drafts a vendor email** → AP edits and explicitly confirms → sent via Gmail → Finance Manager decides → decision written back to the **existing Google Sheets tracker** (controlled) → everything in the audit history; dashboard shows the state.
 
-### P0 — must work end to end (owner's priority order)
+## 3. P0 scope (approved) with acceptance criteria
 
-| # | Capability | Acceptance criteria (summary; each has automated tests unless ✋) |
+| # | Capability | Acceptance criteria (automated tests unless ✋) |
 |---|---|---|
-| 1 | **Ingestion and extraction:** upload PDF/JPG/PNG invoices, POs, GRNs; schema-validated LLM extraction; field-level page + evidence; derived confidence; correction with history | Invalid/spoofed/oversize files rejected · every critical field has page + evidence or a null reason · unverified critical field blocks matching · corrections keep the original + audit · extraction eval v1 and v2 recorded |
-| 2 | **PO/GRN linking and two-/three-way matching:** exact-ID linking, per-line mode, cumulative accepted quantities, multiple GRNs, explanations | Scenario tests for every M2/M3/REL case in `docs/edge-cases.md` · missing GRN → `INCOMPLETE` · replay reproduces stored outcome · gold reconciliation eval 50/50 |
-| 3 | **Configurable reconciliation rules:** versioned policies, focused settings screen, protected rules | Only manager/admin can save · invalid values rejected · quantity relaxation requires reason + confirmation · new version doesn't change existing results · every result shows threshold + policy version |
-| 4 | **Exceptions with ownership and resolution tracking:** case per mismatched invoice; assignee (person or team); "waiting on"; last/next follow-up; activity history; active vs waiting time | Case shows who acts next and what we're waiting for · every status/assignment change audited · waiting time computed from "waiting on" periods · "my open cases" filter |
-| 5 | **Revised invoices and duplicates:** supersession links; hard duplicates held, soft duplicates reviewed; clearing needs a reason | Revised invoice re-reconciled; original kept as superseded · duplicate never auto-approved · clearing without a reason → rejected |
-| 6 | **Human approval and audit:** approve / approve-with-adjustment (human-entered amount) / hold / reject; separation of duties; append-only audit | Corrector can't approve · proposal can't be synced as payable · every material action has an audit event |
-| 7 | **Google Sheets tracker connection:** OAuth + Google Picker (selected file only); import tracker rows; ⚠ write back status of decided cases | Picker-selected file only (`drive.file`) · import is idempotent (re-import makes no duplicates) · 429/5xx retried with backoff, failures visible · ⚠ write-back: only decided cases, one row per case even on retry |
-| 8 | **Operational dashboard:** counts and lists from real records: incoming, exceptions by type, pending by owner, awaiting approval, cleared | Every number matches a direct database count (test) · synthetic-data banner |
-| X | **Platform:** login with roles, Docker, CI, public deployment, LLM/embedding call logging (latency, tokens, cost), error counts, PII-masked logs | Per ARCHITECTURE §2 and §8 |
+| 1 | **Ingestion + AI extraction** (PDF/JPG/PNG; invoice, PO, GRN, credit note) | Spoofed/oversize/encrypted files rejected · each critical field has page + evidence, or a null reason · derived confidence; unverified critical fields block matching · corrections keep the original + audit · extraction eval v1 and v2 recorded |
+| 2 | **PO/GRN linking + two/three-way reconciliation** | Every M2/M3/REL case in `docs/edge-cases.md` has a scenario test · multiple GRNs and cumulative accepted quantities · partial invoices allowed · missing GRN → `INCOMPLETE` · extra charges not on the PO → review · replay = stored outcome · gold reconciliation eval 50/50 |
+| 3 | **Deterministic matching with configurable policies** (settings screen) | Only manager/admin can save · validation rejects invalid values · protected rules not editable · quantity relaxation needs reason + second confirmation · new version doesn't alter existing results · every result shows threshold + policy version |
+| 4 | **Evidence-backed AI investigation** (hybrid RAG on pgvector) | Output separates facts (cited) / rule result (by code) / interpretation / missing information / recommended action · validator catches fake citations and ungrounded numbers · insufficient evidence → says so · retrieval eval (lexical vs vector vs hybrid) recorded · investigation answer eval recorded |
+| 5 | **Exception ownership, status and manual follow-ups** | Case shows assignee, waiting-on, last/next follow-up · every change is a `case_event` · active vs waiting time computed · "my open cases" and "follow-up due" lists |
+| 6 | **Vendor email drafting with human approval** | Draft generated only from verified discrepancy data · numbers in the body match the case (check) · edit → explicit confirm (hash) → send via Gmail · no auto-send · allow-list in non-production · timeout after send → `unknown`, no retry · sent message ID + case in audit |
+| 7 | **Duplicates + revised invoices** | Hard duplicate → hold, blocked when confirmed · soft duplicate (same supplier, ±1%, ≤ 7 days, plus number/PO signals) → review; cleared only with a reason · revised invoice supersedes and links; original kept; revision re-reconciled · credit notes attached as evidence only |
+| 8 | **Human approval + complete audit history** | AP clears only matched invoices · all held invoices → Finance Manager · corrector ≠ approver · adjustment = human-entered amount + reason + basis (proposal never synced as payable) · append-only audit for every material action |
+| 9 | **Google Sheets import + controlled write-back** | All tests in `docs/SHEETS_SYNC.md` §5: Picker-selected file only; re-import makes no duplicates; only allow-listed cells written; found by hidden key; lost response → no duplicate; conflict → not overwritten; deleted row → not recreated; failure → "Sync pending", decision safe |
+| 10 | **Operational dashboard + policy settings screen** | Dashboard counts = direct DB counts (test): incoming, by status, exceptions by type, pending by owner, follow-ups due, awaiting decision, cleared, sync pending · synthetic-data banner |
+| X | **Platform** | Login + roles; Docker; CI on every push; public URL; LLM/embedding call logs (latency, tokens, estimated cost); error counts; PII-masked logs |
 
-### ⚠ Proposed P0 additions — owner to confirm (see §6 Q1)
+## 4. Success metric (agreed) — and how it covers the AI features
 
-| Capability | Why it's proposed as P0 |
-|---|---|
-| **Evidence-backed AI investigation** (hybrid RAG on pgvector, citations, insufficient-evidence path) | Your AI-necessity score (2/2) relies on "evidence retrieval and evidence-backed explanations"; Session 1 asked to "immediately see what is wrong and the supporting evidence" |
-| **Vendor email: draft → edit → confirm → send** (Gmail) | The agreed metric stops the clock when "a correct vendor email draft is ready"; without drafting, the metric measures something Mizan doesn't help with |
+**Primary:** median **active investigation time** per mismatched invoice, manual (Set A) vs Mizan (Set B), 5 cases each, similar complexity.
 
-### P1 — if time allows
-Ask Mizan (catalogue queries, read-only), vendor profile page, Ops page beyond basic counts, policy diff view, automatic follow-up reminders.
+**The clock stops only when both are done:**
+1. the decision recommendation and reason are recorded, **and**
+2. a **correct vendor email draft** is ready (or "no email needed" is recorded).
 
-### P2 — deferred (stated in limitations)
-Writing to TallyPrime; supplier-portal ingestion; credit-note arithmetic; multi-currency and unit conversion; payments or bank details of any kind; multi-tenancy; Ask Mizan narrative answers; reply tracking for emails.
+So the measured task includes **understanding the discrepancy and producing the vendor email**, not just matching. In the Mizan condition the participant uses the AI investigation panel and the AI email draft; in the manual condition they work it out and write the email themselves.
 
-## 3. Non-functional requirements
-Security (server-side permissions, no secrets in repo, encrypted OAuth tokens, PII-masked logs, upload validation) · reliability (idempotent jobs and integrations, retries with backoff, visible failures) · explainability (every outcome shows rule, values, threshold, policy version) · honesty (synthetic data labelled; no invented numbers).
+**"Correct" is judged with the same checklist in both conditions** (scored per case):
+- [ ] discrepancy correctly identified (type and line)
+- [ ] amounts and quantities correct
+- [ ] invoice/PO/GRN references correct
+- [ ] the right request (revised invoice / credit note / clarification / no email)
+- [ ] addressed to the right vendor
 
-## 4. Confirmed vs assumed
-All P0 items 1–8 trace to **confirmed (simulated)** findings or **owner decisions**. Assumptions inside them are listed in `RECONCILIATION_POLICY.md` and §6 below.
+A case only counts as finished when all boxes are ticked. Time spent fixing a wrong AI draft **counts** toward Mizan's time.
 
-## 5. Out of scope (explicit)
-Mizan never pays, never stores bank details, never writes to Tally, never sends an email or writes to Sheets without a recorded human action.
+**Safety checks (non-negotiable):** 0 discrepancies missed · 0 incorrect invoices marked matched.
+**Recorded separately:** waiting time; AI investigation citation validity and email factual accuracy on the eval set (`eval/` suites).
+**Target:** ≥ 50% reduction (goal, not result). **Limitation:** the owner is the participant (simulated measurement), n = 5 per condition.
 
-## 6. Open questions (business rules and scope)
+## 5. P1 (only if all P0 acceptance checks pass)
+Ask Mizan (catalogue queries, read-only), vendor profile page, policy diff view, automatic follow-up reminders.
 
-| # | Question | Recommendation | Blocks |
-|---|---|---|---|
-| Q1 | Are **AI investigation** and **vendor email drafting/sending** P0? | **Yes, both:** the metric and the AI-necessity score depend on them; Ask Mizan stays P1 | Day 7 plan |
-| Q2 | Tracker: **import only**, or also **write back** the status of decided cases? | **Write back.** The tracker going stale is the customer's #2 pain; import alone doesn't fix it. Write-back is also the guardrailed external action that shows idempotency | Day 6 |
-| Q3 | What exact **columns** does the existing tracker have, and may Mizan add rows/columns (e.g. a hidden key column)? | Use the 8 columns from Session 1 + one hidden key column | Day 6 mapping |
-| Q4 | For a **fully matched** invoice: does it need Finance Manager approval in Mizan, or does the AP Executive mark it "cleared for approval" (approval then happens in the existing finance process)? | AP Executive marks it cleared; the Finance Manager approves only held invoices and exceptions | Approval rules |
-| Q5 | Is there an **amount threshold** above which the Finance Manager must review even small issues? | No threshold in the MVP (all held invoices → FM) | Approval rules |
-| Q6 | **Freight / packing / other charges** on the invoice but not on the PO: hold, review, or allow? | `NEEDS_REVIEW` | Rule set |
-| Q7 | **Partial invoices** (billing less than received): allowed? | Allowed | Rule set |
-| Q8 | **Soft-duplicate** criteria: amount within ±1% and dates within 7 days? | Accept as defaults (configurable) | Rule set |
-| Q9 | **Rounding** convention: half-up per line, totals from rounded lines? | Accept | Rule set |
-| Q10 | **Credit notes:** attach to the case as evidence only (no arithmetic) in the MVP? | Yes | Scope |
-| Q11 | **Follow-up reminders:** manual (Mizan shows "follow-up due"), no automatic emails? | Manual in MVP | Scope |
+## 6. Out of scope (explicit)
+Writing to TallyPrime · supplier-portal ingestion · credit-note arithmetic · automatic email sending · reply tracking · payments or bank details of any kind · currency/unit conversion · multi-tenancy · Ask Mizan narrative answers.
+
+## 7. Decision log (resolved questions)
+
+| # | Question | Decision |
+|---|---|---|
+| Q1 | AI investigation + email drafting P0? | **Yes, both** (email sent only after explicit confirmation; no auto-send) |
+| Q2 | Tracker import only or write-back? | **Import + controlled write-back** (`docs/SHEETS_SYNC.md`) |
+| Q3 | Tracker columns | 8 Session-1 columns + hidden stable key (+ Resolution / Decided by / Decided at with admin confirmation) |
+| Q4 | Matched invoices | AP Executive clears; held → Finance Manager |
+| Q5 | Amount threshold | None; all held invoices → Finance Manager |
+| Q6 | Freight/packing not on PO | Review |
+| Q7 | Partial invoices | Allowed; cumulative tracking prevents over-billing |
+| Q8 | Soft duplicates | Same supplier, ±1%, ≤ 7 days, plus number/PO signals; configurable; review, not reject |
+| Q9 | Rounding | Half-up per line; ₹1 total tolerance configurable |
+| Q10 | Credit notes | Attached as evidence; no automatic changes |
+| Q11 | Follow-ups | Manual; dates, contact, waiting-on, history recorded |
+
+## 8. Still needs real-world validation (not blockers)
+Volumes and times; typical tolerances; whether real teams use Sheets/Gmail vs Excel/Outlook; the metric is a simulated measurement.

@@ -2,7 +2,7 @@
 
 **Product:** AP exception platform. Documents (invoice, PO, GRN) → extraction with provenance → deterministic two-way/three-way reconciliation → exception investigation (hybrid RAG) → human decision → Google Sheets sync and Gmail vendor email.
 **Start every session by reading:** `ACTIVE_STATE.md` → `MILESTONES.md` → the relevant part of `docs/ARCHITECTURE.md`. End every session by updating `ACTIVE_STATE.md` and ticking `MILESTONES.md`.
-**Source of truth:** `docs/ARCHITECTURE.md` (v0.4.1) and `DECISIONS.md`. Current status: `ACTIVE_STATE.md`. Do not change architecture without an ADR discussed with the owner.
+**Source of truth (in this order; the first ones win where they differ):** `docs/PRODUCT_REQUIREMENTS.md` (scope + acceptance) → `docs/RECONCILIATION_POLICY.md` (rules) → `docs/SHEETS_SYNC.md` (sync) → `docs/DATA_MODEL.md` (tables) → `MILESTONES.md` (plan) → `docs/ARCHITECTURE.md` and `DECISIONS.md`. Current status: `ACTIVE_STATE.md`. Do not change architecture without an ADR discussed with the owner.
 
 ## Hard rules
 1. Money and quantities are `Decimal` / `NUMERIC`. No float in any money path.
