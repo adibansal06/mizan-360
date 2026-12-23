@@ -24,7 +24,7 @@ Labels: **[D]** decision proposed · **[C]** explicit compromise (what we give u
 ### v0.4.1 addendum (23 Dec 2026, after mentor reply and approval)
 - **Approved** by the project owner with conditions: synthetic/anonymised documents only until explicit permission for anything real; `data/private/` never committed; secrets only in `.env` (placeholders in `.env.example`); nothing deleted on the owner's machine without approval; Day 3 must show one complete flow; core workflow before extras.
 - **Mentor guidance (reported by the owner):** final submission by **2 Jan 2027**, sooner if possible; security and meeting the requirements are mandatory; focused, non-hallucinating problem solving; week gates need not be passed in sequence as long as everything is complete on time; the team may **author the customer brief itself through discussion**; synthetic data should be **generated from real invoice layouts** to cover nearly all edge cases.
-- **Consequences:** customer brief in `docs/discovery/customer-brief.md` (simulated, sent to the mentor for approval); discovery script in `docs/discovery/discovery-script.md`; edge cases in `docs/edge-cases.md`; Day 3 becomes an early end-to-end slice on digital PDFs, with Tesseract moving to Day 4 (§8).
+- **Consequences:** customer brief in `docs/discovery/customer-brief.md` (simulated, team-authored with mentor permission); discovery script in `docs/discovery/discovery-script.md`; edge cases in `docs/edge-cases.md`; Day 3 becomes an early end-to-end slice on digital PDFs, with Tesseract moving to Day 4 (§8).
 
 ### v0.5 addendum (23 Dec 2026, after Discovery Sessions 1 and 2A)
 - Discovery confirmed (simulated): TallyPrime holds POs/GRNs/status; pending mismatches live in a **Google Sheets tracker**; inbox is **Gmail (Workspace)**.
@@ -794,7 +794,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 
 | Requirement | What the mentor must provide or confirm | Blocks |
 |---|---|---|
-| R1 Discovery | **Changed:** team authors the brief; mentor approves it in writing. Two documented sessions still required (the project owner role-plays the AP Executive; Claude interviews) | Discovery points |
+| R1 Discovery | **Changed:** team authors the brief with mentor permission. Two documented sessions still required (the project owner role-plays the AP Executive; Claude interviews) | Discovery points |
 | Program clock | **Resolved:** deadline 2 Jan 2027; gates flexible if complete on time | — |
 | Scorecard framing | Acceptance of "one workflow: exception → resolution" for the "Fits 3 weeks" criterion | Scorecard ≥ 12 |
 | R2 Data | **Partly resolved:** mentor asked for synthetic data generated from real invoice layouts. Still needed: written confirmation that the 70-case synthetic corpus counts as "realistic"; ideally 5–10 authorised-anonymised samples and a realism review of 3–5 synthetic ones | Data handling points |

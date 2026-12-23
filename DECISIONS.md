@@ -62,7 +62,7 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 ### ADR-012 · Original files stored in PostgreSQL behind a `BlobStore` interface — Accepted
 - **Consequences:** fine for hundreds of documents; moving to S3/R2 is a configuration change.
 
-### ADR-013 · Simulated customer brief authored by the team, mentor-approved — Accepted
+### ADR-013 · Simulated customer brief authored by the team, mentor-permitted — Accepted
 - **Context:** mentor permitted the team to author the brief through discussion.
 - **Decision:** brief in `docs/discovery/customer-brief.md`; two documented sessions, labelled "simulated customer engagement" everywhere. Simulated session: the project owner role-plays the AP Executive (using customer-brief.md as the role card); Claude interviews. Answers come only from the owner; nothing is invented. Before/after timing is done by the owner; this is stated as a limitation.
 
@@ -98,5 +98,5 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 - **Alternatives:** import only (doesn't fix staleness); overwrite whole rows (destroys user data); row-number addressing (breaks on sort/insert).
 
 ### ADR-022 · Vendor email: AI draft, human confirmation, no auto-send — Accepted (Q1)
-- **Decision:** drafts are generated only from verified case data; a numeric check compares the body with the case; the AP Executive edits and explicitly confirms (body hash); sent via Gmail `gmail.send`; no automatic sending; no retry after an uncertain send (`unknown`).
+- **Decision:** drafts are generated only from verified case data; a numeric check compares the body with the case; the AP Executive edits and explicitly confirms (body hash); sent via Gmail `gmail.send`; no automatic sending; no retry after an uncertain send (`unknown`). **Owner confirmed (23 Dec):** confirmed drafts are sent through Gmail, only after explicit confirmation; not "draft only".
 

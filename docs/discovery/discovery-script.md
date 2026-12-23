@@ -61,7 +61,7 @@
 
 | Criterion | Score | Reason (participant's words where possible) |
 |---|---|---|
-| Real user | | (Simulated customer; mentor-approved. Expect 1.) |
+| Real user | | (Simulated customer; mentor-permitted. Expect 1.) |
 | Frequency | | |
 | Messy data | | |
 | Existing system (Gmail, Sheets) | | |

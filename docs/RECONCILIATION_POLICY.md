@@ -59,10 +59,12 @@
 | Action | AP Executive (clerk) | Finance Manager (manager) | Admin |
 |---|---|---|---|
 | Investigate, correct extracted fields, assign/follow up, recommend | ✓ | ✓ | — |
-| **Clear a fully matched invoice** (`MATCHED` / within tolerance, no open duplicate review) | ✓ | ✓ | — |
+| **Clear a fully matched invoice** (`MATCHED` / within tolerance, no open duplicate review) | ✓ (not if they corrected a critical field) | ✓ (not if they corrected a critical field) | — |
 | Clear a **suspected** duplicate (with reason) | ✓ | ✓ | — |
-| Approve / hold / reject **any held invoice, regardless of amount** (no threshold, Q5); authorise exceptions | — | ✓ (not if they last corrected the data) | — |
+| Approve / hold / reject **any held invoice, regardless of amount** (no threshold, Q5); authorise exceptions | — | ✓ (not if they corrected a critical field) | — |
 | Change policy settings | — | ✓ | ✓ |
 | Confirm and send a vendor email | ✓ | ✓ | — |
+
+**Corrector cannot clear own corrections:** if a user corrected any critical field (quantities, prices, amounts, PO number, GSTIN) on an invoice, a **different** user must clear or approve it, even if it now matches.
 
 Procurement and warehouse act **outside Mizan** (in Tally). In Mizan they appear as the "waiting on" party on a case, not as logged-in users.

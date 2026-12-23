@@ -42,7 +42,7 @@ erDiagram
 | Policy | `rule_configs` | immutable versions: params jsonb (price_pct, price_abs, total_abs, qty_tol, **dup_amount_pct, dup_days**), **protected rules list (code constant, not editable)**, created_by, **reason**, **diff_from_previous**, activated_at |
 | Reconciliation | `reconciliation_runs`, `line_results`, `discrepancies` | run: mode per line, rule_config_id, snapshot jsonb + hash; discrepancy: rule_id, rule_version, values, variance, threshold, reason |
 | Cases | `cases`, **`case_events`**, `case_comments` | **assignee_user_id or assignee_team, waiting_on ∈ {none, supplier, procurement, warehouse, finance}, waiting_since, last_follow_up_at, next_follow_up_at, active_seconds, waiting_seconds**, status ∈ {open, investigating, waiting, ready_for_decision, decided, superseded, **imported_pending**} |
-| Decisions | `approvals` | decision ∈ {**cleared** (clerk, matched only), approve_as_invoiced, approve_with_adjustment, hold, reject}; approved_amount, reason_code, basis; run_id; approver ≠ last corrector |
+| Decisions | `approvals` | decision ∈ {**cleared** (clerk, matched only), approve_as_invoiced, approve_with_adjustment, hold, reject}; approved_amount, reason_code, basis; run_id; decider must not have corrected a critical field on the invoice (invariant 8) |
 | Duplicates | **`duplicate_reviews`** | invoice_id, candidate_invoice_id, kind ∈ {hard, soft}, signals jsonb, status ∈ {open, confirmed_duplicate, cleared}, reason, reviewer |
 | Retrieval | `text_chunks`, `embedding_models`, `chunk_embeddings` | vector(768); identifiers text[]; tsvector |
 | AI | `investigations`, `ask_sessions`, `ask_turns` (P1) | output jsonb, evidence ids, validator results |
@@ -58,3 +58,4 @@ erDiagram
 5. `rule_configs` rows are never updated after creation.
 6. `field_corrections` never delete the extracted original.
 7. `tracker_rows.mizan_case_id` is unique; at most one tracker row per case.
+8. An `approvals` row that clears or approves an invoice is rejected if its user made any `field_corrections` entry on a critical field (quantities, prices, amounts, PO number, GSTIN) of that invoice, even if the current run outcome is `MATCHED`.

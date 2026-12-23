@@ -4,7 +4,7 @@
 
 ## 1. Users and permissions
 - **AP Executive (clerk):** ingests, corrects, investigates, assigns and follows up, drafts and sends confirmed emails, **clears fully matched invoices**, clears suspected duplicates with a reason.
-- **Finance Manager (manager):** decides **all held invoices** regardless of amount (no threshold); edits policies; cannot approve a case whose source data they last corrected.
+- **Finance Manager (manager):** decides **all held invoices** regardless of amount (no threshold); edits policies; cannot clear or approve an invoice on which they corrected a critical field (the same applies to the AP Executive).
 - **Admin:** users, Google connection, policies.
 - Procurement, warehouse, supplier: external "waiting on" parties (not users).
 
@@ -22,7 +22,7 @@ Supplier invoice arrives → upload → AI extraction with evidence → link PO 
 | 5 | **Exception ownership, status and manual follow-ups** | Case shows assignee, waiting-on, last/next follow-up · every change is a `case_event` · active vs waiting time computed · "my open cases" and "follow-up due" lists |
 | 6 | **Vendor email drafting with human approval** | Draft generated only from verified discrepancy data · numbers in the body match the case (check) · edit → explicit confirm (hash) → send via Gmail · no auto-send · allow-list in non-production · timeout after send → `unknown`, no retry · sent message ID + case in audit |
 | 7 | **Duplicates + revised invoices** | Hard duplicate → hold, blocked when confirmed · soft duplicate (same supplier, ±1%, ≤ 7 days, plus number/PO signals) → review; cleared only with a reason · revised invoice supersedes and links; original kept; revision re-reconciled · credit notes attached as evidence only |
-| 8 | **Human approval + complete audit history** | AP clears only matched invoices · all held invoices → Finance Manager · corrector ≠ approver · adjustment = human-entered amount + reason + basis (proposal never synced as payable) · append-only audit for every material action |
+| 8 | **Human approval + complete audit history** | AP clears only matched invoices · all held invoices → Finance Manager · corrector ≠ approver: a user who corrected any critical field (quantities, prices, amounts, PO number, GSTIN) gets a rejection when clearing or approving that invoice, even if it now matches; a different user with the right role succeeds · adjustment = human-entered amount + reason + basis (proposal never synced as payable) · append-only audit for every material action |
 | 9 | **Google Sheets import + controlled write-back** | All tests in `docs/SHEETS_SYNC.md` §5: Picker-selected file only; re-import makes no duplicates; only allow-listed cells written; found by hidden key; lost response → no duplicate; conflict → not overwritten; deleted row → not recreated; failure → "Sync pending", decision safe |
 | 10 | **Operational dashboard + policy settings screen** | Dashboard counts = direct DB counts (test): incoming, by status, exceptions by type, pending by owner, follow-ups due, awaiting decision, cleared, sync pending · synthetic-data banner |
 | X | **Platform** | Login + roles; Docker; CI on every push; public URL; LLM/embedding call logs (latency, tokens, estimated cost); error counts; PII-masked logs |
