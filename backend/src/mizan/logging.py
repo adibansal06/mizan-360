@@ -1,4 +1,4 @@
-"""JSON logs that never contain document text, secrets or unmasked identifiers (rule S12).
+"""JSON logs with identifiers masked, and document text and secrets dropped (rule S12).
 
 Everything passes through here, including logs written by third-party libraries.
 """
@@ -14,9 +14,11 @@ from typing import Any
 from uuid import UUID
 
 import structlog
+from pydantic import ValidationError
 from structlog.typing import EventDict, Processor, WrappedLogger
 
 REDACTED = "[REDACTED]"
+MAX_MESSAGE = 200
 
 # Set by our own code, so they can't contain user data. Masking could corrupt them.
 _SAFE_KEYS = frozenset({"request_id", "timestamp", "level"})
@@ -52,6 +54,21 @@ def mask_text(value: str) -> str:
     return value
 
 
+def safe_message(exc: BaseException) -> str:
+    """An exception's message, masked and cut short."""
+    if isinstance(exc, ValidationError):  # its normal message quotes the rejected input
+        problems = (
+            f"{'.'.join(map(str, e['loc']))} ({e['type']})"
+            for e in exc.errors(include_input=False, include_context=False, include_url=False)
+        )
+        message = "invalid fields: " + ", ".join(problems)
+    else:
+        message = str(exc)
+    # Mask before cutting, so an identifier at the cut can't survive as an unmasked half.
+    message = mask_text(message[:10_000])
+    return message if len(message) <= MAX_MESSAGE else message[:MAX_MESSAGE] + "…"
+
+
 def _is_dropped(key: str) -> bool:
     key = key.lower()
     return key in _DROPPED_KEYS or key.endswith(_DROPPED_SUFFIXES)
@@ -74,7 +91,9 @@ def _clean(value: Any) -> Any:
         }
     if isinstance(value, list | tuple | set | frozenset):
         return [_clean(v) for v in value]
-    # Unknown objects (including exceptions) may print anything, so log only their type.
+    if isinstance(value, BaseException):
+        return f"{type(value).__name__}: {safe_message(value)}"
+    # Unknown objects may print anything, so log only their type.
     return f"<{type(value).__name__}>"
 
 
@@ -96,7 +115,7 @@ def stack_of(traceback: TracebackType | None) -> list[str]:
 
 
 def _describe_exception(_: WrappedLogger, __: str, event_dict: EventDict) -> EventDict:
-    """Replace a traceback with type + locations. Messages can quote document text."""
+    """Replace a full traceback with its type, safe message and code locations."""
     exc_info = event_dict.pop("exc_info", None)
     record = event_dict.get("_record")
     if not exc_info and record is not None:
@@ -107,6 +126,7 @@ def _describe_exception(_: WrappedLogger, __: str, event_dict: EventDict) -> Eve
     if isinstance(exc, BaseException):
         event_dict["exception"] = {
             "type": type(exc).__name__,
+            "message": safe_message(exc),
             "stack": stack_of(exc.__traceback__)[-15:],
         }
     return event_dict

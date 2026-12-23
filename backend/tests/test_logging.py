@@ -7,6 +7,7 @@ from uuid import UUID
 
 import pytest
 import structlog
+from pydantic import BaseModel, ValidationError
 
 from mizan.logging import configure_logging
 
@@ -89,21 +90,69 @@ def test_document_text_and_secrets_are_dropped(
     assert last_line(capsys)["data"] == {key: "[REDACTED]"}
 
 
-def test_exceptions_log_type_and_location_but_never_the_message(
+def log_exception(exc: Exception) -> None:
+    try:
+        raise exc
+    except Exception:
+        structlog.get_logger().exception("failed")
+
+
+def logged_message(capsys: pytest.CaptureFixture[str]) -> str:
+    exception = last_line(capsys)["exception"]
+    assert isinstance(exception, dict)
+    return str(exception["message"])
+
+
+def test_exception_message_is_logged_with_identifiers_masked(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    log_exception(ValueError(f"no vendor for {GSTIN}, {EMAIL}, +91 98765 43210"))
+    assert logged_message(capsys) == "no vendor for [GSTIN], [EMAIL], [PHONE]"
+
+
+def test_long_exception_message_is_cut_to_200_characters(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    log_exception(ValueError("a" * 5000))
+    assert logged_message(capsys) == "a" * 200 + "…"
+
+
+def test_identifier_at_the_cut_is_masked_not_split(capsys: pytest.CaptureFixture[str]) -> None:
+    log_exception(ValueError("a" * 190 + " " + GSTIN + " tail"))
+    message = logged_message(capsys)
+    assert GSTIN[:6] not in message
+    assert "[GSTIN]" in message
+
+
+def test_validation_error_message_does_not_quote_the_input(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    class Line(BaseModel):
+        qty: int
+
+    with pytest.raises(ValidationError) as error:
+        Line.model_validate({"qty": "Steel bolts 500 pcs"})
+    log_exception(error.value)
+    assert logged_message(capsys) == "invalid fields: qty (int_parsing)"
+
+
+def test_exceptions_from_our_code_and_libraries_look_the_same(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     try:
-        raise ValueError("could not parse: Steel bolts 500 pcs")
+        raise ValueError(f"bad value {EMAIL}")
     except ValueError as exc:
         structlog.get_logger().exception("failed", cause=exc)
         logging.getLogger("some.library").exception("library failed")
     out = capsys.readouterr().out
-    assert "Steel bolts" not in out
+    assert EMAIL not in out
     lines = [json.loads(line) for line in out.strip().splitlines()]
     assert len(lines) == 2
     for line in lines:
         assert line["exception"]["type"] == "ValueError"
+        assert line["exception"]["message"] == "bad value [EMAIL]"
         assert "test_logging.py" in line["exception"]["stack"][-1]
+    assert lines[0]["cause"] == "ValueError: bad value [EMAIL]"
 
 
 def test_standard_library_logs_are_json_and_masked(capsys: pytest.CaptureFixture[str]) -> None:

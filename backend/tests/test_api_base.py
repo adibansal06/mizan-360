@@ -21,7 +21,7 @@ def routes(app: FastAPI) -> Iterator[TestClient]:
 
     @app.get("/boom/{item}")
     def boom(item: str) -> None:
-        raise RuntimeError("secret detail: Steel bolts 500 pcs")
+        raise RuntimeError("no vendor for accounts@example-supplier.test")
 
     @app.get("/teapot")
     def teapot() -> None:
@@ -118,13 +118,15 @@ def test_unhandled_error_is_generic_logged_and_recorded(
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "internal_error"
     assert response.json()["error"]["request_id"] == request_id
-    assert "Steel bolts" not in response.text
+    assert "no vendor" not in response.text  # the caller never sees internal details
 
     out = capsys.readouterr().out
-    assert "Steel bolts" not in out
+    assert "example-supplier" not in out
     assert "9876543210" not in out
     assert any(
-        line["event"] == "unhandled_error" and line["request_id"] == request_id
+        line["event"] == "unhandled_error"
+        and line["request_id"] == request_id
+        and line["exception"]["message"] == "no vendor for [EMAIL]"
         for line in map(json.loads, out.strip().splitlines())
     )
 
@@ -134,7 +136,7 @@ def test_unhandled_error_is_generic_logged_and_recorded(
         ).one()
     assert (row.source, row.category, row.error_type) == ("api", "unhandled", "RuntimeError")
     assert row.route == "/boom/{item}"
-    assert "Steel bolts" not in str(row)
+    assert "no vendor" not in str(row)
 
 
 def test_error_response_still_works_when_the_database_is_down(
