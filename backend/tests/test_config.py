@@ -47,4 +47,4 @@ def test_placeholder_secret_is_rejected_on_the_public_demo(make_settings: MakeSe
 def test_secrets_are_hidden_when_settings_are_printed(make_settings: MakeSettings) -> None:
     settings = make_settings(database_url="postgresql+psycopg://u:s3cr3tpw@h/db")
     assert "s3cr3tpw" not in repr(settings)
-    assert "test-secret-key" not in repr(settings)
+    assert "x" * 40 not in repr(settings)

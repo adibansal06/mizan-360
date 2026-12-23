@@ -1,0 +1,3 @@
+# Known false positives, one fingerprint per line. Never add a real secret: revoke it instead.
+# A made-up test value (not a credential), replaced in the next commit:
+5d80da7c4695cb1103f22520db307eeff6abed91:backend/tests/conftest.py:generic-api-key:67

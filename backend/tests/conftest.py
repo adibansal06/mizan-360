@@ -64,7 +64,7 @@ def make_settings() -> Callable[..., Settings]:
     def _make(**overrides: object) -> Settings:
         values: dict[str, object] = {
             "app_env": "ci",
-            "secret_key": "test-secret-key-that-is-long-enough-123",
+            "secret_key": "x" * 40,
             "database_url": UNREACHABLE_URL,
             **overrides,
         }
