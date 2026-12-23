@@ -198,7 +198,7 @@ Every result row stores the versions that produced it:
 
 ### 2.5 Authentication and authorisation
 
-- **[D]** Username/password, argon2id hashes, server-side session table, httpOnly + Secure + SameSite=Lax cookie, CSRF double-submit token on mutating requests, login rate limit (per IP and per user, counted in Postgres), session expiry and rotation on login.
+- **[D]** Username/password, argon2id hashes, server-side session table, httpOnly + Secure + SameSite=Lax cookie, CSRF double-submit token on mutating requests, login rate limit counted in Postgres over 15 minutes (5 failures per username + IP, 20 per IP, 50 per username), session expiry and rotation on login.
 - **Roles [D]:** `clerk`, `manager`, `admin`. A **permission matrix** in code (`policy.py`) is checked by a FastAPI dependency on every route. A table-driven test asserts that each endpoint × role returns the expected allow or deny.
 
 | Action | clerk | manager | admin |

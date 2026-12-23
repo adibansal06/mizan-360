@@ -15,8 +15,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from sqlalchemy import delete, func, select
-from sqlalchemy.orm import InstrumentedAttribute, Session
+from sqlalchemy import ColumnElement, delete, func, select
+from sqlalchemy.orm import Session
 
 from mizan import audit
 from mizan.config import Settings
@@ -31,8 +31,9 @@ CSRF_COOKIE = "mizan_csrf"
 CSRF_HEADER = "X-CSRF-Token"
 SESSION_LIFETIME = timedelta(hours=12)
 ATTEMPT_WINDOW = timedelta(minutes=15)
-MAX_FAILURES_PER_USER = 5
+MAX_FAILURES_PER_USER_AND_ADDRESS = 5  # so a stranger's guesses don't lock out the real owner
 MAX_FAILURES_PER_ADDRESS = 20
+MAX_FAILURES_PER_USER = 50  # ceiling against guessing from many addresses
 READ_ONLY_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -107,11 +108,11 @@ class Me(BaseModel):
     role: Role
 
 
-def _recent_failures(db: Session, column: InstrumentedAttribute[str], key: str) -> int:
+def _recent_failures(db: Session, *conditions: ColumnElement[bool]) -> int:
     count = db.scalar(
         select(func.count())
         .select_from(LoginAttempt)
-        .where(column == key, LoginAttempt.attempted_at > func.now() - ATTEMPT_WINDOW)
+        .where(*conditions, LoginAttempt.attempted_at > func.now() - ATTEMPT_WINDOW)
     )
     return count or 0
 
@@ -124,19 +125,24 @@ def login(body: Credentials, request: Request, response: Response, db: Db) -> Me
     user_key = _hash(request, "username", body.username)
     address_key = _hash(request, "address", request.client.host if request.client else "")
 
-    # One attempt per username at a time, so parallel guesses can't slip under the limit.
-    db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(user_key, 0))))
+    # One attempt at a time per username and per address, so parallel guesses can't slip under a
+    # limit. Always locking in this order means two logins can't wait for each other forever.
+    for key in (user_key, address_key):
+        db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0))))
     db.execute(
         delete(LoginAttempt).where(LoginAttempt.attempted_at < func.now() - timedelta(days=1))
     )
     db.execute(delete(UserSession).where(UserSession.expires_at < func.now()))
 
     user = db.scalar(select(User).where(User.username == body.username))
+    same_user = LoginAttempt.username_key == user_key
+    same_address = LoginAttempt.address_key == address_key
     entity_id, org_id = (user.id, user.org_id) if user else (None, None)
 
     if (
-        _recent_failures(db, LoginAttempt.username_key, user_key) >= MAX_FAILURES_PER_USER
-        or _recent_failures(db, LoginAttempt.address_key, address_key) >= MAX_FAILURES_PER_ADDRESS
+        _recent_failures(db, same_user, same_address) >= MAX_FAILURES_PER_USER_AND_ADDRESS
+        or _recent_failures(db, same_address) >= MAX_FAILURES_PER_ADDRESS
+        or _recent_failures(db, same_user) >= MAX_FAILURES_PER_USER
     ):
         audit.record(
             db, "auth.login_blocked", entity_type="user", entity_id=entity_id, org_id=org_id
@@ -158,7 +164,7 @@ def login(body: Credentials, request: Request, response: Response, db: Db) -> Me
         db.commit()
         raise ApiError(401, "invalid_credentials", "Wrong username or password")
 
-    db.execute(delete(LoginAttempt).where(LoginAttempt.username_key == user_key))
+    db.execute(delete(LoginAttempt).where(same_user, same_address))
     _delete_session(request, db)  # a new login never reuses an old session
     token = secrets.token_urlsafe(32)
     db.add(

@@ -180,7 +180,13 @@ def test_login_from_another_website_is_403(client: TestClient) -> None:
     assert response.status_code == 403
 
 
-# ---- Rate limit ----
+# ---- Rate limit: per username + address, per address, per username ----
+
+
+@pytest.fixture
+def from_address(app: FastAPI, client: TestClient) -> Callable[[int], TestClient]:
+    """A separate browser at its own network address."""
+    return lambda n: TestClient(app, client=(f"10.0.0.{n}", 50000))
 
 
 def test_sixth_wrong_password_is_blocked_even_if_then_correct(client: TestClient) -> None:
@@ -189,7 +195,18 @@ def test_sixth_wrong_password_is_blocked_even_if_then_correct(client: TestClient
     assert blocked.status_code == 429
     assert blocked.json()["error"]["code"] == "too_many_attempts"
     assert int(blocked.headers["Retry-After"]) > 0
-    log_in(client, "manager")  # other users are unaffected
+    log_in(client, "manager")  # other users at this address are unaffected
+
+
+def test_owner_elsewhere_is_not_locked_out_by_an_attacker(
+    from_address: Callable[[int], TestClient],
+) -> None:
+    attacker, owner = from_address(1), from_address(2)
+    assert [try_login(attacker, "clerk").status_code for _ in range(5)] == [401] * 5
+    assert try_login(attacker, "clerk").status_code == 429
+    log_in(owner, "clerk")
+    # The owner's success must not hand the attacker five fresh guesses.
+    assert try_login(attacker, "clerk").status_code == 429
 
 
 def test_block_ends_after_15_minutes(client: TestClient, owner_engine: Engine) -> None:
@@ -201,22 +218,44 @@ def test_block_ends_after_15_minutes(client: TestClient, owner_engine: Engine) -
     log_in(client, "clerk")
 
 
-def test_successful_login_resets_that_users_count(client: TestClient) -> None:
+def test_successful_login_resets_the_count_at_that_address(client: TestClient) -> None:
     for _ in range(2):
         for _ in range(4):
             assert try_login(client, "clerk").status_code == 401
         log_in(client, "clerk")
 
 
-def test_one_address_trying_many_usernames_is_blocked(client: TestClient) -> None:
-    assert {try_login(client, f"user{n}").status_code for n in range(20)} == {401}
-    assert try_login(client, "clerk", PASSWORD).status_code == 429
+def test_one_address_is_blocked_after_20_failures(
+    from_address: Callable[[int], TestClient],
+) -> None:
+    attacker = from_address(1)
+    assert {try_login(attacker, f"user{n}").status_code for n in range(20)} == {401}
+    assert try_login(attacker, "clerk", PASSWORD).status_code == 429
+    log_in(from_address(2), "clerk")
+
+
+def test_one_username_is_blocked_everywhere_after_50_failures(
+    from_address: Callable[[int], TestClient],
+) -> None:
+    for n in range(10):
+        attacker = from_address(n)
+        assert {try_login(attacker, "clerk").status_code for _ in range(5)} == {401}
+    assert try_login(from_address(99), "clerk", PASSWORD).status_code == 429
+    log_in(from_address(99), "manager")
 
 
 def test_parallel_guesses_cannot_beat_the_limit(client: TestClient) -> None:
     with ThreadPoolExecutor(10) as pool:
         results = pool.map(lambda _: try_login(client, "clerk").status_code, range(10))
     assert Counter(results) == {401: 5, 429: 5}
+
+
+def test_parallel_guesses_at_many_usernames_cannot_beat_the_address_limit(
+    client: TestClient,
+) -> None:
+    with ThreadPoolExecutor(10) as pool:
+        results = pool.map(lambda n: try_login(client, f"user{n}").status_code, range(30))
+    assert Counter(results) == {401: 20, 429: 10}
 
 
 # ---- Audit ----

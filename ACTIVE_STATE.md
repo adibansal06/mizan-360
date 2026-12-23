@@ -21,7 +21,8 @@
 1. Claude Code: **Day 1 code foundation**, commits 3–4: job queue and worker, frontend and CI. The owner reviews and merges the PR.
 2. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A) with synthetic documents.
 3. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys, hosting choice.
-4. Check free disk space before Day 2–3 (local Docker); not urgent.
+4. Day 2 deployment: configure uvicorn proxy headers with the trusted proxy IPs on the host (`--proxy-headers`, `--forwarded-allow-ips`). Without this every visitor appears to share one IP, and 20 failed logins would block everyone. Trust only the host's proxy, or callers could fake their IP.
+5. Check free disk space before Day 2–3 (local Docker); not urgent.
 
 ## Blockers / waiting on
 - Hosting decision (O1): Render vs EC2.

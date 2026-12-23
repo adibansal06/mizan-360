@@ -13,8 +13,10 @@ from types import TracebackType
 from typing import Any
 from uuid import UUID
 
+import psycopg
 import structlog
 from pydantic import ValidationError
+from sqlalchemy.exc import SQLAlchemyError
 from structlog.typing import EventDict, Processor, WrappedLogger
 
 REDACTED = "[REDACTED]"
@@ -54,6 +56,17 @@ def mask_text(value: str) -> str:
     return value
 
 
+def _database_message(exc: SQLAlchemyError | psycopg.Error) -> str:
+    """Only the error code and constraint name: Postgres quotes row values in the rest."""
+    cause = getattr(exc, "orig", None) if isinstance(exc, SQLAlchemyError) else exc
+    message = "database error"
+    if isinstance(cause, psycopg.Error) and cause.sqlstate:
+        message += f" {cause.sqlstate}"
+        if cause.diag.constraint_name:
+            message += f" ({cause.diag.constraint_name})"
+    return message
+
+
 def safe_message(exc: BaseException) -> str:
     """An exception's message, masked and cut short."""
     if isinstance(exc, ValidationError):  # its normal message quotes the rejected input
@@ -62,6 +75,8 @@ def safe_message(exc: BaseException) -> str:
             for e in exc.errors(include_input=False, include_context=False, include_url=False)
         )
         message = "invalid fields: " + ", ".join(problems)
+    elif isinstance(exc, SQLAlchemyError | psycopg.Error):
+        message = _database_message(exc)
     else:
         message = str(exc)
     # Mask before cutting, so an identifier at the cut can't survive as an unmasked half.
