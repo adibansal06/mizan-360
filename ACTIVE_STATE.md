@@ -4,18 +4,19 @@
 
 **Updated:** 2026-12-23 · **Day:** 0 (pre-implementation) · **Deadline:** 2 Jan 2027
 **Design baseline:** Technical Design v0.4.1 (approved), `docs/ARCHITECTURE.md`
+**Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
 ## Done
 - Technical design approved (v0.4.1) with owner conditions recorded.
 - Day 0–1 documents drafted: customer brief, discovery script, edge-case catalogue, decision records, compliance tracker, repo hygiene files (`.gitignore`, `.env.example`, `.gitattributes`).
+- Repo initialised and first commit pushed to `main` (`9d206f5`); `.claude/settings.json` added.
 
 ## Next (in order)
-1. Owner: initialise git, review files, first commit (commands in README).
-2. Owner: send the customer brief to the mentor for approval; paste the reply into the brief.
-3. Owner + classmate: **Discovery Session 1** using `docs/discovery/discovery-script.md`; notes within 24 h.
-4. Owner: run the disk-usage commands (README) and share the output; deletion only after explicit approval.
-5. Owner: Day 0 accounts: GitHub repo, Google Cloud project per ARCHITECTURE F11 checklist, spend-capped API keys, hosting choice.
-6. Claude: Day 1 code foundation (skeleton, auth, job queue, CI) — starts after Session 1 notes are committed.
+1. Owner: send the customer brief to the mentor for approval; paste the reply into the brief.
+2. Owner + classmate: **Discovery Session 1** using `docs/discovery/discovery-script.md`; notes within 24 h.
+3. Owner: run the disk-usage commands (README) and share the output; deletion only after explicit approval.
+4. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist, spend-capped API keys, hosting choice.
+5. Claude: Day 1 code foundation (skeleton, auth, job queue, CI) — starts after Session 1 notes are committed.
 
 ## Blockers / waiting on
 - Mentor approval of the customer brief.

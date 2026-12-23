@@ -8,7 +8,7 @@
 
 | Day | Date | Milestone (what you can show afterwards) | Key acceptance checks | Status | Evidence |
 |---|---|---|---|---|---|
-| 0 | 23 Dec | Design approved; brief, discovery script, edge cases in repo; accounts ready | First commit pushed; Google spike works; API keys work | 🟡 In progress | ADRs, `docs/discovery/` |
+| 0 | 23 Dec | Design approved; brief, discovery script, edge cases in repo; accounts ready | First commit pushed; Google spike works; API keys work | 🟡 In progress | First commit pushed: `9d206f5`; ADRs, `docs/discovery/` |
 | 1 | 24 Dec | **Discovery 1 done.** Skeleton runs: login with roles, job queue, CI green | 401/403 tests; job retry/recovery tests; masking test; CI green | ⬜ | |
 | 2 | 25 Dec | **Discovery 2 + metric agreed.** App live on public URL; 70-case synthetic dataset | Login works from a phone; pgvector on host; generator reproducible; no dev/eval leakage | ⬜ | |
 | 3 | 26 Dec | **First full flow (digital PDFs):** upload → extract → three-way match → exception → human review. Baseline eval v1 | Demo works end to end; MISMATCH / INCOMPLETE fixtures pass; `eval/results/extraction/v1.json` | ⬜ | |
