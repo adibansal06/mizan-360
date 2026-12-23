@@ -26,6 +26,11 @@ Labels: **[D]** decision proposed · **[C]** explicit compromise (what we give u
 - **Mentor guidance (reported by the owner):** final submission by **2 Jan 2027**, sooner if possible; security and meeting the requirements are mandatory; focused, non-hallucinating problem solving; week gates need not be passed in sequence as long as everything is complete on time; the team may **author the customer brief itself through discussion**; synthetic data should be **generated from real invoice layouts** to cover nearly all edge cases.
 - **Consequences:** customer brief in `docs/discovery/customer-brief.md` (simulated, sent to the mentor for approval); discovery script in `docs/discovery/discovery-script.md`; edge cases in `docs/edge-cases.md`; Day 3 becomes an early end-to-end slice on digital PDFs, with Tesseract moving to Day 4 (§8).
 
+### v0.5 addendum (23 Dec 2026, after Discovery Sessions 1 and 2A)
+- Discovery confirmed (simulated): TallyPrime holds POs/GRNs/status; pending mismatches live in a **Google Sheets tracker**; inbox is **Gmail (Workspace)**.
+- Owner decisions D1–D4 → ADR-015…020: Google Picker for the existing tracker; exception ownership and follow-up; revised-invoice supersession; configurable policies with protected rules; duplicates to review.
+- **Precedence:** `docs/PRODUCT_REQUIREMENTS.md` (scope + acceptance), `docs/RECONCILIATION_POLICY.md` (rules) and `MILESTONES.md` (plan) supersede this document where they differ. Ask Mizan is now **P1**.
+
 ---
 
 ## 0. Design stance

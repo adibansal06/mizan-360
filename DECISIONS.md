@@ -68,3 +68,27 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 
 ### ADR-014 · Early end-to-end slice on Day 3 — Accepted
 - **Decision:** by Day 3, one complete flow on digital PDFs: upload → extraction → three-way matching (first two rules, written in the final module) → exception → human review decision. Later days extend it instead of replacing it.
+
+### ADR-015 · Existing tracker connected via Google Picker with `drive.file` — Accepted (owner decision D1, 23 Dec)
+- **Context:** Session 1: pending mismatches live in an existing shared Google Sheet. `drive.file` alone only reaches app-created or user-picked files.
+- **Decision:** the user selects the tracker once with Google Picker; Mizan's access is limited to that file (`drive.file`, non-sensitive). Supersedes ADR-007's "app-created sheet" default.
+- **Alternatives:** `spreadsheets` scope (reaches all the user's sheets, sensitive); app-created sheet (doesn't match the customer's existing tracker).
+- **Consequences:** about half a day of frontend work (Picker JS + API key). Import of tracker rows is P0; write-back of decided-case status pending owner answer (PRD §6 Q2).
+
+### ADR-016 · Exception ownership and follow-up tracking — Accepted (D2)
+- **Decision:** each case has an assignee (user or team label: procurement, warehouse, supplier, finance), `waiting_on`, last/next follow-up dates, and an append-only activity history. Active vs waiting time is computed from `waiting_on` periods.
+- **Consequences:** small schema addition to `cases` + `case_events`; manual follow-up only (automatic reminders P1).
+
+### ADR-017 · Revised invoices supersede, never overwrite — Accepted (D3)
+- **Decision:** `invoices.supersedes_invoice_id` + reason; the original gets status `superseded`; the revision is reconciled from scratch; the hard-duplicate rule ignores a declared supersession pair.
+
+### ADR-018 · Configurable policies with protected rules — Accepted (D4)
+- **Decision:** focused settings screen for Finance Manager/Admin; each save = new immutable `rule_configs` version with editor, reason and diff; prospective application only; protected rules (GST rate/head, GSTIN, vendor consistency, currency, unit, hard duplicate, trust gate) can't be disabled; quantity relaxation needs reason + second confirmation. Spec: `docs/RECONCILIATION_POLICY.md`.
+- **Consequences:** +3–4 h; Ask Mizan moves to P1.
+
+### ADR-019 · Suspected duplicates go to review, cleared only with a reason — Accepted (Session 2A)
+- **Decision:** hard duplicates → `HOLD`, blocked if confirmed; soft duplicates (same supplier/PO, similar amount, close dates or near-identical number) → `NEEDS_REVIEW`; an authorised reviewer clears with a recorded reason. Never auto-approved, never deleted.
+
+### ADR-020 · MVP priority order — Accepted (owner, 23 Dec)
+- **Decision:** P0 order: ingestion/extraction → PO/GRN matching → configurable rules → exceptions with ownership → revised invoices/duplicates → approval/audit → Sheets tracker → dashboard. Ask Mizan and vendor profile → P1. AI investigation and vendor email: **proposed P0, pending owner confirmation** (PRD §6 Q1). Full scope: `docs/PRODUCT_REQUIREMENTS.md`.
+

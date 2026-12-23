@@ -9,7 +9,7 @@
 
 | # | Requirement | Evidence required | Status | Evidence / notes |
 |---|---|---|---|---|
-| R1 | Discovery: ≥2 sessions, problem statement, agreed metric before building | `docs/discovery/session-1-*.md`, `session-2-*.md`, problem statement, metric agreement, mentor approval of brief | In progress | Brief (`docs/discovery/customer-brief.md`) + Session 1 (`docs/discovery/session-1-2026-12-23.md`); Session 2 not held |
+| R1 | Discovery: ≥2 sessions, problem statement, agreed metric before building | `docs/discovery/session-1-*.md`, `session-2-*.md`, problem statement, metric agreement, mentor approval of brief | Done (simulated engagement) · mentor approval of brief pending | Sessions: `docs/discovery/session-1-2026-12-23.md`, `session-2a-2026-12-23.md`; problem statement + metric agreed before any code (2A); summary `docs/discovery/discovery-summary.md` |
 | R2 | ≥50 realistic/anonymised examples; cleaning documented | `data/SOURCES.md`, `data/CLEANING.md`, `eval/datasets/*/manifest.json` | Not started · Mentor confirmation needed (synthetic counts as realistic) | Edge-case catalogue drafted |
 | R3 | Integration with auth, retries, error handling | Google spike evidence, integration tests, live sync/send evidence | Not started | ADR-007 |
 | R4 | AI component with structured (JSON schema) output | Extraction schema, validation tests | Not started | — |

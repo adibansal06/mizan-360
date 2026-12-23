@@ -1,6 +1,6 @@
 # Customer Brief — Simulated Customer Engagement
 
-> **Status:** Draft v1 · 23 Dec 2026 · Authored by the project team (mentor-permitted). **Pending mentor approval.**
+> **Status:** v2 · 23 Dec 2026 (updated after Discovery Sessions 1 and 2A; v1 assumptions corrected below) · Authored by the project team (mentor-permitted). **Pending mentor approval.**
 > **Nature:** This is a *simulated* customer. The company and people are fictional. Every number marked **(assumption)** is a working hypothesis to be tested in discovery. None of them is a measured fact, and none may be quoted as one in the README, case study or resume.
 
 ---
@@ -24,7 +24,9 @@
 | Procurement Officer | Raises POs, negotiates prices | Source of POs; consulted on price disputes |
 | Warehouse In-charge | Receives goods, raises GRNs with accepted/rejected quantities | Source of GRNs |
 
-## 3. Current workflow (as the customer describes it — to be validated by observation)
+> **v2 corrections from discovery (confirmed, simulated):** POs, GRNs and invoice status live in **TallyPrime**; pending mismatches are tracked in a **shared Google Sheet**; the AP inbox is **Gmail (Google Workspace)**; some invoices arrive via supplier portals. Agreed problem statement, metric and rules: `session-2a-2026-12-23.md`, `../RECONCILIATION_POLICY.md`. Sections 3, 5 and 9 below are the original v1 hypotheses, kept for history.
+
+## 3. Current workflow (v1 hypothesis — superseded by discovery)
 
 1. Supplier invoices arrive by email as PDFs (some digital, some scanned or photographed).
 2. The AP Executive downloads each one and finds the PO in the purchase register (Excel exported from the accounting system) and the GRN in the warehouse's Google Sheet.
