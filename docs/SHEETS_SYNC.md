@@ -60,7 +60,7 @@ Headers are matched by name, case-insensitively, during **mapping** (step 3.2). 
    - **Found** → conflict check (step 4), then update **only** the allow-listed cells (`values.batchUpdate` with one range per cell).
    - **Not found, and the case originated in Mizan** (no tracker row yet) → append **one** new row with the key, after re-confirming the key is absent. Record `row_created_by_mizan = true`.
    - **Not found, but the row existed before** (a human deleted it) → **do not recreate it.** Mark sync `row_missing` and ask the user.
-4. **Conflict check:** for each allow-listed cell, compare its current value with a baseline: the value Mizan last wrote (`sheet_sync_records.last_written_values`), or, if Mizan has never written that cell, the value seen at the last import (`tracker_rows.last_seen_values`). If a person changed it since → don't overwrite. Mark `conflict` and show both values; a user resolves it ("keep sheet value" or "overwrite with Mizan value"), and the choice is audited.
+4. **Conflict check:** for each allow-listed cell, compare its current value with a baseline: the value Mizan last wrote (`sheet_sync_records.last_written_values`), or, if Mizan has never written that cell, the value seen at the last import (`tracker_rows.last_seen_values`). If the cell already holds the value Mizan is about to write, treat it as written, not as a conflict. If a person changed it since → don't overwrite. Mark `conflict` and show both values; a user resolves it ("keep sheet value" or "overwrite with Mizan value"), and the choice is audited.
 5. **Success** → store the written values, the row's current position (as a cache only) and a timestamp; audit `tracker.written`.
 
 ### 3.5 Failure handling and retries
@@ -90,7 +90,8 @@ Headers are matched by name, case-insensitively, during **mapping** (step 3.2). 
 7. A deleted row → `row_missing`, not recreated.
 8. Header renamed → `paused`, no writes.
 9. No write-back job can be created for a case without a recorded decision (DB constraint + API test).
-10. ✋ Live evidence against the test tracker: before/after screenshots and audit rows in `docs/evidence/`.
+10. Lost response where the cell already holds the intended value → recorded as written, no conflict.
+11. ✋ Live evidence against the test tracker: before/after screenshots and audit rows in `docs/evidence/`.
 
 ## 6. Interview explanation (short)
 "Mizan finds tracker rows by a hidden ID, never by position. It writes only to the cells it owns, and only after a human decision. Every write either sets an absolute value or appends after checking the ID is absent, so retries can't duplicate anything. If someone edits a Mizan-owned cell, Mizan stops and asks rather than overwriting. If Google is down, the decision is still safe in Mizan and the sync shows as pending."
