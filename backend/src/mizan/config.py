@@ -28,12 +28,16 @@ class Settings(BaseSettings):
     app_env: Literal["local", "ci", "demo"]
     secret_key: SecretStr = Field(min_length=32)
     database_url: SecretStr
+    demo_password: SecretStr | None = Field(default=None, min_length=12)  # for mizan.seed only
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
     @model_validator(mode="after")
     def _no_placeholder_secret_in_public(self) -> "Settings":
-        if self.app_env == "demo" and PLACEHOLDER in self.secret_key.get_secret_value():
-            raise ValueError("SECRET_KEY still has its placeholder value")
+        if self.app_env == "demo":
+            for name in ("secret_key", "demo_password"):
+                secret: SecretStr | None = getattr(self, name)
+                if secret and PLACEHOLDER in secret.get_secret_value():
+                    raise ValueError(f"{name.upper()} still has its placeholder value")
         return self
 
 

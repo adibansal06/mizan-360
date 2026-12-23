@@ -2,20 +2,27 @@
 
 import os
 from collections.abc import Callable, Iterator
+from uuid import UUID
 
 import pytest
 from alembic import command
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, make_url, text
+from sqlalchemy.orm import Session
 
 from mizan.config import Settings
 from mizan.main import create_app
 from mizan.migrations.config import alembic_config
+from mizan.models import Org, User
+from mizan.policy import Role
+from mizan.security import hash_password
 
 OWNER_URL = os.environ.get(
     "TEST_OWNER_DATABASE_URL", "postgresql+psycopg://mizan:mizan@127.0.0.1:5433/mizan"
 )
+PASSWORD = "correct horse battery"
+PASSWORD_HASH = hash_password(PASSWORD)  # hashing is slow on purpose, so do it once
 TEST_DB = "mizan_test"  # dropped and recreated on every run; never the development database
 UNREACHABLE_URL = "postgresql+psycopg://nobody:nothing@127.0.0.1:1/none"
 
@@ -82,3 +89,37 @@ def app(make_settings: Callable[..., Settings], app_url: str) -> FastAPI:
 def client(app: FastAPI) -> Iterator[TestClient]:
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def users(owner_engine: Engine) -> dict[Role, UUID]:
+    """One user per role, named after the role, in an otherwise empty database."""
+    with owner_engine.begin() as conn:
+        conn.execute(text("TRUNCATE orgs, users, sessions, login_attempts, audit_events CASCADE"))
+    with Session(owner_engine) as session, session.begin():
+        org = Org(name="Northline")
+        session.add(org)
+        session.flush()
+        created = {
+            role: User(
+                org_id=org.id,
+                username=role.value,
+                display_name=role.value.title(),
+                role=role.value,
+                password_hash=PASSWORD_HASH,
+            )
+            for role in Role
+        }
+        session.add_all(created.values())
+        session.flush()
+        return {role: user.id for role, user in created.items()}
+
+
+def log_in(client: TestClient, username: str, password: str = PASSWORD) -> None:
+    response = client.post("/api/v1/auth/login", json={"username": username, "password": password})
+    assert response.status_code == 200, response.text
+
+
+def csrf(client: TestClient) -> dict[str, str]:
+    """What the frontend does: copy the CSRF cookie into a header."""
+    return {"X-CSRF-Token": client.cookies["mizan_csrf"]}

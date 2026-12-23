@@ -18,6 +18,16 @@ from mizan.models import ErrorEvent
 log = structlog.get_logger(__name__)
 
 
+class ApiError(HTTPException):
+    """A refusal with its own code, so the frontend can tell one 403 from another."""
+
+    def __init__(
+        self, status: int, code: str, message: str, headers: dict[str, str] | None = None
+    ) -> None:
+        super().__init__(status, message, headers)
+        self.code = code
+
+
 def error_response(
     status: int,
     code: str,
@@ -34,7 +44,7 @@ async def _http_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, HTTPException)  # noqa: S101 - narrows the type for mypy
     return error_response(
         exc.status_code,
-        HTTPStatus(exc.status_code).name.lower(),
+        exc.code if isinstance(exc, ApiError) else HTTPStatus(exc.status_code).name.lower(),
         str(exc.detail),
         request.state.request_id,
         headers=dict(exc.headers) if exc.headers else None,

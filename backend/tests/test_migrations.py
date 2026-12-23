@@ -10,7 +10,14 @@ def test_upgrade_from_empty_creates_extensions_and_tables(owner_engine: Engine) 
     with owner_engine.connect() as conn:
         extensions = set(conn.scalars(text("SELECT extname FROM pg_extension")))
     assert {"vector", "pg_trgm"} <= extensions
-    assert "error_events" in inspect(owner_engine).get_table_names()
+    assert {
+        "orgs",
+        "users",
+        "sessions",
+        "login_attempts",
+        "audit_events",
+        "error_events",
+    } <= set(inspect(owner_engine).get_table_names())
 
 
 def test_models_and_migrations_agree(owner_url: str) -> None:
@@ -20,6 +27,11 @@ def test_models_and_migrations_agree(owner_url: str) -> None:
 @pytest.mark.parametrize(
     "statement",
     [
+        "UPDATE audit_events SET action = 'x'",
+        "DELETE FROM audit_events",
+        "TRUNCATE audit_events",
+        "UPDATE users SET role = 'admin'",
+        "DELETE FROM users",
         "UPDATE error_events SET error_type = 'x'",
         "DELETE FROM error_events",
         "TRUNCATE error_events",

@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from mizan import auth, users
 from mizan.config import Settings, get_settings
 from mizan.db import make_engine
 from mizan.errors import add_error_handlers
@@ -24,7 +25,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine.dispose()
 
     app = FastAPI(title="Mizan 360", openapi_url="/api/v1/openapi.json", lifespan=lifespan)
+    app.state.settings = settings
+    app.state.engine = engine
     app.add_middleware(RequestContextMiddleware, engine=engine)
     add_error_handlers(app)
     app.include_router(health_router(engine))
+    app.include_router(auth.router)
+    app.include_router(users.router)
     return app

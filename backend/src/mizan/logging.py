@@ -74,7 +74,8 @@ def _is_dropped(key: str) -> bool:
     return key in _DROPPED_KEYS or key.endswith(_DROPPED_SUFFIXES)
 
 
-def _clean(value: Any) -> Any:
+def mask_data(value: Any) -> Any:
+    """Mask identifiers and drop document text and secrets, at any depth."""
     if value is None or isinstance(value, bool | float):
         return value
     if isinstance(value, str):
@@ -86,11 +87,11 @@ def _clean(value: Any) -> Any:
         return str(value)
     if isinstance(value, Mapping):
         return {
-            mask_text(str(k)): REDACTED if _is_dropped(str(k)) else _clean(v)
+            mask_text(str(k)): REDACTED if _is_dropped(str(k)) else mask_data(v)
             for k, v in value.items()
         }
     if isinstance(value, list | tuple | set | frozenset):
-        return [_clean(v) for v in value]
+        return [mask_data(v) for v in value]
     if isinstance(value, BaseException):
         return f"{type(value).__name__}: {safe_message(value)}"
     # Unknown objects may print anything, so log only their type.
@@ -100,7 +101,7 @@ def _clean(value: Any) -> Any:
 def _mask(_: WrappedLogger, __: str, event_dict: EventDict) -> EventDict:
     safe = {k: v for k, v in event_dict.items() if k in _SAFE_KEYS}
     rest = {k: v for k, v in event_dict.items() if k not in _SAFE_KEYS}
-    return {**_clean(rest), **safe}
+    return {**mask_data(rest), **safe}
 
 
 def stack_of(traceback: TracebackType | None) -> list[str]:

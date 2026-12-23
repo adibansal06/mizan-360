@@ -1,7 +1,11 @@
 """Database connection and the base class for all tables."""
 
+from collections.abc import Iterator
+from typing import Annotated
+
+from fastapi import Depends, Request
 from sqlalchemy import Engine, MetaData, create_engine
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, Session
 
 from mizan.config import Settings
 
@@ -26,3 +30,13 @@ def make_engine(settings: Settings) -> Engine:
         hide_parameters=True,  # keep row values out of error messages
         connect_args={"connect_timeout": 5},
     )
+
+
+def _request_session(request: Request) -> Iterator[Session]:
+    with Session(request.app.state.engine) as session:
+        yield session
+
+
+# A database session for one request. Routes call db.commit() themselves, before replying, so a
+# caller is never told "done" about something that then failed to save.
+Db = Annotated[Session, Depends(_request_session)]

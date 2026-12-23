@@ -2,7 +2,7 @@
 
 **Financial exception intelligence for Accounts Payable**: an FDE-style project (simulated customer engagement).
 
-> **Status: Day 1, foundation in progress.** The backend base exists (settings, masked logging, error handling, health checks, first migration). There are no product features yet. Nothing in this README claims a working feature until it is implemented and tested.
+> **Status: Day 1, foundation in progress.** The backend base (settings, masked logging, error handling, health checks) and login with roles exist. There are no product features yet. Nothing in this README claims a working feature until it is implemented and tested.
 
 ## What it will do
 Turn supplier invoices, purchase orders and goods-receipt notes into linked, verified records. Run deterministic two-way/three-way matching. Investigate exceptions with cited evidence. Let a human decide. Then record approved outcomes in Google Sheets and send confirmed vendor emails via Gmail.
@@ -31,9 +31,10 @@ cp .env.example .env
 docker compose up -d --wait db
 cd backend
 uv run alembic upgrade head
+uv run python -m mizan.seed
 uv run uvicorn --factory mizan.main:create_app --reload
 ```
-Then open http://127.0.0.1:8000/readyz. It should say `"status":"ready"`.
+Then open http://127.0.0.1:8000/readyz. It should say `"status":"ready"`. The seed step creates the demo users `clerk`, `manager` and `admin`, all with the `DEMO_PASSWORD` from your `.env`.
 
 Checks, from `backend/` (the tests use their own `mizan_test` database):
 ```
