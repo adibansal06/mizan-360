@@ -1,0 +1,25 @@
+# Local development services. Passwords here are local-only defaults; the port is bound to
+# this machine only (127.0.0.1). The api and worker containers are added with the Dockerfile.
+name: mizan
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: mizan
+      POSTGRES_USER: mizan
+      POSTGRES_PASSWORD: mizan
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP check: the temporary server used during first-time init listens on a socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "mizan", "-d", "mizan"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:

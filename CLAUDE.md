@@ -20,10 +20,15 @@
 13. Commit cadence: one commit per complete, working unit (tests passing). Batch small doc fixes into one commit; no commits for half-done work.
 
 ## Commands (added as the code lands)
-`make dev` · `make test` · `make lint` · `make eval` · `make seed` · `make reset-demo`
+No `make`. Database, from the repo root: `docker compose up -d --wait db` (Postgres on port 5433).
+Backend, from `backend/`:
+- Migrate: `uv run alembic upgrade head` · Run the API: `uv run uvicorn --factory mizan.main:create_app --reload`
+- Test: `uv run pytest` · Lint and types: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`
+
+Seed, eval, reset-demo and frontend (`npm run ...`) commands are added here when they exist.
 
 ## Definition of done
-Acceptance tests for the task pass · CI green · `ACTIVE_STATE.md` updated · `make eval` run if extraction/retrieval changed · PR description contains a 3-line "what this code does" note so the owner can explain it.
+Acceptance tests for the task pass · CI green · `ACTIVE_STATE.md` updated · evals run if extraction/retrieval changed · PR description contains a 3-line "what this code does" note so the owner can explain it.
 
 ## Out of scope unless an ADR says otherwise
 Multi-tenancy/RLS, SSO, S3/SQS/Redis/Celery, separate vector DB, LangChain/LlamaIndex, agent frameworks, payments/ERP writes, credit-note workflows, currency/unit conversion.
