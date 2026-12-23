@@ -1,0 +1,58 @@
+# ---- Secrets (never commit) ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+client_secret*.json
+*credentials*.json
+*service-account*.json
+token*.json
+secrets/
+
+# ---- Private / real data (never commit) ----
+data/private/
+data/raw/
+**/private/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# ---- Node / frontend ----
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+npm-debug.log*
+
+# ---- Local databases, dumps, logs ----
+*.sqlite
+*.db
+*.dump
+*.sql.gz
+backups/
+logs/
+*.log
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# ---- Claude app scratch output (not part of the project) ----
+Claude outputs/

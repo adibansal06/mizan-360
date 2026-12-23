@@ -1,0 +1,815 @@
+# Mizan 360 — Technical Design v0.4.1 (approved baseline)
+
+**Status:** Proposed for approval. Nothing here is implemented. v0.3 direction approved in principle; v0.4 applies ten targeted corrections (changelog below). Supersedes earlier chat plans where they conflict.
+
+### Changelog v0.3 → v0.4
+| # | Correction | Where |
+|---|---|---|
+| 1 | Job queue cut to the smallest reliable version: one table, one claim query, expired-lock recovery inside the claim, no heartbeat thread, no reaper, no priorities | §2.2 |
+| 2 | 70-case corpus kept; data provenance tiers made explicit; mentor confirmation for requirement 2 identified | F13 |
+| 3 | Adjusted approval: the computed difference is a **proposal**, never the payable amount; manager enters and confirms the amount, reason and basis | §2.1, F6, §5 |
+| 4 | Google OAuth scopes, existing-sheet access and Testing-mode limits verified against Google docs; Day 0 verification checklist added | F10, F11 |
+| 5 | Ops dashboard simplified to one page of four tables; backend logging unchanged | F14 |
+| 6 | RAG kept complete (embeddings, pgvector, hybrid, filters, citations, retrieval eval) | F7 (unchanged) |
+| 7 | Ask Mizan restated: validated read-only query functions only, never model-written SQL | F9 |
+| 8 | One LLM and one embedding implementation behind adapters; choice made by a throwaway spike, not by building three adapters | F12 |
+| 9 | Financial safety rules consolidated into one list | §2.10 |
+| 10 | 10-day plan reassessed: daily deliverables plus acceptance tests | §8 |
+| — | Dependencies on the mentor and on external accounts listed | §9 |
+**Date:** 2026-12-23 · **Owner:** Aditya Bansal · **Delivery window:** 10 days
+**Destination:** `docs/ARCHITECTURE.md` in the repo on Day 1; decisions mirrored as ADRs in `DECISIONS.md`.
+
+Labels: **[D]** decision proposed · **[C]** explicit compromise (what we give up, and the upgrade path) · **[O]** open, needs your call · **[M]** needs mentor confirmation · **[V]** verify on the day (external fact that can change).
+
+### v0.4.1 addendum (23 Dec 2026, after mentor reply and approval)
+- **Approved** by the project owner with conditions: synthetic/anonymised documents only until explicit permission for anything real; `data/private/` never committed; secrets only in `.env` (placeholders in `.env.example`); nothing deleted on the owner's machine without approval; Day 3 must show one complete flow; core workflow before extras.
+- **Mentor guidance (reported by the owner):** final submission by **2 Jan 2027**, sooner if possible; security and meeting the requirements are mandatory; focused, non-hallucinating problem solving; week gates need not be passed in sequence as long as everything is complete on time; the team may **author the customer brief itself through discussion**; synthetic data should be **generated from real invoice layouts** to cover nearly all edge cases.
+- **Consequences:** customer brief in `docs/discovery/customer-brief.md` (simulated, sent to the mentor for approval); discovery script in `docs/discovery/discovery-script.md`; edge cases in `docs/edge-cases.md`; Day 3 becomes an early end-to-end slice on digital PDFs, with Tesseract moving to Day 4 (§8).
+
+---
+
+## 0. Design stance
+
+1. **Controlled complexity, not minimal code.** Every component below exists because a capability needs it. Anything left out is listed in §7 (Compromises), never silently dropped.
+2. **Deterministic core, probabilistic edges.** Money, matching, approvals, idempotency and access control are plain, tested code. LLMs and embeddings sit at the edges (reading documents, retrieving evidence, explaining, routing questions, drafting text), and their output is always validated before it touches the core.
+3. **Everything reproducible.** Each extraction, reconciliation, retrieval and answer records the versions that produced it: model, prompt, schema, rules, chunker, embedding model and price table.
+4. **One database, one image, two processes.** PostgreSQL 16 (+ `pgvector`, `pg_trgm`) is the system of record, the job queue, the vector store and the audit log. The app is one Docker image that runs as `api` and `worker`.
+
+*Analogy for the whole system:* a well-run accounts office. Clerks (LLMs) read the papers. Calculators (rule engine) check the sums. A filing system (Postgres) keeps every paper and every stamp. The manager (human approver) signs. A dispatch desk (integrations) sends only what was signed, and logs every dispatch.
+
+---
+
+## 1. Architecture overview
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[React + TS SPA]
+  end
+  subgraph App["Docker image: mizan"]
+    API[FastAPI api process]
+    W[worker process<br/>job runner]
+  end
+  PG[(PostgreSQL 16<br/>pgvector · pg_trgm<br/>records · jobs · vectors · audit)]
+  LLM[[LLM provider<br/>Claude / Gemini / OpenAI]]
+  EMB[[Embedding provider<br/>OpenAI / Gemini / Voyage]]
+  G[[Google APIs<br/>Sheets · Gmail]]
+  UI -- HTTPS, cookie session --> API
+  API <--> PG
+  W <--> PG
+  API -- Ask Mizan / drafts --> LLM
+  W -- extraction / investigation --> LLM
+  W -- index / query embeddings --> EMB
+  API -- query embedding --> EMB
+  W -- approved sync / confirmed send --> G
+```
+
+### Runtime processes
+
+| Process | Responsibility | Why separate |
+|---|---|---|
+| `api` (uvicorn, FastAPI) | Auth, CRUD, reads, short interactive calls (Ask Mizan, query embedding), enqueueing jobs | Request latency must not depend on OCR or LLM extraction |
+| `worker` (same codebase, `python -m mizan.worker`) | Job runner: ingest, OCR, extract, validate, index, link, reconcile, investigate, sync, send | Long, retryable work that survives restarts |
+
+### Main data flow (document → decision → external system)
+
+```mermaid
+flowchart TD
+  U[Upload] --> I[ingest: validate, sha256, store, pages]
+  I --> O[ocr: text layer or Tesseract per page]
+  O --> X[extract: LLM → schema + provenance]
+  X --> V[validate + normalise + confidence]
+  V --> R{critical fields trusted?}
+  R -- no --> H[Human review / correction] --> V
+  R -- yes --> L[link: vendor, PO, GRN]
+  O --> C[chunk + embed → pgvector]
+  L --> M[reconcile: mode select + rules]
+  M --> E{outcome}
+  E -- MATCHED --> A[Approval queue]
+  E -- MISMATCH / INCOMPLETE / NEEDS_REVIEW --> X2[Exception case]
+  X2 --> INV[AI investigation · RAG]
+  X2 --> EM[Email draft → confirm → send]
+  X2 --> A
+  A -- approved --> S[Sheets sync · idempotent]
+```
+
+### Technology list (each item justified in its feature section)
+
+| Layer | Choice | Needed for |
+|---|---|---|
+| Backend | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0 (sync, psycopg 3), Alembic | API contracts, validation, ORM, migrations |
+| DB extensions | `vector` (pgvector), `pg_trgm` | Semantic retrieval; fuzzy vendor-name candidates and keyword fallback |
+| Documents | PyMuPDF (text, blocks, rendering), Pillow (image checks), **Tesseract OCR** (scanned-page text) | Provenance verification and RAG text for scans |
+| HTTP | httpx with explicit timeouts | All outbound calls |
+| Security | argon2-cffi, `cryptography` (Fernet) | Password hashing, OAuth token encryption |
+| Logging | structlog (JSON) | Correlation IDs, PII masking filter |
+| Frontend | React 18 + TS, Vite, React Router, TanStack Query, React Hook Form + Zod, Tailwind + shadcn/ui (Radix), `openapi-typescript` | Typed API client, polling, accessible components |
+| Testing | pytest, Hypothesis (property tests for money), Playwright (1–2 E2E journeys), Vitest (minimal) | See each feature |
+| Data generation | reportlab (PDFs), Faker `en_IN`, OpenCV/Pillow (scan degradation) | Synthetic eval corpus |
+| Delivery | Docker, GitHub Actions, GHCR, host = Render or EC2 **[O]** | CI/CD, deployment |
+
+**Deliberately not used [D]:** LangChain/LlamaIndex (hide the retrieval and prompting logic you must explain), Celery/Redis/SQS (Postgres queue covers the need), separate vector DB (pgvector covers it), Cognito/Auth0 (login, not SSO, is required), Kubernetes.
+
+---
+
+## 2. Cross-cutting foundations (requirements we had not made explicit)
+
+### 2.1 State machines (enforced in code and with CHECK constraints)
+
+| Entity | States | Illegal transitions blocked |
+|---|---|---|
+| Document | `uploaded → processing → extracted → needs_review → verified` / `failed` | Cannot be `verified` with an unresolved critical flag |
+| Reconciliation run | `pending → completed` (immutable after) ; newest run per invoice = current | Runs are never edited; re-reconcile creates a new run |
+| Exception (case) | `open → investigating → awaiting_vendor → decided` / `superseded` | `decided` only via an approval record |
+| Approval decision | `approve_as_invoiced` / `approve_with_adjustment` / `hold` / `reject` | Approver ≠ last corrector (separation of duties); an adjustment needs a human-entered amount, reason code and basis (F6) |
+| Email | `draft → confirmed → sending → sent` / `failed` / `unknown` | `sending` only from `confirmed`, with matching body hash |
+| Sheet sync record | `queued → writing → written` / `failed` | Only from a `decided` approval |
+
+*Why it matters in interview:* most financial-software bugs are illegal state jumps (paying a held invoice, sending an unconfirmed email). Making the states explicit makes them testable.
+
+### 2.2 Job system (Postgres queue)
+
+**[D] v0.4: the smallest reliable version, about 100 lines.** One table, one claim query, one worker loop. No heartbeat thread, no separate reaper, no priorities, no scheduler.
+
+```sql
+CREATE TABLE jobs (
+  id bigserial PRIMARY KEY,
+  type text NOT NULL,
+  payload jsonb NOT NULL,
+  idempotency_key text NOT NULL UNIQUE,
+  status text NOT NULL CHECK (status IN ('queued','running','done','failed')),
+  attempts int NOT NULL DEFAULT 0,
+  max_attempts int NOT NULL DEFAULT 5,
+  run_after timestamptz NOT NULL DEFAULT now(),
+  locked_until timestamptz,
+  last_error text,
+  correlation_id text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now());
+```
+
+- **Claim (also handles crash recovery):**
+  ```sql
+  UPDATE jobs SET status='running', attempts=attempts+1, locked_until=now()+:lease, updated_at=now()
+  WHERE id = (SELECT id FROM jobs
+              WHERE (status='queued' AND run_after<=now())
+                 OR (status='running' AND locked_until<now())      -- worker died mid-job
+              ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
+  RETURNING *;
+  ```
+  The lease is fixed per job type and set longer than that job's worst-case outbound timeout (e.g. extraction 5 min). If a worker crashes, its job becomes claimable again once the lease expires. A stuck lock needs no separate process to clean it up.
+- **Finish:** success → `done`. Transient error (timeout, 429, 5xx) → `queued` with `run_after = now() + min(2^attempts, 300)s + jitter`. Permanent error or `attempts = max_attempts` → `failed` with `last_error`; it shows on the Ops page with a "retry" button that resets it to `queued`.
+- **Idempotency, two layers:**
+  1. Enqueue uses `INSERT … ON CONFLICT (idempotency_key) DO NOTHING`, with keys such as `extract:{document_id}:{schema_version}`.
+  2. Every handler is safe to run twice: it upserts its results keyed by run identity. This matters because a job can run twice if a worker finishes the work but crashes before marking it `done`. That is "at-least-once" processing, and an idempotent handler makes it safe.
+- **Transactional enqueue:** a handler writes its result and enqueues the next job in the same transaction, so a committed result can never lose its follow-up job. That's the outbox idea without a separate outbox table.
+- **Worker loop:** claim → run → finish; if nothing is claimable, sleep 1 s. One worker process at demo scale; `SKIP LOCKED` already makes a second process safe.
+- **Deliberately not built [C]:** priorities, heartbeats/lease extension, cron scheduling, rate-based concurrency limits, a dead-letter table (a `failed` status serves the same purpose). Upgrade path: Procrastinate or SQS if volume or job types grow.
+- **Alternatives:** SQS + outbox (the original design: more infrastructure for the same guarantees); Celery + Redis (another service plus broker behaviour to explain); FastAPI `BackgroundTasks` (lost on restart — rejected); Procrastinate (a ready-made Postgres queue library — reasonable, but our 100 lines are easier to explain line by line).
+- **Tests:** same key enqueued twice → one job; a job whose lock expired is claimed again; transient error → retried with backoff then `failed`; permanent error → `failed` immediately; two workers never claim the same job (two threads in a test).
+- **Failure modes to explain:** poison document → `failed` after N attempts; worker crash → lease expiry → claimed again; duplicate enqueue → unique key; ran twice → idempotent upsert.
+
+*Analogy:* a ticket rail in a restaurant kitchen. A cook takes a ticket. If the cook walks off without finishing, the ticket goes back on the rail after a set time. Each dish is made so that cooking it twice doesn't send out two plates.
+
+### 2.3 Versioned configuration and reproducibility
+
+Every result row stores the versions that produced it:
+
+| Artifact | Where versioned | Stored on |
+|---|---|---|
+| Extraction schema | `schemas/extraction_vN.py` | `extraction_runs.schema_version` |
+| Prompts | `prompts/<task>/vN.md` (file hash) | `llm_calls.prompt_version` |
+| Model | Pinned dated model ID in config | `llm_calls.model` |
+| Rule config | `rule_configs` table (immutable rows) | `reconciliation_runs.rule_config_id` |
+| Chunker | Code constant | `text_chunks.chunker_version` |
+| Embedding model | `embedding_models` table | `chunk_embeddings.model_id` |
+| Price table | `prices/vN.yaml` | `llm_calls.price_table_version` |
+| Dataset | `eval/datasets/<suite>/manifest.json` (file hashes) | eval result JSON |
+
+### 2.4 Audit and provenance
+
+- `audit_events` is append-only (the app DB role has no UPDATE/DELETE on it). Columns: actor, action, entity, before/after (masked), correlation_id, timestamp.
+- **Provenance** goes beyond the audit log: every extracted field links to (document, sha256, page, evidence text, bbox if available). Every rule result links to the field values it used. Every AI statement links to evidence IDs. The chain is document → field → rule → decision → external write.
+
+### 2.5 Authentication and authorisation
+
+- **[D]** Username/password, argon2id hashes, server-side session table, httpOnly + Secure + SameSite=Lax cookie, CSRF double-submit token on mutating requests, login rate limit (per IP and per user, counted in Postgres), session expiry and rotation on login.
+- **Roles [D]:** `clerk`, `manager`, `admin`. A **permission matrix** in code (`policy.py`) is checked by a FastAPI dependency on every route. A table-driven test asserts that each endpoint × role returns the expected allow or deny.
+
+| Action | clerk | manager | admin |
+|---|---|---|---|
+| Upload, correct fields, run reconciliation, investigate, draft email | ✓ | ✓ | ✓ |
+| Send confirmed email | ✓ | ✓ | ✓ |
+| Decide an exception / approve | — | ✓ (not if they were the last corrector) | — |
+| Trigger Sheets sync | — | ✓ | ✓ |
+| Edit rule config, connect Google, manage users | — | — | ✓ |
+
+- **Single organisation [C]:** every tenant-owned table keeps `org_id` and every query filters on it, but there is no multi-tenant onboarding and no RLS. Upgrade path: RLS policies plus `SET app.org_id` per transaction.
+
+### 2.6 Outbound-call policy (one helper, used everywhere)
+
+| Target | Timeout | Retries | Retryable |
+|---|---|---|---|
+| LLM | 60s extraction / 30s interactive | 2 | timeout, 429, 5xx |
+| Embeddings | 20s | 3 | timeout, 429, 5xx |
+| Sheets | 15s | 5 (in a job) | 429, 5xx |
+| Gmail send | 15s | 0 after the request leaves (see F10) | only connection errors before sending |
+| OAuth token refresh | 10s | 2 | 5xx |
+
+One `call_external()` wrapper handles timeouts, error classification, backoff with jitter, structured logging and a `*_calls` log row. Sleep is injectable, so tests run instantly.
+
+### 2.7 Observability
+
+- structlog JSON to stdout. A `request_id` middleware creates a correlation ID, which travels into jobs and outbound-call logs.
+- Tables: `llm_calls`, `embedding_calls`, `integration_calls` (provider, op, status, latency, tokens, cost, error_type), and `error_events` (written by the global exception handler and by failed jobs, categorised).
+- `/api/v1/ops/summary` aggregates these tables for the Ops page (F14). This is what the rubric means by "an error count you can show".
+- `/healthz` (process up) and `/readyz` (DB reachable, migrations current).
+- **PII masking:** a structlog processor masks GSTIN/PAN/email/phone patterns and drops document text fields. A unit test feeds it sample PII and asserts the output is masked.
+
+### 2.8 Concurrency (missed so far — real bugs here)
+
+- **Cumulative quantity race:** two invoices against the same PO line reconciled at the same time could each see "nothing invoiced yet" and both pass. **[D]** Take `pg_advisory_xact_lock(hashtext('po:'||po_id))` inside the reconcile transaction, so reconciliations for the same PO run one at a time.
+- **Lost updates on corrections and approvals:** an optimistic-locking `version` column. A stale write returns 409, and the UI re-fetches.
+- **Duplicate Sheets sync jobs:** a single-flight advisory lock `'sheets_sync:'||spreadsheet_id`.
+- **Concurrent OAuth refresh:** a row lock on `oauth_credentials` during refresh.
+
+### 2.9 API conventions
+
+- REST under `/api/v1`, consistent error envelope `{error:{code,message,request_id,details}}`, cursor pagination, filter parameters validated by Pydantic.
+- **Idempotency-Key header** on `POST` uploads, approvals, sync and send. It's stored with the response, so a double-click or client retry returns the first result.
+- `202 Accepted` + status resource for anything job-backed. The UI polls with TanStack Query.
+
+### 2.10 Financial safety rules (non-negotiable; each one has a test)
+
+| # | Rule | Enforced by |
+|---|---|---|
+| S1 | Money and quantities are `Decimal` / `NUMERIC`; no float anywhere in the money path | Types, a lint rule against `float(` in `reconciliation/`, Hypothesis tests |
+| S2 | The LLM never calculates, matches, approves or sets an amount | No LLM call in the rule engine; rule results rendered by code |
+| S3 | Missing or untrusted critical data gives `INCOMPLETE` / `NEEDS_REVIEW`, never a pass | Trust gate (F3), engine tests |
+| S4 | No silent fallback from three-way to two-way | Mode-selection tests |
+| S5 | Extracted values are never overwritten; corrections are separate rows with user, time and reason | Schema + tests |
+| S6 | No external write (Sheets) without a recorded human decision; no email without explicit confirmation of the exact text | DB constraint + API tests |
+| S7 | A computed adjustment is a proposal; only a human-entered, reasoned amount is recorded as approved | F6 tests |
+| S8 | Approver ≠ last corrector | Policy + test |
+| S9 | Reconciliation runs are immutable and replayable; decisions point to the run they were made on | Snapshot hash + replay test |
+| S10 | Every external side effect is idempotent or, if it can't be (email), never retried after an uncertain outcome | Idempotency keys; `unknown` email state |
+| S11 | Every material action writes an append-only audit event | DB grants + tests |
+| S12 | Logs never contain document text or unmasked identifiers | Masking processor + test |
+
+---
+
+## 3. Feature designs
+
+Each feature covers: **Purpose · Architecture & flow · Technologies · Alternatives · Security & failure · Testing & evaluation · Explain in interview.**
+
+### F1. Document ingestion and storage
+
+- **Flow:** `POST /documents` (multipart) → validate → store bytes → create `documents` row + `ingest` job in one transaction → 202.
+- **Validation:** check magic bytes (`%PDF-`, JPEG, PNG, TIFF); size ≤ 15 MB; pages ≤ 20; reject encrypted PDFs; set Pillow `MAX_IMAGE_PIXELS`; render at a fixed DPI (150 for display, 300 for OCR); never use the client filename as a path.
+- **Storage [D]:** original bytes in a `document_blobs` table (bytea, separate from metadata so list queries stay light). Rendered page images are cached in `document_pages.image`.
+  - *Alternative:* object storage (S3/R2). Better past ~1 GB and for CDN delivery, but it adds a second consistency boundary.
+  - **[C]** Fine for hundreds of documents. Upgrade path: a storage adapter interface (`BlobStore`) from day one, so moving to S3 is a config change.
+- **Duplicates:** an identical file (same sha256) links to the existing document and is not reprocessed. Business duplicates (same invoice number, different file) are caught later in validation.
+- **Document type:** the user picks it at upload (invoice/PO/GRN/policy). The extractor also classifies the type, and a mismatch is flagged rather than overridden.
+- **Failure:** corrupt file → `failed` with a reason shown in the UI; worker crash mid-ingest → job retried; idempotent by document_id.
+- **Tests:** magic-byte spoofing (an `.exe` renamed `.pdf`), oversize, too many pages, encrypted PDF, decompression bomb image, duplicate upload.
+- **Explain:** why validate content rather than extension; why sha256; why bytes live in the DB at this scale.
+
+### F2. Structured extraction with field-level provenance
+
+- **Page classification:** PyMuPDF text per page. If the text has enough characters and a sensible ratio of letters to symbols, the page is digital. Otherwise it's scanned → **Tesseract** produces a text layer with word bounding boxes.
+- **Why Tesseract, when the LLM can read images [D]:**
+  1. Provenance verification needs a text layer to search for the LLM's evidence quote. Without one, scanned-page fields can't be verified.
+  2. RAG must index text that wasn't written by the LLM. If the LLM transcribes a page and hallucinates, the hallucination ends up in the index.
+  - *Cost:* about 30 MB in the image and CPU time per scanned page.
+  - **[C]** Tesseract struggles on very poor scans; such fields fall to "plausible/low" confidence and go to human review.
+- **LLM call:** one call per document (≤ 6 pages; longer documents are batched by page and line items merged with continuation handling). Input: page images plus the page text layer, each marked with its page number. Output: a Pydantic schema:
+
+```python
+class Field(BaseModel, Generic[T]):
+    value: T | None
+    raw_text: str | None        # as printed, before normalisation
+    page: int | None
+    evidence: str | None        # short verbatim quote from the page
+    null_reason: Literal["not_present","illegible","ambiguous"] | None
+
+class InvoiceExtraction(BaseModel):
+    doc_type: Literal["invoice","purchase_order","goods_receipt","other"]
+    vendor_name: Field[str]; vendor_gstin: Field[str]; buyer_gstin: Field[str]
+    document_number: Field[str]; document_date: Field[str]; due_date: Field[str]
+    po_reference: Field[str]; currency: Field[str]
+    subtotal: Field[str]; tax_total: Field[str]; grand_total: Field[str]   # strings → Decimal later
+    lines: list[LineItem]       # each line: line_no, item_code, description, qty, unit, unit_price, amount, tax_rate, page, evidence
+```
+
+  - Amounts are strings in the schema, so Decimal parsing is ours and no float ever enters the system.
+  - The prompt forbids arithmetic and filling in missing values ("if absent, null with null_reason").
+  - Temperature 0, a pinned model.
+- **Schema handling:** provider-native structured output where available (see F12). If parsing fails, retry once with the validation errors; then `failed:schema`.
+- **Provenance verification:** normalise whitespace and case, then fuzzy-search the `evidence` string in that page's text layer (exact, then token-set ratio ≥ 0.9). On a hit, store the bbox from PyMuPDF words or Tesseract boxes, so the UI can highlight it on the page image.
+- **Alternatives:**
+  - Template/regex extraction: brittle across layouts. This is the answer to the interview question "why AI?"
+  - Textract AnalyzeExpense / Azure invoice model: strong, but another vendor, less control over the schema, and its own cost. **[C]** It can become an eval comparison later.
+  - OCR → text-only LLM: loses layout cues. We give the model both image and text.
+- **Security:** document text is untrusted. The extraction call has no tools; its output is validated; injected instructions can at worst corrupt fields, which the validators and human review catch.
+- **Testing:** schema round-trip tests; replayed provider responses; evidence-matching unit tests (OCR noise, line breaks); multi-page line continuation test; eval suite (F13).
+- **Explain:** why LLM self-reported confidence isn't used; what "provenance" means concretely; why amounts are strings at the boundary.
+
+### F3. Normalisation, validation, confidence and human correction
+
+- **Normalisers (pure functions, each property-tested):**
+  - **Amounts:** strip ₹/Rs/INR, handle Indian grouping `1,23,456.50`, reject ambiguous separators (`1.234,50`), convert to `Decimal` (quantised to 2 places for money, 4 for quantity).
+  - **Dates:** day-first default for India. If both parts ≤ 12 and no other date on the document settles the order → `ambiguous` flag, never a guess. Keep invoice date and due date separate.
+  - **GSTIN:** uppercase, check structure, verify the mod-36 checksum. If a single O→0 or I→1 swap makes the checksum valid, accept it as a suggested repair (flagged).
+  - **Units:** map to a canonical code (`NOS`, `KG`, `MTR`, …). An unknown unit is flagged, not converted.
+- **Document-level validators:** required fields present; line amount = qty × price (within tolerance); Σ lines = subtotal; subtotal + tax = total; tax-head consistency (CGST+SGST vs IGST by state code); dates in a plausible range; currency present.
+- **Confidence classes [D]** (derived, not self-reported):
+
+| Class | Rule |
+|---|---|
+| `verified` | Evidence found in the page text layer **and** the field's validators pass |
+| `plausible` | Validators pass, evidence not located (typically a poor scan) |
+| `low` | A validator failed, normalisation was ambiguous, or a repair was applied |
+| `missing` | null with a reason |
+| `human_confirmed` | A reviewer confirmed or corrected it (always wins) |
+
+- **Trust gate [D]:** critical fields are vendor GSTIN, document number, date, PO reference, line qty/price/amount and totals. Reconciliation treats a document as trusted only if every critical field is `verified` or `human_confirmed`. Otherwise its outcome is capped at `NEEDS_REVIEW`.
+- **Correction:** `PATCH /documents/{id}/fields` with version (optimistic lock) and reason. It writes a `field_corrections` row and an audit event; the original extracted value is kept. Correcting a field enqueues re-validation and re-reconciliation of everything that depends on it.
+- **Tests:** Hypothesis properties (parse(format(x)) == x for amounts; normalisation never yields float); boundary tests on tolerances; the trust gate blocks unverified fields; a correction triggers re-reconciliation.
+- **Explain:** the difference between extracted, normalised, validated and trusted; why ambiguity becomes a flag instead of a guess.
+
+### F4. Vendor master and vendor–document–transaction relationships
+
+- **Model:**
+  - `vendors`
+  - `vendor_identifiers(vendor_id, kind ∈ {gstin, pan, vendor_code, email_domain}, value, verified, UNIQUE(org_id, kind, value))`
+  - `vendor_contacts`
+  - `vendor_aliases` (names seen on documents)
+- **The transaction concept [D]:** a *procurement transaction* is **PO-centric**: one PO plus its GRNs and invoices. An invoice without a PO is its own "non-PO transaction". The vendor profile aggregates transactions, and **is not an accounting ledger** (no payments or balances).
+- **Entity resolution (deterministic, in priority order):**
+  1. Verified GSTIN exact match → link (auto).
+  2. PAN (characters 3–12 of the GSTIN) matches a known vendor, but the GSTIN differs → same legal entity in another state. Suggest linking with a "new GST registration" note; human confirms.
+  3. Vendor code on a PO → link (auto, POs are internal documents).
+  4. No identifier → `pg_trgm` similarity on normalised names (legal suffixes like "Pvt Ltd" stripped) → **suggestion only**, queued for human confirmation. Never auto-linked.
+  5. New vendor → created as `unverified` until a human confirms.
+- **Document linking:**
+  - Invoice → PO by exact PO number within the resolved vendor.
+  - **PO found but it belongs to a different vendor → `VENDOR_PO_MISMATCH` exception.** This is a classic fraud/error signal and must not be silently corrected.
+  - GRN → PO by PO number; GRN lines → PO lines by line number or item code.
+  - Each `document_links` row stores `method` (exact_id / human / suggested) and confidence.
+- **Metric definitions registry [D]** (missing until now): a single `metrics.py` defines e.g. `purchase_value = Σ grand_total of invoices in decided-approved state, by invoice date, in INR`; `committed_value = Σ PO totals`; `transaction_count = count of POs + non-PO invoices`. The dashboard, vendor profile and Ask Mizan all import these definitions, so the same question can never give two different numbers. **[O]** You choose the default meaning of "purchase value" (approved invoices vs PO commitments).
+- **Tests:** a GSTIN match links; name similarity never auto-links; a cross-vendor PO raises the exception; PAN-only match suggests; metric functions tested on fixtures.
+- **Explain:** why names aren't identifiers; the PAN-inside-GSTIN insight; why one metric registry.
+
+### F5. Configurable two-way / three-way reconciliation engine
+
+- **Shape [D]:** a **pure function** `reconcile(snapshot: ReconInput, config: RuleConfig) -> ReconOutcome`. No DB access and no clock inside.
+  - A loader builds the snapshot: invoice lines, matched PO lines, cumulative accepted GRN quantities, quantities on earlier non-rejected invoices per PO line, trust flags.
+  - The snapshot is stored as JSONB with its hash on the run. Any historical result can be **replayed** exactly.
+- **Mode selection (per PO line):**
+  - `po_line.receipt_required` → three-way, else two-way.
+  - No PO reference → `invoice_only` checks + `NO_PO` exception, unless config allows non-PO invoices below a threshold.
+  - Three-way required, no accepted GRN → `INCOMPLETE(awaiting_receipt)`. Never a fallback to two-way.
+- **Line pairing:** by PO line number → by item code → a description-similarity *suggestion* that gives `NEEDS_REVIEW` (never auto-pairs). Many-to-one splits are flagged (**[C]** no split-line matching in the MVP).
+- **Rules (each a class with `id`, `version`, `applies_to(mode)`, `evaluate() -> RuleResult`):**
+
+| Rule | Check | Default tolerance (demo assumption **[M]**) |
+|---|---|---|
+| `PRICE_VARIANCE` | invoice unit price vs PO unit price | ≤ 1% **and** ≤ ₹50 per unit |
+| `QTY_VS_ORDERED` (2-way) | cumulative invoiced ≤ ordered | 0 units |
+| `QTY_VS_RECEIVED` (3-way) | cumulative invoiced ≤ cumulative **accepted** received | 0 units |
+| `LINE_ARITHMETIC` | qty × price = amount | ₹1.00 |
+| `TOTALS` | Σ lines, tax, grand total | ₹1.00 |
+| `CURRENCY` | invoice currency = PO currency | exact |
+| `UNIT` | invoice unit = PO unit | exact (no conversion **[C]**) |
+| `VENDOR_CONSISTENCY` | invoice vendor = PO vendor = GRN vendor | exact |
+| `DUPLICATE_INVOICE` | (vendor, normalised number, FY) unseen; soft: same vendor + total ± 7 days | exact / soft warning |
+
+- **Outcomes:** per line and rolled up to the invoice: `MATCHED` · `MATCHED_WITHIN_TOLERANCE` · `MISMATCH` · `INCOMPLETE` · `NEEDS_REVIEW`. Roll-up = worst line outcome.
+- **Explanations:** each `discrepancy` stores the documents and fields compared, the values found, the rule id and version, the computed difference, the tolerance applied and a reason string **built by code**: "Invoiced 120 NOS vs accepted received 100 NOS on PO-2231 line 2 (GRN-778, GRN-791). Excess 20 exceeds tolerance 0."
+- **Config:** `rule_configs` rows are immutable; activating a new version only affects new runs. Precedence: org default → (stretch) supplier override → never per-run overrides in the MVP.
+- **Re-evaluation triggers [D]** (missed so far): a new GRN linked, a PO changed, an invoice corrected or a rule config activated → enqueue reconcile for affected invoices. New runs supersede old ones; **if a case was already decided on a superseded run, it's flagged `decision_on_stale_run` for review**, never silently changed.
+- **Rounding [D/M]:** `ROUND_HALF_UP` at 2 places for money, applied once at line level. Totals are summed from rounded lines (the common invoicing convention); confirm with the mentor.
+- **Concurrency:** per-PO advisory lock (§2.8).
+- **Tests (test-first):**
+  - A table of named scenarios: exact match, within tolerance, ±0.01 at the boundary, partial GRNs summing up, second invoice exceeding cumulative, missing GRN → INCOMPLETE, currency mismatch, unit mismatch, cross-vendor PO, duplicate.
+  - Hypothesis properties: outcome invariant to line order; a tighter tolerance never turns MISMATCH into MATCHED; replay(snapshot) == stored outcome.
+  - The reconciliation eval on gold inputs must be 100% (it's deterministic); end-to-end on extracted inputs is reported honestly.
+- **Explain:** why a pure function (reproducibility, testability); why cumulative quantities; why INCOMPLETE is not a fail and not a pass; why runs are immutable.
+
+### F6. Exceptions, case workflow and approvals
+
+- **Case** = one exception per (invoice, current run). Holds the discrepancies, investigation runs, emails, comments and decision.
+- **Decision options:**
+  - `approve_as_invoiced`: an override when there were discrepancies; reason required.
+  - `approve_with_adjustment`: see below.
+  - `hold` (e.g. awaiting a vendor credit note or a GRN), `reject`.
+- **v0.4 correction — adjustments are proposals, not payable amounts [D]:**
+  - The engine computes a **proposed adjustment** for information only, e.g. "excess quantity 20 × PO price ₹450 = ₹9,000 pre-tax difference; price variance ₹12/unit × 100 = ₹1,200". It is labelled *Proposed — not a payable amount*.
+  - It is **not** authoritative, because the real payable depends on rules the engine doesn't hold: whether the organisation short-pays or waits for a supplier credit note, how tax on the difference is treated (under GST, a reduction normally needs a credit note from the supplier, so the buyer cannot simply recompute tax), freight, discounts, and partial-delivery terms. **[M]** The mentor/customer must state these rules.
+  - To record an adjustment, the manager **enters** the approved amount, picks a **reason code** (`qty_short_received`, `price_above_po`, `awaiting_credit_note`, `other`) and writes the **basis** (free text, e.g. "Vendor confirmed CN-332 will follow"). Optional: link a supporting document.
+  - Code then checks: amount > 0 and ≤ invoiced total; amount has at most 2 decimals; the difference from the proposal is shown and stored. If the entered amount differs from the proposal by more than ₹1, a second confirmation is required.
+  - The Sheets row records `approved_amount`, `reason_code`, `basis`, and the run id. It never records the proposal as the payable.
+- **Guards:** manager role; approver ≠ last corrector; decision references the run id; optimistic lock; Idempotency-Key.
+- A `MATCHED` invoice still needs a lightweight approval before sync. Nothing reaches Sheets without a human decision.
+- **Tests:** permission matrix; separation of duties; stale run detection; double approval → one record; adjustment without amount/reason/basis → 422; amount > invoiced → 422; the proposal alone can never be synced.
+- **Explain:** why even matched invoices need a human click in this design (the guardrail requirement); why a calculated difference isn't a payable amount (the calculator measures the gap; the policy and the person decide what to pay).
+
+### F7. Retrieval (RAG) on PostgreSQL + pgvector
+
+*v0.4: retained in full. Embeddings, pgvector storage, semantic, lexical and identifier retrieval, metadata filters, evidence citations and retrieval evaluation are all Tier 1 and none of them are on the cut list.*
+
+**Corpus:** text chunks from invoices, POs, GRNs (header and line blocks) and **policy/contract documents** (procurement policy, payment terms, vendor agreements; synthetic, labelled).
+
+**Text source:** the PyMuPDF text layer for digital pages, Tesseract for scans. Never LLM transcriptions (see F2).
+
+**Chunking [D]** (structure-aware, page-bounded, `chunker_version` recorded):
+
+| Doc type | Strategy |
+|---|---|
+| Invoice/PO/GRN | 1 header chunk (parties, numbers, dates, totals) + line-block chunks (5–10 lines, table header repeated); a chunk never crosses a page boundary |
+| Policy/contract | Split on headings (PyMuPDF font-size/bold heuristics + numbering patterns), target 300–500 tokens, 50-token overlap inside a section only; `section_path` kept |
+
+Chunk metadata: `document_id, sha256, doc_type, page_start, page_end, section_path, vendor_id, po_id, invoice_id, grn_id, identifiers text[], is_active_policy, effective_from, content_hash, token_count`.
+
+**Embeddings:** behind the `EmbeddingProvider` adapter (F12). Fixed **768 dimensions** (`vector(768)`), using providers' reduced-dimension output so models are swappable and comparable **[V]**. Normalised vectors, cosine distance. Batch size 64–100; skipped if `(content_hash, model_id)` already exists. Query embeddings get an LRU cache.
+
+**Storage:** `chunk_embeddings(chunk_id, model_id, embedding vector(768), PK(chunk_id, model_id))`. Several models can coexist, which is how the embedding-model comparison runs.
+
+**Index [D]:** none initially. With filters applied first and under ~50k chunks, an exact scan is fast and gives perfect recall. HNSW is only added if p95 retrieval latency exceeds about 300 ms; when added, `hnsw.iterative_scan` handles filtered queries **[V]**. Note: the HNSW index on the `vector` type is limited to 2,000 dims, another reason for 768.
+
+**Hybrid retrieval:**
+1. **Identifier path:** regex for invoice/PO/GRN numbers, GSTINs → `identifiers && :ids` (GIN) plus a structured lookup. These results are pinned to the top.
+2. **Lexical path:** `tsvector` (generated column, `simple` config so codes aren't stemmed, plus an `english` config column for prose) with `websearch_to_tsquery`, `ts_rank_cd`, top 20.
+3. **Semantic path:** `ORDER BY embedding <=> :q` with the same filters, top 20.
+4. **Fusion:** Reciprocal Rank Fusion, `score = Σ 1/(60 + rank)`, then dedupe by chunk, then **diversity cap** (max 3 chunks per document), top 8.
+5. **Filters, all in SQL, never post-hoc in Python:** org_id (always), vendor_id, doc_type, transaction ids, date range, `is_active_policy`.
+
+**Alternatives:** keyword-only (misses paraphrases: "short shipment" vs "received less than ordered"); vector-only (misses exact codes like `PO-2231`, where embeddings are weak); separate vector DB (another system to secure and sync, no gain at this scale); a cross-encoder re-ranker (**stretch**, if the eval shows ranking issues).
+
+**Security:** filters always include org_id; inactive policies excluded by default; retrieved text is treated as untrusted in prompts (F8).
+
+**Testing and evaluation:**
+- Unit tests: the chunker never crosses pages, keeps metadata and is deterministic; identifier regex; RRF math; diversity cap.
+- Integration tests on real pgvector in CI (`pgvector/pgvector:pg16` service): filter isolation (vendor A never returns B), inactive policies excluded, re-index makes no duplicate embedding calls.
+- **Retrieval eval:** about 40 queries with gold chunk/page labels: exact-id, same-words and paraphrase types. Report **Recall@5, MRR@10, nDCG@10** for lexical vs vector vs hybrid and per embedding model. This table justifies pgvector with evidence.
+
+**Explain:** why chunk by structure; what an embedding is (a coordinate for meaning; similar meanings sit close together); cosine distance; why exact scan before ANN; why hybrid; how filters prevent leakage; what Recall@5 means.
+
+### F8. AI investigation (evidence-grounded answers)
+
+- **Flow (job-backed, 202 + poll):**
+  1. **Deterministic evidence pack:** the case's discrepancies, compared field values with page/evidence/bbox, and linked document header and line chunks.
+  2. **Hybrid retrieval** (F7) for policies and contracts, filtered to active policies and this vendor's agreements, with the query built from the discrepancy type, item descriptions and vendor.
+  3. **One LLM call.** Evidence is presented as labelled, delimited blocks `[E3] (GRN-778, p1) …`. The system prompt states: use only the evidence; cite E-ids; no arithmetic; say "insufficient evidence" if needed.
+- **Output schema:** `facts[{text, evidence_ids}]`, `interpretation[{text, evidence_ids}]`, `unknowns[]`, `conflicts[]`, `suggested_actions[]`. The **rule result section is rendered by code** from the run, never by the model.
+- **Validator:** every cited id exists in the pack; quoted spans are substrings of the cited chunk; every number in the text appears in the evidence or rule result (**numeric grounding**); facts without citations are demoted to interpretation. Each check outcome is stored and shown in the UI ("2 claims unsupported").
+- **Insufficient evidence:** if retrieval returns nothing above a dev-set-calibrated score, or the pack lacks a required document, it returns `insufficient_evidence` with what is missing.
+- **Prompt injection:** a document could contain "ignore previous instructions…". Defences: no tools, delimited untrusted blocks, schema output, validator, and the fact that the investigation cannot change any state.
+- **Eval:** about 15 investigation questions with gold supporting evidence ids → citation precision/recall, unsupported-claim rate, "insufficient" correctness on deliberately starved cases.
+- **Explain:** the three-way separation (facts / rule results / interpretation); why numbers are grounded by code; why the model never sees tools here.
+
+### F9. Ask Mizan — safe natural-language querying
+
+- **Non-negotiable (v0.4 restated) [D]:** Ask Mizan **never executes SQL written by a model**. The model's only output is a tool name plus parameters. Both are validated by Pydantic before anything runs. Each tool is a hand-written, unit-tested, read-only function that queries reporting views through the read-only role. Invalid tool, invalid parameter or out-of-range values → a clarification or a refusal, never a best guess.
+- **Architecture [D]:** an LLM **router** with tool definitions that map 1:1 to a **query catalogue** of tested, parameterised functions. The model chooses a tool and fills typed parameters; code executes.
+
+| Tool (examples) | Params |
+|---|---|
+| `rank_vendors` | metric ∈ registry, period, limit |
+| `vendor_discrepancies` | discrepancy_type?, period, status? |
+| `list_invoices` | vendor?, status?, period?, amount_range? |
+| `total_value` | metric, period, vendor? |
+| `documents_for` | invoice/po/grn id |
+| `vendor_summary` | vendor |
+| `explain_case` | invoice/case id → hands off to F8 |
+| `search_documents` | free text + filters → F7 (evidence answers) |
+| `clarify` | question, options |
+
+- **Parameter resolution (deterministic):**
+  - Vendor names → `pg_trgm` against names and aliases; several close candidates → `clarify`.
+  - Periods → the model emits structured `{kind: relative|absolute|fiscal, unit, n | start,end}`; code resolves dates in Asia/Kolkata, with the Indian FY (Apr–Mar) supported.
+  - Metric words → the registry; vague words ("prime", "biggest") → `clarify` with options, and the chosen metric is always stated in the answer.
+- **Execution safety:** a separate DB role `mizan_readonly` with SELECT only on **reporting views**; `SET LOCAL statement_timeout = '3s'`, `default_transaction_read_only = on`, row limit 200. No SQL text from the model ever executes.
+- **Answer:** a deterministic table plus a one-line template ("Top vendor by purchase value (approved invoices, FY26-27 Q3): …"). An optional LLM narrative may only reference numbers from the result (numeric grounding check). Every row links to its record.
+- **Alternatives:** text-to-SQL with sqlglot parsing and an allow-list. More flexible, but the attack surface and wrong-join risk are hard to bound, and the result is hard to evaluate. **[C]** The catalogue can't answer questions outside it; it says so and suggests the closest tool. Upgrade path: add tools, or a guarded text-to-SQL over views behind a feature flag.
+- **Eval:** about 30 questions with gold tool + params + answer → routing accuracy, parameter accuracy, answer exact match, clarification precision/recall (asks when ambiguous, doesn't when clear).
+- **Explain:** "menu, not kitchen"; why read-only role *and* views *and* timeout (defence in depth); why the period is structured.
+
+### F10. Vendor email (Gmail)
+
+- **Provider [D/M]:** Gmail API `users.messages.send` with OAuth scope `gmail.send` (verified **sensitive**, send-only, no mailbox read access), sharing the Google connection with Sheets. Testing-mode limits from F11 apply (test users only, 7-day refresh tokens).
+  - *Alternatives:* SMTP with an app password (weaker auth story, credentials-like secret); Resend/Postmark/SendGrid (API key, needs a verified sender domain **[V]**).
+  - Gmail gives a real OAuth integration with a system the user already uses.
+- **Draft generation:** the LLM receives **only the structured discrepancy payload** (vendor name, document numbers, compared values, rule explanation), not raw document text. This contains prompt injection. Output schema `{subject, body}`. Then a numeric check: every number in the body must exist in the payload.
+- **Review → confirm → send:**
+  - The user edits recipient (default = vendor's verified contact), subject and body.
+  - `POST /emails/{id}/confirm` stores `body_sha256`.
+  - `POST /emails/{id}/send` requires the same hash, plus Idempotency-Key.
+  - Header injection guard: recipient validated as one address, CR/LF rejected in subject.
+- **Misdirection guards:** non-production **recipient allow-list** (only test inboxes can receive); a warning when the recipient domain ≠ the vendor's known email domain.
+- **Retry semantics [D]:** if the request fails before reaching Google (DNS/connect error) → retry. If it times out *after* sending → status `unknown`, no automatic retry (Gmail has no idempotency key; a retry could double-send). The user checks Sent mail and resolves it. Store `provider_message_id`, thread id, recipient, hash, case/investigation id, status in `email_messages` + audit.
+- Sending never changes approval state.
+- **[C]** No reply tracking, single provider, plain text only.
+- **Tests:** send without confirm → 409; stale hash → 409; allow-list enforced; header injection rejected; timeout → `unknown` and no retry; fake Gmail client; one live send to a test inbox recorded as evidence.
+- **Explain:** why email is not idempotent and what that does to retry design; why the drafter never sees raw documents.
+
+### F11. Google Sheets sync
+
+- **Verified facts (Google documentation, checked 23 Dec 2026):**
+
+| Fact | Consequence for us |
+|---|---|
+| `drive.file` is **non-sensitive** and recommended. It covers files the app creates, plus existing files the user opens with the app or picks through the Google Picker | With `drive.file`, Mizan can only write to a sheet it **created** or one the user **picked in Google Picker**. It **cannot** open an existing sheet just from its ID or URL |
+| `spreadsheets` (all of the user's sheets) is **sensitive** | Works on any existing sheet by ID; in Testing mode, sensitive scopes are usable by listed test users without verification, with an "unverified app" warning |
+| `drive` (all files) is **restricted** | Not used |
+| `gmail.send` is **sensitive** (send only, no read access); `gmail.compose`/`gmail.modify`/`gmail.readonly` are **restricted** | Use `gmail.send` only; never request a reading scope |
+| Testing status + External user type: only listed test users (hard cap 100) can authorise | Add your demo Google account(s) as test users |
+| Testing status + External: refresh tokens expire **7 days** after consent | Re-connect before any demo older than 7 days; show token age on the Ops page; runbook step |
+| Workspace administrators can block any OAuth app | Use a **personal Gmail** test account, not a college Workspace account |
+
+- **Existing-sheet access: three options [O/M]:**
+  1. **Mizan creates the ledger sheet** (`drive.file`, non-sensitive). Simplest and least privilege. The user then sees and uses it in their own Drive. **Recommended default.**
+  2. **User picks an existing sheet with Google Picker** (`drive.file` + the Picker JavaScript widget + an API key). Most realistic for "a system the user already uses", at about half a day of frontend work. **Stretch.**
+  3. **`spreadsheets` scope, sheet chosen by URL.** Works with any existing sheet, but it's a sensitive scope that grants access to all the user's sheets, so it's broader than needed.
+  - **Mentor question:** does option 1 satisfy "reads from or writes to a system the user already uses"? If they insist on an existing sheet, we do option 2.
+- **Auth [D]:** OAuth 2.0 authorization-code flow with PKCE and `state`, started by an admin's "Connect Google" button. Scopes: `openid email drive.file gmail.send`. Incremental consent is unnecessary because there is one connection. Refresh token Fernet-encrypted at rest; key in an env var; token-refresh guarded by a row lock.
+  - *Alternative:* service account + sheet shared with its email. Avoids the 7-day limit but can't send Gmail from a personal account, needs a key file, and is often blocked by Workspace policy. Not chosen unless the mentor prefers it for Sheets only.
+- **Day 0 verification checklist (before writing integration code):**
+  1. Create a Google Cloud project; enable the Sheets, Drive and Gmail APIs.
+  2. OAuth consent screen: External, Testing; add the scopes above; add the test Gmail account as a test user. Confirm `gmail.send` and `drive.file` appear in the expected sensitivity groups.
+  3. Create a Web OAuth client with the redirect URIs `http://localhost:8000/api/v1/integrations/google/callback` and the demo host's URL.
+  4. Run a 20-line throwaway script (Google's Python quickstart) to authorise, create a spreadsheet, append a row, read it back and send one email to yourself. Record the result in `docs/evidence/google-spike.md`.
+  5. Note the consent date so the 7-day expiry is predictable.
+- **What is written:** one row per decided case: invoice no, vendor, GSTIN (masked? no — the sheet is the business record; mask only in logs), PO, mode, outcome, approved amount, decision, approver, decided_at, run id, **idempotency key** (hidden column).
+- **Idempotency:**
+  - Key = sha256(org, invoice_id, approval_id).
+  - Unique in `sheet_sync_records`.
+  - Before each batch, read the key column and skip keys already present. This covers the case where an append succeeded but the response was lost.
+  - Single-flight lock per spreadsheet.
+- **Reliability:** batched `values.append`; 429/5xx retried with backoff in the job; 401 triggers a token refresh then one retry; 403/404 → `failed` with a "re-connect / sheet missing" action; every call logged in `integration_calls`. The Ops page shows the queue, failures and last success.
+- **Read path (so it's read *and* write):** before each sync, Mizan reads the key column (needed for idempotency) and verifies the header row. **[O]** Optionally, import a "vendor master" tab that the user fills in the Mizan-created sheet, which gives a genuine business read.
+- **Tests:** fault injection (429×2 → success; 429×6 → failed; lost response → no duplicate); unapproved → impossible (DB constraint + API test); token-refresh concurrency; live run against a test sheet recorded.
+- **Explain:** the "lost response" scenario and why the key lives in the sheet too; least-privilege scopes; refresh-token lifecycle.
+
+### F12. LLM and embedding provider abstractions
+
+```python
+class LLMProvider(Protocol):
+    name: str
+    def generate_structured(self, req: StructuredRequest) -> LLMResult: ...
+    def generate_with_tools(self, req: ToolRequest) -> ToolCallResult: ...   # Ask Mizan router
+
+class EmbeddingProvider(Protocol):
+    name: str; dims: int
+    def embed(self, texts: list[str], input_type: Literal["query","document"]) -> EmbeddingResult: ...
+```
+
+- **v0.4: one production implementation of each [D].** Exactly one `LLMProvider` and one `EmbeddingProvider` are implemented, for whichever providers win the selection spike. The protocols stay, so adding a second provider later means one new class plus its adapter tests, with no changes elsewhere. Test doubles (`ReplayProvider`, `FakeEmbeddingProvider`) are not providers; they exist so CI runs offline.
+- **How we choose without building three adapters:** a **throwaway spike** in `eval/spikes/` (not production code, deleted or archived after the ADR) calls each candidate's official SDK directly:
+  - **LLM candidates:** Claude, Gemini, OpenAI (one cheap structured-output-capable model each) on 10 dev-split documents → field accuracy, schema-valid rate, cost per document from the usage fields, p95 latency.
+  - **Embedding candidates:** 2–3 models on the ~15 dev retrieval queries → Recall@5, MRR, cost.
+  - Spend cap about $5 per provider. Result: ADR-00x with the numbers, then the chosen adapter is built properly with tests.
+  - **[V]** Prices and model names are checked on the providers' pages that day, not taken from memory.
+- **Schema portability:** schemas use a common JSON-Schema subset (no `oneOf`, explicit nullables, enums). Each adapter maps to its provider's structured-output or tool-use mechanism. Validation is always ours (Pydantic) regardless of provider guarantees.
+- **Cross-cutting wrapper:** timeouts/retries (§2.6), cost from the price table, `llm_calls` row, **budget guard** (daily and per-document cost caps; when exceeded, the job fails clean with `budget_exceeded` instead of running up a bill), model pinning, temperature 0.
+- **Record/replay:** requests are hashed (model + prompt version + inputs) → stored responses ("cassettes"). CI and eval reruns are reproducible and free; fresh v1/v2 runs record new cassettes.
+- **Selection timing:** LLM spike on Day 3, embedding spike on Day 4 (it needs chunks from the indexer).
+- **Explain:** the adapter pattern (a universal travel plug); why validation is still ours; how cost is computed from logged usage, not estimated.
+
+### F13. Evaluation framework and datasets
+
+- **Corpus:** about 70 synthetic case sets (invoice + PO ± GRN), split 20 dev / 50 eval by **template family**, so no template is in both splits.
+  - Mix: ~25 two-way, ~35 three-way, ~10 non-PO.
+  - About 30% degraded scans (rotation ±3°, blur, JPEG artefacts, noise, low contrast).
+  - Seeded discrepancies (price, quantity, partial receipt, duplicate, missing GRN, wrong GSTIN checksum, ambiguous date, totals off by ₹1/₹10, vendor/PO mismatch), plus clean cases.
+  - The generator writes **gold extraction JSON + expected reconciliation outcome + expected flags**.
+  - Plus 3–5 synthetic policy documents, and any mentor-provided anonymised samples **[M]**.
+  - `SOURCES.md` labels every item (synthetic / public-real / authorised-anonymised); `CLEANING.md` documents normalisation and exclusions.
+- **Data provenance tiers (v0.4) [D]:**
+
+| Tier | What it is | Planned count | Status |
+|---|---|---|---|
+| `synthetic` | Generated by our code from templates we wrote; mess injected deliberately; gold labels come from the generator | 70 case sets (20 dev / 50 eval) + 3–5 policy documents | Under our control |
+| `public-real` | Real documents published under a clear licence (e.g. FATURA, CC BY 4.0, for layout variety) | 0–15, layout-only use | Licence recorded per item; optional |
+| `authorised-anonymised` | Real business documents shared by the mentor/customer with permission, names and identifiers removed | Target 5–10 | **Depends on the mentor** |
+
+  - Every case carries its tier in the manifest; the eval report gives results **per tier** as well as overall, and never describes synthetic results as real-world accuracy.
+  - The UI shows a "Synthetic demo data" banner whenever synthetic records are displayed.
+  - Real documents never enter the repo; if the mentor shares any, they stay in git-ignored `data/private/`, and only derived anonymised fixtures are committed after review.
+- **FDE requirement 2 and the mentor confirmation needed [M]:** the guidelines ask for "at least 50 real (anonymised) or realistic examples with real-world problems", and they say to "use real public documents where you can, and generate the rest with deliberate mess". Our reading is that a 70-case synthetic corpus with deliberate mess counts as "realistic". **The mentor must confirm that in writing**, ideally while also (a) supplying or approving 5–10 authorised-anonymised examples, and (b) reviewing 3–5 synthetic samples and saying whether they look realistic. The answer goes into `docs/discovery/` and `SOURCES.md`.
+- **Suites:** `extraction`, `reconciliation_gold` (deterministic, must be 100%), `reconciliation_e2e` (from extracted data), `retrieval`, `investigation`, `ask_mizan`.
+- **Metrics:**
+  - Per-field exact match after normalisation, reported per field with counts.
+  - Line-item precision/recall with Hungarian alignment on (description similarity, amount).
+  - Outcome accuracy and confusion matrix.
+  - Exception precision/recall.
+  - **Incorrectly-accepted count (target 0, actual reported)**.
+  - Cost/doc, p50/p95 latency, schema-valid rate, and the retrieval/answer metrics from F7–F9.
+- **Runner:** `python -m eval run --suite extraction --tag v1 [--provider …] [--replay]` → `eval/results/<suite>/<tag>.json` with git sha, dataset hash, config versions, cost. `python -m eval report` → `eval/REPORT.md` diff table across versions.
+- **Honesty mechanics:** small n → show counts alongside %; LLM nondeterminism → rerun a 10-case subset 3× and report the spread; failures are listed with examples.
+- **CI:** a replay smoke run on 5 cases must pass and must reproduce the scores in the stored cassette results.
+- **Explain:** dev/eval split and leakage; why per-field metrics instead of one blended number; why "incorrectly accepted" is the safety metric.
+
+### F14. Ops page (simplified in v0.4)
+
+**Backend logging is unchanged** (§2.7): every LLM and embedding call logs latency, input/output tokens, estimated cost, model, prompt version and error type; every integration call logs status and latency; errors go to `error_events`.
+
+**UI: one page, four plain tables, no charts [D]:**
+
+| Panel | Shows |
+|---|---|
+| AI usage | For LLM and embeddings separately: calls, p50/p95 latency, tokens, estimated cost (today / all time), failures |
+| Errors | Count by category, last 24 h and all time, with the latest 20 entries |
+| Integrations | Google connection (connected / expired / not connected, token age vs the 7-day Testing limit), last successful sync, failed sync items, emails in `failed`/`unknown` |
+| Jobs | Queued, running, failed (with a retry button) |
+
+Served by one endpoint, `GET /api/v1/ops/summary`, built from SQL aggregates. **[C]** No time-series charts, alerting or per-request drill-down; those stay in the logs. Costs are labelled "estimated" because they come from our price table, which we check against the provider's billing page once and record the comparison.
+
+### F15. Frontend architecture
+
+- **Routes:** Login, Dashboard, Documents (+ detail), Vendors (+ profile), Reconciliation (+ **Case workspace**), Ask Mizan, Integrations & Ops.
+- **Data:** a typed client generated from FastAPI's OpenAPI (`openapi-typescript`), so frontend and backend contracts can't drift silently. TanStack Query for caching and polling job status; optimistic-lock 409 → refetch + toast.
+- **Document viewer:** server-rendered page PNGs with evidence bbox overlays (digital and Tesseract pages); no pdf.js.
+- **Business logic lives in the backend:** the frontend displays computed values and never recomputes money.
+- **States:** every page has loading/empty/error states; a "Synthetic demo data" banner; keyboard focus visible; status shown with text + colour.
+- **Tests:** Playwright E2E for the golden journey (upload → correct → reconcile → investigate → draft/confirm email → approve → sync) against a seeded stack with replay providers; Vitest for formatters.
+
+### F16. Deployment, environments and CI/CD
+
+- **Environments:** `local` (docker compose: postgres+pgvector, api, worker, vite dev), `ci`, `demo` (public). Config through env vars validated at startup by pydantic-settings (fail fast on missing secrets).
+- **Host [O]:**
+  - **Render:** web + background worker + Postgres ≈ $7 + $7 + $6–7/month cash. pgvector availability on Render Postgres **[V]** Day 2.
+  - **EC2 t4g.small + compose + Caddy:** about $12–14/month from AWS credits; runs both processes free; TLS needs a hostname (own domain, or an IP-based wildcard DNS name **[V]**); you own backups.
+  - Either way: no NAT gateway, no ALB.
+- **Migrations:** Alembic, run as a pre-deploy step; expand/contract style for any column change after go-live.
+- **Backups [D]:** nightly `pg_dump` (host-managed or cron to object storage) + **one restore test**, recorded in the runbook.
+- **CI (every push/PR):** ruff, mypy, pytest (pgvector service container), alembic upgrade-from-scratch check, frontend tsc/eslint/vitest/build, docker build, gitleaks, eval replay smoke. On `main`: push image to GHCR → deploy hook → post-deploy `/readyz` check. Branch protection requires green CI.
+- **Demo data:** `make seed` (users, vendors, corpus) and `make reset-demo`, so a demo can be restored in minutes.
+
+---
+
+## 4. Data model (summary)
+
+| Domain | Tables |
+|---|---|
+| Identity | `orgs`, `users`, `sessions`, `login_attempts` |
+| Documents | `documents`, `document_blobs`, `document_pages`, `jobs` |
+| Extraction | `extraction_runs`, `extracted_fields`, `extracted_lines`, `field_corrections` |
+| Vendors | `vendors`, `vendor_identifiers`, `vendor_aliases`, `vendor_contacts` |
+| Procurement | `purchase_orders`, `po_lines`, `goods_receipts`, `grn_lines`, `invoices`, `invoice_lines`, `document_links` |
+| Reconciliation | `rule_configs`, `reconciliation_runs`, `line_results`, `discrepancies`, `cases`, `case_comments` |
+| Decisions | `approvals` |
+| Retrieval | `text_chunks`, `embedding_models`, `chunk_embeddings` |
+| AI | `investigations`, `ask_sessions`, `ask_turns` |
+| Communications | `email_messages` |
+| Integrations | `oauth_credentials`, `sheet_sync_records`, `integration_calls` |
+| Observability | `llm_calls`, `embedding_calls`, `error_events`, `audit_events` |
+| Reporting | SQL views `v_vendor_activity`, `v_invoice_status`, `v_discrepancy_facts` (read-only role) |
+
+Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`, currency `CHAR(3)`, status columns with CHECK constraints, `org_id` on tenant-owned roots, UNIQUE constraints on business keys (`(org_id, po_number)`, `(org_id, grn_number)`, `(org_id, vendor_id, invoice_number_norm, fiscal_year)` as a *flag*, not a hard constraint, so duplicates can be stored and reviewed).
+
+---
+
+## 5. Engineering decisions not yet considered (new in v0.3)
+
+| # | Decision | Proposed answer |
+|---|---|---|
+| 1 | Correction after approval | Approved cases lock their inputs. Reopening needs a manager plus a reason; it creates a new run and marks any written Sheets row as superseded (a new row with a `supersedes` key, never an in-place edit) |
+| 2 | New GRN arrives after INCOMPLETE | Auto re-reconcile; the case moves out of `awaiting_receipt` |
+| 3 | Over-billing across multiple invoices | Cumulative quantities + per-PO lock (§2.8) |
+| 4 | Credit notes / returns / negative lines | **[C]** Detected (doc type / negative qty) → `NEEDS_REVIEW`; not reconciled |
+| 5 | PO amendments | **[C]** Latest PO version only; amended POs are a new document version; history kept |
+| 6 | GRN rejected quantity | Only `accepted_qty` counts; rejected is shown for context |
+| 7 | Tax-inclusive pricing | Detected (label or arithmetic) → flag; no back-calculation **[C]** |
+| 8 | Fiscal year and time zone | Asia/Kolkata for business dates; Indian FY Apr–Mar for duplicate keys and period filters |
+| 9 | LLM spend runaway | Budget guard with daily cap and kill switch (F12) |
+| 10 | Model deprecation | Pinned model IDs; config change + eval rerun required to switch |
+| 11 | Nondeterminism | Temperature 0, cassettes, spread reported |
+| 12 | API retries/double-clicks | Idempotency-Key on all side-effecting POSTs |
+| 13 | Upload abuse / DoS | Size/page caps, per-user upload rate limit, job priority (interactive > bulk) |
+| 14 | Data reset and synthetic banner | `make reset-demo`; banner on every page |
+| 15 | Backup *restore* (not just backup) | Tested once, documented |
+| 16 | Secrets rotation | Runbook steps for LLM keys, Fernet key (re-encrypt), session secret |
+| 17 | Accessibility | shadcn/Radix primitives, focus states, colour + text status |
+| 18 | One metric definition | Metrics registry shared by dashboard, profile and Ask Mizan |
+| 19 | Long documents | Page-batched extraction with line continuation merge; cap 20 pages |
+| 20 | Language scope | English-language documents only **[C]**; Tesseract `eng` |
+
+---
+
+## 6. Interview checklist (what you must be able to explain)
+
+1. The end-to-end flow and where determinism vs AI sits.
+2. Postgres job queue: SKIP LOCKED, leases, retries, idempotent handlers, transactional enqueue.
+3. Extraction schema, provenance verification, derived confidence, trust gate.
+4. Decimal handling, rounding policy, tolerance semantics, boundary tests.
+5. Mode selection, cumulative quantities, INCOMPLETE vs MISMATCH, immutable runs and replay.
+6. Entity resolution: why names never auto-link; PAN inside GSTIN.
+7. RAG: chunking, embeddings, cosine, pgvector exact vs HNSW, hybrid + RRF, filters, Recall@k.
+8. Grounded answers: evidence ids, numeric grounding, insufficient-evidence path, prompt injection.
+9. Ask Mizan: catalogue vs text-to-SQL, read-only role/views/timeouts, clarification.
+10. Email: confirm hash, allow-list, why no retry after timeout.
+11. Sheets: OAuth flow, least-privilege scopes, idempotency key in DB and sheet, lost-response case.
+12. Provider adapters, price table, budget guard, cassettes.
+13. Eval design, splits, metrics, v1→v2 change and its measured effect.
+14. Threat model and the permission matrix.
+15. Deployment, CI pipeline, backups, runbook.
+
+---
+
+## 7. Compromises register (explicit, nothing silent)
+
+| Area | Compromise | Why | What still works | Upgrade path |
+|---|---|---|---|---|
+| Tenancy | Single org, no RLS | Time; tenancy is its own project | org_id everywhere | RLS + per-transaction org setting |
+| Storage | Blobs in Postgres | Small volume, one backup | Full provenance | `BlobStore` → S3/R2 |
+| ANN index | None at first | Exact is fast at this size | Full semantic retrieval | HNSW + iterative scan |
+| OCR | Tesseract only | Free, local, explainable | Verification + RAG text for scans | Textract/Azure as eval variant |
+| Line pairing | No many-to-one splits | Complexity | Flagged for review | `invoice_line_matches` junction |
+| Credit notes/returns, tax-inclusive, UoM conversion, FX | Detect → review | Rules need customer policy | Never falsely passed | Rule plugins |
+| Ask Mizan | Catalogue only | Safety and evaluability | ~12 tool types + clarify | More tools; guarded SQL over views |
+| Email | Gmail only, no reply tracking | Scope | Full draft→confirm→send→audit | Thread polling, second provider |
+| Config UI | Admin API + simple form; supplier overrides are stretch | Time | Versioned, immutable configs | Full editor with diff/preview |
+| Ops | Single instance, no HA, uptime check only | Demo | Health, metrics, error counts | Managed DB HA, alerting |
+| Data | Mostly synthetic | No real customer data | Labelled, messy, documented | Mentor/real anonymised samples |
+| Auth | Local accounts, no SSO/MFA | Requirement is login | Hashing, sessions, CSRF, rate limit | OIDC provider, MFA |
+| Job queue | No priorities, heartbeats, scheduler or dead-letter table | v0.4 simplification | Retries, idempotency, crash recovery | Procrastinate / SQS |
+| Providers | One LLM and one embedding implementation | v0.4 decision | Adapters keep the swap cheap | Add a second class + tests |
+| Google | App-created sheet (`drive.file`); Testing mode with 7-day tokens | Least privilege; no Google verification within 10 days | Authenticated write + read of key column; Gmail send | Google Picker for existing sheets; publish + verify the app |
+| Adjustments | Proposal only; human enters the amount; no credit-note workflow | Payable rules are customer policy | Reasoned, audited adjusted approvals | Policy-driven rules once confirmed |
+| Ops UI | Four tables, no charts or alerting | v0.4 simplification | All metrics logged and queryable | Dashboards, alerts |
+
+---
+
+## 8. Reassessed 10-day plan: deliverables and acceptance tests
+
+**Honest assessment.** The plan below fits 10 days with **no slack**. It holds only if (a) the mentor passes the discovery gates on Days 1–2 and is available for the Day 6, 7 and 9 sessions, (b) Google, LLM and hosting accounts work on Day 0–2, and (c) disk space allows local Docker. If any of these slip, the cut order at the end applies. I won't present a slipped item as done.
+
+**Every day ends the same way:** CI green on `main`, deployed (from Day 2), `ACTIVE_STATE.md` updated, commits pushed. "Done" means the acceptance tests pass, not that code exists.
+
+| Day | Date | Deliverables | Acceptance tests (all automated unless marked ✋ manual/evidence) |
+|---|---|---|---|
+| **0** | Wed 23 Dec (no code) | Mentor message sent; ≥17 GB free disk; GitHub repo; Google Cloud project per the F11 checklist; LLM/embedding API keys with spend caps; hosting decision | ✋ Google spike: authorise → create sheet → append → read back → send email to self, recorded in `docs/evidence/google-spike.md` · ✋ keys work (one call each) · ✋ `git status` in D:\Mizan360 confirms the state |
+| **1** | Thu 24 Dec | **Discovery session 1** notes · Repo skeleton (`backend/ frontend/ eval/ data/ docs/`), CLAUDE.md, ACTIVE_STATE.md, DECISIONS.md (ADRs from this design) · docker compose (Postgres 16 + pgvector) · FastAPI app, settings, structlog + masking · Alembic baseline: `orgs, users, sessions, audit_events, jobs, error_events` · login/logout/me, CSRF, 3 roles, permission dependency · job queue + worker loop · React shell + login page · CI (ruff, mypy, pytest with pgvector service, tsc, build, docker build, gitleaks) | Unauthenticated → 401; clerk on a manager route → 403; CSRF missing → 403 · wrong password ×N → rate limited · same job key twice → one row · expired lock → job reclaimed · transient error → retried with backoff, then `failed` at max · two worker threads never claim the same job · masking test: GSTIN/email/phone masked · `alembic upgrade head` from empty passes in CI · ✋ discovery notes committed **before** any product-feature commit |
+| **2** | Fri 25 Dec | **Discovery session 2**: problem statement, agreed metric, scorecard, ✋ manual "before" timing · **Deploy skeleton** to the chosen host with login and pgvector · Synthetic generator v1: templates (split by family), Faker `en_IN`, valid/invalid GSTIN checksums, seeded discrepancies, scan degradation · 70 case sets + gold JSON + manifest; `SOURCES.md`, `CLEANING.md` | ✋ public URL login works from a phone · `/readyz` green on the host · `CREATE EXTENSION vector` succeeds on the host · generator is deterministic (same seed → same manifest hash) · gold files pass their own validators except deliberately seeded errors · manifest proves no template family in both splits · ✋ metric agreement recorded in writing |
+| **3** | Sat 26 Dec | **Early end-to-end slice (digital PDFs):** upload (magic bytes, size/page caps, encrypted-PDF rejection), blobs, pages, sha256 dedupe · PyMuPDF text · **LLM selection spike** → ADR · chosen `LLMProvider` + `ReplayProvider` + `llm_calls` + price table + budget guard · extraction schema v1 (invoice, PO, GRN) + provenance check · minimal linking by exact PO number · first two engine rules written test-first in the final module (`QTY_VS_RECEIVED`, `PRICE_VARIANCE`) + `INCOMPLETE` for missing GRN · exception record · review screen with a recorded human decision · `eval/score.py` extraction suite · **baseline v1 saved** | ✋ demo: upload invoice + PO + GRN → fields extracted with page/evidence → three-way result → exception shown → reviewer records a decision (audited) · spoofed `.exe→.pdf` rejected; oversize rejected · identical file → same document · every LLM call writes an `llm_calls` row · budget guard blocks an over-cap call · replay tests run in CI offline · schema failure → one retry → `failed:schema` · quantity-over-received fixture → `MISMATCH`; missing GRN → `INCOMPLETE` · `eval/results/extraction/v1.json` with git sha, dataset hash, per-field scores |
+| **4** | Sun 27 Dec | Tesseract OCR for scanned pages (slice extended to scans) · normalisers, validators, derived confidence, trust gate · correction API with optimistic lock + audit · vendor master + entity resolution (GSTIN, PAN, vendor code, `pg_trgm` suggestions) · PO/GRN/invoice persistence + document links · metric registry · chunker + **embedding selection spike** → ADR · chosen `EmbeddingProvider` + `embedding_calls` + indexing job · Document detail UI (page image, fields, evidence highlight, corrections) | Scanned fixture page gets OCR text · Hypothesis: amount parse/format round-trip; no float in outputs · ambiguous date flagged, not guessed · unverified critical field → document not trusted · correction keeps the original, writes audit, stale version → 409 · GSTIN match auto-links; name similarity never auto-links; cross-vendor PO → `VENDOR_PO_MISMATCH` · chunks never cross pages; metadata complete · re-index → zero new embedding calls |
+| **5** | Mon 28 Dec | **Reconciliation engine** (test-first): snapshot loader, mode selection, line pairing, 9 rules, outcomes, explanations, immutable runs, replay, per-PO advisory lock, re-evaluation triggers, versioned `rule_configs` · reconciliation evals · Reconciliation list + Case workspace comparison view | ~25 named scenario tests green (exact, within tolerance, ±0.01 boundary, partial GRNs, cumulative over-billing, missing GRN → `INCOMPLETE`, currency, unit, cross-vendor, duplicate) · Hypothesis: line order doesn't change the outcome; tighter tolerance never turns MISMATCH into MATCHED · `replay(snapshot) == stored outcome` · concurrency test: two invoices on one PO line can't both pass · new GRN → `INCOMPLETE` becomes re-evaluated · `reconciliation_gold` = 50/50; `reconciliation_e2e` recorded |
+| **6** | Tue 29 Dec | Cases + decisions incl. **proposed adjustment → human-entered amount** · approver ≠ corrector · Google OAuth (PKCE, `state`, encrypted token) · Sheets sync job (create sheet, key-column read, batched append, retries) · Integrations page · ✋ **first-slice demo to mentor** | Permission matrix table test passes · adjustment without amount/reason/basis → 422; amount > invoiced → 422; proposal alone can't sync · unapproved invoice can't sync (API + DB constraint) · fault injection: 429×2 → success; 429×6 → `failed`; response lost after append → no duplicate row · OAuth `state` mismatch → rejected · token stored encrypted · ✋ live: double sync → exactly one row (screenshot in `docs/evidence/`) · ✋ demo feedback logged |
+| **7** | Wed 30 Dec | **Hybrid retrieval** (identifier + `tsvector` + pgvector + RRF + filters) · retrieval eval · **Investigation** (evidence pack, prompt, validator, insufficient-evidence path) · **Email** draft → edit → confirm (hash) → send, allow-list, `unknown` state · ✋ **mentor tries it live** | Retrieval eval table (lexical / vector / hybrid: Recall@5, MRR@10) recorded · vendor-A filter never returns vendor B; inactive policy never returned · validator flags a planted fake citation and an ungrounded number · starved case → `insufficient_evidence` · send without confirm → 409; stale hash → 409; non-allow-listed recipient → 403; CR/LF in subject → 422; timeout after send → `unknown`, no retry · ✋ one live email recorded · ✋ feedback logged in `docs/iteration-log.md` |
+| **8** | Thu 31 Dec | **Ask Mizan** (router, ~12 catalogue tools, parameter resolution, clarification, read-only role, views, timeout) · ask_mizan eval (~30 questions) · Vendor profile · Dashboard · Ops page (4 tables) · security review pass (separate reviewer agent) · **feature freeze at end of day** | Read-only role can't INSERT/UPDATE (test) · `statement_timeout` enforced · unknown tool or invalid params → clarification, nothing executed · "prime vendor" → clarify with metric options · same metric gives the same number on dashboard, vendor profile and Ask Mizan (consistency test) · ask_mizan eval recorded · Ops summary numbers equal direct SQL counts · security findings fixed or listed as limitations |
+| **9** | Fri 1 Jan | Mentor-feedback change → **v2**; all eval suites re-run; v1→v2 report · ✋ **after-timing session** with the mentor → `docs/impact.md` · Playwright golden-path E2E in CI · backup + **restore test** · README fresh-clone timing · final deploy | `eval/REPORT.md` shows v1 vs v2 per suite with commit hashes · Playwright passes upload → correct → reconcile → investigate → email confirm → approve → sync (replay providers) · ✋ restore into a scratch DB succeeds · ✋ fresh clone running in < 10 min (timed) · ✋ raw before/after timings committed |
+| **10** | Sat 2 Jan | Runbook, architecture diagram, known limitations, eval report, one-page case study, 2-minute video, discovery notes check, "mentor played the customer" note · mock interview rehearsal (12 questions) | ✋ Submission checklist with a link for each of the 8 items · ✋ every number in README/case study traces to an eval file or `impact.md` · ✋ resume line uses only measured numbers |
+
+**Pre-agreed cut order** (applied only if a day's acceptance tests aren't met by its end; each cut recorded in `ACTIVE_STATE.md` and the limitations list):
+1. Ask Mizan: 12 tools → 7 tools; LLM narrative → template answers only.
+2. Dashboard reduced to counts; vendor profile tabs reduced to overview + documents + discrepancies.
+3. Playwright E2E reduced to the reconcile → approve → sync segment.
+4. Optional Sheets vendor-master import dropped.
+5. Diversity cap and nDCG dropped from retrieval reporting (Recall@5 and MRR stay).
+
+**Never cut:** provenance, trust gate, two/three-way engine and its tests, proposal-only adjustments, approval gate, Sheets idempotency, email confirmation, pgvector hybrid retrieval and its eval, extraction eval v1/v2, LLM/embedding call logging, PII masking, deployment, CI.
+
+---
+
+## 9. Open decisions and external dependencies
+
+### 9.1 Decisions for you
+
+| # | Decision | Options | Recommendation | Needed by |
+|---|---|---|---|---|
+| O1 | Host | Render (≈ $20/month cash: web + worker + DB) vs EC2 t4g.small + compose (≈ $12–14/month from AWS credits) | Render if cash is OK; else EC2 | Day 0 |
+| O2 | Default meaning of "purchase value" | Approved invoice totals vs PO commitments | Approved invoice totals | Day 4 |
+| O3 | Sheets vendor-master import tab | Yes / no | Yes if Day 6 is on time | Day 6 |
+| O4 | Roles | clerk / manager / admin | Accept | Day 1 |
+| O5 | Candidate providers for the spikes | LLM: Claude, Gemini, OpenAI; embeddings: 2–3 models | Accept; decide from spike data | Day 3 / 4 |
+
+### 9.2 Requirements that depend on the mentor
+
+| Requirement | What the mentor must provide or confirm | Blocks |
+|---|---|---|
+| R1 Discovery | **Changed:** team authors the brief; mentor approves it in writing. Two documented sessions still required (a classmate plays the AP executive) | Discovery points |
+| Program clock | **Resolved:** deadline 2 Jan 2027; gates flexible if complete on time | — |
+| Scorecard framing | Acceptance of "one workflow: exception → resolution" for the "Fits 3 weeks" criterion | Scorecard ≥ 12 |
+| R2 Data | **Partly resolved:** mentor asked for synthetic data generated from real invoice layouts. Still needed: written confirmation that the 70-case synthetic corpus counts as "realistic"; ideally 5–10 authorised-anonymised samples and a realism review of 3–5 synthetic ones | Data handling points |
+| R3 Integration | That a Mizan-created sheet (`drive.file`) + Gmail via OAuth counts as "a system the user already uses"; if not, Google Picker (option 2) | Integration points |
+| Financial rules | Tolerances, rounding convention, non-PO invoice policy, adjustment / credit-note policy | Defaults stay labelled "demo assumption" until confirmed |
+| R9 Iteration | A live trial and feedback (Day 7) | v2 eval |
+| R10 Impact | Before (Day 2) and after (Day 9) timing sessions acting as the user | Impact points |
+| Submission | "Mentor played the customer" note | Submission pack |
+
+### 9.3 Requirements that depend on external accounts
+
+| Dependency | Used for | Owner | Needed by |
+|---|---|---|---|
+| ≥ 17 GB free disk on your PC | Local Docker; lets me work in D:\Mizan360 directly | You | Day 0 |
+| GitHub public repo (+ Actions, secret scanning / push protection on) | Repo, CI, GHCR | You | Day 1 |
+| Google Cloud project + OAuth consent (Testing, External) + personal test Gmail | Sheets, Gmail | You (I'll guide) | Day 0 spike; Day 6 build |
+| LLM API keys (Anthropic, Gemini, OpenAI), each spend-capped ~$5 | Selection spike, then one provider | You | Day 3 |
+| Embedding API key(s) for the candidates | Embedding spike, then one provider | You | Day 4 |
+| Hosting account (Render with card, or AWS with budgets/alerts set) | Deployment | You | Day 2 |
+| Domain or IP-based hostname (EC2 path only) | HTTPS via Caddy | You | Day 2 |
+
+### 9.4 Facts to verify on the day **[V]**
+Current LLM and embedding prices and model names (Day 3–4) · pgvector availability on the chosen host (Day 2) · reduced-dimension embedding support for the chosen model (Day 4) · Google behaviour per the F11 checklist (Day 0).

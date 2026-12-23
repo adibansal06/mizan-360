@@ -1,0 +1,28 @@
+# CLAUDE.md — working rules for AI assistance on Mizan 360
+
+**Product:** AP exception platform. Documents (invoice, PO, GRN) → extraction with provenance → deterministic two-way/three-way reconciliation → exception investigation (hybrid RAG) → human decision → Google Sheets sync and Gmail vendor email.
+**Start every session by reading:** `ACTIVE_STATE.md` → `MILESTONES.md` → the relevant part of `docs/ARCHITECTURE.md`. End every session by updating `ACTIVE_STATE.md` and ticking `MILESTONES.md`.
+**Source of truth:** `docs/ARCHITECTURE.md` (v0.4.1) and `DECISIONS.md`. Current status: `ACTIVE_STATE.md`. Do not change architecture without an ADR discussed with the owner.
+
+## Hard rules
+1. Money and quantities are `Decimal` / `NUMERIC`. No float in any money path.
+2. No arithmetic, matching, approval or amount decisions in prompts or LLM output.
+3. Never invent values, metrics, eval results, discovery content or deployment status.
+4. All outbound calls go through the shared call wrapper (timeout, retry classification, logging).
+5. Never log document text or unmasked GSTIN/PAN/email/phone.
+6. No secrets in code or commits; config only via environment (`.env`, placeholders in `.env.example`). Nothing from `data/private/` is ever committed.
+7. No external side effect (Sheets write, email send) without a recorded human decision / explicit confirmation.
+8. Ask before adding a dependency or a new service.
+9. Every new behaviour gets a meaningful test; financial rules are written test-first.
+10. Ask Mizan never executes model-generated SQL.
+11. Commits: use the owner's git identity; plain Conventional Commit messages with no AI attribution trailers. Never `git push --force` or rewrite history without the owner's approval.
+12. Never read or print `.env` or anything in `data/private/` (also denied in `.claude/settings.json`).
+
+## Commands (added as the code lands)
+`make dev` · `make test` · `make lint` · `make eval` · `make seed` · `make reset-demo`
+
+## Definition of done
+Acceptance tests for the task pass · CI green · `ACTIVE_STATE.md` updated · `make eval` run if extraction/retrieval changed · PR description contains a 3-line "what this code does" note so the owner can explain it.
+
+## Out of scope unless an ADR says otherwise
+Multi-tenancy/RLS, SSO, S3/SQS/Redis/Celery, separate vector DB, LangChain/LlamaIndex, agent frameworks, payments/ERP writes, credit-note workflows, currency/unit conversion.
