@@ -1,6 +1,6 @@
 # Customer Brief — Simulated Customer Engagement
 
-> **Status:** v2 · 23 Dec 2026 (updated after Discovery Sessions 1 and 2A; v1 assumptions corrected below) · Authored by the project team (mentor-permitted). **Pending mentor approval.**
+> **Status:** v2 · 23 Dec 2026 (updated after Discovery Sessions 1 and 2A; v1 assumptions corrected below) · Authored by the project team (mentor-permitted). **Team-authored with mentor permission (reported by the owner, 23 Dec 2026).**
 > **Nature:** This is a *simulated* customer. The company and people are fictional. Every number marked **(assumption)** is a working hypothesis to be tested in discovery. None of them is a measured fact, and none may be quoted as one in the README, case study or resume.
 
 ---
@@ -91,6 +91,4 @@
 
 ---
 
-**Mentor approval** (paste the reply verbatim, with date):
-
-> _pending_
+**Team-authored with mentor permission (reported by the owner, 23 Dec 2026).**

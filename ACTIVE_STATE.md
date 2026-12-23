@@ -17,14 +17,12 @@
 
 ## Next (in order)
 1. Owner: confirm the email interpretation (confirmed drafts are sent via Gmail; no auto-send) or say "draft only".
-2. Owner: send the customer brief (v2) to the mentor for approval; paste the reply into the brief.
-3. Claude Code: **Day 1 code foundation** (skeleton, auth with roles, job queue, CI). Allowed now: problem statement and metric are agreed and committed.
-4. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A) with synthetic documents.
-5. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys, hosting choice.
-6. Check free disk space before Day 2–3 (local Docker); not urgent.
+2. Claude Code: **Day 1 code foundation** (skeleton, auth with roles, job queue, CI). Allowed now: problem statement and metric are agreed and committed.
+3. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A) with synthetic documents.
+4. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys, hosting choice.
+5. Check free disk space before Day 2–3 (local Docker); not urgent.
 
 ## Blockers / waiting on
-- Mentor approval of the customer brief.
 - Hosting decision (O1): Render vs EC2.
 
 ## Open decisions
