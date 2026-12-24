@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from mizan import audit
 from mizan.config import Settings
-from mizan.db import Db
+from mizan.db import Db, scope_to_org
 from mizan.errors import ApiError, error_responses
 from mizan.models import LoginAttempt, User, UserSession
 from mizan.policy import Permission, Role, is_allowed
@@ -65,6 +65,8 @@ def current_user(request: Request, db: Db) -> User:
     )
     if user is None:
         raise ApiError(401, "not_logged_in", "Please log in")
+    scope_to_org(db, user.org_id)
+    request.state.org_id = user.org_id  # so that an unexpected error is saved under this client
     if request.method not in READ_ONLY_METHODS:
         sent = request.headers.get(CSRF_HEADER, "")
         if not hmac.compare_digest(sent.encode(), _hash(request, "csrf", token).encode()):

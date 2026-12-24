@@ -2,13 +2,14 @@
 
 from http import HTTPStatus
 from typing import Any
+from uuid import UUID
 
 import structlog
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from sqlalchemy import Engine
+from sqlalchemy import Engine, insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
@@ -95,20 +96,30 @@ def add_error_handlers(app: FastAPI) -> None:
 
 
 def record_error(
-    engine: Engine, exc: Exception, *, source: str, request_id: str | None, route: str | None
+    engine: Engine,
+    exc: Exception,
+    *,
+    source: str,
+    request_id: str | None,
+    route: str | None,
+    org_id: UUID | None,
 ) -> None:
     """Save the failure for the Ops page. Never raises: the caller is already handling an error."""
     stack = stack_of(exc.__traceback__)
     try:
         with Session(engine) as session, session.begin():
-            session.add(
-                ErrorEvent(
+            # Not session.add(): it would read the new row back, which isn't allowed here.
+            session.execute(
+                insert(ErrorEvent)
+                .inline()
+                .values(
                     source=source,
                     category="database" if isinstance(exc, SQLAlchemyError) else "unhandled",
                     error_type=type(exc).__name__,
                     location=stack[-1] if stack else None,
                     route=route,
                     request_id=request_id,
+                    org_id=org_id,
                 )
             )
     except SQLAlchemyError:

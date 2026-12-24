@@ -24,13 +24,24 @@ OWNER_URL = os.environ.get(
 )
 PASSWORD = "correct horse battery"
 PASSWORD_HASH = hash_password(PASSWORD)  # hashing is slow on purpose, so do it once
+TEST_ORG = UUID("00000000-0000-4000-8000-000000000001")  # exists in every `queue` test
 TEST_DB = "mizan_test"  # dropped and recreated on every run; never the development database
 UNREACHABLE_URL = "postgresql+psycopg://nobody:nothing@127.0.0.1:1/none"
 
 
-def _test_db_url(username: str | None = None, password: str | None = None) -> str:
-    url = make_url(OWNER_URL).set(database=TEST_DB, username=username, password=password)
+def _test_db_url(
+    username: str | None = None, password: str | None = None, database: str = TEST_DB
+) -> str:
+    url = make_url(OWNER_URL).set(database=database, username=username, password=password)
     return url.render_as_string(hide_password=False)
+
+
+def _run_as_admin(*statements: str) -> None:
+    admin = create_engine(OWNER_URL, isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        for statement in statements:
+            conn.execute(text(statement))
+    admin.dispose()
 
 
 @pytest.fixture(scope="session")
@@ -44,6 +55,16 @@ def empty_database() -> Iterator[str]:
             conn.execute(text("CREATE ROLE mizan_app LOGIN PASSWORD 'mizan_app'"))
     admin.dispose()
     yield _test_db_url()
+
+
+@pytest.fixture
+def second_database(empty_database: str) -> Iterator[str]:
+    """Another empty database, for tests that upgrade step by step. Yields the owner URL."""
+    name = f"{TEST_DB}_upgrade"
+    drop = f"DROP DATABASE IF EXISTS {name} WITH (FORCE)"
+    _run_as_admin(drop, f"CREATE DATABASE {name}")
+    yield _test_db_url(database=name)
+    _run_as_admin(drop)
 
 
 @pytest.fixture(scope="session")
@@ -120,9 +141,10 @@ def users(owner_engine: Engine) -> dict[Role, UUID]:
 def queue(
     owner_engine: Engine, make_settings: Callable[..., Settings], app_url: str
 ) -> Iterator[Engine]:
-    """The app's own engine (limited role), with an empty job queue."""
+    """The app's own engine (limited role), with an empty job queue and one client."""
     with owner_engine.begin() as conn:
         conn.execute(text("TRUNCATE jobs, error_events, orgs CASCADE"))
+        conn.execute(text("INSERT INTO orgs (id, name) VALUES (:id, 'Test')"), {"id": TEST_ORG})
     engine = make_engine(make_settings(database_url=app_url))
     yield engine
     engine.dispose()

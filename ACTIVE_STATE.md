@@ -2,7 +2,7 @@
 
 > Hand-off note for the next work session. Update at the end of every session.
 
-**Updated:** 2026-12-24 · **Day:** 1 (foundation built: 4 of 4 commits on branch `day-1-foundation`, PR not opened yet) · **Deadline:** 2 Jan 2027
+**Updated:** 2026-12-24 · **Day:** 2 started early, on branch `day-2-client-isolation` (Day 1 merged to `main` in PR #1, `4482b06`, CI green) · **Deadline:** 2 Jan 2027
 **Design baseline:** Technical Design v0.4.1 plus the v0.6 addendum (API-first, 24 Dec; the addendum wins), `docs/ARCHITECTURE.md`
 **Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
@@ -26,25 +26,26 @@
   - ADR-026: failures degrade visibly and never become a pass
   - ADR-027: client apps, limits and webhooks built on what exists
   - ADR-028: what is simplified to keep 2 January
+- **Hosting decided by the owner:** AWS EC2, Mumbai (ADR-029). Nothing is deployed yet.
+- **A2 exception added:** `/api/v1/openapi.json` isn't listed in the OpenAPI file, because it serves the API description itself. The "every route is documented" test must allow it.
+- **Day 2, part A (client isolation, A1):** migration 0004, `scope_to_org()`, isolation helper for later tables, startup check of the database role, second demo client. Crash test written first; it failed because row-level security refused the old error insert. Run `alembic upgrade head`, then the seed, before using it locally.
 
 ## Next (in order)
-1. Claude Code: **Day 2, starting with client isolation** (ADR-023: migration 0004, ARCHITECTURE v0.6 section A), then the shared identity check (ADR-025). Both come **before** the first deployment.
+1. Claude Code: **Day 2, part B: the shared identity check** (ADR-025), then C (error states). Both come **before** the first deployment. Open point for B: FastAPI's `/docs` and `/redoc` pages are also outside the OpenAPI file; keep or remove them?
 2. Claude Code: Day 2 follow-ups from the commit 4 review and the API-first docs:
    - Clear cached data on login too, not only on logout. If a session expires and a different person logs in, the previous user's cached data survives.
    - Add an error boundary, and show the request ID in error messages (G1). `ApiError` currently drops the request ID, and a crashing page leaves a blank screen.
    - **Before deploying:** send `Cache-Control: no-cache` with `index.html`. Otherwise a browser can keep an old page that asks for deleted asset files.
    - `Authorization` header (A3, with ADR-025): today it is ignored, and a valid cookie still logs the caller in. It must never fall back to the cookie.
-   - `error_events` inserts (with migration 0004): under row-level security, normal ORM inserts fail when no client is set. Change `errors.py` and both places in `jobs.py`; one is inside the claim transaction. **Required test:** a crashed job for one client doesn't stop the worker claiming jobs for any client.
-3. Owner: review and merge the Day 1 PR on GitHub (not opened yet).
-4. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A) with synthetic documents.
-5. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
-6. Day 2: replace `docs/edge-cases.md` with the corrected v2. In v1, REL-02, REL-05, REL-09 and REL-10 disagree with `docs/RECONCILIATION_POLICY.md`; the policy is right.
-7. Day 2 deployment: configure uvicorn proxy headers with the trusted proxy IPs on the host (`--proxy-headers`, `--forwarded-allow-ips`). Without this every visitor appears to share one IP, and 20 failed logins would block everyone. Trust only the host's proxy, or callers could fake their IP.
-8. Claude Code, Day 3: add `MIZAN_FAULT` and the AI settings to `docker-compose.yml`. It passes only the variables it lists, so they don't reach the containers yet.
-9. Check free disk space before Day 2–3 (local Docker); not urgent.
+3. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A) with synthetic documents.
+4. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
+5. Day 2: replace `docs/edge-cases.md` with the corrected v2. In v1, REL-02, REL-05, REL-09 and REL-10 disagree with `docs/RECONCILIATION_POLICY.md`; the policy is right.
+6. Day 2 deployment: configure uvicorn proxy headers with the trusted proxy IPs on the host (`--proxy-headers`, `--forwarded-allow-ips`). Without this every visitor appears to share one IP, and 20 failed logins would block everyone. Trust only the host's proxy, or callers could fake their IP.
+7. Claude Code, Day 3: add `MIZAN_FAULT` and the AI settings to `docker-compose.yml`. It passes only the variables it lists, so they don't reach the containers yet.
+8. Check free disk space before Day 2–3 (local Docker); not urgent.
 
 ## Blockers / waiting on
-- Hosting decision (O1): Render vs EC2.
+- Google Cloud project, waiting on the owner ("Next" has the checklist).
 - Four policy rulings, waiting on the owner (open questions; don't assume an answer):
   - a. Do superseded invoices count towards cumulative quantity?
   - b. Which outcome wins when several apply?
@@ -54,7 +55,7 @@
 ## Open decisions
 | ID | Decision | Status |
 |---|---|---|
-| O1 | Host | Open |
+| O1 | Host | **Decided:** AWS EC2, Mumbai (ADR-029) |
 | O2 | Default meaning of "purchase value" | Proposed: approved invoice totals |
 | O3 | Sheets vendor-master import | Decide Day 6 |
 | O4 | Existing tracker access | **Decided:** Google Picker + `drive.file` (ADR-015) |

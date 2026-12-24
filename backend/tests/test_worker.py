@@ -16,10 +16,10 @@ from sqlalchemy.orm import Session
 from mizan import jobs, worker
 from mizan.jobs import ClaimedJob, TransientError
 from mizan.logging import configure_logging
-from mizan.models import ErrorEvent, Job, Org
+from mizan.models import Job, Org
 from mizan.worker import Handler, JobType
 from tests.conftest import UNREACHABLE_URL
-from tests.test_jobs import CRASH_MESSAGE, add_job, expire_lock, get_job
+from tests.test_jobs import CRASH_MESSAGE, add_job, expire_lock, get_errors, get_job
 
 DOCUMENT_TEXT = "Invoice from Sharma Traders"
 
@@ -43,7 +43,8 @@ def raises(error: Exception) -> Handler:
 
 def results(engine: Engine) -> int:
     with Session(engine) as db:
-        return db.scalar(select(func.count()).select_from(Org)) or 0
+        saved = Org.name.startswith("result:")
+        return db.scalar(select(func.count()).select_from(Org).where(saved)) or 0
 
 
 def make_due(engine: Engine) -> None:
@@ -58,7 +59,7 @@ def test_nothing_to_do(queue: Engine) -> None:
 def test_success_saves_result_follow_up_and_done_together(queue: Engine) -> None:
     def handler(db: Session, job: ClaimedJob) -> None:
         save_result(db, job)
-        jobs.enqueue(db, "reconcile", {}, key="next")
+        jobs.enqueue(db, "reconcile", {}, org_id=job.org_id, key="next")
 
     job_id = add_job(queue, correlation_id="req-1")
     assert worker.run_once(queue, types(handler)) is True
@@ -73,7 +74,7 @@ def test_success_saves_result_follow_up_and_done_together(queue: Engine) -> None
 def test_error_undoes_result_and_follow_up(queue: Engine) -> None:
     def handler(db: Session, job: ClaimedJob) -> None:
         save_result(db, job)
-        jobs.enqueue(db, "reconcile", {}, key="next")
+        jobs.enqueue(db, "reconcile", {}, org_id=job.org_id, key="next")
         raise ValueError
 
     add_job(queue)
@@ -132,8 +133,7 @@ def test_permanent_error_fails_immediately(queue: Engine, error: Exception) -> N
     job = get_job(queue, job_id)
     assert (job.status, job.attempts, job.locked_until) == ("failed", 1, None)
     assert job.last_error == type(error).__name__
-    with Session(queue) as db:
-        event = db.scalars(select(ErrorEvent)).one()
+    [event] = get_errors(queue)
     assert (event.source, event.category, event.error_type) == (
         "worker",
         "unhandled",
@@ -175,8 +175,7 @@ def test_database_error_in_a_handler_is_recorded_as_one(queue: Engine) -> None:
     job_id = add_job(queue)
     worker.run_once(queue, types(handler))
     assert get_job(queue, job_id).last_error == "ProgrammingError"
-    with Session(queue) as db:
-        assert db.scalars(select(ErrorEvent.category)).one() == "database"
+    assert [event.category for event in get_errors(queue)] == ["database"]
 
 
 def test_job_that_always_crashes_the_worker_ends_as_failed(queue: Engine) -> None:
@@ -216,8 +215,7 @@ def test_late_worker_cannot_change_a_reclaimed_job(queue: Engine, error: Excepti
     assert (job.status, job.attempts, job.last_error) == ("running", 2, None)
     assert job.locked_until is not None
     assert results(queue) == 0
-    with Session(queue) as db:
-        assert db.scalars(select(ErrorEvent)).all() == []
+    assert get_errors(queue) == []
 
 
 def test_late_worker_cannot_revive_a_failed_job(queue: Engine) -> None:

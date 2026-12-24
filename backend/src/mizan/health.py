@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
+from mizan.db import can_bypass_isolation
 from mizan.migrations.config import alembic_config
 
 log = structlog.get_logger(__name__)
@@ -22,15 +23,17 @@ def health_router(engine: Engine) -> APIRouter:
 
     @router.get("/readyz")
     def readyz() -> JSONResponse:
-        checks = {"database": "ok", "migrations": "ok"}
+        checks = {"database": "ok", "database_role": "ok", "migrations": "ok"}
         try:
             with engine.connect() as conn:
+                if can_bypass_isolation(conn):
+                    checks["database_role"] = "failed"
                 version = conn.scalar(text("SELECT version_num FROM alembic_version"))
             if version != expected_version:
                 checks["migrations"] = "failed"
         except OperationalError:  # can't connect
             log.exception("readiness_failed")
-            checks = {"database": "failed", "migrations": "unknown"}
+            checks = {"database": "failed", "database_role": "unknown", "migrations": "unknown"}
         except SQLAlchemyError:  # connected, but there is no readable version table
             log.exception("readiness_failed")
             checks["migrations"] = "failed"

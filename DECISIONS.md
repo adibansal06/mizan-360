@@ -136,3 +136,9 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 - **Simplified:** no embedding-model comparison, and at most two LLM candidates in the spike (ADR-006); Ops page becomes a dashboard section; one full-journey test through the API instead of Playwright; the tracker must use the agreed column names, so there is no mapping screen (ADR-021); policy settings are one plain form.
 - **Moved:** scan degradation from Day 2 to Day 4, when OCR can read scans; case ownership from Day 6 to Day 5; settings screen from Day 5 to Day 8.
 - **If a day still slips:** the cut order in `MILESTONES.md`.
+
+### ADR-029 · Hosting: AWS EC2, Mumbai — Accepted (24 Dec 2026)
+- **Context:** the first deployment is due on Day 2 and the host was still open (O1).
+- **Decision (owner):** the public app runs on AWS EC2 in Mumbai (`ap-south-1`).
+- **Alternatives:** a managed app platform.
+- **Consequences:** we run the server ourselves, including TLS, trusted proxy settings and backups. Instance size, hostname and backup location are settled in the deployment plan.

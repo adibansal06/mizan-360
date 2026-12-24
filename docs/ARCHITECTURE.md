@@ -47,8 +47,8 @@ Decisions: ADR-023 to ADR-028. Requirements and the graceful degradation table: 
 Traps, each reproduced on 24 Dec in a scratch copy of commit `9f8de2a` on Postgres 16:
 - On a reused connection the unset value is `''`, so casting it without `NULLIF` fails.
 - A plain foreign key can link to another client's row. A foreign key that includes `org_id` can't.
-- With RLS on `audit_events`, an ORM insert fails when no client is set, because SQLAlchemy adds `RETURNING` and that needs read access. A failed login would become a 500. `audit.record()` therefore uses `insert(…).inline()`, which worked; `error_events` needs the same.
-- Superusers and table owners skip RLS. The app must connect as `mizan_app`, and isolation tests must too.
+- With RLS on `audit_events`, an ORM insert fails when no client is set, because SQLAlchemy adds `RETURNING` and that needs read access. A failed login would become a 500. All inserts into `audit_events` and `error_events` therefore use `insert(…).inline()`.
+- Superusers and table owners skip RLS. The app must connect as `mizan_app`, and isolation tests must too. The API and the worker check their role at startup and exit if it is, or can switch to, a superuser, a role with `BYPASSRLS` or a table owner; `/readyz` reports it too. If the database is down, both still start: the worker claims nothing until the check has passed, and `/readyz` shows the API as not ready.
 
 *Limit to state honestly:* RLS protects against a forgotten filter. It doesn't protect against someone who can run any SQL as `mizan_app`, because they could change the setting.
 
@@ -85,7 +85,6 @@ Traps, each reproduced on 24 Dec in a scratch copy of commit `9f8de2a` on Postgr
 
 | Section | Old text | Now |
 |---|---|---|
-| §2.2 | `idempotency_key … UNIQUE`; no client on `jobs` | `UNIQUE (org_id, idempotency_key)`; `org_id NOT NULL`. Update §2.2 when migration 0004 is built |
 | §2.5 | Role table; "Single organisation, no RLS" | `docs/RECONCILIATION_POLICY.md` §6; section A above |
 | §2.6 | Retries inside the outbound helper | Section C above |
 | §2.9, §5 no. 12 | `Idempotency-Key` header stored with the response | Section B above |
@@ -178,7 +177,7 @@ flowchart TD
 | Frontend | React 19 + TS 5.9, Vite, React Router, TanStack Query, Tailwind, `openapi-typescript` + `openapi-fetch`. Added when a page needs them: React Hook Form + Zod, shadcn/ui (Radix) | Typed API client, polling, accessible components |
 | Testing | pytest, Hypothesis (property tests for money), Playwright (1–2 E2E journeys), Vitest (minimal) | See each feature |
 | Data generation | reportlab (PDFs), Faker `en_IN`, OpenCV/Pillow (scan degradation) | Synthetic eval corpus |
-| Delivery | Docker, GitHub Actions, GHCR, host = Render or EC2 **[O]** | CI/CD, deployment |
+| Delivery | Docker, GitHub Actions, GHCR, host = AWS EC2, Mumbai (ADR-029) | CI/CD, deployment |
 
 **Deliberately not used [D]:** LangChain/LlamaIndex (hide the retrieval and prompting logic you must explain), Celery/Redis/SQS (Postgres queue covers the need), separate vector DB (pgvector covers it), Cognito/Auth0 (login, not SSO, is required), Kubernetes.
 
@@ -206,9 +205,10 @@ flowchart TD
 ```sql
 CREATE TABLE jobs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id uuid NOT NULL REFERENCES orgs(id),
   type text NOT NULL,
   payload jsonb NOT NULL,
-  idempotency_key text NOT NULL UNIQUE,
+  idempotency_key text NOT NULL,
   status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','done','failed')),
   attempts int NOT NULL DEFAULT 0,
   max_attempts int NOT NULL DEFAULT 5,
@@ -217,12 +217,15 @@ CREATE TABLE jobs (
   last_error text,
   correlation_id text,
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now());
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (org_id, idempotency_key));
 ```
 
+- **Clients:** one queue serves every client, so `jobs` has no row-level security. The worker claims with no client set, then calls `scope_to_org()` with the job's `org_id` before the handler runs. Anywhere that lists jobs must filter by `org_id`.
 - **Claim (also handles crash recovery):** two statements in one transaction, which commits **before the handler starts**. Otherwise a crash would undo `attempts + 1` and the job would be retried forever.
   ```sql
-  -- 1. The worker died on the last allowed attempt: give up. Also inserts an error_events row.
+  -- 1. The worker died on the last allowed attempt: give up. Also inserts an error_events row for
+  --    the job's client.
   UPDATE jobs SET status='failed', locked_until=NULL, updated_at=now(),
                   last_error='worker crashed or timed out on final attempt'
   WHERE id IN (SELECT id FROM jobs
@@ -248,7 +251,7 @@ CREATE TABLE jobs (
 - **Re-running a failed job (rule for later):** `enqueue()` ignores a key that already exists, even if that job failed. It needs the manual retry function, to be built with `ingest`.
 - **Running the worker:** exec-form command, so it gets SIGTERM directly and finishes its current job. The restart policy is `unless-stopped`, because expired jobs are only recovered while a worker is alive. If a job outlasts the 60 s stop grace period, its lease recovers it.
 - **Idempotency, two layers:**
-  1. Enqueue uses `INSERT … ON CONFLICT (idempotency_key) DO NOTHING`, with keys such as `extract:{document_id}:{schema_version}`.
+  1. Enqueue uses `INSERT … ON CONFLICT (org_id, idempotency_key) DO NOTHING`, with keys such as `extract:{document_id}:{schema_version}`.
   2. Every handler is safe to run twice: it upserts its results keyed by run identity. This matters because a job can run twice if a worker finishes the work but crashes before marking it `done`. That is "at-least-once" processing, and an idempotent handler makes it safe.
 - **Transactional enqueue:** a handler writes its result and enqueues the next job in the same transaction, so a committed result can never lose its follow-up job. That's the outbox idea without a separate outbox table.
 - **Worker loop:** claim → run → finish; if nothing is claimable, sleep 1 s. One worker process at demo scale; `SKIP LOCKED` already makes a second process safe.
@@ -722,10 +725,10 @@ Served by one endpoint, `GET /api/v1/ops/summary`, built from SQL aggregates. **
 ### F16. Deployment, environments and CI/CD
 
 - **Environments:** `local` (docker compose: postgres+pgvector, api, worker, vite dev), `ci`, `demo` (public). Config through env vars validated at startup by pydantic-settings (fail fast on missing secrets).
-- **Host [O]:**
-  - **Render:** web + background worker + Postgres ≈ $7 + $7 + $6–7/month cash. pgvector availability on Render Postgres **[V]** Day 2.
-  - **EC2 t4g.small + compose + Caddy:** about $12–14/month from AWS credits; runs both processes free; TLS needs a hostname (own domain, or an IP-based wildcard DNS name **[V]**); you own backups.
-  - Either way: no NAT gateway, no ALB.
+- **Host (decided 24 Dec, ADR-029):** AWS EC2 in Mumbai (`ap-south-1`).
+  - Starting proposal, to confirm in the deployment plan: one t4g.small running compose + Caddy, about $12–14/month from AWS credits (estimate made before the region was chosen **[V]**).
+  - TLS needs a hostname (own domain, or an IP-based wildcard DNS name **[V]**); we own backups.
+  - No NAT gateway, no ALB.
 - **Image:** one image holds the backend and the built frontend; the command decides whether it runs as api, worker or migrations. FastAPI serves the frontend, so there is one origin and no CORS. Unknown `/api` paths and missing `/assets` files return a JSON 404, never `index.html`.
 - **Database access:** the api and worker connect as `mizan_app`. Only the migration step gets the owner's URL.
 - **Migrations:** Alembic, run as a pre-deploy step; expand/contract style for any column change after go-live.
@@ -867,7 +870,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 
 | # | Decision | Options | Recommendation | Needed by |
 |---|---|---|---|---|
-| O1 | Host | Render (≈ $20/month cash: web + worker + DB) vs EC2 t4g.small + compose (≈ $12–14/month from AWS credits) | Render if cash is OK; else EC2 | Day 0 |
+| O1 | Host | **Decided (24 Dec):** AWS EC2, Mumbai (ADR-029) | — | — |
 | O2 | Default meaning of "purchase value" | Approved invoice totals vs PO commitments | Approved invoice totals | Day 4 |
 | O3 | Sheets vendor-master import tab | Yes / no | Yes if Day 6 is on time | Day 6 |
 | O4 | Roles | clerk / manager / admin | Accept | Day 1 |
@@ -896,8 +899,8 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | Google Cloud project + OAuth consent (Testing, External) + personal test Gmail | Sheets, Gmail | You (I'll guide) | Day 0 spike; Day 6 build |
 | LLM API keys (Anthropic, Gemini, OpenAI), each spend-capped ~$5 | Selection spike, then one provider | You | Day 3 |
 | Embedding API key(s) for the candidates | Embedding spike, then one provider | You | Day 4 |
-| Hosting account (Render with card, or AWS with budgets/alerts set) | Deployment | You | Day 2 |
-| Domain or IP-based hostname (EC2 path only) | HTTPS via Caddy | You | Day 2 |
+| AWS account with budgets/alerts set | Deployment | You | Day 2 |
+| Domain or IP-based hostname | HTTPS via Caddy | You | Day 2 |
 
 ### 9.4 Facts to verify on the day **[V]**
 Current LLM and embedding prices and model names (Day 3–4) · pgvector availability on the chosen host (Day 2) · reduced-dimension embedding support for the chosen model (Day 4) · Google behaviour per the F11 checklist (Day 0).

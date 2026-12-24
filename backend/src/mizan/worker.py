@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from mizan import jobs
 from mizan.config import get_settings
-from mizan.db import make_engine
+from mizan.db import UnsafeDatabaseRole, check_database_role, make_engine, scope_to_org
 from mizan.jobs import ClaimedJob, UnknownJobType
 from mizan.logging import configure_logging
 
@@ -68,6 +68,7 @@ def _run(engine: Engine, job: ClaimedJob, job_types: Mapping[str, JobType]) -> N
     if job.type not in job_types:
         raise UnknownJobType
     with Session(engine) as db:
+        scope_to_org(db, job.org_id)
         job_types[job.type].handler(db, job)
         if jobs.complete(db, job):
             db.commit()
@@ -82,8 +83,12 @@ def run_forever(
     stop: StopSignal,
     sleep: Callable[[float], None] = time.sleep,
 ) -> None:
+    role_checked = False
     while not stop.requested:
         try:
+            if not role_checked:  # claim nothing until the database has answered this
+                check_database_role(engine)
+                role_checked = True
             worked = run_once(engine, job_types)
         except SQLAlchemyError:  # the database is down; an unfinished job's lease will expire
             log.exception("worker_database_error")
@@ -100,8 +105,12 @@ def main() -> None:
     signal.signal(signal.SIGTERM, stop.request)
     engine = make_engine(settings)
     log.info("worker_started", job_types=sorted(JOB_TYPES))
-    run_forever(engine, JOB_TYPES, stop)
-    engine.dispose()
+    try:
+        run_forever(engine, JOB_TYPES, stop)
+    except UnsafeDatabaseRole as exc:
+        raise SystemExit(str(exc)) from None
+    finally:
+        engine.dispose()
     log.info("worker_stopped")
 
 

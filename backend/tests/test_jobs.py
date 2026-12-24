@@ -13,17 +13,27 @@ from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session
 
 from mizan import jobs
+from mizan.db import scope_to_org
 from mizan.models import ErrorEvent, Job
+from tests.conftest import TEST_ORG
 
 LEASES = {"extract": timedelta(minutes=5), "ingest": timedelta(minutes=2)}
+DOCUMENT = {"document_id": "d1"}
 CRASH_MESSAGE = "worker crashed or timed out on final attempt"
 
 
-def add_job(engine: Engine, key: str = "k1", job_type: str = "extract", **columns: Any) -> UUID:
+def add_job(
+    engine: Engine,
+    key: str = "k1",
+    job_type: str = "extract",
+    org_id: UUID = TEST_ORG,
+    **columns: Any,
+) -> UUID:
     """Enqueue a job, then set any columns the test needs."""
     with Session(engine) as db, db.begin():
-        assert jobs.enqueue(db, job_type, {"document_id": "d1"}, key=key)
-        job = db.scalars(select(Job).where(Job.idempotency_key == key)).one()
+        assert jobs.enqueue(db, job_type, {"document_id": "d1"}, org_id=org_id, key=key)
+        mine = (Job.org_id == org_id, Job.idempotency_key == key)
+        job = db.scalars(select(Job).where(*mine)).one()
         for name, value in columns.items():
             setattr(job, name, value)
         return job.id
@@ -32,6 +42,13 @@ def add_job(engine: Engine, key: str = "k1", job_type: str = "extract", **column
 def get_job(engine: Engine, job_id: UUID) -> Job:
     with Session(engine) as db:
         return db.get_one(Job, job_id)
+
+
+def get_errors(engine: Engine) -> list[ErrorEvent]:
+    """The error rows that the test client can see."""
+    with Session(engine) as db:
+        scope_to_org(db, TEST_ORG)
+        return list(db.scalars(select(ErrorEvent)))
 
 
 def expire_lock(engine: Engine, job_id: UUID) -> None:
@@ -55,8 +72,8 @@ def test_queue_runs_as_the_limited_role(queue: Engine) -> None:
 
 def test_same_key_enqueued_twice_makes_one_job(queue: Engine) -> None:
     with Session(queue) as db, db.begin():
-        assert jobs.enqueue(db, "extract", {"document_id": "d1"}, key="extract:d1:1") is True
-        assert jobs.enqueue(db, "extract", {"document_id": "d1"}, key="extract:d1:1") is False
+        assert jobs.enqueue(db, "extract", DOCUMENT, org_id=TEST_ORG, key="d1") is True
+        assert jobs.enqueue(db, "extract", DOCUMENT, org_id=TEST_ORG, key="d1") is False
     with Session(queue) as db:
         job = db.scalars(select(Job)).one()
     assert (job.status, job.attempts, job.max_attempts) == ("queued", 0, 5)
@@ -65,7 +82,7 @@ def test_same_key_enqueued_twice_makes_one_job(queue: Engine) -> None:
 
 def test_enqueue_is_undone_with_the_callers_transaction(queue: Engine) -> None:
     with Session(queue) as db:
-        jobs.enqueue(db, "extract", {}, key="k1")
+        jobs.enqueue(db, "extract", {}, org_id=TEST_ORG, key="k1")
         db.rollback()
         assert db.scalars(select(Job)).all() == []
 
@@ -147,8 +164,7 @@ def test_expired_lock_at_max_attempts_is_failed_not_reclaimed(queue: Engine) -> 
     job = get_job(queue, job_id)
     assert (job.status, job.attempts, job.locked_until) == ("failed", 2, None)
     assert job.last_error == CRASH_MESSAGE
-    with Session(queue) as db:
-        event = db.scalars(select(ErrorEvent)).one()
+    [event] = get_errors(queue)
     assert (event.source, event.category, event.error_type) == (
         "worker",
         "unhandled",

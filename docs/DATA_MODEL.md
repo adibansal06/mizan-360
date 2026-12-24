@@ -20,9 +20,11 @@ A client is a row in `orgs`. Every client-owned table, including child tables su
 | `embedding_models`, `alembic_version` | Shared reference data, nothing about a client | — |
 | `sessions`, `login_attempts` | No client data; a session belongs to a user | Looked up only by hash |
 | `jobs` | One worker serves every client | `org_id NOT NULL`; the worker sets the client from the job before running it; explicit filter wherever they are listed |
-| `audit_events`, `error_events` | Some are written before the client is known (failed login), so `org_id` can be null | Anyone can add; reads are limited to the current client by RLS |
+| `audit_events`, `error_events` | Some are written before the client is known (failed login), so `org_id` can be null | Two RLS policies. Read: only the current client's rows. Add: when no client is set, any row; when one is set, only that client's. So rows with no client can't be read in the app, only by the database owner. An audit row's user must belong to the same client: `(org_id, actor_user_id) → users(org_id, id)` |
 
-**Changes to the Day 1 tables (migration 0004, before the first deployment):** `users` and `audit_events` already have `org_id`. `jobs` gets `org_id`, filled in for existing rows, then `NOT NULL`; its unique key becomes `(org_id, idempotency_key)`. `error_events` gets a nullable `org_id`.
+**Changes to the Day 1 tables (migration 0004, before the first deployment):** `users` and `audit_events` already have `org_id`. `jobs` gets `org_id`, filled in for existing rows, then `NOT NULL`; its unique key becomes `(org_id, idempotency_key)`. `error_events` gets a nullable `org_id`. `users` gets `UNIQUE (org_id, id)`, so other tables can link to a user of the same client; `audit_events` now does. The migration stops if jobs exist and there isn't exactly one client to give them to.
+
+**Later migrations:** call `isolate("table")` from `mizan/migrations/isolation.py` right after `op.create_table()`. It does steps 1 and 2 and adds `UNIQUE (org_id, id)`. Links (step 3) and business keys (step 4) are written by hand; `backend/tests/test_isolation.py` reads the real database and fails if a table or a link is missing its part.
 
 ## Entity relationships (core)
 
