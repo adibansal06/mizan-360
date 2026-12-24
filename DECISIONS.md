@@ -82,7 +82,7 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 
 ### ADR-017 · Revised invoices supersede, never overwrite — Accepted (D3)
 - **Decision:** `invoices.supersedes_invoice_id` + reason; the original gets status `superseded`; the revision is reconciled from scratch; the hard-duplicate rule ignores a declared supersession pair.
-- **See also:** ADR-030 (R1): a superseded invoice doesn't count toward cumulative quantity.
+- **See also:** ADR-030: a superseded invoice doesn't count toward cumulative quantity (R1), and the soft-duplicate rule ignores a declared supersession pair too.
 
 ### ADR-018 · Configurable policies with protected rules — Accepted (D4)
 - **Decision:** focused settings screen for Finance Manager/Admin; each save = new immutable `rule_configs` version with editor, reason and diff; prospective application only; protected rules (GST rate/head, GSTIN, vendor consistency, currency, unit, hard duplicate, trust gate) can't be disabled; quantity relaxation needs reason + second confirmation. Spec: `docs/RECONCILIATION_POLICY.md`.
@@ -153,7 +153,7 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
   - **R2:** when several outcomes apply, the invoice takes the worst one and keeps every reason. Worst first: `HOLD`, `MISMATCH`, `INCOMPLETE`, `NEEDS_REVIEW`, `MATCHED_WITHIN_TOLERANCE`, `MATCHED`. The order is our design choice.
   - **R3 (assumption):** an invoice with no valid PO stays on `HOLD (awaiting_classification)` until a logged-in user marks it as goods or service. Mizan never guesses. Goods then stays `HOLD (no_po_goods)`; service becomes `NEEDS_REVIEW (non_po_service)`.
   - **R4 (assumption):** a soft duplicate needs the same supplier, amount within ±1% and invoice dates within 7 days, **and** at least one of: same PO, or similar invoice number.
-  - **E1:** the trust gate's critical fields include invoice number and invoice date, as in ARCHITECTURE F3.
+  - **E1:** the trust gate's critical fields include invoice number and invoice date, as in ARCHITECTURE F3. The same list now also applies to "corrector can't approve" (policy §6).
   - **E2:** an invoice from an unconfirmed vendor is `NEEDS_REVIEW` until a human confirms the vendor.
   - **E3:** the dataset stores two expected outcomes per case: `gold` (perfect inputs) and `e2e` (the real file).
 - **Alternatives:**
@@ -169,4 +169,7 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
   - **Known risk of R4:** a duplicate with a different PO and a very different number isn't flagged.
   - **Known side effect of R4:** "similar" (policy §3, assumption) covers identical numbers, numbers that differ only in leading zeros, one character apart, and two neighbours swapped. Consecutive numbers therefore count as similar, and some genuine invoices go to review.
   - **Normalising** an invoice number ignores case, spaces and punctuation and keeps leading zeros (assumption, added 25 Dec).
+  - **Declared supersession pairs** (added 25 Dec): both duplicate rules, hard and soft, ignore the pair. Matches with any other invoice still count.
+  - **PO lookup** (added 25 Dec): by number within the same client, not only within the resolved vendor. While the vendor is unconfirmed the link is provisional: one PO counts as having a PO, several are never chosen between by Mizan, and none means the no-valid-PO rules. Otherwise every new vendor's invoice would land on `HOLD` for a missing PO.
+  - **Duplicates while the vendor is unconfirmed** (**assumption**, added 25 Dec): checked against the suggested vendor if there is one, and always again after confirmation. Until then any match, even an exact one, is `NEEDS_REVIEW (possible_duplicate)`, not `HOLD`.
   - E1 and E2 send more invoices to a person.

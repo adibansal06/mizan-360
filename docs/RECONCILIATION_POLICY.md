@@ -17,7 +17,7 @@
 | Goods, no accepted GRN yet | `INCOMPLETE (awaiting_receipt)`; never falls back to two-way |
 | No valid PO, not yet marked goods or service | `HOLD (awaiting_classification)` until a logged-in user marks it; then the goods or service row below applies. Mizan never guesses. Marking re-runs reconciliation and is **not** an approval *(R3, assumption)* |
 | Goods invoice, no valid PO | `HOLD (no_po_goods)` until procurement identifies the PO |
-| Service invoice, no PO | `NEEDS_REVIEW (non_po_service)` → Finance Manager / department head |
+| Service invoice, no valid PO | `NEEDS_REVIEW (non_po_service)` → Finance Manager / department head |
 
 ## 3. Rules and defaults
 
@@ -42,22 +42,30 @@
 
 **Outcomes:** `MATCHED` · `MATCHED_WITHIN_TOLERANCE` · `MISMATCH` · `INCOMPLETE` · `NEEDS_REVIEW` · `HOLD`. Invoice outcome = worst line/rule outcome, and **every reason is kept** (R2). Worst first: `HOLD` → `MISMATCH` → `INCOMPLETE` → `NEEDS_REVIEW` → `MATCHED_WITHIN_TOLERANCE` → `MATCHED`. The order is our design choice.
 
-**Normalised invoice number (*assumption*), for `DUPLICATE_HARD` and R4:** ignore case, spaces and punctuation; keep leading zeros. So `inv 0045` and `INV-0045` are the same number, but `INV-0045` and `INV-45` are not.
+**Normalised invoice number (*assumption*), for `DUPLICATE_HARD` and R4:** ignore case, spaces and punctuation; keep leading zeros. So `inv 0045` and `INV-0045` are the same number, but `INV-0045` and `INV-45` are not. Known limit: ignoring punctuation makes `1-11` and `11-1` equal, so a person must check the hold.
 
 **Similar invoice number (R4, *assumption*).** `DUPLICATE_HARD` is checked first. Otherwise two numbers are similar if any of these is true:
 - they are identical once normalised (for example the same number on 31 March and 1 April, so in different financial years);
-- they are equal once leading zeros in each group of digits are ignored (`INV-0045` and `INV-45`). The groups are those in the number as printed, before punctuation is removed;
+- they are equal once leading zeros are stripped from each run of digits **before** punctuation is removed (`INV/2026/007` and `INV/2026/7`). `DUPLICATE_HARD` still keeps leading zeros;
 - once normalised, they differ by one character added, removed or changed, or by two neighbouring characters swapped.
 
 A similar number gives `NEEDS_REVIEW (possible_duplicate)`, only together with the other R4 conditions; it is never a hard duplicate by itself. Known side effect: consecutive numbers such as 1001 and 1002 count as similar, so two genuine invoices from one supplier with near-equal amounts within 7 days go to review.
 
-**Unconfirmed vendor (E2):** an invoice whose vendor is new (`unverified`), or only suggested as a match, is `NEEDS_REVIEW` until a human confirms the vendor.
+**Unconfirmed vendor (E2):** an invoice whose vendor is new (`unverified`), or only suggested as a match, is `NEEDS_REVIEW (vendor_unconfirmed)` until a human confirms the vendor. `VENDOR_CONSISTENCY` runs only once the vendor is confirmed, so an unconfirmed vendor is not a mismatch.
+
+**PO lookup while the vendor is unconfirmed:** the PO is looked up by its number within the same client (`org_id`), not only within the resolved vendor, and the link is provisional.
+- **One PO found:** it counts as having a PO, so there is no `HOLD` for a missing PO. The outcome is at best `NEEDS_REVIEW (vendor_unconfirmed)`, and the other rules still run.
+- **More than one PO found:** Mizan never picks one. `NEEDS_REVIEW`, and a person chooses.
+- **None found:** the no-valid-PO rules in §2 apply as usual.
+- **Confirming the vendor re-runs reconciliation.** A PO that belongs to another vendor is then `MISMATCH (vendor_po_mismatch)`, as in REL-01.
+
+**Duplicates while the vendor is unconfirmed (*assumption*):** both duplicate rules check against the suggested vendor, if there is one, and always run again after confirmation. Until then any match, even an exact one, is `NEEDS_REVIEW (possible_duplicate)`, not `HOLD`. After confirmation the normal rules apply.
 
 ## 4. Revised invoices and credit notes
 - A revised invoice is linked to the original via `supersedes_invoice_id`, with a reason. The original is kept with status `superseded`; nothing is overwritten.
 - A superseded invoice **doesn't count toward cumulative invoiced quantity**; only the latest revision counts (R1).
 - The revised invoice is **reconciled again** from scratch; the original's decisions don't carry over.
-- The hard-duplicate rule ignores a declared supersession pair; any other match still triggers review.
+- Both duplicate rules, hard and soft, ignore a declared supersession pair. Matches with any other invoice still count.
 - Credit notes (confirmed Q10): attached to the related case as **supporting evidence**, viewable beside the invoice. They **never automatically change** the original invoice, PO or any payment record; no credit-note arithmetic in the MVP.
 
 ## 5. Policy configuration (settings screen)

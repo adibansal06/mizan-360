@@ -31,7 +31,7 @@
 - **Day 2, part A (client isolation, A1):** migration 0004, `scope_to_org()`, isolation helper for later tables, startup check of the database role, second demo client. Crash test written first; it failed because row-level security refused the old error insert. Run `alembic upgrade head`, then the seed, before using it locally.
 - **Day 2, part A follow-up:** the owner reviewed and approved part A (`fd3e026`). The database role is now checked on every new connection, not only at startup, so a database that is down at startup and returns with an unsafe role is refused. New API test: each request runs as the logged-in user's client.
 - **Policy rulings decided by the owner (ADR-030, policy v3):** R1 superseded invoices, R2 worst outcome, R3 goods or service without a PO, R4 soft duplicates. R3 and R4 stay **assumptions** until a real accounts payable person confirms them; a role-played Session 2B doesn't count. Also decided: E1 trust-gate fields, E2 unconfirmed vendors, E3 two expected outcomes per dataset case.
-- **`docs/edge-cases.md` replaced with the corrected v2** (94 cases with REL-17), aligned with policy v3.
+- **`docs/edge-cases.md` replaced with the corrected v2** (95 cases with REL-17 and REL-18), aligned with policy v3.
 
 ## Next (in order)
 1. Claude Code: **Day 2, part B: the shared identity check** (ADR-025), then C (error states). Both come **before** the first deployment. Open point for B: FastAPI's `/docs` and `/redoc` pages are also outside the OpenAPI file; keep or remove them?
@@ -44,7 +44,9 @@
 4. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
 5. Day 2 deployment: configure uvicorn proxy headers with the trusted proxy IPs on the host (`--proxy-headers`, `--forwarded-allow-ips`). Without this every visitor appears to share one IP, and 20 failed logins would block everyone. Trust only the host's proxy, or callers could fake their IP.
 6. Claude Code, Day 3: add `MIZAN_FAULT` and the AI settings to `docker-compose.yml`. It passes only the variables it lists, so they don't reach the containers yet.
-7. Claude Code, Day 5, written first, with the duplicate rule: unit tests for a **similar number and different POs** (REL-17), including the year-end case (same number, 31 March and 1 April, different POs) and the leading-zero case (`INV-0045` and `INV-45`).
+7. Claude Code, Day 5, written first, with the duplicate rule: unit tests for a **similar number and different POs** (REL-17), including the year-end case (REL-18: same number, 31 March and 1 April, different POs) and the leading-zero case (`INV-0045` and `INV-45`). Also, while the vendor is unconfirmed (policy §3):
+   - **PO lookup:** one PO found (no `HOLD`, at best `NEEDS_REVIEW (vendor_unconfirmed)`, other rules still run), several found (never picked), none found (no-valid-PO rules), another client's PO never found, and confirming the vendor re-runs reconciliation and gives `MISMATCH (vendor_po_mismatch)` for another vendor's PO.
+   - **Duplicates:** an exact match against the suggested vendor is `NEEDS_REVIEW (possible_duplicate)`, then `HOLD (duplicate)` after confirmation; with no suggested vendor, the check runs after confirmation.
 8. Check free disk space before Day 2–3 (local Docker); not urgent.
 
 ## Blockers / waiting on

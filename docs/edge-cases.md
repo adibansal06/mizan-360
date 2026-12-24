@@ -97,9 +97,9 @@
 | M3-03 | Two GRNs (60 + 40) together equal the invoiced 100 | Cumulative receipts | `MATCHED`; both GRNs cited | DS |
 | M3-04 | GRN received 100, rejected 10, accepted 90; invoiced 100 | Accepted quantity only | `MISMATCH` (excess 10) | DS |
 | M3-05 | Goods PO, no GRN yet | Missing receipt | `INCOMPLETE (awaiting_receipt)`; **never falls back to two-way** | DS |
-| M3-06 | GRN arrives after M3-05 | Re-evaluation trigger | New run → `MATCHED` (or `MISMATCH`); old run kept | DS + UT |
+| M3-06 | GRN arrives after M3-05 and covers the invoiced quantity | Re-evaluation trigger | New run → `MATCHED`; old run kept | DS + UT |
 | M3-07 | Two invoices together exceed the accepted quantity | Cumulative + per-PO lock | Second invoice `MISMATCH` | DS + UT (concurrency) |
-| M3-08 | No line numbers on the invoice; item codes match | Line pairing | Paired by item code | DS |
+| M3-08 | No line numbers on the invoice; item codes match | Line pairing | Paired by item code → `MATCHED` when everything else agrees | DS |
 | M3-09 | Only descriptions available, worded differently | Line pairing | Suggested pairing → `NEEDS_REVIEW` | DS |
 | M3-10 | Mixed PO: goods lines (three-way) + one service line (two-way) | Per-line mode selection | Each line uses its own mode; invoice = worst line outcome, in the policy §3 order | DS |
 | M3-11 | Price variance beyond tolerance **and** invoiced quantity above accepted on the same line | Multiple discrepancies | `MISMATCH`; both reported separately | DS |
@@ -111,21 +111,22 @@
 |---|---|---|---|---|
 | REL-01 | Invoice quotes a PO that belongs to another vendor | `VENDOR_CONSISTENCY` | `MISMATCH (vendor_po_mismatch)`; never auto-corrected | DS |
 | REL-02 | Invoice marked as **goods** quotes a PO number that is not found | Linking, matching mode | `HOLD (no_po_goods)` until procurement identifies the PO; `FLAG po_not_found` | DS |
-| REL-03 | New vendor, not in the master | Entity resolution | Vendor created as `unverified` → `NEEDS_REVIEW` until a human confirms | DS |
-| REL-04 | Same PAN, different GSTIN (same company, another state) | PAN-in-GSTIN logic | Link *suggested* with a note → `NEEDS_REVIEW` until a human confirms | DS |
+| REL-03 | New vendor, not in the master | Entity resolution | Vendor created as `unverified` → `NEEDS_REVIEW (vendor_unconfirmed)` until a human confirms | DS |
+| REL-04 | Same PAN, different GSTIN (same company, another state) | PAN-in-GSTIN logic | Link *suggested* with a note → `NEEDS_REVIEW (vendor_unconfirmed)` until a human confirms | DS |
 | REL-05 | Same supplier + same normalised invoice number + same financial year, no declared supersession | `DUPLICATE_HARD` | `HOLD (duplicate)`; blocked if confirmed; never auto-approved, never deleted | DS |
 | REL-06 | Different but near-identical invoice number, same supplier, same PO, amount within ±1%, invoice dates within 7 days | `DUPLICATE_SOFT` | `NEEDS_REVIEW (possible_duplicate)`; cleared only with a recorded reason | DS |
 | REL-07 | Same invoice number, different vendors | `DUPLICATE_HARD` key scope | **Not** a duplicate; outcome comes from the other rules | DS |
 | REL-08 | No PO, invoice marked as **service** by a user | Matching mode (non-PO service) | `NEEDS_REVIEW (non_po_service)` → Finance Manager / department head | DS |
 | REL-09 | No PO, invoice marked as **goods** by a user | Matching mode (no valid PO) | `HOLD (no_po_goods)` until procurement identifies the PO | DS |
 | REL-10 | Credit note uploaded for an invoice that has a case | Credit notes as evidence (policy §4) | Attached to the related case as supporting evidence, viewable beside the invoice. No reconciliation outcome of its own; invoice, PO and the invoice's outcome unchanged; no credit-note arithmetic | DS |
-| REL-11 | Revised invoice, declared as superseding the original (original invoiced 500, accepted 450; revision invoices 450) | Supersession (policy §4), `DUPLICATE_HARD` exemption | Original kept with status `superseded`; revision linked with a reason, reconciled from scratch, not flagged as a hard duplicate of the original. The superseded 500 doesn't count toward cumulative invoiced → `MATCHED`; the original's decisions don't carry over | UT |
-| REL-12 | Same supplier and same invoice number, different financial year | `DUPLICATE_HARD` key scope | **Not** a hard duplicate; outcome comes from the other rules | UT |
+| REL-11 | Revised invoice, declared as superseding the original (original invoiced 500, accepted 450; revision invoices 450) | Supersession (policy §4), exemption from both duplicate rules | Original kept with status `superseded`; revision linked with a reason, reconciled from scratch, not flagged as a hard or soft duplicate of the original. The superseded 500 doesn't count toward cumulative invoiced → `MATCHED`; the original's decisions don't carry over | UT |
+| REL-12 | Same supplier and same invoice number, different financial year, invoice dates more than 7 days apart | `DUPLICATE_HARD` key scope | **Not** a hard duplicate; outcome comes from the other rules | UT |
 | REL-13 | GRN vendor differs from the invoice and PO vendor | `VENDOR_CONSISTENCY` | `MISMATCH (vendor_po_mismatch)` | UT |
 | REL-14 | Invoice (not a credit note) with negative quantities | Detected, not reconciled (`docs/ARCHITECTURE.md` §5, decision 4) | `NEEDS_REVIEW` | DS |
 | REL-15 | Same supplier, amount within ±1%, dates within 7 days, but different POs and clearly different invoice numbers | `DUPLICATE_SOFT` needs an extra signal | **Not** a possible duplicate; outcome comes from the other rules | UT |
 | REL-16 | Exact duplicate that also exceeds the accepted quantity | Worst outcome wins | `HOLD (duplicate)`; the quantity mismatch is still recorded | UT |
 | REL-17 | Similar invoice number, different POs, same supplier, amount within ±1%, dates within 7 days | `DUPLICATE_SOFT`: the number signal alone | `NEEDS_REVIEW (possible_duplicate)` | UT |
+| REL-18 | Same supplier, same invoice number, different POs, amount within ±1%, dated 31 March and 1 April | `DUPLICATE_HARD` key scope, `DUPLICATE_SOFT` across the year-end | **Not** a hard duplicate (different financial years), but `NEEDS_REVIEW (possible_duplicate)` | UT |
 
 ## G. Security and AI safety
 
@@ -175,7 +176,7 @@ A *case set* = one invoice under test plus its PO and GRN(s) where applicable, a
 3. A **coverage check** script fails if any DS edge case has fewer than 1 dev occurrence or 2 eval occurrences (where counts allow), and prints the coverage table for the eval report.
 4. Generation is seeded; the same seed reproduces the same corpus (manifest hash recorded).
 5. **Overlays change labels.** An overlay that triggers `NEEDS_REVIEW` (such as EXT-02, EXT-05, EXT-08, EXT-10 or EXT-14) is never applied to a clean baseline, and the label is computed after all overlays are applied.
-6. **No accidental soft duplicates.** Two invoices from one supplier in the same case set differ by more than 1% in amount or more than 7 days in date, unless the case is REL-05 or REL-06.
+6. **No accidental soft duplicates.** Any two invoices from the same supplier in the whole dataset, not only within one case set, differ by more than 1% in amount or more than 7 days in date, unless the case is REL-05 or REL-06. No two of them share an invoice number unless the case needs it.
 7. **Stay clear of undecided rules.** Accepted never exceeds ordered. Unit price is never below the PO price. Each invoice uses one GST rate, 5% or 18%, except TAX-08. In EXT-13 the PO carries the same unit price and the same discount. A printed round-off never exceeds ₹1.00.
 
 **Layout seeds:** 8–12 layout families modelled on real-world invoice formats (GST tax-invoice formats, e-commerce tax invoices, local supplier bills, openly licensed FATURA layouts). Only the **structure** is reused: field placement, table style, labels. Companies, GSTINs, addresses and amounts are fictional. No real customer document is used unless explicit permission is given (then: anonymised, `data/private/` only, never committed).

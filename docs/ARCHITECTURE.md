@@ -152,13 +152,14 @@ flowchart TD
   O --> X[extract: LLM → schema + provenance]
   X --> V[validate + normalise + confidence]
   V --> R{critical fields trusted?}
-  R -- no --> H[Human review / correction] --> V
   R -- yes --> L[link: vendor, PO, GRN]
+  R -- "no: outcome at best NEEDS_REVIEW" --> L
+  R -- no --> H[Human review / correction] --> V
   O --> C[chunk + embed → pgvector]
   L --> M[reconcile: mode select + rules]
   M --> E{outcome}
   E -- MATCHED --> A[Approval queue]
-  E -- MISMATCH / INCOMPLETE / NEEDS_REVIEW --> X2[Exception case]
+  E -- HOLD / MISMATCH / INCOMPLETE / NEEDS_REVIEW --> X2[Exception case]
   X2 --> INV[AI investigation · RAG]
   X2 --> EM[Email draft → confirm → send]
   X2 --> A
@@ -440,8 +441,8 @@ class InvoiceExtraction(BaseModel):
   4. No identifier → `pg_trgm` similarity on normalised names (legal suffixes like "Pvt Ltd" stripped) → **suggestion only**, queued for human confirmation. Never auto-linked.
   5. New vendor → created as `unverified` until a human confirms.
 - **Document linking:**
-  - Invoice → PO by exact PO number within the resolved vendor.
-  - **PO found but it belongs to a different vendor → `VENDOR_PO_MISMATCH` exception.** This is a classic fraud/error signal and must not be silently corrected.
+  - Invoice → PO by exact PO number within the same client (`org_id`), not only within the resolved vendor. While the vendor is unconfirmed the link is provisional: one PO found counts as having a PO; more than one → never pick one, `NEEDS_REVIEW` and a person chooses; none → the no-valid-PO rules. Confirming the vendor re-runs reconciliation (policy §3).
+  - **Vendor confirmed, but the PO found belongs to a different vendor → `VENDOR_PO_MISMATCH` exception.** This is a classic fraud/error signal and must not be silently corrected.
   - GRN → PO by PO number; GRN lines → PO lines by line number or item code.
   - Each `document_links` row stores `method` (exact_id / human / suggested) and confidence.
 - **Metric definitions registry [D]** (missing until now): a single `metrics.py` defines e.g. `purchase_value = Σ grand_total of invoices in decided-approved state, by invoice date, in INR`; `committed_value = Σ PO totals`; `transaction_count = count of POs + non-PO invoices`. The dashboard, vendor profile and Ask Mizan all import these definitions, so the same question can never give two different numbers. **[O]** You choose the default meaning of "purchase value" (approved invoices vs PO commitments).
