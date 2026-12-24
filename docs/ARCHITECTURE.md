@@ -33,6 +33,73 @@ Labels: **[D]** decision proposed · **[C]** explicit compromise (what we give u
 
 ---
 
+### v0.6 addendum (24 Dec 2026, API-first service, after the mentor call)
+
+Decisions: ADR-023 to ADR-028. Requirements and the graceful degradation table: `docs/PRODUCT_REQUIREMENTS.md` §3a–§3c. Tables: `docs/DATA_MODEL.md`. **Where this addendum and the sections below differ, this addendum wins.**
+
+#### A. Client isolation
+*Analogy:* one office building with many tenants. Remembering `WHERE org_id = …` in every query is asking visitors to enter only their own room. Row-level security (RLS) puts a lock on every door.
+
+1. The caller is identified (session or key), which gives the `org_id`.
+2. `scope_to_org(db, org_id)` stores it on the database session. An `after_begin` hook runs `set_config('app.org_id', …, true)` at the start of **each** transaction, because the setting disappears at every commit. The worker does the same from `jobs.org_id` before running a handler.
+3. Postgres then hides other clients' rows, including from hand-written SQL such as the hybrid search. With no client set, reads return nothing and writes are refused.
+
+Traps, each reproduced on 24 Dec in a scratch copy of commit `9f8de2a` on Postgres 16:
+- On a reused connection the unset value is `''`, so casting it without `NULLIF` fails.
+- A plain foreign key can link to another client's row. A foreign key that includes `org_id` can't.
+- With RLS on `audit_events`, an ORM insert fails when no client is set, because SQLAlchemy adds `RETURNING` and that needs read access. A failed login would become a 500. `audit.record()` therefore uses `insert(…).inline()`, which worked; `error_events` needs the same.
+- Superusers and table owners skip RLS. The app must connect as `mizan_app`, and isolation tests must too.
+
+*Limit to state honestly:* RLS protects against a forgotten filter. It doesn't protect against someone who can run any SQL as `mizan_app`, because they could change the setting.
+
+#### B. One API, two kinds of caller
+- The public API is the existing `/api/v1`. It is already versioned, and one prefix keeps the API apart from the frontend, which the same server delivers. `/healthz` and `/readyz` stay outside it, because the host uses them. Within v1, changes only add; a breaking change would need `/api/v2`.
+- `current_principal` replaces `current_user` as the base check and returns a `Principal`: `org_id`, the kind (user or client app), and the user or client app itself.
+
+| Request has | Treated as | CSRF check |
+|---|---|---|
+| `Authorization: Bearer …` | Client app only. A bad key is 401, **even if a valid cookie is also present** | No: a browser never adds this header by itself |
+| Session cookie | User | Yes, on changes, as today |
+| Neither | 401 | — |
+
+- `require(permission)` stays the one check for both. A user needs a role that has the permission; a client app needs a scope that has it. Until Day 8 every key is refused, but the check and its tests exist from Day 2.
+- `UPLOAD_DOCUMENTS`, `READ_RECORDS` and `RUN_INVESTIGATION` are the only permissions a key can hold. All others are human-only and return 403 `human_required`.
+- No CORS: callers are servers and scripts. A key inside a web page would be public.
+- Another client's record returns 404, not 403, so callers can't learn that it exists.
+- Uploads, decisions and sends are already safe to repeat (file hash per client; a version check on decisions, so a double click gets 409; email states), so there is no `Idempotency-Key` table.
+
+#### C. Fallbacks
+- **One layer of retries: the queue.** `call_external()` makes one attempt, sets the timeout, logs it and classifies the error. The provider SDK's own retries are switched off. Otherwise 3 tries inside a job that itself has 5 attempts would be 15 calls. Calls made while a user waits aren't retried; they use their fallback.
+- Every failure has a fixed code (`ai_unavailable`, `budget_exceeded`, …) that the UI turns into a sentence. Exception text is never shown or stored.
+- `MIZAN_FAULT` simulates a failure in `call_external()` for tests and demos; it is refused when `APP_ENV=demo`.
+
+#### D. Client apps, limits and webhooks (Days 8–9)
+- **Key:** `mzk_<prefix>_<random secret>`, at least 256 random bits, stored as the same keyed hash as session tokens. A slow password hash isn't needed, because the secret is random and can't be guessed from a word list.
+- **Rate limit:** one row per client app per minute in `api_usage`, increased with `INSERT … ON CONFLICT DO UPDATE … RETURNING` and committed before the request runs. The starting limit, 60 per minute, is an assumption. A fixed window can let through up to twice the limit across a minute boundary; that is accepted.
+- **Webhook:** one URL per client app and one job type, `webhook_deliver`, on the existing queue, enqueued in the transaction that finishes the work, and also when a job ends as failed. It needs more attempts than the default: 5 attempts wait only about 15 seconds in total, 10 wait about 8.5 minutes.
+- **Signature:** HMAC-SHA256 over `timestamp.body`, sent with the timestamp. The receiver rejects old timestamps and ignores an event ID it has already seen, because delivery is at-least-once. The secret is encrypted with the same key as the Google tokens.
+- **Unsafe addresses:** HTTPS only, no redirects, and the address is checked on every delivery so it can't point into a private network.
+- **Sample client:** Apps Script uses polling. Google's list of what `doPost(e)` receives doesn't include request headers, so a script can't check our signature. A small receiver in the tests shows webhooks instead.
+
+#### E. Text below that this replaces
+
+| Section | Old text | Now |
+|---|---|---|
+| §2.2 | `idempotency_key … UNIQUE`; no client on `jobs` | `UNIQUE (org_id, idempotency_key)`; `org_id NOT NULL`. Update §2.2 when migration 0004 is built |
+| §2.5 | Role table; "Single organisation, no RLS" | `docs/RECONCILIATION_POLICY.md` §6; section A above |
+| §2.6 | Retries inside the outbound helper | Section C above |
+| §2.9, §5 no. 12 | `Idempotency-Key` header stored with the response | Section B above |
+| F1 | Same file links to the existing document | Only within the same client |
+| F7, F12 | Several embedding models compared in a spike | One embedding model; lexical, vector and hybrid are still compared |
+| F9 | Ask Mizan | Not planned before 2 Jan |
+| F11 | Mizan-created sheet as the default | Existing tracker through Picker (ADR-015, unchanged) |
+| F14 | Separate Ops page | A "System health" section on the dashboard with the same data |
+| F15, §8 | Playwright browser tests | One test of the full journey through the public API, plus frontend component tests |
+| §7 | Tenancy and embedding rows | Sections above |
+| §8 | Day-by-day plan and cut order | `MILESTONES.md` |
+
+---
+
 ## 0. Design stance
 
 1. **Controlled complexity, not minimal code.** Every component below exists because a capability needs it. Anything left out is listed in §7 (Compromises), never silently dropped.
@@ -108,7 +175,7 @@ flowchart TD
 | HTTP | httpx with explicit timeouts | All outbound calls |
 | Security | argon2-cffi, `cryptography` (Fernet) | Password hashing, OAuth token encryption |
 | Logging | structlog (JSON) | Correlation IDs, PII masking filter |
-| Frontend | React 18 + TS, Vite, React Router, TanStack Query, React Hook Form + Zod, Tailwind + shadcn/ui (Radix), `openapi-typescript` | Typed API client, polling, accessible components |
+| Frontend | React 19 + TS 5.9, Vite, React Router, TanStack Query, Tailwind, `openapi-typescript` + `openapi-fetch`. Added when a page needs them: React Hook Form + Zod, shadcn/ui (Radix) | Typed API client, polling, accessible components |
 | Testing | pytest, Hypothesis (property tests for money), Playwright (1–2 E2E journeys), Vitest (minimal) | See each feature |
 | Data generation | reportlab (PDFs), Faker `en_IN`, OpenCV/Pillow (scan degradation) | Synthetic eval corpus |
 | Delivery | Docker, GitHub Actions, GHCR, host = Render or EC2 **[O]** | CI/CD, deployment |
@@ -138,11 +205,11 @@ flowchart TD
 
 ```sql
 CREATE TABLE jobs (
-  id bigserial PRIMARY KEY,
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   type text NOT NULL,
   payload jsonb NOT NULL,
   idempotency_key text NOT NULL UNIQUE,
-  status text NOT NULL CHECK (status IN ('queued','running','done','failed')),
+  status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','done','failed')),
   attempts int NOT NULL DEFAULT 0,
   max_attempts int NOT NULL DEFAULT 5,
   run_after timestamptz NOT NULL DEFAULT now(),
@@ -153,17 +220,33 @@ CREATE TABLE jobs (
   updated_at timestamptz NOT NULL DEFAULT now());
 ```
 
-- **Claim (also handles crash recovery):**
+- **Claim (also handles crash recovery):** two statements in one transaction, which commits **before the handler starts**. Otherwise a crash would undo `attempts + 1` and the job would be retried forever.
   ```sql
+  -- 1. The worker died on the last allowed attempt: give up. Also inserts an error_events row.
+  UPDATE jobs SET status='failed', locked_until=NULL, updated_at=now(),
+                  last_error='worker crashed or timed out on final attempt'
+  WHERE id IN (SELECT id FROM jobs
+               WHERE status='running' AND locked_until<now() AND attempts>=max_attempts
+               FOR UPDATE SKIP LOCKED);
+  -- 2. Take the next job. :lease is looked up by job type.
   UPDATE jobs SET status='running', attempts=attempts+1, locked_until=now()+:lease, updated_at=now()
   WHERE id = (SELECT id FROM jobs
               WHERE (status='queued' AND run_after<=now())
-                 OR (status='running' AND locked_until<now())      -- worker died mid-job
-              ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
+                 OR (status='running' AND locked_until<now()       -- worker died mid-job
+                     AND attempts<max_attempts)
+              ORDER BY run_after, created_at, id FOR UPDATE SKIP LOCKED LIMIT 1)
   RETURNING *;
   ```
-  The lease is fixed per job type and set longer than that job's worst-case outbound timeout (e.g. extraction 5 min). If a worker crashes, its job becomes claimable again once the lease expires. A stuck lock needs no separate process to clean it up.
-- **Finish:** success → `done`. Transient error (timeout, 429, 5xx) → `queued` with `run_after = now() + min(2^attempts, 300)s + jitter`. Permanent error or `attempts = max_attempts` → `failed` with `last_error`; it shows on the Ops page with a "retry" button that resets it to `queued`.
+  The lease is fixed per job type (e.g. extraction 5 min). **It must exceed the handler's total worst-case time** (every call, retry and wait added up), not only one outbound timeout. If a worker crashes, its job becomes claimable again once the lease expires. A stuck lock needs no separate process to clean it up.
+- **Finish:** success → `done`. Transient error (timeout, 429, 5xx) → `queued` with `run_after = now() + min(2^(attempts-1), 300)s + jitter` (1, 2, 4… s). Permanent error or `attempts = max_attempts` → `failed` with `last_error`; it shows on the Ops page with a "retry" button that puts it back to `queued` (rule below).
+- **Late workers:** a worker may finish, retry or fail a job only while the job is still `running` on that worker's own attempt number. Otherwise its uncommitted database work is rolled back.
+- **What is retried:** only `TransientError`, lost database connections, deadlocks and serialization failures. Every other error fails immediately, because retrying doesn't fix a bug. **So `call_external()` (§2.6, not built yet) must turn timeouts, 429 and 5xx into `TransientError`.**
+- **Manual retry (not built yet):** must set `max_attempts = attempts + the normal limit` and must never reset `attempts`. The late-worker check relies on attempt numbers never repeating.
+- **`last_error`** holds only an exception type or a fixed message of ours, never the exception's own text: masking can't remove vendor names or other document text. Worker failure logs follow the same rule.
+- **Handlers that read, then make a slow call (rule for later):** a handler that reads the database before a slow call must end that transaction first, then save its results in a new one. Otherwise the transaction stays open for the whole call.
+- **Adding a job type (rule for later):** deploy the worker before the API, because an old worker fails unknown types permanently.
+- **Re-running a failed job (rule for later):** `enqueue()` ignores a key that already exists, even if that job failed. It needs the manual retry function, to be built with `ingest`.
+- **Running the worker:** exec-form command, so it gets SIGTERM directly and finishes its current job. The restart policy is `unless-stopped`, because expired jobs are only recovered while a worker is alive. If a job outlasts the 60 s stop grace period, its lease recovers it.
 - **Idempotency, two layers:**
   1. Enqueue uses `INSERT … ON CONFLICT (idempotency_key) DO NOTHING`, with keys such as `extract:{document_id}:{schema_version}`.
   2. Every handler is safe to run twice: it upserts its results keyed by run identity. This matters because a job can run twice if a worker finishes the work but crashes before marking it `done`. That is "at-least-once" processing, and an idempotent handler makes it safe.
@@ -171,8 +254,8 @@ CREATE TABLE jobs (
 - **Worker loop:** claim → run → finish; if nothing is claimable, sleep 1 s. One worker process at demo scale; `SKIP LOCKED` already makes a second process safe.
 - **Deliberately not built [C]:** priorities, heartbeats/lease extension, cron scheduling, rate-based concurrency limits, a dead-letter table (a `failed` status serves the same purpose). Upgrade path: Procrastinate or SQS if volume or job types grow.
 - **Alternatives:** SQS + outbox (the original design: more infrastructure for the same guarantees); Celery + Redis (another service plus broker behaviour to explain); FastAPI `BackgroundTasks` (lost on restart — rejected); Procrastinate (a ready-made Postgres queue library — reasonable, but our 100 lines are easier to explain line by line).
-- **Tests:** same key enqueued twice → one job; a job whose lock expired is claimed again; transient error → retried with backoff then `failed`; permanent error → `failed` immediately; two workers never claim the same job (two threads in a test).
-- **Failure modes to explain:** poison document → `failed` after N attempts; worker crash → lease expiry → claimed again; duplicate enqueue → unique key; ran twice → idempotent upsert.
+- **Tests:** same key enqueued twice → one job; a job whose lock expired is claimed again, but not after its last allowed attempt; transient error → retried with backoff then `failed`; permanent error → `failed` immediately; two workers never claim the same job (two threads in a test).
+- **Failure modes to explain:** poison document → `failed` after N attempts; worker crash → lease expiry → claimed again, or `failed` if that was the last attempt; duplicate enqueue → unique key; ran twice → idempotent upsert.
 
 *Analogy:* a ticket rail in a restaurant kitchen. A cook takes a ticket. If the cook walks off without finishing, the ticket goes back on the rail after a set time. Each dish is made so that cooking it twice doesn't send out two plates.
 
@@ -198,30 +281,25 @@ Every result row stores the versions that produced it:
 
 ### 2.5 Authentication and authorisation
 
-- **[D]** Username/password, argon2id hashes, server-side session table, httpOnly + Secure + SameSite=Lax cookie, CSRF double-submit token on mutating requests, login rate limit (per IP and per user, counted in Postgres), session expiry and rotation on login.
+- **[D]** Username/password, argon2id hashes, server-side session table, httpOnly + Secure + SameSite=Lax cookie, CSRF double-submit token on mutating requests, login rate limit counted in Postgres over 15 minutes (5 failures per username + IP, 20 per IP, 50 per username), session expiry and rotation on login.
 - **Roles [D]:** `clerk`, `manager`, `admin`. A **permission matrix** in code (`policy.py`) is checked by a FastAPI dependency on every route. A table-driven test asserts that each endpoint × role returns the expected allow or deny.
 
-| Action | clerk | manager | admin |
-|---|---|---|---|
-| Upload, correct fields, run reconciliation, investigate, draft email | ✓ | ✓ | ✓ |
-| Send confirmed email | ✓ | ✓ | ✓ |
-| Decide an exception / approve | — | ✓ (not if they were the last corrector) | — |
-| Trigger Sheets sync | — | ✓ | ✓ |
-| Edit rule config, connect Google, manage users | — | — | ✓ |
+The permission table is in `docs/RECONCILIATION_POLICY.md` §6.
 
-- **Single organisation [C]:** every tenant-owned table keeps `org_id` and every query filters on it, but there is no multi-tenant onboarding and no RLS. Upgrade path: RLS policies plus `SET app.org_id` per transaction.
+- **Clients:** isolated by row-level security (v0.6 addendum, section A). There is no client self-sign-up or billing **[C]**.
 
 ### 2.6 Outbound-call policy (one helper, used everywhere)
 
-| Target | Timeout | Retries | Retryable |
-|---|---|---|---|
-| LLM | 60s extraction / 30s interactive | 2 | timeout, 429, 5xx |
-| Embeddings | 20s | 3 | timeout, 429, 5xx |
-| Sheets | 15s | 5 (in a job) | 429, 5xx |
-| Gmail send | 15s | 0 after the request leaves (see F10) | only connection errors before sending |
-| OAuth token refresh | 10s | 2 | 5xx |
+| Target | Timeout | Retryable by the job queue |
+|---|---|---|
+| LLM | 60s extraction / 30s interactive | timeout, 429, 5xx |
+| Embeddings | 20s | timeout, 429, 5xx |
+| Sheets | 15s | timeout, 429, 5xx |
+| Gmail send | 15s | only connection errors before sending (see F10) |
+| OAuth token refresh | 10s | timeout, 5xx |
+| Webhook (Day 9) | 10s | timeout, 429, 5xx |
 
-One `call_external()` wrapper handles timeouts, error classification, backoff with jitter, structured logging and a `*_calls` log row. Sleep is injectable, so tests run instantly.
+One `call_external()` wrapper makes a single attempt and handles the timeout, error classification, structured logging and a `*_calls` log row. It has no retry loop: the job queue is the only place that retries (v0.6 addendum, section C).
 
 ### 2.7 Observability
 
@@ -241,7 +319,7 @@ One `call_external()` wrapper handles timeouts, error classification, backoff wi
 ### 2.9 API conventions
 
 - REST under `/api/v1`, consistent error envelope `{error:{code,message,request_id,details}}`, cursor pagination, filter parameters validated by Pydantic.
-- **Idempotency-Key header** on `POST` uploads, approvals, sync and send. It's stored with the response, so a double-click or client retry returns the first result.
+- **Repeated requests are safe** through each action's own rule, without an `Idempotency-Key` table (v0.6 addendum, section B).
 - `202 Accepted` + status resource for anything job-backed. The UI polls with TanStack Query.
 
 ### 2.10 Financial safety rules (non-negotiable; each one has a test)
@@ -603,13 +681,14 @@ class EmbeddingProvider(Protocol):
   - The UI shows a "Synthetic demo data" banner whenever synthetic records are displayed.
   - Real documents never enter the repo; if the mentor shares any, they stay in git-ignored `data/private/`, and only derived anonymised fixtures are committed after review.
 - **FDE requirement 2 and the mentor confirmation needed [M]:** the guidelines ask for "at least 50 real (anonymised) or realistic examples with real-world problems", and they say to "use real public documents where you can, and generate the rest with deliberate mess". Our reading is that a 70-case synthetic corpus with deliberate mess counts as "realistic". **The mentor must confirm that in writing**, ideally while also (a) supplying or approving 5–10 authorised-anonymised examples, and (b) reviewing 3–5 synthetic samples and saying whether they look realistic. The answer goes into `docs/discovery/` and `SOURCES.md`.
-- **Suites:** `extraction`, `reconciliation_gold` (deterministic, must be 100%), `reconciliation_e2e` (from extracted data), `retrieval`, `investigation`, `ask_mizan`.
+- **Suites:** `extraction`, `reconciliation_gold` (deterministic, must be 100%), `reconciliation_e2e` (from extracted data), `retrieval`, `investigation`, `email_draft`, `ask_mizan`.
 - **Metrics:**
   - Per-field exact match after normalisation, reported per field with counts.
   - Line-item precision/recall with Hungarian alignment on (description similarity, amount).
   - Outcome accuracy and confusion matrix.
   - Exception precision/recall.
   - **Incorrectly-accepted count (target 0, actual reported)**.
+  - `email_draft`: each draft from the eval cases is scored against the checklist in `docs/PRODUCT_REQUIREMENTS.md` §4 (discrepancy type/line, amounts and quantities, references, correct request, correct vendor), plus "every number in the body exists in the case data". Reported per version alongside the other suites.
   - Cost/doc, p50/p95 latency, schema-valid rate, and the retrieval/answer metrics from F7–F9.
 - **Runner:** `python -m eval run --suite extraction --tag v1 [--provider …] [--replay]` → `eval/results/<suite>/<tag>.json` with git sha, dataset hash, config versions, cost. `python -m eval report` → `eval/REPORT.md` diff table across versions.
 - **Honesty mechanics:** small n → show counts alongside %; LLM nondeterminism → rerun a 10-case subset 3× and report the spread; failures are listed with examples.
@@ -647,6 +726,8 @@ Served by one endpoint, `GET /api/v1/ops/summary`, built from SQL aggregates. **
   - **Render:** web + background worker + Postgres ≈ $7 + $7 + $6–7/month cash. pgvector availability on Render Postgres **[V]** Day 2.
   - **EC2 t4g.small + compose + Caddy:** about $12–14/month from AWS credits; runs both processes free; TLS needs a hostname (own domain, or an IP-based wildcard DNS name **[V]**); you own backups.
   - Either way: no NAT gateway, no ALB.
+- **Image:** one image holds the backend and the built frontend; the command decides whether it runs as api, worker or migrations. FastAPI serves the frontend, so there is one origin and no CORS. Unknown `/api` paths and missing `/assets` files return a JSON 404, never `index.html`.
+- **Database access:** the api and worker connect as `mizan_app`. Only the migration step gets the owner's URL.
 - **Migrations:** Alembic, run as a pre-deploy step; expand/contract style for any column change after go-live.
 - **Backups [D]:** nightly `pg_dump` (host-managed or cron to object storage) + **one restore test**, recorded in the runbook.
 - **CI (every push/PR):** ruff, mypy, pytest (pgvector service container), alembic upgrade-from-scratch check, frontend tsc/eslint/vitest/build, docker build, gitleaks, eval replay smoke. On `main`: push image to GHCR → deploy hook → post-deploy `/readyz` check. Branch protection requires green CI.
@@ -727,7 +808,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 
 | Area | Compromise | Why | What still works | Upgrade path |
 |---|---|---|---|---|
-| Tenancy | Single org, no RLS | Time; tenancy is its own project | org_id everywhere | RLS + per-transaction org setting |
+| Clients | No self-sign-up, billing or per-client branding; usernames unique across clients | Time | Full isolation with RLS (v0.6) | Sign-up flow, login by client |
 | Storage | Blobs in Postgres | Small volume, one backup | Full provenance | `BlobStore` → S3/R2 |
 | ANN index | None at first | Exact is fast at this size | Full semantic retrieval | HNSW + iterative scan |
 | OCR | Tesseract only | Free, local, explainable | Verification + RAG text for scans | Textract/Azure as eval variant |
@@ -740,7 +821,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | Data | Mostly synthetic | No real customer data | Labelled, messy, documented | Mentor/real anonymised samples |
 | Auth | Local accounts, no SSO/MFA | Requirement is login | Hashing, sessions, CSRF, rate limit | OIDC provider, MFA |
 | Job queue | No priorities, heartbeats, scheduler or dead-letter table | v0.4 simplification | Retries, idempotency, crash recovery | Procrastinate / SQS |
-| Providers | One LLM and one embedding implementation | v0.4 decision | Adapters keep the swap cheap | Add a second class + tests |
+| Providers | One LLM and one embedding implementation; embedding model chosen without a comparison (v0.6) | v0.4 decision; time | Adapters keep the swap cheap | Add a second class + tests |
 | Google | App-created sheet (`drive.file`); Testing mode with 7-day tokens | Least privilege; no Google verification within 10 days | Authenticated write + read of key column; Gmail send | Google Picker for existing sheets; publish + verify the app |
 | Adjustments | Proposal only; human enters the amount; no credit-note workflow | Payable rules are customer policy | Reasoned, audited adjusted approvals | Policy-driven rules once confirmed |
 | Ops UI | Four tables, no charts or alerting | v0.4 simplification | All metrics logged and queryable | Dashboards, alerts |
@@ -748,6 +829,8 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 ---
 
 ## 8. Reassessed 10-day plan: deliverables and acceptance tests
+
+> **Replaced on 24 Dec by `MILESTONES.md`** (ADR-028), including the cut order. Kept as history and for test detail.
 
 **Honest assessment.** The plan below fits 10 days with **no slack**. It holds only if (a) the mentor passes the discovery gates on Days 1–2 and is available for the Day 6, 7 and 9 sessions, (b) Google, LLM and hosting accounts work on Day 0–2, and (c) disk space allows local Docker. If any of these slip, the cut order at the end applies. I won't present a slipped item as done.
 

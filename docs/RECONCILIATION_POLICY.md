@@ -65,6 +65,10 @@
 | Change policy settings | — | ✓ | ✓ |
 | Confirm and send a vendor email | ✓ | ✓ | — |
 
+**Client apps (API keys)** can do none of the actions above except request an investigation. They can also upload documents and read results. Corrections, decisions, emails and settings always need a logged-in person (ADR-025).
+
+**Reading and uploading:** all three roles can read records; AP Executive and Finance Manager can upload *(assumption, 24 Dec; the sessions didn't cover this)*.
+
 **Corrector cannot clear own corrections:** if a user corrected any critical field (quantities, prices, amounts, PO number, GSTIN) on an invoice, a **different** user must clear or approve it, even if it now matches.
 
 Procurement and warehouse act **outside Mizan** (in Tally). In Mizan they appear as the "waiting on" party on a case, not as logged-in users.

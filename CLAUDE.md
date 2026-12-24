@@ -18,12 +18,25 @@
 11. Commits: use the owner's git identity; plain Conventional Commit messages with no AI attribution trailers. Never `git push --force` or rewrite history without the owner's approval.
 12. Never read or print `.env` or anything in `data/private/` (also denied in `.claude/settings.json`).
 13. Commit cadence: one commit per complete, working unit (tests passing). Batch small doc fixes into one commit; no commits for half-done work.
+14. TDD for all backend logic: write a failing test first, make it pass with the smallest change, then refactor. Mention the failing test in the commit/PR notes.
+15. Client isolation: every new client-owned table gets `org_id`, row-level security and links that include `org_id`, in the same migration (`docs/DATA_MODEL.md`). Never work around it with the owner database role.
+16. Every new endpoint is part of the public API: documented, in the route × caller test, tested for client isolation, and never used by the frontend through a private shortcut.
+17. A feature isn't done until its rows in the graceful degradation table (`docs/PRODUCT_REQUIREMENTS.md` §3b) work, are tested and are visible in the UI.
 
 ## Commands (added as the code lands)
-`make dev` · `make test` · `make lint` · `make eval` · `make seed` · `make reset-demo`
+No `make`. Database, from the repo root: `docker compose up -d --wait db` (Postgres on port 5433).
+Backend, from `backend/`:
+- Migrate: `uv run alembic upgrade head` · Demo users: `uv run python -m mizan.seed` · Run the API: `uv run uvicorn --factory mizan.main:create_app --reload` · Run the worker: `uv run python -m mizan.worker`
+- Test: `uv run pytest` · Lint and types: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`
+- After changing a route or its models: `uv run python -m mizan.openapi`, then `npm run types` in `frontend/`
+
+Frontend, from `frontend/` (Node 24.15+): `npm ci` · Dev server (needs the API running): `npm run dev` · Checks: `npm run lint`, `npm test`, `npm run build`
+Whole app in Docker, from the repo root: `docker compose up -d --build --wait api worker` · Demo users: `docker compose run --rm seed` · Image and stack test: `bash docker/smoke-test.sh`
+
+Eval and reset-demo commands are added here when they exist.
 
 ## Definition of done
-Acceptance tests for the task pass · CI green · `ACTIVE_STATE.md` updated · `make eval` run if extraction/retrieval changed · PR description contains a 3-line "what this code does" note so the owner can explain it.
+Acceptance tests for the task pass · CI green · `ACTIVE_STATE.md` updated · evals run if extraction/retrieval changed · PR description contains a 3-line "what this code does" note so the owner can explain it.
 
 ## Out of scope unless an ADR says otherwise
-Multi-tenancy/RLS, SSO, S3/SQS/Redis/Celery, separate vector DB, LangChain/LlamaIndex, agent frameworks, payments/ERP writes, credit-note workflows, currency/unit conversion.
+Client self-sign-up and billing, SSO, S3/SQS/Redis/Celery, separate vector DB, LangChain/LlamaIndex, agent frameworks, payments/ERP writes, credit-note workflows, currency/unit conversion.

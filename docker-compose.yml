@@ -1,0 +1,88 @@
+# The whole app on one machine. Passwords here are local-only defaults, and ports are bound to
+# this machine only (127.0.0.1). For development, start only the database: `docker compose up db`.
+#
+# Each service lists its own variables. Don't use `env_file: .env`: it would hand the owner's
+# database URL to the app. Inside compose the database is db:5432, not the 127.0.0.1:5433 in .env.
+name: mizan
+
+x-app: &app
+  image: ${MIZAN_IMAGE:-mizan:local}
+  build: .
+
+x-app-environment: &app-environment
+  APP_ENV: ${APP_ENV:-local}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  SECRET_KEY: ${SECRET_KEY:?copy .env.example to .env first}
+  DATABASE_URL: postgresql+psycopg://mizan_app:mizan_app@db:5432/mizan # limited rights
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: mizan
+      POSTGRES_USER: mizan
+      POSTGRES_PASSWORD: mizan
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP check: the temporary server used during first-time init listens on a socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "mizan", "-d", "mizan"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Runs once and exits. The only service with the owner's database URL.
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql+psycopg://mizan:mizan@db:5432/mizan
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *app
+    environment: *app-environment
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/readyz", timeout=3)
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "mizan.worker"]
+    environment: *app-environment
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    # A crashed worker's jobs are only picked up again while some worker is running. Not
+    # "on-failure": that would leave the worker down after a clean exit that nobody asked for.
+    restart: unless-stopped
+    # Time to finish the current job. If a job takes longer, its lease runs out and it is retried.
+    stop_grace_period: 60s
+
+  # Creates the demo users. Run with: docker compose run --rm seed
+  seed:
+    <<: *app
+    command: ["python", "-m", "mizan.seed"]
+    profiles: [tools]
+    environment:
+      <<: *app-environment
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  db-data:

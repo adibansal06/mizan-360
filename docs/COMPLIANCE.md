@@ -15,7 +15,7 @@
 | R4 | AI component with structured (JSON schema) output | Extraction schema, validation tests | Not started | — |
 | R5 | 50+ labelled cases, scoring script, ≥2 versions | `eval/score.py`, `eval/results/*/v1.json`, `v2.json`, `eval/REPORT.md` | Not started | — |
 | R6 | Guardrails: approval before external actions, low-confidence flags, PII masking | Tests for approval gate, trust gate, masking | Not started | — |
-| R7 | Public URL with login, Docker, CI on every push | Live URL, Dockerfile, Actions runs | Not started | — |
+| R7 | Public URL with login, Docker, CI on every push | Live URL, Dockerfile, Actions runs | In progress: login, Docker and CI built; no public URL yet | `Dockerfile`, `docker/smoke-test.sh`, `.github/workflows/ci.yml` |
 | R8 | LLM calls logged (latency, tokens, cost); visible error count | `llm_calls` table, Ops page | Not started | — |
 | R9 | Feedback loop logged with before/after | `docs/iteration-log.md`, eval diff | Not started | — |
 | R10 | Before/after metric measured with user; README, runbook, diagram, limitations | `docs/impact/`, README, `docs/RUNBOOK.md`, diagram, limitations | Not started | — |

@@ -2,8 +2,8 @@
 
 > Hand-off note for the next work session. Update at the end of every session.
 
-**Updated:** 2026-12-23 · **Day:** 0 (pre-implementation) · **Deadline:** 2 Jan 2027
-**Design baseline:** Technical Design v0.4.1 (approved), `docs/ARCHITECTURE.md`
+**Updated:** 2026-12-24 · **Day:** 1 (foundation built: 4 of 4 commits on branch `day-1-foundation`, PR not opened yet) · **Deadline:** 2 Jan 2027
+**Design baseline:** Technical Design v0.4.1 plus the v0.6 addendum (API-first, 24 Dec; the addendum wins), `docs/ARCHITECTURE.md`
 **Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
 ## Done
@@ -14,15 +14,42 @@
 - **Discovery Session 2A done** (23 Dec, before any code): [`docs/discovery/session-2a-2026-12-23.md`](docs/discovery/session-2a-2026-12-23.md). Problem statement and metric agreed; hold rules confirmed; owner decisions D1–D4; scorecard 14/16.
 - Owner decisions on Q1–Q11 recorded (addendum in session-2a notes): AI investigation + email drafting P0; tracker import + controlled write-back. Scope **approved**: `docs/PRODUCT_REQUIREMENTS.md` v2; sync design `docs/SHEETS_SYNC.md`; data model `docs/DATA_MODEL.md`; ADR-021, ADR-022.
 - Consolidated: [`docs/discovery/discovery-summary.md`](docs/discovery/discovery-summary.md), [`docs/PRODUCT_REQUIREMENTS.md`](docs/PRODUCT_REQUIREMENTS.md), [`docs/RECONCILIATION_POLICY.md`](docs/RECONCILIATION_POLICY.md); ADR-015…020.
+- **Day 1, commit 1 of 4 (backend base):** settings, masked JSON logs, error format, health checks, migration 0001, local Postgres on port 5433. CI runs backend checks and a secret scan on every push.
+- **Day 1, commit 2 of 4 (login and roles):** sessions, CSRF, login rate limit, permission matrix, audit events, demo users, migration 0002.
+- **Day 1, fixes after commit 2:** database errors log only the SQLSTATE and constraint name; failed logins limited per 15 min to 5 per username + IP, 20 per IP and 50 per username; TDD rule added to `CLAUDE.md`; `email_draft` eval suite added to the docs. 103 backend tests pass; CI green at `a06b68d`.
+- **Day 1, commit 3 of 4 (job queue and worker):** `jobs` table (migration 0003), `mizan.jobs`, `python -m mizan.worker`, with retries, crash recovery and the late-worker check. No job types are registered yet; `ingest` comes with uploads. 157 backend tests pass. Run `alembic upgrade head` before using it locally.
+- **Day 1, commit 4 of 4 (frontend shell, image, CI):** login page, app shell and logout; API types generated from `frontend/openapi.json`, with our real error format declared. One image runs the api, worker and migrations; `docker-compose.yml` runs the whole app. `docker/smoke-test.sh` checks the image and worker restarts, locally and in CI. CI green at `91743c9`; reviewed and approved.
+- **Direction change (24 Dec mentor call, reported by the owner):** Mizan is an API-first service that other applications can use, with a simple console and graceful fallbacks as a priority. Deadline unchanged. Docs only so far; none of it is built. Requirements: PRODUCT_REQUIREMENTS §3a–§3c. Plan: `MILESTONES.md`. Decisions:
+  - ADR-023: clients isolated by Postgres row-level security
+  - ADR-024: one public API at `/api/v1` for the console and other applications
+  - ADR-025: one identity check for users and client apps; client apps can't make decisions
+  - ADR-026: failures degrade visibly and never become a pass
+  - ADR-027: client apps, limits and webhooks built on what exists
+  - ADR-028: what is simplified to keep 2 January
 
 ## Next (in order)
-1. Claude Code: **Day 1 code foundation** (skeleton, auth with roles, job queue, CI). Allowed now: problem statement and metric are agreed and committed.
-2. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A) with synthetic documents.
-3. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys, hosting choice.
-4. Check free disk space before Day 2–3 (local Docker); not urgent.
+1. Claude Code: **Day 2, starting with client isolation** (ADR-023: migration 0004, ARCHITECTURE v0.6 section A), then the shared identity check (ADR-025). Both come **before** the first deployment.
+2. Claude Code: Day 2 follow-ups from the commit 4 review and the API-first docs:
+   - Clear cached data on login too, not only on logout. If a session expires and a different person logs in, the previous user's cached data survives.
+   - Add an error boundary, and show the request ID in error messages (G1). `ApiError` currently drops the request ID, and a crashing page leaves a blank screen.
+   - **Before deploying:** send `Cache-Control: no-cache` with `index.html`. Otherwise a browser can keep an old page that asks for deleted asset files.
+   - `Authorization` header (A3, with ADR-025): today it is ignored, and a valid cookie still logs the caller in. It must never fall back to the cookie.
+   - `error_events` inserts (with migration 0004): under row-level security, normal ORM inserts fail when no client is set. Change `errors.py` and both places in `jobs.py`; one is inside the claim transaction. **Required test:** a crashed job for one client doesn't stop the worker claiming jobs for any client.
+3. Owner: review and merge the Day 1 PR on GitHub (not opened yet).
+4. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A) with synthetic documents.
+5. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
+6. Day 2: replace `docs/edge-cases.md` with the corrected v2. In v1, REL-02, REL-05, REL-09 and REL-10 disagree with `docs/RECONCILIATION_POLICY.md`; the policy is right.
+7. Day 2 deployment: configure uvicorn proxy headers with the trusted proxy IPs on the host (`--proxy-headers`, `--forwarded-allow-ips`). Without this every visitor appears to share one IP, and 20 failed logins would block everyone. Trust only the host's proxy, or callers could fake their IP.
+8. Claude Code, Day 3: add `MIZAN_FAULT` and the AI settings to `docker-compose.yml`. It passes only the variables it lists, so they don't reach the containers yet.
+9. Check free disk space before Day 2–3 (local Docker); not urgent.
 
 ## Blockers / waiting on
 - Hosting decision (O1): Render vs EC2.
+- Four policy rulings, waiting on the owner (open questions; don't assume an answer):
+  - a. Do superseded invoices count towards cumulative quantity?
+  - b. Which outcome wins when several apply?
+  - c. How is an invoice without a PO classed as goods or service?
+  - d. Which signals make a soft duplicate?
 
 ## Open decisions
 | ID | Decision | Status |

@@ -28,7 +28,7 @@
 | *(added)* Decided by / Decided at | approver, timestamp | — | ✓ |
 | *(added, hidden)* `mizan_case_id` | case UUID | ✓ | ✓ (once) |
 
-Headers are matched by name, case-insensitively, during **mapping** (step 3.2). If the customer's headers differ, the admin maps them once. The added columns are created only with the admin's confirmation.
+Headers are matched by name, case-insensitively, during **mapping** (step 3.2). If a required header is missing, Mizan names it and asks the admin to rename the column; there is no mapping screen in the MVP (ADR-028). The added columns are created only with the admin's confirmation.
 
 ## 3. Flows
 
@@ -38,7 +38,7 @@ Headers are matched by name, case-insensitively, during **mapping** (step 3.2). 
 3. Admin picks the worksheet tab.
 
 ### 3.2 Map and prepare (admin, one time, confirmed)
-1. Mizan reads the header row and proposes a column mapping; the admin confirms or edits it.
+1. Mizan reads the header row and matches it to the headers in §2. If any is missing, it lists them and stops.
 2. Mizan shows exactly what it will add: the `Resolution`, `Decided by`, `Decided at` and hidden `mizan_case_id` columns. **Nothing is written until the admin confirms.**
 3. On confirmation: append the columns and hide the key column (one `batchUpdate`). Audit event `tracker.prepared`.
 4. The mapping is stored as `tracker_connections.column_map` (header name → column) plus a **header fingerprint**.

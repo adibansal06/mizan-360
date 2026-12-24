@@ -1,0 +1,109 @@
+"""The worker process: claims jobs and runs their handlers, one at a time.
+
+Run with: python -m mizan.worker
+"""
+
+import signal
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import timedelta
+
+import structlog
+from sqlalchemy import Engine
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from mizan import jobs
+from mizan.config import get_settings
+from mizan.db import make_engine
+from mizan.jobs import ClaimedJob, UnknownJobType
+from mizan.logging import configure_logging
+
+log = structlog.get_logger(__name__)
+
+IDLE_SECONDS = 1
+
+# Must be safe to run twice. What it saves through the session is committed together with "done".
+# Make slow outbound calls before the first query, so they don't hold a transaction open.
+Handler = Callable[[Session, ClaimedJob], None]
+
+
+@dataclass(frozen=True)
+class JobType:
+    handler: Handler
+    lease: timedelta  # longer than the job can possibly take, or a second worker will start it
+
+
+# Every job type is listed here. Don't add to it from another module: `python -m` loads this file
+# as __main__, so an importer would change a second copy that the running worker never sees.
+JOB_TYPES: dict[str, JobType] = {}
+
+
+class StopSignal:
+    """Set by Ctrl+C or SIGTERM. The worker finishes its current job, then exits."""
+
+    requested = False
+
+    def request(self, *_: object) -> None:
+        self.requested = True
+
+
+def run_once(engine: Engine, job_types: Mapping[str, JobType]) -> bool:
+    """Claim and run one job. Returns False if there was nothing to do."""
+    job = jobs.claim(engine, {name: job_type.lease for name, job_type in job_types.items()})
+    if job is None:
+        return False
+    with structlog.contextvars.bound_contextvars(
+        request_id=job.correlation_id, job_id=str(job.id), job_type=job.type, attempt=job.attempts
+    ):
+        try:
+            _run(engine, job, job_types)
+        except Exception as exc:
+            jobs.record_failure(engine, job, exc)
+    return True
+
+
+def _run(engine: Engine, job: ClaimedJob, job_types: Mapping[str, JobType]) -> None:
+    if job.type not in job_types:
+        raise UnknownJobType
+    with Session(engine) as db:
+        job_types[job.type].handler(db, job)
+        if jobs.complete(db, job):
+            db.commit()
+            log.info("job_done")
+        else:  # our lease ran out and the job moved on; leaving the block undoes our work
+            log.warning("job_lost")
+
+
+def run_forever(
+    engine: Engine,
+    job_types: Mapping[str, JobType],
+    stop: StopSignal,
+    sleep: Callable[[float], None] = time.sleep,
+) -> None:
+    while not stop.requested:
+        try:
+            worked = run_once(engine, job_types)
+        except SQLAlchemyError:  # the database is down; an unfinished job's lease will expire
+            log.exception("worker_database_error")
+            worked = False
+        if not worked:
+            sleep(IDLE_SECONDS)
+
+
+def main() -> None:
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    stop = StopSignal()
+    signal.signal(signal.SIGINT, stop.request)
+    signal.signal(signal.SIGTERM, stop.request)
+    engine = make_engine(settings)
+    log.info("worker_started", job_types=sorted(JOB_TYPES))
+    run_forever(engine, JOB_TYPES, stop)
+    engine.dispose()
+    log.info("worker_stopped")
+
+
+if __name__ == "__main__":
+    main()
