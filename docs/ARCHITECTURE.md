@@ -89,6 +89,7 @@ Traps, each reproduced on 24 Dec in a scratch copy of commit `9f8de2a` on Postgr
 | §2.6 | Retries inside the outbound helper | Section C above |
 | §2.9, §5 no. 12 | `Idempotency-Key` header stored with the response | Section B above |
 | F1 | Same file links to the existing document | Only within the same client |
+| F5 | Cumulative count ("earlier non-rejected invoices"), no-PO handling, soft-duplicate rule and outcome list | `docs/RECONCILIATION_POLICY.md` v3 (ADR-030; the no-PO and soft-duplicate rules are assumptions) |
 | F7, F12 | Several embedding models compared in a spike | One embedding model; lexical, vector and hybrid are still compared |
 | F9 | Ask Mizan | Not planned before 2 Jan |
 | F11 | Mizan-created sheet as the default | Existing tracker through Picker (ADR-015, unchanged) |
@@ -419,7 +420,7 @@ class InvoiceExtraction(BaseModel):
 | `missing` | null with a reason |
 | `human_confirmed` | A reviewer confirmed or corrected it (always wins) |
 
-- **Trust gate [D]:** critical fields are vendor GSTIN, document number, date, PO reference, line qty/price/amount and totals. Reconciliation treats a document as trusted only if every critical field is `verified` or `human_confirmed`. Otherwise its outcome is capped at `NEEDS_REVIEW`.
+- **Trust gate [D]:** critical fields are vendor GSTIN, document number, date, PO reference, line qty/price/amount and totals. Reconciliation treats a document as trusted only if every critical field is `verified` or `human_confirmed`. Otherwise its outcome can't be better than `NEEDS_REVIEW`; a worse outcome still wins and every reason is kept (R2, policy §3).
 - **Correction:** `PATCH /documents/{id}/fields` with version (optimistic lock) and reason. It writes a `field_corrections` row and an audit event; the original extracted value is kept. Correcting a field enqueues re-validation and re-reconciliation of everything that depends on it.
 - **Tests:** Hypothesis properties (parse(format(x)) == x for amounts; normalisation never yields float); boundary tests on tolerances; the trust gate blocks unverified fields; a correction triggers re-reconciliation.
 - **Explain:** the difference between extracted, normalised, validated and trusted; why ambiguity becomes a flag instead of a guess.
@@ -767,7 +768,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | 1 | Correction after approval | Approved cases lock their inputs. Reopening needs a manager plus a reason; it creates a new run and marks any written Sheets row as superseded (a new row with a `supersedes` key, never an in-place edit) |
 | 2 | New GRN arrives after INCOMPLETE | Auto re-reconcile; the case moves out of `awaiting_receipt` |
 | 3 | Over-billing across multiple invoices | Cumulative quantities + per-PO lock (§2.8) |
-| 4 | Credit notes / returns / negative lines | **[C]** Detected (doc type / negative qty) → `NEEDS_REVIEW`; not reconciled |
+| 4 | Credit notes / returns / negative lines | **[C]** Credit note (doc type): attached to the related case as evidence only, with no outcome of its own (policy §4, REL-10). Invoice with negative quantities: detected → `NEEDS_REVIEW`, not reconciled (REL-14) |
 | 5 | PO amendments | **[C]** Latest PO version only; amended POs are a new document version; history kept |
 | 6 | GRN rejected quantity | Only `accepted_qty` counts; rejected is shown for context |
 | 7 | Tax-inclusive pricing | Detected (label or arithmetic) → flag; no back-calculation **[C]** |

@@ -2,7 +2,7 @@
 
 > Hand-off note for the next work session. Update at the end of every session.
 
-**Updated:** 2026-12-24 · **Day:** 2 started early, on branch `day-2-client-isolation` (Day 1 merged to `main` in PR #1, `4482b06`, CI green) · **Deadline:** 2 Jan 2027
+**Updated:** 2026-12-25 · **Day:** 2 started early, on branch `day-2-client-isolation` (Day 1 merged to `main` in PR #1, `4482b06`, CI green) · **Deadline:** 2 Jan 2027
 **Design baseline:** Technical Design v0.4.1 plus the v0.6 addendum (API-first, 24 Dec; the addendum wins), `docs/ARCHITECTURE.md`
 **Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
@@ -29,6 +29,8 @@
 - **Hosting decided by the owner:** AWS EC2, Mumbai (ADR-029). Nothing is deployed yet.
 - **A2 exception added:** `/api/v1/openapi.json` isn't listed in the OpenAPI file, because it serves the API description itself. The "every route is documented" test must allow it.
 - **Day 2, part A (client isolation, A1):** migration 0004, `scope_to_org()`, isolation helper for later tables, startup check of the database role, second demo client. Crash test written first; it failed because row-level security refused the old error insert. Run `alembic upgrade head`, then the seed, before using it locally.
+- **Policy rulings decided by the owner (ADR-030, policy v3):** R1 superseded invoices, R2 worst outcome, R3 goods or service without a PO, R4 soft duplicates. R3 and R4 stay **assumptions** until a real accounts payable person confirms them; a role-played Session 2B doesn't count. Also decided: E1 trust-gate fields, E2 unconfirmed vendors, E3 two expected outcomes per dataset case.
+- **`docs/edge-cases.md` replaced with the corrected v2** (93 cases), aligned with policy v3.
 
 ## Next (in order)
 1. Claude Code: **Day 2, part B: the shared identity check** (ADR-025), then C (error states). Both come **before** the first deployment. Open point for B: FastAPI's `/docs` and `/redoc` pages are also outside the OpenAPI file; keep or remove them?
@@ -37,20 +39,15 @@
    - Add an error boundary, and show the request ID in error messages (G1). `ApiError` currently drops the request ID, and a crashing page leaves a blank screen.
    - **Before deploying:** send `Cache-Control: no-cache` with `index.html`. Otherwise a browser can keep an old page that asks for deleted asset files.
    - `Authorization` header (A3, with ADR-025): today it is ignored, and a valid cookie still logs the caller in. It must never fall back to the cookie.
-3. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A) with synthetic documents.
+3. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A) with synthetic documents. If a real accounts payable person takes part, also confirm R3 (goods or service without a PO) and R4 (soft-duplicate signals, including "similar number"). A role-played session doesn't count, so they would stay assumptions.
 4. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
-5. Day 2: replace `docs/edge-cases.md` with the corrected v2. In v1, REL-02, REL-05, REL-09 and REL-10 disagree with `docs/RECONCILIATION_POLICY.md`; the policy is right.
-6. Day 2 deployment: configure uvicorn proxy headers with the trusted proxy IPs on the host (`--proxy-headers`, `--forwarded-allow-ips`). Without this every visitor appears to share one IP, and 20 failed logins would block everyone. Trust only the host's proxy, or callers could fake their IP.
+5. Day 2 deployment: configure uvicorn proxy headers with the trusted proxy IPs on the host (`--proxy-headers`, `--forwarded-allow-ips`). Without this every visitor appears to share one IP, and 20 failed logins would block everyone. Trust only the host's proxy, or callers could fake their IP.
+6. Claude Code, Day 2: unit test for a soft duplicate with a **similar number and DIFFERENT POs** (policy §3, R4). REL-06 has the same PO, so it doesn't test the number signal alone. The duplicate rule itself is planned for Day 5.
 7. Claude Code, Day 3: add `MIZAN_FAULT` and the AI settings to `docker-compose.yml`. It passes only the variables it lists, so they don't reach the containers yet.
 8. Check free disk space before Day 2–3 (local Docker); not urgent.
 
 ## Blockers / waiting on
 - Google Cloud project, waiting on the owner ("Next" has the checklist).
-- Four policy rulings, waiting on the owner (open questions; don't assume an answer):
-  - a. Do superseded invoices count towards cumulative quantity?
-  - b. Which outcome wins when several apply?
-  - c. How is an invoice without a PO classed as goods or service?
-  - d. Which signals make a soft duplicate?
 
 ## Open decisions
 | ID | Decision | Status |
@@ -62,7 +59,7 @@
 | O5 | Exception ownership | **Decided:** in MVP (ADR-016) |
 | O6 | Revised invoices / credit notes | **Decided:** supersession linking (ADR-017); credit notes → PRD §6 Q10 |
 | Q1–Q11 | Scope and business-rule questions | **Decided** · `docs/PRODUCT_REQUIREMENTS.md` §7 |
-| — | Policies | **Confirmed (simulated)** in Session 2A → `docs/RECONCILIATION_POLICY.md` |
+| — | Policies | **Confirmed (simulated)** in Session 2A, except R3 and R4 (assumptions, ADR-030) → `docs/RECONCILIATION_POLICY.md` |
 
 ## Latest eval results
 None yet. Baseline v1 is due Day 3.
