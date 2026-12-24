@@ -19,6 +19,9 @@
 12. Never read or print `.env` or anything in `data/private/` (also denied in `.claude/settings.json`).
 13. Commit cadence: one commit per complete, working unit (tests passing). Batch small doc fixes into one commit; no commits for half-done work.
 14. TDD for all backend logic: write a failing test first, make it pass with the smallest change, then refactor. Mention the failing test in the commit/PR notes.
+15. Client isolation: every new client-owned table gets `org_id`, row-level security and links that include `org_id`, in the same migration (`docs/DATA_MODEL.md`). Never work around it with the owner database role.
+16. Every new endpoint is part of the public API: documented, in the route × caller test, tested for client isolation, and never used by the frontend through a private shortcut.
+17. A feature isn't done until its rows in the graceful degradation table (`docs/PRODUCT_REQUIREMENTS.md` §3b) work, are tested and are visible in the UI.
 
 ## Commands (added as the code lands)
 No `make`. Database, from the repo root: `docker compose up -d --wait db` (Postgres on port 5433).
@@ -36,4 +39,4 @@ Eval and reset-demo commands are added here when they exist.
 Acceptance tests for the task pass · CI green · `ACTIVE_STATE.md` updated · evals run if extraction/retrieval changed · PR description contains a 3-line "what this code does" note so the owner can explain it.
 
 ## Out of scope unless an ADR says otherwise
-Multi-tenancy/RLS, SSO, S3/SQS/Redis/Celery, separate vector DB, LangChain/LlamaIndex, agent frameworks, payments/ERP writes, credit-note workflows, currency/unit conversion.
+Client self-sign-up and billing, SSO, S3/SQS/Redis/Celery, separate vector DB, LangChain/LlamaIndex, agent frameworks, payments/ERP writes, credit-note workflows, currency/unit conversion.

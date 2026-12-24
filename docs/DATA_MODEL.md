@@ -1,7 +1,28 @@
-# Data Model — MVP (v1, 2026-12-23)
+# Data Model — MVP (v2, 2026-12-24)
 
 > Canonical table list after discovery. Detail and rationale: `docs/ARCHITECTURE.md` §4 and the feature sections; rules: `docs/RECONCILIATION_POLICY.md`; sync: `docs/SHEETS_SYNC.md`.
-> **Conventions:** UUID primary keys · `timestamptz` · money `NUMERIC(18,2)` · quantities `NUMERIC(18,4)` · currency `CHAR(3)` · status columns with CHECK constraints · `org_id` on tenant-owned roots (single org in the MVP) · `audit_events` append-only (no UPDATE/DELETE grant).
+> **Conventions:** UUID primary keys · `timestamptz` · money `NUMERIC(18,2)` · quantities `NUMERIC(18,4)` · currency `CHAR(3)` · status columns with CHECK constraints · `org_id` on **every** client-owned table, child tables included (see Client isolation) · `audit_events` append-only (no UPDATE/DELETE grant).
+
+## Client isolation (ADR-023)
+
+A client is a row in `orgs`. Every client-owned table, including child tables such as `po_lines` and `extracted_fields`, has:
+
+1. `org_id uuid NOT NULL` → `orgs(id)`, filled by default from the current client setting.
+2. Row-level security (RLS) with one policy for reads and writes: `org_id = NULLIF(current_setting('app.org_id', true), '')::uuid`. The `NULLIF` matters: on a reused connection the setting is an empty string, not NULL, and the cast would fail.
+3. Links to other client-owned tables that include the client: `(org_id, document_id) → documents(org_id, id)`. Postgres foreign keys ignore RLS, so a plain link could point at another client's row. Each parent therefore has `UNIQUE (org_id, id)`.
+4. Business keys unique **per client**: `UNIQUE (org_id, …)`.
+
+**Exceptions.** A test lists these with the reason and fails on any other table without isolation.
+
+| Table | Why it has no standard policy | What protects it |
+|---|---|---|
+| `orgs`, `users`, `api_clients`, `api_usage` | Read before the client is known (login, key check). Usernames stay unique across all clients, so login needs no client picker | Explicit `org_id` filter wherever they are listed, with a test; `api_usage` is reached only through its client app |
+| `embedding_models`, `alembic_version` | Shared reference data, nothing about a client | — |
+| `sessions`, `login_attempts` | No client data; a session belongs to a user | Looked up only by hash |
+| `jobs` | One worker serves every client | `org_id NOT NULL`; the worker sets the client from the job before running it; explicit filter wherever they are listed |
+| `audit_events`, `error_events` | Some are written before the client is known (failed login), so `org_id` can be null | Anyone can add; reads are limited to the current client by RLS |
+
+**Changes to the Day 1 tables (migration 0004, before the first deployment):** `users` and `audit_events` already have `org_id`. `jobs` gets `org_id`, filled in for existing rows, then `NOT NULL`; its unique key becomes `(org_id, idempotency_key)`. `error_events` gets a nullable `org_id`.
 
 ## Entity relationships (core)
 
@@ -34,8 +55,9 @@ erDiagram
 
 | Domain | Table | Key columns (new or changed after discovery in **bold**) |
 |---|---|---|
-| Identity | `users`, `sessions`, `login_attempts` | role ∈ {clerk, manager, admin} |
-| Documents | `documents`, `document_blobs`, `document_pages`, `jobs` | doc_type ∈ {invoice, purchase_order, goods_receipt, **credit_note**, policy, other}; sha256 UNIQUE |
+| Identity | `orgs`, `users`, `sessions`, `login_attempts` | role ∈ {clerk, manager, admin}; username unique across clients |
+| Client apps (Day 8) | **`api_clients`**, **`api_usage`** | `api_clients`: org_id, name, key_prefix, key_hash UNIQUE, scopes text[], rate_limit_per_minute, created_by, last_used_at, revoked_at; Day 9 adds webhook_url and webhook_secret_encrypted. One key per row: to change a key, create a new client app and revoke the old one. `api_usage`: api_client_id, minute, request_count, PK(api_client_id, minute); used for both the rate limit and the request total |
+| Documents | `documents`, `document_blobs`, `document_pages`, `jobs` | doc_type ∈ {invoice, purchase_order, goods_receipt, **credit_note**, policy, other}; UNIQUE(org_id, sha256), so a client is never linked to another client's copy of the same file; failure_reason; **jobs.org_id**, UNIQUE(org_id, idempotency_key) |
 | Extraction | `extraction_runs`, `extracted_fields`, `extracted_lines`, `field_corrections` | field: value, page, evidence, confidence_class, null_reason; corrections keep the original |
 | Vendors | `vendors`, `vendor_identifiers`, `vendor_aliases`, `vendor_contacts` | identifier kind ∈ {gstin, pan, vendor_code, email_domain}, UNIQUE(org, kind, value) |
 | Procurement | `purchase_orders`, `po_lines`, `goods_receipts`, `grn_lines`, `invoices`, `invoice_lines`, `document_links` | po_line.receipt_required; grn_line.accepted_qty, rejected_qty; **invoices.supersedes_invoice_id, supersede_reason, status incl. `superseded`**; **invoice_lines.line_kind ∈ {item, freight, packing, other_charge, discount, round_off}** |
@@ -48,7 +70,7 @@ erDiagram
 | AI | `investigations`, `ask_sessions`, `ask_turns` (P1) | output jsonb, evidence ids, validator results |
 | Email | `email_messages` | draft → confirmed (body_sha256) → sending → sent / failed / unknown; provider_message_id; case_id |
 | Google | `oauth_credentials`, **`tracker_connections`**, **`tracker_rows`**, `sheet_sync_records`, `integration_calls` | see `docs/SHEETS_SYNC.md` §4 |
-| Observability | `llm_calls`, `embedding_calls`, `error_events`, `audit_events` | latency, tokens, estimated cost, error_type |
+| Observability | `llm_calls`, `embedding_calls`, `error_events`, `audit_events` | latency, tokens, estimated cost, error_type; **org_id on all**. Day 8 adds a nullable `api_client_id` to `documents`, `jobs`, `llm_calls`, `embedding_calls` and `audit_events` |
 
 ## Key invariants (enforced in DB and/or tested)
 1. `approvals` for `cleared` only when the current run outcome is `MATCHED` or `MATCHED_WITHIN_TOLERANCE` and no open duplicate review exists.
@@ -59,3 +81,7 @@ erDiagram
 6. `field_corrections` never delete the extracted original.
 7. `tracker_rows.mizan_case_id` is unique; at most one tracker row per case.
 8. An `approvals` row that clears or approves an invoice is rejected if its user made any `field_corrections` entry on a critical field (quantities, prices, amounts, PO number, GSTIN) of that invoice, even if the current run outcome is `MATCHED`.
+9. No query, link or unique key crosses clients (Client isolation, above).
+10. The app's database role is not a superuser, has no `BYPASSRLS` and owns no tables; otherwise RLS would silently not apply. `/readyz` reports `failed` if this is untrue.
+11. `approvals`, `field_corrections`, email confirmations and `rule_configs` always have a human user, never a client app.
+12. A job that ends as `failed`, including after a crash, also marks its document or investigation as failed.

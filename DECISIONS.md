@@ -99,5 +99,40 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 - **Alternatives:** import only (doesn't fix staleness); overwrite whole rows (destroys user data); row-number addressing (breaks on sort/insert).
 
 ### ADR-022 · Vendor email: AI draft, human confirmation, no auto-send — Accepted (Q1)
-- **Decision:** drafts are generated only from verified case data; a numeric check compares the body with the case; the AP Executive edits and explicitly confirms (body hash); sent via Gmail `gmail.send`; no automatic sending; no retry after an uncertain send (`unknown`). **Owner confirmed (23 Dec):** confirmed drafts are sent through Gmail, only after explicit confirmation; not "draft only".
+- **Decision:** drafts are generated only from verified case data; a numeric check compares the body with the case; the AP Executive edits and explicitly confirms (body hash); sent via Gmail `gmail.send`; no automatic sending; no retry after an uncertain send (`unknown`). **Changed (24 Dec, ADR-026):** if the AI is down, a fixed template filled from case data is offered instead, with the same confirmation. **Owner confirmed (23 Dec):** confirmed drafts are sent through Gmail, only after explicit confirmation; not "draft only".
 
+### ADR-023 · Clients isolated by Postgres row-level security — Accepted (24 Dec 2026)
+- **Context:** several clients' data will share one database. One forgotten filter would show one client another's invoices, and the hybrid search uses hand-written SQL that an ORM filter wouldn't cover.
+- **Decision:** `org_id` on every client-owned table; RLS policies read the client from a per-transaction setting; links between client-owned tables include `org_id`; a test fails for any table without isolation. Design: ARCHITECTURE v0.6 addendum, section A.
+- **Alternatives:** a filter in every query (safe only if nobody ever forgets); one schema or database per client (many migrations, too much to operate here).
+- **Consequences:** cheapest now, while no feature tables exist. Every transaction needs the client set, or it sees nothing. The app must never connect as a table owner or superuser.
+- **Replaces:** "Single organisation, no RLS" (ARCHITECTURE §2.5 and §7), "multi-tenancy" as out of scope (PRODUCT_REQUIREMENTS §6, CLAUDE.md), `sha256 UNIQUE` (DATA_MODEL).
+
+### ADR-024 · One public API at `/api/v1` for the console and other applications — Accepted (24 Dec 2026)
+- **Decision:** no private endpoints; the frontend uses the same documented API as everyone else. Keep the existing `/api/v1` prefix. No CORS. Callers poll the resource they created.
+- **Alternatives:** moving to `/v1` (same guarantee, but changes working routes, the dev proxy and the Google redirect address); a separate API for partners (two contracts to keep correct).
+- **Consequences:** every endpoint must be good enough for an outsider. Repeated requests are made safe per action, so the planned `Idempotency-Key` table isn't built.
+
+### ADR-025 · One identity check for users and client apps; client apps can't make decisions — Accepted (24 Dec 2026)
+- **Context:** API keys arrive on Day 8, but every route written before then would need changing if it assumed a logged-in user.
+- **Decision:** a `Principal` that is either a user or a client app; one `require(permission)` for both; an `Authorization` header never falls back to the cookie; keys can hold only upload, read and investigate.
+- **Why no decisions by key:** CLAUDE.md rule 7 needs a recorded human decision, and "the corrector can't approve" only works if we know the person.
+- **Extends:** ADR-008 (sessions, roles and CSRF for users are unchanged).
+
+### ADR-026 · Failures degrade visibly and never become a pass — Accepted (24 Dec 2026)
+- **Decision:** the table in PRODUCT_REQUIREMENTS §3b is part of each feature's acceptance. The job queue is the only place that retries. Outside failures can be simulated with `MIZAN_FAULT`, which is refused when `APP_ENV=demo`.
+- **Alternatives:** a second AI provider as backup (another integration, prompt set and evaluation); retries inside each call as well (multiplies calls and cost).
+- **Consequences:** if the AI provider is down, new documents wait, but matching, decisions and existing results keep working.
+- **Replaces:** the retry counts in ARCHITECTURE §2.6.
+
+### ADR-027 · Client apps, limits and webhooks built on what exists — Accepted (24 Dec 2026)
+- **Decision:** one `api_clients` row per app holding its key hash, scopes, limit and webhook; per-minute counters in Postgres; webhooks as a job type on the existing queue, signed with HMAC-SHA256. The sample Apps Script client polls.
+- **Alternatives:** Redis for limits, a webhook service, OAuth for client apps (each adds a service or days of work).
+- **Consequences:** two new tables, no new service. Changing a key means creating a new client app. Webhook delivery is at-least-once, so receivers must ignore repeats.
+
+### ADR-028 · What is simplified to keep 2 January — Accepted (24 Dec 2026)
+- **Context:** the plan had no slack before this direction added work.
+- **Not planned before 2 Jan:** Ask Mizan, vendor profile page, policy diff view, automatic reminders (all P1 already), and typing in a whole document by hand.
+- **Simplified:** no embedding-model comparison, and at most two LLM candidates in the spike (ADR-006); Ops page becomes a dashboard section; one full-journey test through the API instead of Playwright; the tracker must use the agreed column names, so there is no mapping screen (ADR-021); policy settings are one plain form.
+- **Moved:** scan degradation from Day 2 to Day 4, when OCR can read scans; case ownership from Day 6 to Day 5; settings screen from Day 5 to Day 8.
+- **If a day still slips:** the cut order in `MILESTONES.md`.
