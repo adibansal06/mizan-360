@@ -167,5 +167,6 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 - **Consequences:**
   - R3 adds a step for a person and a field on `invoices` (`supply_type`, DATA_MODEL). Marking re-runs reconciliation and is not an approval. If the accounts payable person says that no-PO invoices should go straight to a manager, this changes.
   - **Known risk of R4:** a duplicate with a different PO and a very different number isn't flagged.
-  - **Known side effect of R4:** "similar" means one character apart or two neighbours swapped (policy §3, assumption), so consecutive numbers count as similar and some genuine invoices go to review.
+  - **Known side effect of R4:** "similar" (policy §3, assumption) covers identical numbers, numbers that differ only in leading zeros, one character apart, and two neighbours swapped. Consecutive numbers therefore count as similar, and some genuine invoices go to review.
+  - **Normalising** an invoice number ignores case, spaces and punctuation and keeps leading zeros (assumption, added 25 Dec).
   - E1 and E2 send more invoices to a person.

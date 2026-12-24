@@ -30,7 +30,7 @@
 - **A2 exception added:** `/api/v1/openapi.json` isn't listed in the OpenAPI file, because it serves the API description itself. The "every route is documented" test must allow it.
 - **Day 2, part A (client isolation, A1):** migration 0004, `scope_to_org()`, isolation helper for later tables, startup check of the database role, second demo client. Crash test written first; it failed because row-level security refused the old error insert. Run `alembic upgrade head`, then the seed, before using it locally.
 - **Policy rulings decided by the owner (ADR-030, policy v3):** R1 superseded invoices, R2 worst outcome, R3 goods or service without a PO, R4 soft duplicates. R3 and R4 stay **assumptions** until a real accounts payable person confirms them; a role-played Session 2B doesn't count. Also decided: E1 trust-gate fields, E2 unconfirmed vendors, E3 two expected outcomes per dataset case.
-- **`docs/edge-cases.md` replaced with the corrected v2** (93 cases), aligned with policy v3.
+- **`docs/edge-cases.md` replaced with the corrected v2** (94 cases with REL-17), aligned with policy v3.
 
 ## Next (in order)
 1. Claude Code: **Day 2, part B: the shared identity check** (ADR-025), then C (error states). Both come **before** the first deployment. Open point for B: FastAPI's `/docs` and `/redoc` pages are also outside the OpenAPI file; keep or remove them?
@@ -42,8 +42,8 @@
 3. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A) with synthetic documents. If a real accounts payable person takes part, also confirm R3 (goods or service without a PO) and R4 (soft-duplicate signals, including "similar number"). A role-played session doesn't count, so they would stay assumptions.
 4. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
 5. Day 2 deployment: configure uvicorn proxy headers with the trusted proxy IPs on the host (`--proxy-headers`, `--forwarded-allow-ips`). Without this every visitor appears to share one IP, and 20 failed logins would block everyone. Trust only the host's proxy, or callers could fake their IP.
-6. Claude Code, Day 2: unit test for a soft duplicate with a **similar number and DIFFERENT POs** (policy §3, R4). REL-06 has the same PO, so it doesn't test the number signal alone. The duplicate rule itself is planned for Day 5.
-7. Claude Code, Day 3: add `MIZAN_FAULT` and the AI settings to `docker-compose.yml`. It passes only the variables it lists, so they don't reach the containers yet.
+6. Claude Code, Day 3: add `MIZAN_FAULT` and the AI settings to `docker-compose.yml`. It passes only the variables it lists, so they don't reach the containers yet.
+7. Claude Code, Day 5, written first, with the duplicate rule: unit tests for a **similar number and different POs** (REL-17), including the year-end case (same number, 31 March and 1 April, different POs) and the leading-zero case (`INV-0045` and `INV-45`).
 8. Check free disk space before Day 2–3 (local Docker); not urgent.
 
 ## Blockers / waiting on

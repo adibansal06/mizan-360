@@ -125,6 +125,7 @@
 | REL-14 | Invoice (not a credit note) with negative quantities | Detected, not reconciled (`docs/ARCHITECTURE.md` §5, decision 4) | `NEEDS_REVIEW` | DS |
 | REL-15 | Same supplier, amount within ±1%, dates within 7 days, but different POs and clearly different invoice numbers | `DUPLICATE_SOFT` needs an extra signal | **Not** a possible duplicate; outcome comes from the other rules | UT |
 | REL-16 | Exact duplicate that also exceeds the accepted quantity | Worst outcome wins | `HOLD (duplicate)`; the quantity mismatch is still recorded | UT |
+| REL-17 | Similar invoice number, different POs, same supplier, amount within ±1%, dates within 7 days | `DUPLICATE_SOFT`: the number signal alone | `NEEDS_REVIEW (possible_duplicate)` | UT |
 
 ## G. Security and AI safety
 

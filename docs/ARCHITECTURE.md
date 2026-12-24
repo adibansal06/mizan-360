@@ -193,7 +193,7 @@ flowchart TD
 | Document | `uploaded → processing → extracted → needs_review → verified` / `failed` | Cannot be `verified` with an unresolved critical flag |
 | Reconciliation run | `pending → completed` (immutable after) ; newest run per invoice = current | Runs are never edited; re-reconcile creates a new run |
 | Exception (case) | `open → investigating → awaiting_vendor → decided` / `superseded` | `decided` only via an approval record |
-| Approval decision | `approve_as_invoiced` / `approve_with_adjustment` / `hold` / `reject` | Approver ≠ last corrector (separation of duties); an adjustment needs a human-entered amount, reason code and basis (F6) |
+| Approval decision | `approve_as_invoiced` / `approve_with_adjustment` / `hold` / `reject` | Anyone who corrected a critical field can't approve (separation of duties); an adjustment needs a human-entered amount, reason code and basis (F6) |
 | Email | `draft → confirmed → sending → sent` / `failed` / `unknown` | `sending` only from `confirmed`, with matching body hash |
 | Sheet sync record | `queued → writing → written` / `failed` | Only from a `decided` approval |
 
@@ -337,7 +337,7 @@ One `call_external()` wrapper makes a single attempt and handles the timeout, er
 | S5 | Extracted values are never overwritten; corrections are separate rows with user, time and reason | Schema + tests |
 | S6 | No external write (Sheets) without a recorded human decision; no email without explicit confirmation of the exact text | DB constraint + API tests |
 | S7 | A computed adjustment is a proposal; only a human-entered, reasoned amount is recorded as approved | F6 tests |
-| S8 | Approver ≠ last corrector | Policy + test |
+| S8 | Anyone who corrected a critical field can't approve that invoice | Policy + test |
 | S9 | Reconciliation runs are immutable and replayable; decisions point to the run they were made on | Snapshot hash + replay test |
 | S10 | Every external side effect is idempotent or, if it can't be (email), never retried after an uncertain outcome | Idempotency keys; `unknown` email state |
 | S11 | Every material action writes an append-only audit event | DB grants + tests |
@@ -497,7 +497,7 @@ class InvoiceExtraction(BaseModel):
   - To record an adjustment, the manager **enters** the approved amount, picks a **reason code** (`qty_short_received`, `price_above_po`, `awaiting_credit_note`, `other`) and writes the **basis** (free text, e.g. "Vendor confirmed CN-332 will follow"). Optional: link a supporting document.
   - Code then checks: amount > 0 and ≤ invoiced total; amount has at most 2 decimals; the difference from the proposal is shown and stored. If the entered amount differs from the proposal by more than ₹1, a second confirmation is required.
   - The Sheets row records `approved_amount`, `reason_code`, `basis`, and the run id. It never records the proposal as the payable.
-- **Guards:** manager role; approver ≠ last corrector; decision references the run id; optimistic lock; Idempotency-Key.
+- **Guards:** manager role; anyone who corrected a critical field can't approve; decision references the run id; optimistic lock; Idempotency-Key.
 - A `MATCHED` invoice still needs a lightweight approval before sync. Nothing reaches Sheets without a human decision.
 - **Tests:** permission matrix; separation of duties; stale run detection; double approval → one record; adjustment without amount/reason/basis → 422; amount > invoiced → 422; the proposal alone can never be synced.
 - **Explain:** why even matched invoices need a human click in this design (the guardrail requirement); why a calculated difference isn't a payable amount (the calculator measures the gap; the policy and the person decide what to pay).
@@ -817,7 +817,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | ANN index | None at first | Exact is fast at this size | Full semantic retrieval | HNSW + iterative scan |
 | OCR | Tesseract only | Free, local, explainable | Verification + RAG text for scans | Textract/Azure as eval variant |
 | Line pairing | No many-to-one splits | Complexity | Flagged for review | `invoice_line_matches` junction |
-| Credit notes/returns, tax-inclusive, UoM conversion, FX | Detect → review | Rules need customer policy | Never falsely passed | Rule plugins |
+| Credit notes/returns, tax-inclusive, UoM conversion, FX | Credit notes: evidence only, no outcome of their own. The rest: detect → review | Rules need customer policy | Never falsely passed | Rule plugins |
 | Ask Mizan | Catalogue only | Safety and evaluability | ~12 tool types + clarify | More tools; guarded SQL over views |
 | Email | Gmail only, no reply tracking | Scope | Full draft→confirm→send→audit | Thread polling, second provider |
 | Config UI | Admin API + simple form; supplier overrides are stretch | Time | Versioned, immutable configs | Full editor with diff/preview |

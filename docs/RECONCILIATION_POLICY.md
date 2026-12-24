@@ -36,13 +36,20 @@
 | `VENDOR_CONSISTENCY` | Invoice vendor = PO vendor = GRN vendor | Exact | **Protected** | `MISMATCH (vendor_po_mismatch)` |
 | `CURRENCY` | Invoice currency = PO currency | Exact | **Protected** | `MISMATCH` |
 | `UNIT` | Invoice unit = PO unit (no conversion) | Exact | **Protected** | `NEEDS_REVIEW` |
-| `DUPLICATE_HARD` | Same supplier + normalised invoice number + financial year | Exact | **Protected** | `HOLD (duplicate)`; blocked if confirmed |
+| `DUPLICATE_HARD` | Same supplier + normalised invoice number (defined below) + financial year | Exact | **Protected** | `HOLD (duplicate)`; blocked if confirmed |
 | `DUPLICATE_SOFT` | Same supplier, similar amount and close dates, **and** at least one of: same PO, or similar invoice number *(R4, assumption)* | Same supplier, amount within ±1% and invoice dates within 7 days, **and** at least one of: same PO, or similar invoice number *(R4, assumption)*. Known risk: a duplicate with a different PO and a very different number isn't flagged | Window and % configurable | `NEEDS_REVIEW (possible_duplicate)` |
 | `TRUST_GATE` | All critical extracted fields verified or human-confirmed. Critical fields here (E1, as in ARCHITECTURE F3): supplier GSTIN, invoice number, invoice date, PO reference, line quantity, price and amount, and totals | Required | **Protected** | `NEEDS_REVIEW` |
 
 **Outcomes:** `MATCHED` · `MATCHED_WITHIN_TOLERANCE` · `MISMATCH` · `INCOMPLETE` · `NEEDS_REVIEW` · `HOLD`. Invoice outcome = worst line/rule outcome, and **every reason is kept** (R2). Worst first: `HOLD` → `MISMATCH` → `INCOMPLETE` → `NEEDS_REVIEW` → `MATCHED_WITHIN_TOLERANCE` → `MATCHED`. The order is our design choice.
 
-**Similar invoice number (R4, *assumption*):** normalise both numbers the same way as `DUPLICATE_HARD`. They are similar if they then differ by one character added, removed or changed, or by two neighbouring characters swapped. Known side effect: consecutive numbers such as 1001 and 1002 count as similar, so two genuine invoices from one supplier with near-equal amounts within 7 days go to review.
+**Normalised invoice number (*assumption*), for `DUPLICATE_HARD` and R4:** ignore case, spaces and punctuation; keep leading zeros. So `inv 0045` and `INV-0045` are the same number, but `INV-0045` and `INV-45` are not.
+
+**Similar invoice number (R4, *assumption*).** `DUPLICATE_HARD` is checked first. Otherwise two numbers are similar if any of these is true:
+- they are identical once normalised (for example the same number on 31 March and 1 April, so in different financial years);
+- they are equal once leading zeros in each group of digits are ignored (`INV-0045` and `INV-45`). The groups are those in the number as printed, before punctuation is removed;
+- once normalised, they differ by one character added, removed or changed, or by two neighbouring characters swapped.
+
+A similar number gives `NEEDS_REVIEW (possible_duplicate)`, only together with the other R4 conditions; it is never a hard duplicate by itself. Known side effect: consecutive numbers such as 1001 and 1002 count as similar, so two genuine invoices from one supplier with near-equal amounts within 7 days go to review.
 
 **Unconfirmed vendor (E2):** an invoice whose vendor is new (`unverified`), or only suggested as a match, is `NEEDS_REVIEW` until a human confirms the vendor.
 
