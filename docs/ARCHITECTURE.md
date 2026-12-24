@@ -423,7 +423,7 @@ class InvoiceExtraction(BaseModel):
 
 - **Trust gate [D]:** critical fields are vendor GSTIN, document number, date, PO reference, line qty/price/amount and totals. Reconciliation treats a document as trusted only if every critical field is `verified` or `human_confirmed`. Otherwise its outcome can't be better than `NEEDS_REVIEW`; a worse outcome still wins and every reason is kept (R2, policy §3).
 - **Correction:** `PATCH /documents/{id}/fields` with version (optimistic lock) and reason. It writes a `field_corrections` row and an audit event; the original extracted value is kept. Correcting a field enqueues re-validation and re-reconciliation of everything that depends on it.
-- **Tests:** Hypothesis properties (parse(format(x)) == x for amounts; normalisation never yields float); boundary tests on tolerances; the trust gate blocks unverified fields; a correction triggers re-reconciliation.
+- **Tests:** Hypothesis properties (parse(format(x)) == x for amounts; normalisation never yields float); boundary tests on tolerances; an unverified critical field can never give `MATCHED`; a correction triggers re-reconciliation.
 - **Explain:** the difference between extracted, normalised, validated and trusted; why ambiguity becomes a flag instead of a guess.
 
 ### F4. Vendor master and vendor–document–transaction relationships
@@ -476,7 +476,7 @@ class InvoiceExtraction(BaseModel):
 - **Outcomes:** per line and rolled up to the invoice: `MATCHED` · `MATCHED_WITHIN_TOLERANCE` · `MISMATCH` · `INCOMPLETE` · `NEEDS_REVIEW`. Roll-up = worst line outcome.
 - **Explanations:** each `discrepancy` stores the documents and fields compared, the values found, the rule id and version, the computed difference, the tolerance applied and a reason string **built by code**: "Invoiced 120 NOS vs accepted received 100 NOS on PO-2231 line 2 (GRN-778, GRN-791). Excess 20 exceeds tolerance 0."
 - **Config:** `rule_configs` rows are immutable; activating a new version only affects new runs. Precedence: org default → (stretch) supplier override → never per-run overrides in the MVP.
-- **Re-evaluation triggers [D]** (missed so far): a new GRN linked, a PO changed, an invoice corrected or a rule config activated → enqueue reconcile for affected invoices. New runs supersede old ones; **if a case was already decided on a superseded run, it's flagged `decision_on_stale_run` for review**, never silently changed.
+- **Re-evaluation triggers [D]** (missed so far): a new GRN linked, a PO changed, an invoice corrected, the vendor confirmed, an invoice marked as goods or service, or a rule config activated → enqueue reconcile for affected invoices. New runs supersede old ones; **if a case was already decided on a superseded run, it's flagged `decision_on_stale_run` for review**, never silently changed.
 - **Rounding [D/M]:** `ROUND_HALF_UP` at 2 places for money, applied once at line level. Totals are summed from rounded lines (the common invoicing convention); confirm with the mentor.
 - **Concurrency:** per-PO advisory lock (§2.8).
 - **Tests (test-first):**

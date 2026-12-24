@@ -55,7 +55,7 @@ A similar number gives `NEEDS_REVIEW (possible_duplicate)`, only together with t
 
 **PO lookup while the vendor is unconfirmed:** the PO is looked up by its number within the same client (`org_id`), not only within the resolved vendor, and the link is provisional.
 - **One PO found:** it counts as having a PO, so there is no `HOLD` for a missing PO. The outcome is at best `NEEDS_REVIEW (vendor_unconfirmed)`, and the other rules still run.
-- **More than one PO found:** Mizan never picks one. `NEEDS_REVIEW`, and a person chooses.
+- **More than one PO found:** Mizan never picks one. `NEEDS_REVIEW`, and a person chooses. This is a safety net only: PO numbers are unique within a client, because the client issues its own POs *(assumption, to confirm with a real accounts payable person)*.
 - **None found:** the no-valid-PO rules in §2 apply as usual.
 - **Confirming the vendor re-runs reconciliation.** A PO that belongs to another vendor is then `MISMATCH (vendor_po_mismatch)`, as in REL-01.
 
