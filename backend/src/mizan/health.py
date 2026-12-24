@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
-from mizan.db import can_bypass_isolation
+from mizan.db import UnsafeDatabaseRole, can_bypass_isolation
 from mizan.migrations.config import alembic_config
 
 log = structlog.get_logger(__name__)
@@ -31,6 +31,9 @@ def health_router(engine: Engine) -> APIRouter:
                 version = conn.scalar(text("SELECT version_num FROM alembic_version"))
             if version != expected_version:
                 checks["migrations"] = "failed"
+        except UnsafeDatabaseRole:  # connected, but the new connection was refused
+            log.exception("readiness_failed")
+            checks = {"database": "ok", "database_role": "failed", "migrations": "unknown"}
         except OperationalError:  # can't connect
             log.exception("readiness_failed")
             checks = {"database": "failed", "database_role": "unknown", "migrations": "unknown"}

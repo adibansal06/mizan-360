@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from mizan import audit, jobs, worker
 from mizan.auth import CurrentUser
-from mizan.db import scope_to_org
+from mizan.db import Db, scope_to_org
 from mizan.jobs import ClaimedJob
 from mizan.migrations.isolation import isolate
 from mizan.models import AuditEvent, ErrorEvent, Job, User
@@ -509,6 +509,24 @@ def test_user_list_shows_only_the_callers_client(
     add_user(owner_engine, org_b, "user-b")
     log_in(client, "user-b")
     assert [u["username"] for u in client.get("/api/v1/users").json()] == ["user-b"]
+
+
+def test_each_request_runs_as_the_logged_in_users_client(
+    app: FastAPI, owner_engine: Engine, org_a: UUID, org_b: UUID
+) -> None:
+    """The user list filters by client itself, so it can't show that this step is missing."""
+
+    @app.get("/current-client")
+    def current_client(user: CurrentUser, db: Db) -> str | None:
+        org_id: str | None = db.scalar(text("SELECT current_setting('app.org_id', true)"))
+        return org_id
+
+    add_user(owner_engine, org_a, "user-a")
+    add_user(owner_engine, org_b, "user-b")
+    with TestClient(app) as client:
+        for username, org_id in (("user-a", org_a), ("user-b", org_b)):
+            log_in(client, username)
+            assert client.get("/current-client").json() == str(org_id)
 
 
 # ---- The queue and the worker ----

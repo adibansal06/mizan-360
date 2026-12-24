@@ -14,6 +14,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 
+from mizan.db import UnsafeDatabaseRole
 from mizan.logging import stack_of
 from mizan.models import ErrorEvent
 
@@ -122,5 +123,5 @@ def record_error(
                     org_id=org_id,
                 )
             )
-    except SQLAlchemyError:
+    except (SQLAlchemyError, UnsafeDatabaseRole):
         log.exception("error_event_not_saved")

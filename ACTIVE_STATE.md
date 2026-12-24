@@ -29,6 +29,7 @@
 - **Hosting decided by the owner:** AWS EC2, Mumbai (ADR-029). Nothing is deployed yet.
 - **A2 exception added:** `/api/v1/openapi.json` isn't listed in the OpenAPI file, because it serves the API description itself. The "every route is documented" test must allow it.
 - **Day 2, part A (client isolation, A1):** migration 0004, `scope_to_org()`, isolation helper for later tables, startup check of the database role, second demo client. Crash test written first; it failed because row-level security refused the old error insert. Run `alembic upgrade head`, then the seed, before using it locally.
+- **Day 2, part A follow-up:** the owner reviewed and approved part A (`fd3e026`). The database role is now checked on every new connection, not only at startup, so a database that is down at startup and returns with an unsafe role is refused. New API test: each request runs as the logged-in user's client.
 - **Policy rulings decided by the owner (ADR-030, policy v3):** R1 superseded invoices, R2 worst outcome, R3 goods or service without a PO, R4 soft duplicates. R3 and R4 stay **assumptions** until a real accounts payable person confirms them; a role-played Session 2B doesn't count. Also decided: E1 trust-gate fields, E2 unconfirmed vendors, E3 two expected outcomes per dataset case.
 - **`docs/edge-cases.md` replaced with the corrected v2** (94 cases with REL-17), aligned with policy v3.
 

@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import Depends, Request
 from sqlalchemy import Connection, Engine, MetaData, create_engine, event, text
+from sqlalchemy.engine.interfaces import DBAPIConnection
 from sqlalchemy.orm import DeclarativeBase, Session
 
 from mizan.config import Settings
@@ -25,12 +26,14 @@ class Base(DeclarativeBase):
 
 
 def make_engine(settings: Settings) -> Engine:
-    return create_engine(
+    engine = create_engine(
         settings.database_url.get_secret_value(),
         pool_pre_ping=True,  # replace connections the server has dropped
         hide_parameters=True,  # keep row values out of error messages
         connect_args={"connect_timeout": 5},
     )
+    event.listen(engine, "connect", _refuse_unsafe_role)
+    return engine
 
 
 # ---- Client isolation (docs/ARCHITECTURE.md, v0.6 addendum, section A) ----
@@ -68,17 +71,32 @@ class UnsafeDatabaseRole(Exception):
 
 # MEMBER, not USAGE: a role that doesn't inherit another's rights can still SET ROLE to it.
 # Every role is a member of itself.
-_CAN_BYPASS = text("""
+_CAN_BYPASS = """
     SELECT EXISTS (SELECT 1 FROM pg_roles
                    WHERE (rolsuper OR rolbypassrls) AND pg_has_role(current_user, oid, 'MEMBER'))
         OR EXISTS (SELECT 1 FROM pg_class
                    WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p')
                      AND pg_has_role(current_user, relowner, 'MEMBER'))
-""")
+"""
 
 
 def can_bypass_isolation(conn: Connection) -> bool:
-    return bool(conn.scalar(_CAN_BYPASS))
+    return bool(conn.scalar(text(_CAN_BYPASS)))
+
+
+def _refuse_unsafe_role(connection: DBAPIConnection, _: Any) -> None:
+    """Runs on every new connection. The check at startup can't see a database that is down then."""
+    try:
+        cursor = connection.cursor()
+        cursor.execute(_CAN_BYPASS)
+        row = cursor.fetchone()
+        cursor.close()
+        if row is None or row[0]:
+            raise UnsafeDatabaseRole
+        connection.rollback()  # the check opened a transaction; hand the connection over clean
+    except BaseException:
+        connection.close()
+        raise
 
 
 def check_database_role(engine: Engine) -> None:

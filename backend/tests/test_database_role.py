@@ -1,20 +1,32 @@
 """The app refuses a database role that could skip client isolation."""
 
 from collections.abc import Callable, Iterator
+from typing import Any, cast
+from uuid import UUID
 
+import psycopg
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, make_url, text
+from sqlalchemy import Engine, event, make_url, text
+from sqlalchemy.engine.interfaces import DBAPIConnection
 from sqlalchemy.orm import Session
 
 from mizan import worker
 from mizan.config import Settings
-from mizan.db import UnsafeDatabaseRole, check_database_role, make_engine
+from mizan.db import (
+    UnsafeDatabaseRole,
+    _refuse_unsafe_role,
+    check_database_role,
+    make_engine,
+)
+from mizan.errors import record_error
 from mizan.jobs import DEFAULT_LEASE, ClaimedJob
 from mizan.main import create_app
 from mizan.models import Job
+from mizan.policy import Role
 from mizan.worker import JobType, StopSignal
-from tests.conftest import UNREACHABLE_URL
+from tests.conftest import PASSWORD, UNREACHABLE_URL, log_in
 from tests.test_jobs import add_job
 
 MakeSettings = Callable[..., Settings]
@@ -88,14 +100,119 @@ def test_readyz_reports_an_unsafe_role(make_settings: MakeSettings, owner_url: s
     assert response.json()["checks"] == {
         "database": "ok",
         "database_role": "failed",
-        "migrations": "ok",
+        "migrations": "unknown",  # the connection is refused before we can look
     }
+
+
+def test_readyz_notices_a_role_made_unsafe_while_connected(
+    test_role: str, owner_engine: Engine, make_settings: MakeSettings
+) -> None:
+    with TestClient(create_app(make_settings(database_url=test_role))) as client:
+        assert client.get("/readyz").json()["checks"]["database_role"] == "ok"
+        with owner_engine.begin() as conn:
+            conn.execute(text(UNSAFE["bypassrls"]))
+        response = client.get("/readyz")  # reuses the open connection
+        assert response.status_code == 503
+        assert response.json()["checks"]["database_role"] == "failed"
 
 
 def test_the_api_starts_without_a_database(make_settings: MakeSettings) -> None:
     with TestClient(create_app(make_settings(database_url=UNREACHABLE_URL))) as client:
         assert client.get("/healthz").status_code == 200
         assert client.get("/readyz").json()["checks"]["database_role"] == "unknown"
+
+
+# ---- Every new connection is checked, not only the one at startup ----
+
+
+def test_an_unsafe_connection_is_closed(owner_url: str) -> None:
+    """Called directly, because SQLAlchemy's pool would also close it and hide a mistake."""
+    raw = psycopg.connect(owner_url.replace("+psycopg", ""))
+    with pytest.raises(UnsafeDatabaseRole):
+        _refuse_unsafe_role(cast(DBAPIConnection, raw), None)
+    assert raw.closed
+
+
+def test_the_check_leaves_no_open_transaction(make_settings: MakeSettings, app_url: str) -> None:
+    engine = make_engine(make_settings(database_url=app_url))
+    connection = engine.raw_connection()
+    raw = connection.driver_connection
+    assert isinstance(raw, psycopg.Connection)
+    assert raw.info.transaction_status == psycopg.pq.TransactionStatus.IDLE
+    connection.close()
+    engine.dispose()
+
+
+def test_recording_an_error_never_raises_even_with_an_unsafe_role(
+    make_settings: MakeSettings, owner_url: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    app = create_app(make_settings(database_url=owner_url))  # also sets up the logs
+    record_error(
+        app.state.engine, RuntimeError(), source="api", request_id=None, route=None, org_id=None
+    )
+    assert "error_event_not_saved" in capsys.readouterr().out
+
+
+class Outage:
+    """Makes an app's database unreachable until `over` is set."""
+
+    def __init__(self, app: FastAPI, url: str) -> None:
+        self.over = False
+        real_port = make_url(url).port
+
+        @event.listens_for(app.state.engine, "do_connect")
+        def _(dialect: Any, record: Any, args: Any, params: dict[str, Any]) -> None:
+            params["port"] = real_port if self.over else 1
+
+
+def test_a_database_that_returns_with_an_unsafe_role_serves_nothing(
+    make_settings: MakeSettings,
+    app_url: str,
+    owner_url: str,
+    owner_engine: Engine,
+    users: dict[Role, UUID],
+) -> None:
+    with TestClient(create_app(make_settings(database_url=app_url))) as safe:
+        log_in(safe, "admin")
+        assert "admin" in safe.get("/api/v1/users").text
+        valid_session = dict(safe.cookies)
+    app = create_app(make_settings(database_url=owner_url))
+    outage = Outage(app, owner_url)
+    with TestClient(app) as client:  # starts, because the database can't be asked
+        assert client.get("/readyz").json()["checks"]["database"] == "failed"
+        outage.over = True
+
+        login = client.post("/api/v1/auth/login", json={"username": "admin", "password": PASSWORD})
+        assert login.status_code == 500
+        assert not login.cookies
+        client.cookies.update(valid_session)
+        for path in ("/api/v1/users", "/api/v1/auth/me"):
+            response = client.get(path)
+            assert response.status_code == 500
+            assert "admin" not in response.text
+
+        ready = client.get("/readyz")
+        assert ready.status_code == 503
+        assert ready.json()["checks"] == {
+            "database": "ok",
+            "database_role": "failed",
+            "migrations": "unknown",
+        }
+    with owner_engine.connect() as conn:  # only the login through the safe app
+        assert conn.scalar(text("SELECT count(*) FROM sessions")) == 1
+
+
+def test_a_database_that_returns_with_mizan_app_recovers_without_a_restart(
+    make_settings: MakeSettings, app_url: str, users: dict[Role, UUID]
+) -> None:
+    app = create_app(make_settings(database_url=app_url))
+    outage = Outage(app, app_url)
+    with TestClient(app) as client:
+        assert client.get("/readyz").status_code == 503
+        outage.over = True
+        assert client.get("/readyz").status_code == 200
+        log_in(client, "admin")
+        assert "admin" in client.get("/api/v1/users").text
 
 
 def handled(seen: list[str]) -> dict[str, JobType]:
@@ -114,6 +231,20 @@ def test_the_worker_refuses_the_owner_and_claims_nothing(
         worker.run_forever(owner_engine, handled([]), stop, sleep=stop.request)
     with Session(owner_engine) as db:
         assert db.get_one(Job, job_id).status == "queued"
+
+
+def test_the_worker_stops_if_the_role_is_unsafe_after_the_startup_check(
+    queue: Engine, make_settings: MakeSettings, owner_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    add_job(queue)
+    monkeypatch.setattr(worker, "check_database_role", lambda _: None)
+    engine = make_engine(make_settings(database_url=owner_url))
+    stop = StopSignal()
+    seen: list[str] = []
+    with pytest.raises(UnsafeDatabaseRole):
+        worker.run_forever(engine, handled(seen), stop, sleep=stop.request)
+    assert seen == []
+    engine.dispose()
 
 
 def _true_after(calls: int) -> Callable[[object], bool]:
