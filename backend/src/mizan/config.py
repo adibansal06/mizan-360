@@ -10,11 +10,20 @@ from typing import Literal
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+
+def find_repo_root(this_file: Path) -> Path | None:
+    """The checkout this file belongs to, or None when installed as a package (in the image)."""
+    parents = this_file.parents
+    if len(parents) > 3 and (parents[3] / "backend" / "pyproject.toml").is_file():
+        return parents[3]
+    return None
+
+
+REPO_ROOT = find_repo_root(Path(__file__).resolve())
 PLACEHOLDER = "change-me"
 
 _CONFIG = SettingsConfigDict(
-    env_file=REPO_ROOT / ".env",
+    env_file=REPO_ROOT / ".env" if REPO_ROOT else None,
     extra="ignore",
     hide_input_in_errors=True,  # a rejected secret must not appear in the error message
 )
@@ -29,6 +38,7 @@ class Settings(BaseSettings):
     secret_key: SecretStr = Field(min_length=32)
     database_url: SecretStr
     demo_password: SecretStr | None = Field(default=None, min_length=12)  # for mizan.seed only
+    frontend_dir: Path | None = None  # the built frontend; unset in development (Vite serves it)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
     @model_validator(mode="after")

@@ -7,6 +7,7 @@ import structlog
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -28,16 +29,42 @@ class ApiError(HTTPException):
         self.code = code
 
 
+class FieldProblem(BaseModel):
+    field: str
+    problem: str
+
+
+class ErrorDetail(BaseModel):
+    code: str
+    message: str
+    request_id: str
+    details: list[FieldProblem] | None
+
+
+class ErrorResponse(BaseModel):
+    """The body of every error the API returns."""
+
+    error: ErrorDetail
+
+
+def error_responses(*statuses: int) -> dict[int | str, dict[str, Any]]:
+    """Declare a route's errors in OpenAPI. A route that takes input must include 422, or FastAPI
+    declares its own error format, which we don't use."""
+    return {status: {"model": ErrorResponse} for status in statuses}
+
+
 def error_response(
     status: int,
     code: str,
     message: str,
     request_id: str,
-    details: Any = None,
+    details: list[FieldProblem] | None = None,
     headers: dict[str, str] | None = None,
 ) -> JSONResponse:
-    body = {"code": code, "message": message, "request_id": request_id, "details": details}
-    return JSONResponse({"error": body}, status_code=status, headers=headers)
+    error = ErrorDetail(code=code, message=message, request_id=request_id, details=details)
+    return JSONResponse(
+        ErrorResponse(error=error).model_dump(), status_code=status, headers=headers
+    )
 
 
 async def _http_error(request: Request, exc: Exception) -> JSONResponse:
@@ -54,7 +81,9 @@ async def _http_error(request: Request, exc: Exception) -> JSONResponse:
 async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, RequestValidationError)  # noqa: S101 - narrows the type for mypy
     # Name the field and the problem, but never echo the submitted value.
-    details = [{"field": ".".join(map(str, e["loc"])), "problem": e["type"]} for e in exc.errors()]
+    details = [
+        FieldProblem(field=".".join(map(str, e["loc"])), problem=e["type"]) for e in exc.errors()
+    ]
     return error_response(
         422, "validation_error", "Some fields are invalid", request.state.request_id, details
     )

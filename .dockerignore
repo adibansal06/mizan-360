@@ -1,0 +1,16 @@
+# Nothing reaches the image build unless it is listed here.
+*
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/alembic.ini
+!backend/src
+!frontend
+
+# Never, wherever it is. These come last because later lines win.
+**/.env
+**/.env.*
+**/private
+data/private
+**/node_modules
+**/dist
+**/__pycache__

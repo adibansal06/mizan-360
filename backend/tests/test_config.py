@@ -1,9 +1,10 @@
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
-from mizan.config import Settings
+from mizan.config import Settings, find_repo_root
 
 MakeSettings = Callable[..., Settings]
 
@@ -48,3 +49,17 @@ def test_secrets_are_hidden_when_settings_are_printed(make_settings: MakeSetting
     settings = make_settings(database_url="postgresql+psycopg://u:s3cr3tpw@h/db")
     assert "s3cr3tpw" not in repr(settings)
     assert "x" * 40 not in repr(settings)
+
+
+@pytest.mark.parametrize(
+    "installed_at", ["src/mizan/config.py", "lib/python3.12/site-packages/mizan/config.py"]
+)
+def test_no_repo_folder_is_assumed_outside_the_repo(tmp_path: Path, installed_at: str) -> None:
+    assert find_repo_root(tmp_path / installed_at) is None
+    assert find_repo_root(Path("/mizan/config.py")) is None  # too close to the root
+
+
+def test_repo_folder_is_found_in_a_checkout(tmp_path: Path) -> None:
+    (tmp_path / "backend").mkdir()
+    (tmp_path / "backend" / "pyproject.toml").touch()
+    assert find_repo_root(tmp_path / "backend" / "src" / "mizan" / "config.py") == tmp_path

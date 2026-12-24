@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from mizan import audit
 from mizan.config import Settings
 from mizan.db import Db
-from mizan.errors import ApiError
+from mizan.errors import ApiError, error_responses
 from mizan.models import LoginAttempt, User, UserSession
 from mizan.policy import Permission, Role, is_allowed
 from mizan.security import keyed_hash, verify_password
@@ -117,7 +117,7 @@ def _recent_failures(db: Session, *conditions: ColumnElement[bool]) -> int:
     return count or 0
 
 
-@router.post("/login")
+@router.post("/login", responses=error_responses(401, 403, 422, 429))
 def login(body: Credentials, request: Request, response: Response, db: Db) -> Me:
     if request.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site"):
         raise ApiError(403, "csrf_failed", "Log in from the Mizan page")
@@ -193,7 +193,7 @@ def login(body: Credentials, request: Request, response: Response, db: Db) -> Me
     return me
 
 
-@router.post("/logout", status_code=204)
+@router.post("/logout", status_code=204, responses=error_responses(401, 403))
 def logout(request: Request, response: Response, db: Db, user: CurrentUser) -> None:
     _delete_session(request, db)
     audit.record(
@@ -204,7 +204,7 @@ def logout(request: Request, response: Response, db: Db, user: CurrentUser) -> N
     response.delete_cookie(CSRF_COOKIE)
 
 
-@router.get("/me")
+@router.get("/me", responses=error_responses(401))
 def me(user: CurrentUser) -> Me:
     return Me.model_validate(user)
 

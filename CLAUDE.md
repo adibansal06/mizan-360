@@ -25,8 +25,12 @@ No `make`. Database, from the repo root: `docker compose up -d --wait db` (Postg
 Backend, from `backend/`:
 - Migrate: `uv run alembic upgrade head` · Demo users: `uv run python -m mizan.seed` · Run the API: `uv run uvicorn --factory mizan.main:create_app --reload` · Run the worker: `uv run python -m mizan.worker`
 - Test: `uv run pytest` · Lint and types: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`
+- After changing a route or its models: `uv run python -m mizan.openapi`, then `npm run types` in `frontend/`
 
-Eval, reset-demo and frontend (`npm run ...`) commands are added here when they exist.
+Frontend, from `frontend/` (Node 24.15+): `npm ci` · Dev server (needs the API running): `npm run dev` · Checks: `npm run lint`, `npm test`, `npm run build`
+Whole app in Docker, from the repo root: `docker compose up -d --build --wait api worker` · Demo users: `docker compose run --rm seed` · Image and stack test: `bash docker/smoke-test.sh`
+
+Eval and reset-demo commands are added here when they exist.
 
 ## Definition of done
 Acceptance tests for the task pass · CI green · `ACTIVE_STATE.md` updated · evals run if extraction/retrieval changed · PR description contains a 3-line "what this code does" note so the owner can explain it.

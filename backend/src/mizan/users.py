@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from mizan.auth import require
 from mizan.db import Db
+from mizan.errors import error_responses
 from mizan.models import User
 from mizan.policy import Permission, Role
 
@@ -25,7 +26,7 @@ class UserOut(BaseModel):
     is_active: bool
 
 
-@router.get("")
+@router.get("", responses=error_responses(401, 403))
 def list_users(
     db: Db, admin: Annotated[User, Depends(require(Permission.MANAGE_USERS))]
 ) -> list[UserOut]:

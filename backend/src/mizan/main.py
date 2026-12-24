@@ -9,6 +9,7 @@ from mizan import auth, users
 from mizan.config import Settings, get_settings
 from mizan.db import make_engine
 from mizan.errors import add_error_handlers
+from mizan.frontend import add_frontend
 from mizan.health import health_router
 from mizan.logging import configure_logging
 from mizan.middleware import RequestContextMiddleware
@@ -32,4 +33,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router(engine))
     app.include_router(auth.router)
     app.include_router(users.router)
+    if settings.frontend_dir:
+        add_frontend(app, settings.frontend_dir)
     return app

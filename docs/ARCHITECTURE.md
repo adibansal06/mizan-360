@@ -108,7 +108,7 @@ flowchart TD
 | HTTP | httpx with explicit timeouts | All outbound calls |
 | Security | argon2-cffi, `cryptography` (Fernet) | Password hashing, OAuth token encryption |
 | Logging | structlog (JSON) | Correlation IDs, PII masking filter |
-| Frontend | React 18 + TS, Vite, React Router, TanStack Query, React Hook Form + Zod, Tailwind + shadcn/ui (Radix), `openapi-typescript` | Typed API client, polling, accessible components |
+| Frontend | React 19 + TS 5.9, Vite, React Router, TanStack Query, Tailwind, `openapi-typescript` + `openapi-fetch`. Added when a page needs them: React Hook Form + Zod, shadcn/ui (Radix) | Typed API client, polling, accessible components |
 | Testing | pytest, Hypothesis (property tests for money), Playwright (1–2 E2E journeys), Vitest (minimal) | See each feature |
 | Data generation | reportlab (PDFs), Faker `en_IN`, OpenCV/Pillow (scan degradation) | Synthetic eval corpus |
 | Delivery | Docker, GitHub Actions, GHCR, host = Render or EC2 **[O]** | CI/CD, deployment |
@@ -170,12 +170,16 @@ CREATE TABLE jobs (
               ORDER BY run_after, created_at, id FOR UPDATE SKIP LOCKED LIMIT 1)
   RETURNING *;
   ```
-  The lease is fixed per job type and set longer than that job's worst-case outbound timeout (e.g. extraction 5 min). If a worker crashes, its job becomes claimable again once the lease expires. A stuck lock needs no separate process to clean it up.
+  The lease is fixed per job type (e.g. extraction 5 min). **It must exceed the handler's total worst-case time** (every call, retry and wait added up), not only one outbound timeout. If a worker crashes, its job becomes claimable again once the lease expires. A stuck lock needs no separate process to clean it up.
 - **Finish:** success → `done`. Transient error (timeout, 429, 5xx) → `queued` with `run_after = now() + min(2^(attempts-1), 300)s + jitter` (1, 2, 4… s). Permanent error or `attempts = max_attempts` → `failed` with `last_error`; it shows on the Ops page with a "retry" button that puts it back to `queued` (rule below).
 - **Late workers:** a worker may finish, retry or fail a job only while the job is still `running` on that worker's own attempt number. Otherwise its uncommitted database work is rolled back.
 - **What is retried:** only `TransientError`, lost database connections, deadlocks and serialization failures. Every other error fails immediately, because retrying doesn't fix a bug. **So `call_external()` (§2.6, not built yet) must turn timeouts, 429 and 5xx into `TransientError`.**
 - **Manual retry (not built yet):** must set `max_attempts = attempts + the normal limit` and must never reset `attempts`. The late-worker check relies on attempt numbers never repeating.
 - **`last_error`** holds only an exception type or a fixed message of ours, never the exception's own text: masking can't remove vendor names or other document text. Worker failure logs follow the same rule.
+- **Handlers that read, then make a slow call (rule for later):** a handler that reads the database before a slow call must end that transaction first, then save its results in a new one. Otherwise the transaction stays open for the whole call.
+- **Adding a job type (rule for later):** deploy the worker before the API, because an old worker fails unknown types permanently.
+- **Re-running a failed job (rule for later):** `enqueue()` ignores a key that already exists, even if that job failed. It needs the manual retry function, to be built with `ingest`.
+- **Running the worker:** exec-form command, so it gets SIGTERM directly and finishes its current job. The restart policy is `unless-stopped`, because expired jobs are only recovered while a worker is alive. If a job outlasts the 60 s stop grace period, its lease recovers it.
 - **Idempotency, two layers:**
   1. Enqueue uses `INSERT … ON CONFLICT (idempotency_key) DO NOTHING`, with keys such as `extract:{document_id}:{schema_version}`.
   2. Every handler is safe to run twice: it upserts its results keyed by run identity. This matters because a job can run twice if a worker finishes the work but crashes before marking it `done`. That is "at-least-once" processing, and an idempotent handler makes it safe.
@@ -660,6 +664,8 @@ Served by one endpoint, `GET /api/v1/ops/summary`, built from SQL aggregates. **
   - **Render:** web + background worker + Postgres ≈ $7 + $7 + $6–7/month cash. pgvector availability on Render Postgres **[V]** Day 2.
   - **EC2 t4g.small + compose + Caddy:** about $12–14/month from AWS credits; runs both processes free; TLS needs a hostname (own domain, or an IP-based wildcard DNS name **[V]**); you own backups.
   - Either way: no NAT gateway, no ALB.
+- **Image:** one image holds the backend and the built frontend; the command decides whether it runs as api, worker or migrations. FastAPI serves the frontend, so there is one origin and no CORS. Unknown `/api` paths and missing `/assets` files return a JSON 404, never `index.html`.
+- **Database access:** the api and worker connect as `mizan_app`. Only the migration step gets the owner's URL.
 - **Migrations:** Alembic, run as a pre-deploy step; expand/contract style for any column change after go-live.
 - **Backups [D]:** nightly `pg_dump` (host-managed or cron to object storage) + **one restore test**, recorded in the runbook.
 - **CI (every push/PR):** ruff, mypy, pytest (pgvector service container), alembic upgrade-from-scratch check, frontend tsc/eslint/vitest/build, docker build, gitleaks, eval replay smoke. On `main`: push image to GHCR → deploy hook → post-deploy `/readyz` check. Branch protection requires green CI.
