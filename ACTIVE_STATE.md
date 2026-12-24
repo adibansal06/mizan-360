@@ -2,7 +2,7 @@
 
 > Hand-off note for the next work session. Update at the end of every session.
 
-**Updated:** 2026-12-24 · **Day:** 1 (foundation in progress, branch `day-1-foundation`) · **Deadline:** 2 Jan 2027
+**Updated:** 2026-12-24 · **Day:** 1 (foundation in progress: commits 1–2 of 4 done, branch `day-1-foundation`) · **Deadline:** 2 Jan 2027
 **Design baseline:** Technical Design v0.4.1 (approved), `docs/ARCHITECTURE.md`
 **Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
@@ -16,13 +16,16 @@
 - Consolidated: [`docs/discovery/discovery-summary.md`](docs/discovery/discovery-summary.md), [`docs/PRODUCT_REQUIREMENTS.md`](docs/PRODUCT_REQUIREMENTS.md), [`docs/RECONCILIATION_POLICY.md`](docs/RECONCILIATION_POLICY.md); ADR-015…020.
 - **Day 1, commit 1 of 4 (backend base):** settings, masked JSON logs, error format, health checks, migration 0001, local Postgres on port 5433. CI runs backend checks and a secret scan on every push.
 - **Day 1, commit 2 of 4 (login and roles):** sessions, CSRF, login rate limit, permission matrix, audit events, demo users, migration 0002.
+- **Day 1, fixes after commit 2:** database errors log only the SQLSTATE and constraint name; failed logins limited per 15 min to 5 per username + IP, 20 per IP and 50 per username; TDD rule added to `CLAUDE.md`; `email_draft` eval suite added to the docs. 103 backend tests pass; CI green at `a06b68d`.
 
 ## Next (in order)
-1. Claude Code: **Day 1 code foundation**, commits 3–4: job queue and worker, frontend and CI. The owner reviews and merges the PR.
-2. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A) with synthetic documents.
-3. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys, hosting choice.
-4. Day 2 deployment: configure uvicorn proxy headers with the trusted proxy IPs on the host (`--proxy-headers`, `--forwarded-allow-ips`). Without this every visitor appears to share one IP, and 20 failed logins would block everyone. Trust only the host's proxy, or callers could fake their IP.
-5. Check free disk space before Day 2–3 (local Docker); not urgent.
+1. Claude Code: **Day 1, commit 3 of 4:** job queue and worker (ARCHITECTURE §2.2), tests first.
+2. Claude Code: **Day 1, commit 4 of 4:** frontend shell, Dockerfile and the remaining CI jobs (frontend, Docker build).
+3. Owner: review and merge the Day 1 PR on GitHub (not opened yet).
+4. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A) with synthetic documents.
+5. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys, hosting choice.
+6. Day 2 deployment: configure uvicorn proxy headers with the trusted proxy IPs on the host (`--proxy-headers`, `--forwarded-allow-ips`). Without this every visitor appears to share one IP, and 20 failed logins would block everyone. Trust only the host's proxy, or callers could fake their IP.
+7. Check free disk space before Day 2–3 (local Docker); not urgent.
 
 ## Blockers / waiting on
 - Hosting decision (O1): Render vs EC2.
