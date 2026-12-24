@@ -17,6 +17,7 @@ def test_upgrade_from_empty_creates_extensions_and_tables(owner_engine: Engine) 
         "login_attempts",
         "audit_events",
         "error_events",
+        "jobs",
     } <= set(inspect(owner_engine).get_table_names())
 
 
@@ -35,6 +36,8 @@ def test_models_and_migrations_agree(owner_url: str) -> None:
         "UPDATE error_events SET error_type = 'x'",
         "DELETE FROM error_events",
         "TRUNCATE error_events",
+        "DELETE FROM jobs",
+        "TRUNCATE jobs",
         "DROP TABLE error_events",
         "CREATE TABLE sneaky (id int)",
     ],

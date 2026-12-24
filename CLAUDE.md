@@ -23,7 +23,7 @@
 ## Commands (added as the code lands)
 No `make`. Database, from the repo root: `docker compose up -d --wait db` (Postgres on port 5433).
 Backend, from `backend/`:
-- Migrate: `uv run alembic upgrade head` · Demo users: `uv run python -m mizan.seed` · Run the API: `uv run uvicorn --factory mizan.main:create_app --reload`
+- Migrate: `uv run alembic upgrade head` · Demo users: `uv run python -m mizan.seed` · Run the API: `uv run uvicorn --factory mizan.main:create_app --reload` · Run the worker: `uv run python -m mizan.worker`
 - Test: `uv run pytest` · Lint and types: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`
 
 Eval, reset-demo and frontend (`npm run ...`) commands are added here when they exist.

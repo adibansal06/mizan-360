@@ -9,7 +9,7 @@
 | Day | Date | Milestone (what you can show afterwards) | Key acceptance checks | Status | Evidence |
 |---|---|---|---|---|---|
 | 0 | 23 Dec | Design approved; brief, discovery script, edge cases in repo; accounts ready | First commit pushed; Google spike works; API keys work | 🟡 In progress | First commit pushed: `9d206f5`; ADRs, `docs/discovery/` |
-| 1 | 24 Dec | **Discovery 1 done; Discovery 2A (metric agreed) before any code.** Skeleton runs: login with roles, job queue, CI green | 401/403 tests; job retry/recovery tests; masking test; CI green | 🟡 In progress | Session 1 + 2A notes; metric agreed before code |
+| 1 | 24 Dec | **Discovery 1 done; Discovery 2A (metric agreed) before any code.** Skeleton runs: login with roles, job queue, CI green | 401/403 tests; job retry/recovery tests; masking test; CI green | 🟡 In progress | Session 1 + 2A notes; metric agreed before code; job retry/recovery tests: `backend/tests/test_jobs.py`, `test_worker.py` |
 | 2 | 25 Dec | **Discovery 2B (walkthrough + "before" timing).** App live on public URL; 70-case synthetic dataset | Login works from a phone; pgvector on host; generator reproducible; no dev/eval leakage | ⬜ | |
 | 3 | 26 Dec | **First full flow (digital PDFs):** upload → extract → three-way match → exception → human review. Baseline eval v1 | Demo works end to end; MISMATCH / INCOMPLETE fixtures pass; `eval/results/extraction/v1.json` | ⬜ | |
 | 4 | 27 Dec | Scans (OCR), corrections with audit, vendor linking, document indexing (embeddings) | Trust gate; name-only never auto-links; chunks keep page metadata | ⬜ | |

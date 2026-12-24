@@ -12,6 +12,7 @@ from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
 from mizan.config import Settings
+from mizan.db import make_engine
 from mizan.main import create_app
 from mizan.migrations.config import alembic_config
 from mizan.models import Org, User
@@ -113,6 +114,18 @@ def users(owner_engine: Engine) -> dict[Role, UUID]:
         session.add_all(created.values())
         session.flush()
         return {role: user.id for role, user in created.items()}
+
+
+@pytest.fixture
+def queue(
+    owner_engine: Engine, make_settings: Callable[..., Settings], app_url: str
+) -> Iterator[Engine]:
+    """The app's own engine (limited role), with an empty job queue."""
+    with owner_engine.begin() as conn:
+        conn.execute(text("TRUNCATE jobs, error_events, orgs CASCADE"))
+    engine = make_engine(make_settings(database_url=app_url))
+    yield engine
+    engine.dispose()
 
 
 def log_in(client: TestClient, username: str, password: str = PASSWORD) -> None:

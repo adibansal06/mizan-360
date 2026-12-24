@@ -138,11 +138,11 @@ flowchart TD
 
 ```sql
 CREATE TABLE jobs (
-  id bigserial PRIMARY KEY,
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   type text NOT NULL,
   payload jsonb NOT NULL,
   idempotency_key text NOT NULL UNIQUE,
-  status text NOT NULL CHECK (status IN ('queued','running','done','failed')),
+  status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','done','failed')),
   attempts int NOT NULL DEFAULT 0,
   max_attempts int NOT NULL DEFAULT 5,
   run_after timestamptz NOT NULL DEFAULT now(),
@@ -153,17 +153,29 @@ CREATE TABLE jobs (
   updated_at timestamptz NOT NULL DEFAULT now());
 ```
 
-- **Claim (also handles crash recovery):**
+- **Claim (also handles crash recovery):** two statements in one transaction, which commits **before the handler starts**. Otherwise a crash would undo `attempts + 1` and the job would be retried forever.
   ```sql
+  -- 1. The worker died on the last allowed attempt: give up. Also inserts an error_events row.
+  UPDATE jobs SET status='failed', locked_until=NULL, updated_at=now(),
+                  last_error='worker crashed or timed out on final attempt'
+  WHERE id IN (SELECT id FROM jobs
+               WHERE status='running' AND locked_until<now() AND attempts>=max_attempts
+               FOR UPDATE SKIP LOCKED);
+  -- 2. Take the next job. :lease is looked up by job type.
   UPDATE jobs SET status='running', attempts=attempts+1, locked_until=now()+:lease, updated_at=now()
   WHERE id = (SELECT id FROM jobs
               WHERE (status='queued' AND run_after<=now())
-                 OR (status='running' AND locked_until<now())      -- worker died mid-job
-              ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
+                 OR (status='running' AND locked_until<now()       -- worker died mid-job
+                     AND attempts<max_attempts)
+              ORDER BY run_after, created_at, id FOR UPDATE SKIP LOCKED LIMIT 1)
   RETURNING *;
   ```
   The lease is fixed per job type and set longer than that job's worst-case outbound timeout (e.g. extraction 5 min). If a worker crashes, its job becomes claimable again once the lease expires. A stuck lock needs no separate process to clean it up.
-- **Finish:** success → `done`. Transient error (timeout, 429, 5xx) → `queued` with `run_after = now() + min(2^attempts, 300)s + jitter`. Permanent error or `attempts = max_attempts` → `failed` with `last_error`; it shows on the Ops page with a "retry" button that resets it to `queued`.
+- **Finish:** success → `done`. Transient error (timeout, 429, 5xx) → `queued` with `run_after = now() + min(2^(attempts-1), 300)s + jitter` (1, 2, 4… s). Permanent error or `attempts = max_attempts` → `failed` with `last_error`; it shows on the Ops page with a "retry" button that puts it back to `queued` (rule below).
+- **Late workers:** a worker may finish, retry or fail a job only while the job is still `running` on that worker's own attempt number. Otherwise its uncommitted database work is rolled back.
+- **What is retried:** only `TransientError`, lost database connections, deadlocks and serialization failures. Every other error fails immediately, because retrying doesn't fix a bug. **So `call_external()` (§2.6, not built yet) must turn timeouts, 429 and 5xx into `TransientError`.**
+- **Manual retry (not built yet):** must set `max_attempts = attempts + the normal limit` and must never reset `attempts`. The late-worker check relies on attempt numbers never repeating.
+- **`last_error`** holds only an exception type or a fixed message of ours, never the exception's own text: masking can't remove vendor names or other document text. Worker failure logs follow the same rule.
 - **Idempotency, two layers:**
   1. Enqueue uses `INSERT … ON CONFLICT (idempotency_key) DO NOTHING`, with keys such as `extract:{document_id}:{schema_version}`.
   2. Every handler is safe to run twice: it upserts its results keyed by run identity. This matters because a job can run twice if a worker finishes the work but crashes before marking it `done`. That is "at-least-once" processing, and an idempotent handler makes it safe.
@@ -171,8 +183,8 @@ CREATE TABLE jobs (
 - **Worker loop:** claim → run → finish; if nothing is claimable, sleep 1 s. One worker process at demo scale; `SKIP LOCKED` already makes a second process safe.
 - **Deliberately not built [C]:** priorities, heartbeats/lease extension, cron scheduling, rate-based concurrency limits, a dead-letter table (a `failed` status serves the same purpose). Upgrade path: Procrastinate or SQS if volume or job types grow.
 - **Alternatives:** SQS + outbox (the original design: more infrastructure for the same guarantees); Celery + Redis (another service plus broker behaviour to explain); FastAPI `BackgroundTasks` (lost on restart — rejected); Procrastinate (a ready-made Postgres queue library — reasonable, but our 100 lines are easier to explain line by line).
-- **Tests:** same key enqueued twice → one job; a job whose lock expired is claimed again; transient error → retried with backoff then `failed`; permanent error → `failed` immediately; two workers never claim the same job (two threads in a test).
-- **Failure modes to explain:** poison document → `failed` after N attempts; worker crash → lease expiry → claimed again; duplicate enqueue → unique key; ran twice → idempotent upsert.
+- **Tests:** same key enqueued twice → one job; a job whose lock expired is claimed again, but not after its last allowed attempt; transient error → retried with backoff then `failed`; permanent error → `failed` immediately; two workers never claim the same job (two threads in a test).
+- **Failure modes to explain:** poison document → `failed` after N attempts; worker crash → lease expiry → claimed again, or `failed` if that was the last attempt; duplicate enqueue → unique key; ran twice → idempotent upsert.
 
 *Analogy:* a ticket rail in a restaurant kitchen. A cook takes a ticket. If the cook walks off without finishing, the ticket goes back on the rail after a set time. Each dish is made so that cooking it twice doesn't send out two plates.
 

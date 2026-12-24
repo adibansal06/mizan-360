@@ -15,6 +15,7 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 - **Decision:** one `jobs` table; claim with `FOR UPDATE SKIP LOCKED`; a job whose lock has expired is claimable again; exponential backoff; terminal `failed`; unique idempotency key; follow-up jobs enqueued in the same transaction as results.
 - **Alternatives:** SQS + outbox, Celery + Redis, Procrastinate, FastAPI BackgroundTasks.
 - **Consequences:** about 100 lines, transactional with business data; no priorities or scheduler. At-least-once processing, so handlers must be idempotent.
+- **Changes (24 Dec 2026, built):** a job whose worker dies on its final attempt becomes `failed` instead of being claimed again; UUID ids, claimed by `run_after, created_at, id`; a late worker can't change a job it no longer holds; unclassified errors fail immediately; `last_error` never holds an exception's own text. Details in ARCHITECTURE §2.2.
 
 ### ADR-003 · PostgreSQL + pgvector hybrid retrieval — Accepted
 - **Context:** investigation needs semantic retrieval over policies and documents plus exact identifier lookup.
