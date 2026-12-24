@@ -33,7 +33,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         engine.dispose()
 
-    app = FastAPI(title="Mizan 360", openapi_url="/api/v1/openapi.json", lifespan=lifespan)
+    app = FastAPI(
+        title="Mizan 360",
+        openapi_url="/api/v1/openapi.json",
+        redoc_url=None,  # /docs is enough
+        swagger_ui_oauth2_redirect_url=None,
+        lifespan=lifespan,
+    )
     app.state.settings = settings
     app.state.engine = engine
     app.add_middleware(RequestContextMiddleware, engine=engine)

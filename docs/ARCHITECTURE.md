@@ -58,7 +58,7 @@ Traps, each reproduced on 24 Dec in a scratch copy of commit `9f8de2a` on Postgr
 
 | Request has | Treated as | CSRF check |
 |---|---|---|
-| `Authorization: Bearer …` | Client app only. A bad key is 401, **even if a valid cookie is also present** | No: a browser never adds this header by itself |
+| Any `Authorization` header, whatever its format, even empty | Client app only. Anything but `Bearer` and a valid key is 401 `invalid_api_key`, **even if a valid cookie is also present** | No: a browser never adds this header by itself |
 | Session cookie | User | Yes, on changes, as today |
 | Neither | 401 | — |
 

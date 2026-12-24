@@ -1,5 +1,6 @@
 """Login, logout, and the checks that protect every other route.
 
+- A caller is a person (session cookie) or a client app (Authorization header), never both.
 - The session lives in the database. The browser holds only a random token in an HttpOnly cookie,
   and the database holds only that token's hash.
 - CSRF: the browser sends our cookies even when another website triggers the request. So each
@@ -9,6 +10,7 @@
 import hmac
 import secrets
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import Annotated
 from uuid import UUID
@@ -23,7 +25,7 @@ from mizan.config import Settings
 from mizan.db import Db, scope_to_org
 from mizan.errors import ApiError, error_responses
 from mizan.models import LoginAttempt, User, UserSession
-from mizan.policy import Permission, Role, is_allowed
+from mizan.policy import CLIENT_APP_PERMISSIONS, Permission, Role, is_allowed
 from mizan.security import keyed_hash, verify_password
 
 SESSION_COOKIE = "mizan_session"
@@ -51,8 +53,41 @@ def _hash(request: Request, purpose: str, value: str) -> str:
 # ---- Checks used by other routes ----
 
 
-def current_user(request: Request, db: Db) -> User:
-    """The logged-in user, or 401. For changes, also requires the CSRF token."""
+@dataclass(frozen=True)
+class ClientApp:
+    """Another program, calling with an API key for one client organisation."""
+
+    id: UUID
+    org_id: UUID
+    scopes: frozenset[Permission]
+
+
+@dataclass(frozen=True)
+class Principal:
+    """Who is calling: exactly one user or one client app."""
+
+    caller: User | ClientApp
+
+    @property
+    def org_id(self) -> UUID:
+        return self.caller.org_id
+
+
+def find_client_app(db: Session, key: str) -> ClientApp | None:
+    """The app this key belongs to. No key exists until Day 8, so none is accepted."""
+    return None
+
+
+def _app_from_key(db: Session, authorization: str) -> ClientApp:
+    scheme, _, key = authorization.partition(" ")
+    app = find_client_app(db, key) if scheme.lower() == "bearer" and key else None
+    if app is None:
+        raise ApiError(401, "invalid_api_key", "The API key isn't valid")
+    return app
+
+
+def _user_from_cookie(request: Request, db: Session) -> User:
+    """For changes, also requires the CSRF token."""
     token = request.cookies.get(SESSION_COOKIE, "")
     user = db.scalar(
         select(User)
@@ -65,8 +100,6 @@ def current_user(request: Request, db: Db) -> User:
     )
     if user is None:
         raise ApiError(401, "not_logged_in", "Please log in")
-    scope_to_org(db, user.org_id)
-    request.state.org_id = user.org_id  # so that an unexpected error is saved under this client
     if request.method not in READ_ONLY_METHODS:
         sent = request.headers.get(CSRF_HEADER, "")
         if not hmac.compare_digest(sent.encode(), _hash(request, "csrf", token).encode()):
@@ -74,16 +107,50 @@ def current_user(request: Request, db: Db) -> User:
     return user
 
 
+def current_principal(request: Request, db: Db) -> Principal:
+    """The caller, or 401. An Authorization header, even an empty one, always means a client app:
+    a bad key must never fall back to the cookie."""
+    authorization = request.headers.get("Authorization")
+    if authorization is not None:
+        principal = Principal(_app_from_key(db, authorization))
+    else:
+        principal = Principal(_user_from_cookie(request, db))
+    scope_to_org(db, principal.org_id)
+    request.state.org_id = principal.org_id  # an unexpected error is saved under this client
+    return principal
+
+
+CurrentPrincipal = Annotated[Principal, Depends(current_principal)]
+
+
+def current_user(principal: CurrentPrincipal) -> User:
+    """For routes that need a person: a client app gets 403."""
+    if not isinstance(principal.caller, User):
+        raise _human_required()
+    return principal.caller
+
+
 CurrentUser = Annotated[User, Depends(current_user)]
 
 
-def require(permission: Permission) -> Callable[[User], User]:
-    """Route dependency: the logged-in user must hold this permission, or 403."""
+def _human_required() -> ApiError:
+    return ApiError(403, "human_required", "Only a logged-in person can do this")
 
-    def check(user: CurrentUser) -> User:
-        if not is_allowed(Role(user.role), permission):
-            raise ApiError(403, "forbidden", "Your role doesn't allow this")
-        return user
+
+def require(permission: Permission) -> Callable[[Principal], Principal]:
+    """Route dependency: the caller must hold this permission, or 403. A route that also needs to
+    know which person is calling must ask for CurrentUser too."""
+
+    def check(principal: CurrentPrincipal) -> Principal:
+        caller = principal.caller
+        if isinstance(caller, User):
+            if not is_allowed(Role(caller.role), permission):
+                raise ApiError(403, "forbidden", "Your role doesn't allow this")
+        elif permission not in CLIENT_APP_PERMISSIONS:  # whatever its scopes say
+            raise _human_required()
+        elif permission not in caller.scopes:
+            raise ApiError(403, "forbidden", "This API key doesn't allow this")
+        return principal
 
     return check
 
@@ -206,7 +273,7 @@ def logout(request: Request, response: Response, db: Db, user: CurrentUser) -> N
     response.delete_cookie(CSRF_COOKIE)
 
 
-@router.get("/me", responses=error_responses(401))
+@router.get("/me", responses=error_responses(401, 403))
 def me(user: CurrentUser) -> Me:
     return Me.model_validate(user)
 

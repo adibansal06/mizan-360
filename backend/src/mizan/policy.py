@@ -14,7 +14,10 @@ class Role(StrEnum):
 
 
 class Permission(StrEnum):
-    WORK_CASES = "work_cases"  # investigate, correct fields, assign, follow up, recommend
+    UPLOAD_DOCUMENTS = "upload_documents"
+    READ_RECORDS = "read_records"
+    RUN_INVESTIGATION = "run_investigation"
+    WORK_CASES = "work_cases"  # correct fields, assign, follow up, recommend
     CLEAR_MATCHED = "clear_matched"
     CLEAR_DUPLICATE = "clear_duplicate"
     SEND_EMAIL = "send_email"
@@ -24,7 +27,16 @@ class Permission(StrEnum):
     CONNECT_GOOGLE = "connect_google"
 
 
+# The only permissions a client app can hold. Anything not listed needs a logged-in person,
+# including permissions added later.
+CLIENT_APP_PERMISSIONS = frozenset(
+    {Permission.UPLOAD_DOCUMENTS, Permission.READ_RECORDS, Permission.RUN_INVESTIGATION}
+)
+
 _ALLOWED: dict[Permission, frozenset[Role]] = {
+    Permission.UPLOAD_DOCUMENTS: frozenset({Role.CLERK, Role.MANAGER}),
+    Permission.READ_RECORDS: frozenset({Role.CLERK, Role.MANAGER, Role.ADMIN}),
+    Permission.RUN_INVESTIGATION: frozenset({Role.CLERK, Role.MANAGER}),
     Permission.WORK_CASES: frozenset({Role.CLERK, Role.MANAGER}),
     Permission.CLEAR_MATCHED: frozenset({Role.CLERK, Role.MANAGER}),
     Permission.CLEAR_DUPLICATE: frozenset({Role.CLERK, Role.MANAGER}),

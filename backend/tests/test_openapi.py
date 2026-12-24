@@ -1,14 +1,18 @@
 """The frontend's types are generated from the OpenAPI file, so it must tell the truth."""
 
 import json
+from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
+from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 
-from mizan.config import REPO_ROOT
+from mizan.config import REPO_ROOT, Settings
 from mizan.errors import ErrorResponse
+from mizan.main import create_app
 from mizan.openapi import openapi_json
 
 
@@ -39,7 +43,7 @@ def test_every_declared_error_uses_our_format(spec: dict[str, Any]) -> None:
     [
         ("/api/v1/auth/login", "post", {"401", "403", "422", "429"}),
         ("/api/v1/auth/logout", "post", {"401", "403"}),
-        ("/api/v1/auth/me", "get", {"401"}),
+        ("/api/v1/auth/me", "get", {"401", "403"}),
         ("/api/v1/users", "get", {"401", "403"}),
     ],
 )
@@ -58,3 +62,56 @@ def test_real_errors_match_the_declared_format(app: FastAPI) -> None:
     for response in (not_logged_in, invalid):
         parsed = ErrorResponse.model_validate(response.json(), extra="forbid")
         assert parsed.model_dump() == response.json()
+
+
+# ---- No route is hidden from the OpenAPI file, except these ----
+
+
+@pytest.fixture
+def full_app(tmp_path: Path, make_settings: Callable[..., Settings]) -> FastAPI:
+    """With a frontend folder, as in the real image."""
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("<title>Mizan</title>")
+    return create_app(make_settings(frontend_dir=tmp_path))
+
+
+def hidden_routes(app: FastAPI) -> set[str]:
+    """Paths with at least one method that the OpenAPI file doesn't describe."""
+    documented = {
+        (method.upper(), path)
+        for path, operations in app.openapi()["paths"].items()
+        for method in operations
+    }
+    return {
+        str(route.path_format or route.path)
+        # Not app.routes: that hides the routes inside each included router.
+        for route in iter_route_contexts(app.routes)
+        for method in (route.methods or {"ANY"}) - {"HEAD"}  # Starlette adds HEAD to every GET
+        if (method, route.path_format) not in documented
+    }
+
+
+def test_only_the_listed_routes_are_hidden(full_app: FastAPI) -> None:
+    assert hidden_routes(full_app) == {
+        "/api",
+        "/api/{path}",
+        "/api/v1/openapi.json",
+        "/docs",
+    }
+
+
+def test_a_hidden_route_inside_a_router_is_noticed(full_app: FastAPI) -> None:
+    before = hidden_routes(full_app)
+    inner, outer = APIRouter(prefix="/inner"), APIRouter(prefix="/api/v1")
+
+    @inner.get("/secret", include_in_schema=False)
+    def secret() -> None:
+        return None
+
+    outer.include_router(inner)
+    full_app.include_router(outer)
+    assert hidden_routes(full_app) - before == {"/api/v1/inner/secret"}
+
+
+def test_the_docs_page_works(full_app: FastAPI) -> None:
+    assert "/api/v1/openapi.json" in TestClient(full_app).get("/docs").text

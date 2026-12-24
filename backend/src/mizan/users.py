@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
-from mizan.auth import require
+from mizan.auth import Principal, require
 from mizan.db import Db
 from mizan.errors import error_responses
 from mizan.models import User
@@ -28,7 +28,7 @@ class UserOut(BaseModel):
 
 @router.get("", responses=error_responses(401, 403))
 def list_users(
-    db: Db, admin: Annotated[User, Depends(require(Permission.MANAGE_USERS))]
+    db: Db, principal: Annotated[Principal, Depends(require(Permission.MANAGE_USERS))]
 ) -> list[UserOut]:
-    users = db.scalars(select(User).where(User.org_id == admin.org_id).order_by(User.username))
+    users = db.scalars(select(User).where(User.org_id == principal.org_id).order_by(User.username))
     return [UserOut.model_validate(user) for user in users]
