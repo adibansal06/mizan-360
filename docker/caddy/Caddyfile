@@ -1,0 +1,11 @@
+{
+	servers {
+		protocols h1 h2 # HTTP/3 needs UDP 443, which isn't published
+	}
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=86400"
+	reverse_proxy api:8000
+}

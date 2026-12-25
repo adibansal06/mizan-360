@@ -31,7 +31,7 @@ Backend, from `backend/`:
 - After changing a route or its models: `uv run python -m mizan.openapi`, then `npm run types` in `frontend/`
 
 Frontend, from `frontend/` (Node 24.15+): `npm ci` · Dev server (needs the API running): `npm run dev` · Checks: `npm run lint`, `npm test`, `npm run build`
-Whole app in Docker, from the repo root: `docker compose up -d --build --wait api worker` · Demo users: `docker compose run --rm seed` · Image and stack test: `bash docker/smoke-test.sh`
+Whole app in Docker, from the repo root: `docker compose up -d --build --wait api worker` · Demo users: `docker compose run --rm seed` · Image and stack test: `bash docker/smoke-test.sh` · Production files: `bash docker/smoke-test-prod.sh`
 
 Eval and reset-demo commands are added here when they exist.
 

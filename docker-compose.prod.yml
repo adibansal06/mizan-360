@@ -1,0 +1,69 @@
+# The public server. Run with both files:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Real values come from .env on the server. Only Caddy is reachable from outside.
+# HTTP_PORT, HTTPS_PORT and EDGE_PREFIX exist for docker/smoke-test-prod.sh. Don't set them here.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+x-prod-app: &prod-app
+  APP_ENV: demo
+  DATABASE_URL: postgresql+psycopg://mizan_app:${APP_DB_PASSWORD:?set in .env}@db:5432/mizan
+
+services:
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${OWNER_DB_PASSWORD:?set in .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set in .env}
+    ports: !reset []
+    volumes:
+      - ./docker/postgres/init-prod:/docker-entrypoint-initdb.d:ro # replaces the local script
+    restart: unless-stopped
+    logging: *logging
+
+  migrate:
+    environment:
+      MIGRATION_DATABASE_URL: postgresql+psycopg://mizan:${OWNER_DB_PASSWORD:?set in .env}@db:5432/mizan
+
+  api:
+    environment:
+      <<: *prod-app
+      FORWARDED_ALLOW_IPS: ${EDGE_PREFIX:-172.30.0}.10 # Caddy only; uvicorn reads this variable
+    ports: !reset []
+    networks: [default, edge]
+    logging: *logging
+
+  worker:
+    environment: *prod-app
+    mem_limit: 700m # a heavy document can't take memory away from Postgres
+    logging: *logging
+
+  seed:
+    environment: *prod-app
+
+  caddy:
+    image: caddy:2@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set in .env}
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    networks:
+      edge: { ipv4_address: "${EDGE_PREFIX:-172.30.0}.10" }
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+    logging: *logging
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: ${EDGE_PREFIX:-172.30.0}.0/24
+          gateway: ${EDGE_PREFIX:-172.30.0}.1
+          # Automatic addresses come from here, so no other container can get Caddy's trusted .10.
+          ip_range: ${EDGE_PREFIX:-172.30.0}.128/25
+
+volumes:
+  caddy-data:
