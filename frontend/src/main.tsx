@@ -11,7 +11,9 @@ const queryClient = makeQueryClient();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
+      {/* By default the address changes a moment after other updates. At logout, the login page
+          would still see the old address, and send the next person there. */}
+      <BrowserRouter useTransitions={false}>
         <App />
       </BrowserRouter>
     </QueryClientProvider>

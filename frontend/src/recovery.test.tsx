@@ -280,12 +280,23 @@ test("only not_logged_in asks again who is logged in, and that answer decides", 
   expect(browser.url).toBe("/");
 });
 
-test("logging out on purpose doesn't say to log in again", async () => {
-  await openAsAsha();
-  reply("POST logout", 204);
+test.each([
+  ["a logout", () => reply("POST logout", 204)],
+  ["a logout after the session had ended", () => sessionEnded("POST logout")],
+])("after %s, the next login starts on Home", async (_, answer) => {
+  reply("GET me", 200, CLERK);
+  open("/some-page?status=open");
+  await screen.findByRole("heading", { name: "Page not found" });
+  answer();
   await click("Log out");
   await screen.findByLabelText("Password");
   expect(screen.queryByText("Please log in again")).toBeNull();
+
+  reply("POST login", 200, MANAGER);
+  reply("GET cases", 200, RAVIS);
+  await logIn();
+  await screen.findByText("Ravi Manager");
+  expect(browser.url).toBe("/");
 });
 
 // --- Another person uses the same browser ---

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router";
 import { abandonRequests, api, isLoggedOut, unwrap } from "./api/client";
 import type { components } from "./api/schema";
 
@@ -40,6 +41,7 @@ export function useLogin() {
 
 export function useLogout() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   return useMutation({
     mutationFn: async () => {
       try {
@@ -49,7 +51,11 @@ export function useLogout() {
         if (!isLoggedOut(error)) throw error;
       }
     },
-    onSuccess: () => changeUser(queryClient, null),
+    onSuccess: () => {
+      // Leave the page first, or the next person to log in would be sent back to it.
+      void navigate("/", { replace: true });
+      changeUser(queryClient, null);
+    },
   });
 }
 
