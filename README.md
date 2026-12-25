@@ -12,7 +12,8 @@ Turn supplier invoices, purchase orders and goods-receipt notes into linked, ver
 |---|---|
 | `backend/` | FastAPI app, migrations and tests |
 | `frontend/` | React app; its API types are generated from `openapi.json` |
-| `Dockerfile`, `docker-compose.yml`, `docker/` | One image for the api, worker and migrations; the local stack; its smoke test |
+| `Dockerfile`, `docker-compose.yml`, `docker/` | One image for the api, worker and migrations; the local stack; the smoke tests |
+| `docker-compose.prod.yml`, `docs/RUNBOOK.md` | The public server, used on top of `docker-compose.yml`, and how to run it (not deployed yet) |
 | `docs/ARCHITECTURE.md` | Technical Design v0.4.1 (approved baseline) |
 | `DECISIONS.md` | Architecture decision records |
 | `ACTIVE_STATE.md` | Current status, next steps, blockers |
@@ -55,7 +56,7 @@ uv run ruff check .
 uv run ruff format --check .
 uv run mypy
 ```
-From `frontend/`: `npm run lint`, `npm test` and `npm run build`. From the repo root: `bash docker/smoke-test.sh`, which builds the image and tests the stack without touching your `.env` or development database.
+From `frontend/`: `npm run lint`, `npm test` and `npm run build`. From the repo root: `bash docker/smoke-test.sh`, which builds the image and tests the stack without touching your `.env` or development database. `bash docker/smoke-test-prod.sh` does the same for the production files.
 
 ## Data and privacy
 All demo and evaluation documents are **synthetic** unless `data/SOURCES.md` records otherwise. Real documents are used only with explicit permission, anonymised, and never committed. Secrets live only in `.env` (see `.env.example`).
