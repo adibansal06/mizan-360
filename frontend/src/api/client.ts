@@ -8,14 +8,31 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly code?: string,
+    readonly requestId?: string,
   ) {
     super(message);
   }
 }
 
+/** The server says nobody is logged in. Other 401s, such as a wrong password, mean something else. */
+export function isLoggedOut(error: unknown) {
+  return error instanceof ApiError && error.code === "not_logged_in";
+}
+
+let abandoned = new AbortController();
+
+/** Stop every request still running, so a late reply can't bring back the last user's data. */
+export function abandonRequests() {
+  abandoned.abort();
+  abandoned = new AbortController();
+}
+
 export const api = createClient<paths>({
   baseUrl: window.location.origin,
-  fetch: (request) => globalThis.fetch(request), // looked up on each call, so tests can replace it
+  // globalThis.fetch is looked up on each call, so tests can replace it.
+  fetch: (request) =>
+    globalThis.fetch(request, { signal: AbortSignal.any([request.signal, abandoned.signal]) }),
 });
 
 // The server rejects a change unless this cookie's value is repeated in a header.
@@ -43,6 +60,8 @@ export async function unwrap<T>(
     throw new ApiError(
       result.response.status,
       body?.error?.message ?? "Something went wrong on our side",
+      body?.error?.code,
+      body?.error?.request_id || result.response.headers.get("X-Request-ID") || undefined,
     );
   }
   return result.data as T;

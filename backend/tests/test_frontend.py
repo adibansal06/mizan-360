@@ -27,6 +27,29 @@ def test_pages_load_the_frontend(site: TestClient, path: str) -> None:
     assert "<title>Mizan</title>" in response.text
 
 
+@pytest.mark.parametrize("path", ["/", "/index.html", "/login", "/cases/42?status=open"])
+def test_the_page_is_checked_for_a_new_version_every_time(site: TestClient, path: str) -> None:
+    """Otherwise, after a deployment, an old page would ask for asset files that are gone."""
+    first = site.get(path, headers=BROWSER)
+    assert first.headers["Cache-Control"] == "no-cache"
+    assert site.head(path, headers=BROWSER).headers["Cache-Control"] == "no-cache"
+
+    unchanged = site.get(path, headers=BROWSER | {"If-None-Match": first.headers["ETag"]})
+    assert unchanged.status_code == 304
+    assert unchanged.headers.get_list("Cache-Control") == ["no-cache"]
+
+
+def test_assets_and_the_api_keep_their_own_caching(site: TestClient) -> None:
+    asset = site.get("/assets/app-1a2b.js")
+    unchanged = site.get("/assets/app-1a2b.js", headers={"If-None-Match": asset.headers["ETag"]})
+    assert unchanged.status_code == 304
+    missing_asset = site.get("/assets/old-9z.js", headers=BROWSER)
+    api = site.get("/api/v1/openapi.json", headers=BROWSER)
+    missing_api = site.get("/api/v1/nope", headers=BROWSER)
+    for response in (asset, unchanged, missing_asset, api, missing_api):
+        assert "Cache-Control" not in response.headers, response.url
+
+
 def test_assets_are_served(site: TestClient) -> None:
     assert site.get("/assets/app-1a2b.js").text == "start()"
 
