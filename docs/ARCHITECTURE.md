@@ -47,8 +47,8 @@ Decisions: ADR-023 to ADR-028. Requirements and the graceful degradation table: 
 Traps, each reproduced on 24 Dec in a scratch copy of commit `9f8de2a` on Postgres 16:
 - On a reused connection the unset value is `''`, so casting it without `NULLIF` fails.
 - A plain foreign key can link to another client's row. A foreign key that includes `org_id` can't.
-- With RLS on `audit_events`, an ORM insert fails when no client is set, because SQLAlchemy adds `RETURNING` and that needs read access. A failed login would become a 500. `audit.record()` therefore uses `insert(…).inline()`, which worked; `error_events` needs the same.
-- Superusers and table owners skip RLS. The app must connect as `mizan_app`, and isolation tests must too.
+- With RLS on `audit_events`, an ORM insert fails when no client is set, because SQLAlchemy adds `RETURNING` and that needs read access. A failed login would become a 500. All inserts into `audit_events` and `error_events` therefore use `insert(…).inline()`.
+- Superusers and table owners skip RLS. The app must connect as `mizan_app`, and isolation tests must too. The API and the worker check their role at startup and exit if it is, or can switch to, a superuser, a role with `BYPASSRLS` or a table owner; `/readyz` reports it too. If the database is down, both still start: the worker claims nothing until the check has passed, and `/readyz` shows the API as not ready. **Every new connection is checked as well**, so when the database returns, an unsafe role is refused: the connection is closed, API requests that need the database fail with a 500, `/readyz` returns 503 and the worker exits. With `mizan_app` the API recovers without a restart. *Limit:* a role made unsafe while a connection is already open is noticed by `/readyz` and by the next new connection, not by that open one.
 
 *Limit to state honestly:* RLS protects against a forgotten filter. It doesn't protect against someone who can run any SQL as `mizan_app`, because they could change the setting.
 
@@ -58,7 +58,7 @@ Traps, each reproduced on 24 Dec in a scratch copy of commit `9f8de2a` on Postgr
 
 | Request has | Treated as | CSRF check |
 |---|---|---|
-| `Authorization: Bearer …` | Client app only. A bad key is 401, **even if a valid cookie is also present** | No: a browser never adds this header by itself |
+| Any `Authorization` header, whatever its format, even empty | Client app only. Anything but `Bearer` and a valid key is 401 `invalid_api_key`, **even if a valid cookie is also present** | No: a browser never adds this header by itself |
 | Session cookie | User | Yes, on changes, as today |
 | Neither | 401 | — |
 
@@ -85,11 +85,11 @@ Traps, each reproduced on 24 Dec in a scratch copy of commit `9f8de2a` on Postgr
 
 | Section | Old text | Now |
 |---|---|---|
-| §2.2 | `idempotency_key … UNIQUE`; no client on `jobs` | `UNIQUE (org_id, idempotency_key)`; `org_id NOT NULL`. Update §2.2 when migration 0004 is built |
 | §2.5 | Role table; "Single organisation, no RLS" | `docs/RECONCILIATION_POLICY.md` §6; section A above |
 | §2.6 | Retries inside the outbound helper | Section C above |
 | §2.9, §5 no. 12 | `Idempotency-Key` header stored with the response | Section B above |
 | F1 | Same file links to the existing document | Only within the same client |
+| F5 | Cumulative count ("earlier non-rejected invoices"), no-PO handling, soft-duplicate rule and outcome list | `docs/RECONCILIATION_POLICY.md` v3 (ADR-030; the no-PO and soft-duplicate rules are assumptions) |
 | F7, F12 | Several embedding models compared in a spike | One embedding model; lexical, vector and hybrid are still compared |
 | F9 | Ask Mizan | Not planned before 2 Jan |
 | F11 | Mizan-created sheet as the default | Existing tracker through Picker (ADR-015, unchanged) |
@@ -152,13 +152,14 @@ flowchart TD
   O --> X[extract: LLM → schema + provenance]
   X --> V[validate + normalise + confidence]
   V --> R{critical fields trusted?}
-  R -- no --> H[Human review / correction] --> V
   R -- yes --> L[link: vendor, PO, GRN]
+  R -- "no: outcome at best NEEDS_REVIEW" --> L
+  R -- no --> H[Human review / correction] --> V
   O --> C[chunk + embed → pgvector]
   L --> M[reconcile: mode select + rules]
   M --> E{outcome}
   E -- MATCHED --> A[Approval queue]
-  E -- MISMATCH / INCOMPLETE / NEEDS_REVIEW --> X2[Exception case]
+  E -- HOLD / MISMATCH / INCOMPLETE / NEEDS_REVIEW --> X2[Exception case]
   X2 --> INV[AI investigation · RAG]
   X2 --> EM[Email draft → confirm → send]
   X2 --> A
@@ -178,7 +179,7 @@ flowchart TD
 | Frontend | React 19 + TS 5.9, Vite, React Router, TanStack Query, Tailwind, `openapi-typescript` + `openapi-fetch`. Added when a page needs them: React Hook Form + Zod, shadcn/ui (Radix) | Typed API client, polling, accessible components |
 | Testing | pytest, Hypothesis (property tests for money), Playwright (1–2 E2E journeys), Vitest (minimal) | See each feature |
 | Data generation | reportlab (PDFs), Faker `en_IN`, OpenCV/Pillow (scan degradation) | Synthetic eval corpus |
-| Delivery | Docker, GitHub Actions, GHCR, host = Render or EC2 **[O]** | CI/CD, deployment |
+| Delivery | Docker, GitHub Actions, GHCR, host = AWS EC2, Mumbai (ADR-029) | CI/CD, deployment |
 
 **Deliberately not used [D]:** LangChain/LlamaIndex (hide the retrieval and prompting logic you must explain), Celery/Redis/SQS (Postgres queue covers the need), separate vector DB (pgvector covers it), Cognito/Auth0 (login, not SSO, is required), Kubernetes.
 
@@ -193,7 +194,7 @@ flowchart TD
 | Document | `uploaded → processing → extracted → needs_review → verified` / `failed` | Cannot be `verified` with an unresolved critical flag |
 | Reconciliation run | `pending → completed` (immutable after) ; newest run per invoice = current | Runs are never edited; re-reconcile creates a new run |
 | Exception (case) | `open → investigating → awaiting_vendor → decided` / `superseded` | `decided` only via an approval record |
-| Approval decision | `approve_as_invoiced` / `approve_with_adjustment` / `hold` / `reject` | Approver ≠ last corrector (separation of duties); an adjustment needs a human-entered amount, reason code and basis (F6) |
+| Approval decision | `approve_as_invoiced` / `approve_with_adjustment` / `hold` / `reject` | Anyone who corrected a critical field can't approve (separation of duties); an adjustment needs a human-entered amount, reason code and basis (F6) |
 | Email | `draft → confirmed → sending → sent` / `failed` / `unknown` | `sending` only from `confirmed`, with matching body hash |
 | Sheet sync record | `queued → writing → written` / `failed` | Only from a `decided` approval |
 
@@ -206,9 +207,10 @@ flowchart TD
 ```sql
 CREATE TABLE jobs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id uuid NOT NULL REFERENCES orgs(id),
   type text NOT NULL,
   payload jsonb NOT NULL,
-  idempotency_key text NOT NULL UNIQUE,
+  idempotency_key text NOT NULL,
   status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','done','failed')),
   attempts int NOT NULL DEFAULT 0,
   max_attempts int NOT NULL DEFAULT 5,
@@ -217,12 +219,15 @@ CREATE TABLE jobs (
   last_error text,
   correlation_id text,
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now());
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (org_id, idempotency_key));
 ```
 
+- **Clients:** one queue serves every client, so `jobs` has no row-level security. The worker claims with no client set, then calls `scope_to_org()` with the job's `org_id` before the handler runs. Anywhere that lists jobs must filter by `org_id`.
 - **Claim (also handles crash recovery):** two statements in one transaction, which commits **before the handler starts**. Otherwise a crash would undo `attempts + 1` and the job would be retried forever.
   ```sql
-  -- 1. The worker died on the last allowed attempt: give up. Also inserts an error_events row.
+  -- 1. The worker died on the last allowed attempt: give up. Also inserts an error_events row for
+  --    the job's client.
   UPDATE jobs SET status='failed', locked_until=NULL, updated_at=now(),
                   last_error='worker crashed or timed out on final attempt'
   WHERE id IN (SELECT id FROM jobs
@@ -248,7 +253,7 @@ CREATE TABLE jobs (
 - **Re-running a failed job (rule for later):** `enqueue()` ignores a key that already exists, even if that job failed. It needs the manual retry function, to be built with `ingest`.
 - **Running the worker:** exec-form command, so it gets SIGTERM directly and finishes its current job. The restart policy is `unless-stopped`, because expired jobs are only recovered while a worker is alive. If a job outlasts the 60 s stop grace period, its lease recovers it.
 - **Idempotency, two layers:**
-  1. Enqueue uses `INSERT … ON CONFLICT (idempotency_key) DO NOTHING`, with keys such as `extract:{document_id}:{schema_version}`.
+  1. Enqueue uses `INSERT … ON CONFLICT (org_id, idempotency_key) DO NOTHING`, with keys such as `extract:{document_id}:{schema_version}`.
   2. Every handler is safe to run twice: it upserts its results keyed by run identity. This matters because a job can run twice if a worker finishes the work but crashes before marking it `done`. That is "at-least-once" processing, and an idempotent handler makes it safe.
 - **Transactional enqueue:** a handler writes its result and enqueues the next job in the same transaction, so a committed result can never lose its follow-up job. That's the outbox idea without a separate outbox table.
 - **Worker loop:** claim → run → finish; if nothing is claimable, sleep 1 s. One worker process at demo scale; `SKIP LOCKED` already makes a second process safe.
@@ -333,7 +338,7 @@ One `call_external()` wrapper makes a single attempt and handles the timeout, er
 | S5 | Extracted values are never overwritten; corrections are separate rows with user, time and reason | Schema + tests |
 | S6 | No external write (Sheets) without a recorded human decision; no email without explicit confirmation of the exact text | DB constraint + API tests |
 | S7 | A computed adjustment is a proposal; only a human-entered, reasoned amount is recorded as approved | F6 tests |
-| S8 | Approver ≠ last corrector | Policy + test |
+| S8 | Anyone who corrected a critical field can't approve that invoice | Policy + test |
 | S9 | Reconciliation runs are immutable and replayable; decisions point to the run they were made on | Snapshot hash + replay test |
 | S10 | Every external side effect is idempotent or, if it can't be (email), never retried after an uncertain outcome | Idempotency keys; `unknown` email state |
 | S11 | Every material action writes an append-only audit event | DB grants + tests |
@@ -416,9 +421,9 @@ class InvoiceExtraction(BaseModel):
 | `missing` | null with a reason |
 | `human_confirmed` | A reviewer confirmed or corrected it (always wins) |
 
-- **Trust gate [D]:** critical fields are vendor GSTIN, document number, date, PO reference, line qty/price/amount and totals. Reconciliation treats a document as trusted only if every critical field is `verified` or `human_confirmed`. Otherwise its outcome is capped at `NEEDS_REVIEW`.
+- **Trust gate [D]:** critical fields are vendor GSTIN, document number, date, PO reference, line qty/price/amount and totals. Reconciliation treats a document as trusted only if every critical field is `verified` or `human_confirmed`. Otherwise its outcome can't be better than `NEEDS_REVIEW`; a worse outcome still wins and every reason is kept (R2, policy §3).
 - **Correction:** `PATCH /documents/{id}/fields` with version (optimistic lock) and reason. It writes a `field_corrections` row and an audit event; the original extracted value is kept. Correcting a field enqueues re-validation and re-reconciliation of everything that depends on it.
-- **Tests:** Hypothesis properties (parse(format(x)) == x for amounts; normalisation never yields float); boundary tests on tolerances; the trust gate blocks unverified fields; a correction triggers re-reconciliation.
+- **Tests:** Hypothesis properties (parse(format(x)) == x for amounts; normalisation never yields float); boundary tests on tolerances; an unverified critical field can never give `MATCHED`; a correction triggers re-reconciliation.
 - **Explain:** the difference between extracted, normalised, validated and trusted; why ambiguity becomes a flag instead of a guess.
 
 ### F4. Vendor master and vendor–document–transaction relationships
@@ -436,8 +441,8 @@ class InvoiceExtraction(BaseModel):
   4. No identifier → `pg_trgm` similarity on normalised names (legal suffixes like "Pvt Ltd" stripped) → **suggestion only**, queued for human confirmation. Never auto-linked.
   5. New vendor → created as `unverified` until a human confirms.
 - **Document linking:**
-  - Invoice → PO by exact PO number within the resolved vendor.
-  - **PO found but it belongs to a different vendor → `VENDOR_PO_MISMATCH` exception.** This is a classic fraud/error signal and must not be silently corrected.
+  - Invoice → PO by exact PO number within the same client (`org_id`), not only within the resolved vendor. While the vendor is unconfirmed the link is provisional: one PO found counts as having a PO; more than one → never pick one, `NEEDS_REVIEW` and a person chooses; none → the no-valid-PO rules. Confirming the vendor re-runs reconciliation (policy §3).
+  - **Vendor confirmed, but the PO found belongs to a different vendor → `VENDOR_PO_MISMATCH` exception.** This is a classic fraud/error signal and must not be silently corrected.
   - GRN → PO by PO number; GRN lines → PO lines by line number or item code.
   - Each `document_links` row stores `method` (exact_id / human / suggested) and confidence.
 - **Metric definitions registry [D]** (missing until now): a single `metrics.py` defines e.g. `purchase_value = Σ grand_total of invoices in decided-approved state, by invoice date, in INR`; `committed_value = Σ PO totals`; `transaction_count = count of POs + non-PO invoices`. The dashboard, vendor profile and Ask Mizan all import these definitions, so the same question can never give two different numbers. **[O]** You choose the default meaning of "purchase value" (approved invoices vs PO commitments).
@@ -471,7 +476,7 @@ class InvoiceExtraction(BaseModel):
 - **Outcomes:** per line and rolled up to the invoice: `MATCHED` · `MATCHED_WITHIN_TOLERANCE` · `MISMATCH` · `INCOMPLETE` · `NEEDS_REVIEW`. Roll-up = worst line outcome.
 - **Explanations:** each `discrepancy` stores the documents and fields compared, the values found, the rule id and version, the computed difference, the tolerance applied and a reason string **built by code**: "Invoiced 120 NOS vs accepted received 100 NOS on PO-2231 line 2 (GRN-778, GRN-791). Excess 20 exceeds tolerance 0."
 - **Config:** `rule_configs` rows are immutable; activating a new version only affects new runs. Precedence: org default → (stretch) supplier override → never per-run overrides in the MVP.
-- **Re-evaluation triggers [D]** (missed so far): a new GRN linked, a PO changed, an invoice corrected or a rule config activated → enqueue reconcile for affected invoices. New runs supersede old ones; **if a case was already decided on a superseded run, it's flagged `decision_on_stale_run` for review**, never silently changed.
+- **Re-evaluation triggers [D]** (missed so far): a new GRN linked, a PO changed, an invoice corrected, the vendor confirmed, an invoice marked as goods or service, or a rule config activated → enqueue reconcile for affected invoices. New runs supersede old ones; **if a case was already decided on a superseded run, it's flagged `decision_on_stale_run` for review**, never silently changed.
 - **Rounding [D/M]:** `ROUND_HALF_UP` at 2 places for money, applied once at line level. Totals are summed from rounded lines (the common invoicing convention); confirm with the mentor.
 - **Concurrency:** per-PO advisory lock (§2.8).
 - **Tests (test-first):**
@@ -493,7 +498,7 @@ class InvoiceExtraction(BaseModel):
   - To record an adjustment, the manager **enters** the approved amount, picks a **reason code** (`qty_short_received`, `price_above_po`, `awaiting_credit_note`, `other`) and writes the **basis** (free text, e.g. "Vendor confirmed CN-332 will follow"). Optional: link a supporting document.
   - Code then checks: amount > 0 and ≤ invoiced total; amount has at most 2 decimals; the difference from the proposal is shown and stored. If the entered amount differs from the proposal by more than ₹1, a second confirmation is required.
   - The Sheets row records `approved_amount`, `reason_code`, `basis`, and the run id. It never records the proposal as the payable.
-- **Guards:** manager role; approver ≠ last corrector; decision references the run id; optimistic lock; Idempotency-Key.
+- **Guards:** manager role; anyone who corrected a critical field can't approve; decision references the run id; optimistic lock; Idempotency-Key.
 - A `MATCHED` invoice still needs a lightweight approval before sync. Nothing reaches Sheets without a human decision.
 - **Tests:** permission matrix; separation of duties; stale run detection; double approval → one record; adjustment without amount/reason/basis → 422; amount > invoiced → 422; the proposal alone can never be synced.
 - **Explain:** why even matched invoices need a human click in this design (the guardrail requirement); why a calculated difference isn't a payable amount (the calculator measures the gap; the policy and the person decide what to pay).
@@ -722,10 +727,10 @@ Served by one endpoint, `GET /api/v1/ops/summary`, built from SQL aggregates. **
 ### F16. Deployment, environments and CI/CD
 
 - **Environments:** `local` (docker compose: postgres+pgvector, api, worker, vite dev), `ci`, `demo` (public). Config through env vars validated at startup by pydantic-settings (fail fast on missing secrets).
-- **Host [O]:**
-  - **Render:** web + background worker + Postgres ≈ $7 + $7 + $6–7/month cash. pgvector availability on Render Postgres **[V]** Day 2.
-  - **EC2 t4g.small + compose + Caddy:** about $12–14/month from AWS credits; runs both processes free; TLS needs a hostname (own domain, or an IP-based wildcard DNS name **[V]**); you own backups.
-  - Either way: no NAT gateway, no ALB.
+- **Host (decided 24 Dec, ADR-029):** AWS EC2 in Mumbai (`ap-south-1`).
+  - Starting proposal, to confirm in the deployment plan: one t4g.small running compose + Caddy, about $12–14/month from AWS credits (estimate made before the region was chosen **[V]**).
+  - TLS needs a hostname (own domain, or an IP-based wildcard DNS name **[V]**); we own backups.
+  - No NAT gateway, no ALB.
 - **Image:** one image holds the backend and the built frontend; the command decides whether it runs as api, worker or migrations. FastAPI serves the frontend, so there is one origin and no CORS. Unknown `/api` paths and missing `/assets` files return a JSON 404, never `index.html`.
 - **Database access:** the api and worker connect as `mizan_app`. Only the migration step gets the owner's URL.
 - **Migrations:** Alembic, run as a pre-deploy step; expand/contract style for any column change after go-live.
@@ -764,7 +769,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | 1 | Correction after approval | Approved cases lock their inputs. Reopening needs a manager plus a reason; it creates a new run and marks any written Sheets row as superseded (a new row with a `supersedes` key, never an in-place edit) |
 | 2 | New GRN arrives after INCOMPLETE | Auto re-reconcile; the case moves out of `awaiting_receipt` |
 | 3 | Over-billing across multiple invoices | Cumulative quantities + per-PO lock (§2.8) |
-| 4 | Credit notes / returns / negative lines | **[C]** Detected (doc type / negative qty) → `NEEDS_REVIEW`; not reconciled |
+| 4 | Credit notes / returns / negative lines | **[C]** Credit note (doc type): attached to the related case as evidence only, with no outcome of its own (policy §4, REL-10). Invoice with negative quantities: detected → `NEEDS_REVIEW`, not reconciled (REL-14) |
 | 5 | PO amendments | **[C]** Latest PO version only; amended POs are a new document version; history kept |
 | 6 | GRN rejected quantity | Only `accepted_qty` counts; rejected is shown for context |
 | 7 | Tax-inclusive pricing | Detected (label or arithmetic) → flag; no back-calculation **[C]** |
@@ -813,7 +818,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | ANN index | None at first | Exact is fast at this size | Full semantic retrieval | HNSW + iterative scan |
 | OCR | Tesseract only | Free, local, explainable | Verification + RAG text for scans | Textract/Azure as eval variant |
 | Line pairing | No many-to-one splits | Complexity | Flagged for review | `invoice_line_matches` junction |
-| Credit notes/returns, tax-inclusive, UoM conversion, FX | Detect → review | Rules need customer policy | Never falsely passed | Rule plugins |
+| Credit notes/returns, tax-inclusive, UoM conversion, FX | Credit notes: evidence only, no outcome of their own. The rest: detect → review | Rules need customer policy | Never falsely passed | Rule plugins |
 | Ask Mizan | Catalogue only | Safety and evaluability | ~12 tool types + clarify | More tools; guarded SQL over views |
 | Email | Gmail only, no reply tracking | Scope | Full draft→confirm→send→audit | Thread polling, second provider |
 | Config UI | Admin API + simple form; supplier overrides are stretch | Time | Versioned, immutable configs | Full editor with diff/preview |
@@ -867,7 +872,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 
 | # | Decision | Options | Recommendation | Needed by |
 |---|---|---|---|---|
-| O1 | Host | Render (≈ $20/month cash: web + worker + DB) vs EC2 t4g.small + compose (≈ $12–14/month from AWS credits) | Render if cash is OK; else EC2 | Day 0 |
+| O1 | Host | **Decided (24 Dec):** AWS EC2, Mumbai (ADR-029) | — | — |
 | O2 | Default meaning of "purchase value" | Approved invoice totals vs PO commitments | Approved invoice totals | Day 4 |
 | O3 | Sheets vendor-master import tab | Yes / no | Yes if Day 6 is on time | Day 6 |
 | O4 | Roles | clerk / manager / admin | Accept | Day 1 |
@@ -896,8 +901,8 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | Google Cloud project + OAuth consent (Testing, External) + personal test Gmail | Sheets, Gmail | You (I'll guide) | Day 0 spike; Day 6 build |
 | LLM API keys (Anthropic, Gemini, OpenAI), each spend-capped ~$5 | Selection spike, then one provider | You | Day 3 |
 | Embedding API key(s) for the candidates | Embedding spike, then one provider | You | Day 4 |
-| Hosting account (Render with card, or AWS with budgets/alerts set) | Deployment | You | Day 2 |
-| Domain or IP-based hostname (EC2 path only) | HTTPS via Caddy | You | Day 2 |
+| AWS account with budgets/alerts set | Deployment | You | Day 2 |
+| Domain or IP-based hostname | HTTPS via Caddy | You | Day 2 |
 
 ### 9.4 Facts to verify on the day **[V]**
 Current LLM and embedding prices and model names (Day 3–4) · pgvector availability on the chosen host (Day 2) · reduced-dimension embedding support for the chosen model (Day 4) · Google behaviour per the F11 checklist (Day 0).

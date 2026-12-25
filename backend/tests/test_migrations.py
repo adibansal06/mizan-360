@@ -47,3 +47,48 @@ def test_app_role_cannot_rewrite_history_or_change_tables(app_url: str, statemen
     with engine.connect() as conn, pytest.raises(ProgrammingError, match=r"permission|must be own"):
         conn.execute(text(statement))
     engine.dispose()
+
+
+# ---- 0004 on a database that already has jobs ----
+
+
+def _upgrade_with_jobs(url: str, org_count: int) -> Engine:
+    """Stop at 0003, add clients and two jobs, then upgrade to 0004."""
+    config = alembic_config(url)
+    command.upgrade(config, "0003")
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        for n in range(org_count):
+            conn.execute(text("INSERT INTO orgs (name) VALUES (:name)"), {"name": f"Client {n}"})
+        conn.execute(
+            text(
+                "INSERT INTO jobs (type, payload, idempotency_key)"
+                " VALUES ('x', '{}', '1'), ('x', '{}', '2')"
+            )
+        )
+    command.upgrade(config, "0004")
+    return engine
+
+
+def test_0004_gives_existing_jobs_to_the_only_client(second_database: str) -> None:
+    engine = _upgrade_with_jobs(second_database, org_count=1)
+    with engine.connect() as conn:
+        filled = "SELECT count(*) FROM jobs JOIN orgs ON orgs.id = jobs.org_id"
+        assert conn.scalar(text(filled)) == 2
+    engine.dispose()
+    command.downgrade(alembic_config(second_database), "0003")  # and back again
+    command.upgrade(alembic_config(second_database), "head")
+
+
+@pytest.mark.parametrize("org_count", [0, 2])
+def test_0004_stops_if_it_cannot_tell_whose_jobs_they_are(
+    second_database: str, org_count: int
+) -> None:
+    with pytest.raises(RuntimeError, match=f"found {org_count}"):
+        _upgrade_with_jobs(second_database, org_count)
+    engine = create_engine(second_database)
+    with engine.connect() as conn:
+        assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "0003"
+        assert conn.scalar(text("SELECT count(*) FROM jobs")) == 2
+    assert "org_id" not in {c["name"] for c in inspect(engine).get_columns("jobs")}
+    engine.dispose()

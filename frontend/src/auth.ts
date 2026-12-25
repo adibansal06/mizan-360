@@ -1,23 +1,31 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { api, ApiError, unwrap } from "./api/client";
+import { useNavigate } from "react-router";
+import { abandonRequests, api, isLoggedOut, unwrap } from "./api/client";
 import type { components } from "./api/schema";
 
 export type Me = components["schemas"]["Me"];
 type Credentials = components["schemas"]["Credentials"];
+/** The logged-in user; null when nobody is; "expired" when somebody was, until the session ended. */
+type Session = Me | null | "expired";
 
-const ME = ["me"];
+export const ME = ["me"];
 
-/** The logged-in user, or null when logged out. */
-export function useMe() {
+export function useSession() {
   return useQuery({
     queryKey: ME,
-    queryFn: async (): Promise<Me | null> => {
+    queryFn: async ({ client, signal }): Promise<Session> => {
+      let me: Me | null = null;
       try {
-        return await unwrap(api.GET("/api/v1/auth/me"));
+        me = await unwrap(api.GET("/api/v1/auth/me", { signal }));
       } catch (error) {
-        if (error instanceof ApiError && error.status === 401) return null;
-        throw error;
+        if (!isLoggedOut(error)) throw error;
       }
+      signal.throwIfAborted(); // someone logged in or out meanwhile, so this answer is old
+      const before = client.getQueryData<Session>(ME) ?? null;
+      const idBefore = before === "expired" ? undefined : before?.id;
+      // The session ended, or someone else logged in from another tab.
+      if (me?.id !== idBefore) forgetData(client);
+      return me ?? (before && "expired");
     },
   });
 }
@@ -26,31 +34,41 @@ export function useLogin() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: Credentials) => unwrap(api.POST("/api/v1/auth/login", { body })),
-    onSuccess: (me) => queryClient.setQueryData(ME, me),
+    onSuccess: (me) => changeUser(queryClient, me),
     gcTime: 0, // don't keep the password in memory after the login page closes
   });
 }
 
 export function useLogout() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   return useMutation({
     mutationFn: async () => {
       try {
         await unwrap(api.POST("/api/v1/auth/logout"));
       } catch (error) {
         // The session had already expired, so the user is logged out either way.
-        if (!(error instanceof ApiError && error.status === 401)) throw error;
+        if (!isLoggedOut(error)) throw error;
       }
     },
-    onSuccess: () => forgetUser(queryClient),
+    onSuccess: () => {
+      // Leave the page first, or the next person to log in would be sent back to it.
+      void navigate("/", { replace: true });
+      changeUser(queryClient, null);
+    },
   });
 }
 
+function changeUser(queryClient: QueryClient, me: Me | null) {
+  void queryClient.cancelQueries({ queryKey: ME }); // its answer would be about the last user
+  // "me" is replaced, not removed: removing it wouldn't tell the page that the user changed.
+  queryClient.setQueryData<Session>(ME, me);
+  forgetData(queryClient);
+}
+
 /** Drop everything the last user loaded, so the next user on this computer never sees it. */
-async function forgetUser(queryClient: QueryClient) {
-  await queryClient.cancelQueries(); // a late reply must not put data back
-  // "me" is set to null, not removed: removing it wouldn't tell the page that the user is gone.
-  queryClient.setQueryData(ME, null);
+function forgetData(queryClient: QueryClient) {
+  abandonRequests();
   queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== ME[0] });
   queryClient.getMutationCache().clear();
 }

@@ -1,9 +1,10 @@
 import type { FormEvent } from "react";
 import { useLogin } from "../auth";
+import { ErrorText } from "../components/states";
 
 const INPUT = "mt-1 block w-full rounded border border-slate-400 bg-white px-3 py-2";
 
-export function Login() {
+export function Login({ expired }: { expired: boolean }) {
   const login = useLogin();
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -18,7 +19,9 @@ export function Login() {
   return (
     <main className="mx-auto mt-24 max-w-sm px-4">
       <h1 className="text-2xl font-semibold">Mizan 360</h1>
-      <p className="mt-1 text-slate-600">Log in to continue</p>
+      <p className="mt-1 text-slate-600">
+        {expired ? "Please log in again" : "Log in to continue"}
+      </p>
       <form onSubmit={submit} className="mt-6 space-y-4">
         <label className="block">
           Username
@@ -36,7 +39,7 @@ export function Login() {
         </label>
         {login.error && (
           <p role="alert" className="rounded bg-red-50 px-3 py-2 text-red-800">
-            {login.error.message}
+            <ErrorText error={login.error} />
           </p>
         )}
         <button

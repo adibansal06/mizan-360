@@ -49,7 +49,7 @@ def test_readyz_ok_when_database_and_migrations_are_current(client: TestClient) 
     assert response.status_code == 200
     assert response.json() == {
         "status": "ready",
-        "checks": {"database": "ok", "migrations": "ok"},
+        "checks": {"database": "ok", "database_role": "ok", "migrations": "ok"},
     }
 
 
@@ -71,7 +71,11 @@ def test_readyz_503_when_migrations_are_behind(client: TestClient, owner_engine:
         with owner_engine.begin() as conn:
             conn.execute(text("UPDATE alembic_version SET version_num = :v"), {"v": current})
     assert response.status_code == 503
-    assert response.json()["checks"] == {"database": "ok", "migrations": "failed"}
+    assert response.json()["checks"] == {
+        "database": "ok",
+        "database_role": "ok",
+        "migrations": "failed",
+    }
 
 
 def test_each_response_has_its_own_request_id(client: TestClient) -> None:

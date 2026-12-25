@@ -1,6 +1,6 @@
 # Reconciliation Policy Specification
 
-> **Status:** v2 · 2026-12-23 (owner decisions Q4–Q11 applied). Defaults are **confirmed (simulated)** in Discovery Session 2A unless marked *assumption*. Engine design: `docs/ARCHITECTURE.md` F5. Decisions: ADR-004, ADR-018, ADR-019.
+> **Status:** v3 · 2026-12-24 (owner decisions Q4–Q11 and rulings R1–R4 applied; **R3 and R4 are *assumptions***, until a real accounts payable person confirms them; a role-played Session 2B doesn't count). Rulings E1–E3 added 2026-12-25. Defaults are **confirmed (simulated)** in Discovery Session 2A unless marked *assumption*. Engine design: `docs/ARCHITECTURE.md` F5. Decisions: ADR-004, ADR-018, ADR-019, ADR-030.
 
 ## 1. Principles
 1. Rules are **deterministic code**. The LLM never evaluates, overrides or explains-away a rule result.
@@ -15,16 +15,17 @@
 | PO line `receipt_required = true` (goods) | Three-way: invoice vs PO vs cumulative **accepted** GRN |
 | PO line `receipt_required = false` (services) | Two-way: invoice vs PO |
 | Goods, no accepted GRN yet | `INCOMPLETE (awaiting_receipt)`; never falls back to two-way |
+| No valid PO, not yet marked goods or service | `HOLD (awaiting_classification)` until a logged-in user marks it; then the goods or service row below applies. Mizan never guesses. Marking re-runs reconciliation and is **not** an approval *(R3, assumption)* |
 | Goods invoice, no valid PO | `HOLD (no_po_goods)` until procurement identifies the PO |
-| Service invoice, no PO | `NEEDS_REVIEW (non_po_service)` → Finance Manager / department head |
+| Service invoice, no valid PO | `NEEDS_REVIEW (non_po_service)` → Finance Manager / department head |
 
 ## 3. Rules and defaults
 
 | Rule ID | Check | Default | Configurable? | Fails as |
 |---|---|---|---|---|
 | `PRICE_VARIANCE` | Invoice unit price vs PO unit price | Pass only if variance ≤ **1%** of PO price **and** ≤ **₹50**/unit | Yes (% and ₹) | `MISMATCH` |
-| `QTY_VS_RECEIVED` | Cumulative invoiced (this + earlier non-rejected invoices) ≤ cumulative accepted received | Tolerance **0** units | Yes, **guarded** (see §5) | `MISMATCH` |
-| `QTY_VS_ORDERED` | Cumulative invoiced ≤ ordered (two-way) | Tolerance 0 | Yes, guarded | `MISMATCH` |
+| `QTY_VS_RECEIVED` | Cumulative invoiced (this + earlier invoices that are neither rejected nor superseded, R1) ≤ cumulative accepted received | Tolerance **0** units | Yes, **guarded** (see §5) | `MISMATCH` |
+| `QTY_VS_ORDERED` | Cumulative invoiced (same count as `QTY_VS_RECEIVED`, R1) ≤ ordered (two-way) | Tolerance 0 | Yes, guarded | `MISMATCH` |
 | `LINE_ARITHMETIC` | qty × price − discount = line amount | ≤ ₹1.00 | Yes (₹) | `MISMATCH` |
 | `TOTALS` | Σ lines, tax, round-off, grand total | ≤ **₹1.00** | Yes (₹) | `MISMATCH` |
 | `EXTRA_CHARGE` | Freight, packing or other charge lines not supported by the PO | Always flagged; never absorbed by price tolerance (Q6) | **Protected** | `NEEDS_REVIEW` |
@@ -35,16 +36,36 @@
 | `VENDOR_CONSISTENCY` | Invoice vendor = PO vendor = GRN vendor | Exact | **Protected** | `MISMATCH (vendor_po_mismatch)` |
 | `CURRENCY` | Invoice currency = PO currency | Exact | **Protected** | `MISMATCH` |
 | `UNIT` | Invoice unit = PO unit (no conversion) | Exact | **Protected** | `NEEDS_REVIEW` |
-| `DUPLICATE_HARD` | Same supplier + normalised invoice number + financial year | Exact | **Protected** | `HOLD (duplicate)`; blocked if confirmed |
-| `DUPLICATE_SOFT` | Same supplier and PO, similar amount, close dates, or near-identical number | Same supplier, amount within ±1%, invoice dates within 7 days, plus invoice-number similarity and same PO as extra signals (confirmed Q8) | Window and % configurable | `NEEDS_REVIEW (possible_duplicate)` |
-| `TRUST_GATE` | All critical extracted fields verified or human-confirmed | Required | **Protected** | `NEEDS_REVIEW` |
+| `DUPLICATE_HARD` | Same supplier + normalised invoice number (defined below) + financial year | Exact | **Protected** | `HOLD (duplicate)`; blocked if confirmed |
+| `DUPLICATE_SOFT` | Same supplier, similar amount and close dates, **and** at least one of: same PO, or similar invoice number *(R4, assumption)* | Same supplier, amount within ±1% and invoice dates within 7 days, **and** at least one of: same PO, or similar invoice number *(R4, assumption)*. Known risk: a duplicate with a different PO and a very different number isn't flagged | Window and % configurable | `NEEDS_REVIEW (possible_duplicate)` |
+| `TRUST_GATE` | All critical extracted fields verified or human-confirmed. Critical fields here (E1, as in ARCHITECTURE F3): supplier GSTIN, invoice number, invoice date, PO reference, line quantity, price and amount, and totals | Required | **Protected** | `NEEDS_REVIEW` |
 
-**Outcomes:** `MATCHED` · `MATCHED_WITHIN_TOLERANCE` · `MISMATCH` · `INCOMPLETE` · `NEEDS_REVIEW` · `HOLD`. Invoice outcome = worst line/rule outcome.
+**Outcomes:** `MATCHED` · `MATCHED_WITHIN_TOLERANCE` · `MISMATCH` · `INCOMPLETE` · `NEEDS_REVIEW` · `HOLD`. Invoice outcome = worst line/rule outcome, and **every reason is kept** (R2). Worst first: `HOLD` → `MISMATCH` → `INCOMPLETE` → `NEEDS_REVIEW` → `MATCHED_WITHIN_TOLERANCE` → `MATCHED`. The order is our design choice.
+
+**Normalised invoice number (*assumption*), for `DUPLICATE_HARD` and R4:** ignore case, spaces and punctuation; keep leading zeros. So `inv 0045` and `INV-0045` are the same number, but `INV-0045` and `INV-45` are not. Known limit: ignoring punctuation makes `1-11` and `11-1` equal, so a person must check the hold.
+
+**Similar invoice number (R4, *assumption*).** `DUPLICATE_HARD` is checked first. Otherwise two numbers are similar if any of these is true:
+- they are identical once normalised (for example the same number on 31 March and 1 April, so in different financial years);
+- they are equal once leading zeros are stripped from each run of digits **before** punctuation is removed (`INV/2026/007` and `INV/2026/7`). `DUPLICATE_HARD` still keeps leading zeros;
+- once normalised, they differ by one character added, removed or changed, or by two neighbouring characters swapped.
+
+A similar number gives `NEEDS_REVIEW (possible_duplicate)`, only together with the other R4 conditions; it is never a hard duplicate by itself. Known side effect: consecutive numbers such as 1001 and 1002 count as similar, so two genuine invoices from one supplier with near-equal amounts within 7 days go to review.
+
+**Unconfirmed vendor (E2):** an invoice whose vendor is new (`unverified`), or only suggested as a match, is `NEEDS_REVIEW (vendor_unconfirmed)` until a human confirms the vendor. `VENDOR_CONSISTENCY` runs only once the vendor is confirmed, so an unconfirmed vendor is not a mismatch.
+
+**PO lookup while the vendor is unconfirmed:** the PO is looked up by its number within the same client (`org_id`), not only within the resolved vendor, and the link is provisional.
+- **One PO found:** it counts as having a PO, so there is no `HOLD` for a missing PO. The outcome is at best `NEEDS_REVIEW (vendor_unconfirmed)`, and the other rules still run.
+- **More than one PO found:** Mizan never picks one. `NEEDS_REVIEW`, and a person chooses. This is a safety net only: PO numbers are unique within a client, because the client issues its own POs *(assumption, to confirm with a real accounts payable person)*.
+- **None found:** the no-valid-PO rules in §2 apply as usual.
+- **Confirming the vendor re-runs reconciliation.** A PO that belongs to another vendor is then `MISMATCH (vendor_po_mismatch)`, as in REL-01.
+
+**Duplicates while the vendor is unconfirmed (*assumption*):** both duplicate rules check against the suggested vendor, if there is one, and always run again after confirmation. Until then any match, even an exact one, is `NEEDS_REVIEW (possible_duplicate)`, not `HOLD`. After confirmation the normal rules apply.
 
 ## 4. Revised invoices and credit notes
 - A revised invoice is linked to the original via `supersedes_invoice_id`, with a reason. The original is kept with status `superseded`; nothing is overwritten.
+- A superseded invoice **doesn't count toward cumulative invoiced quantity**; only the latest revision counts (R1).
 - The revised invoice is **reconciled again** from scratch; the original's decisions don't carry over.
-- The hard-duplicate rule ignores a declared supersession pair; any other match still triggers review.
+- Both duplicate rules, hard and soft, ignore a declared supersession pair. Matches with any other invoice still count.
 - Credit notes (confirmed Q10): attached to the related case as **supporting evidence**, viewable beside the invoice. They **never automatically change** the original invoice, PO or any payment record; no credit-note arithmetic in the MVP.
 
 ## 5. Policy configuration (settings screen)
@@ -59,6 +80,7 @@
 | Action | AP Executive (clerk) | Finance Manager (manager) | Admin |
 |---|---|---|---|
 | Investigate, correct extracted fields, assign/follow up, recommend | ✓ | ✓ | — |
+| Mark an invoice with no valid PO as goods or service *(R3, assumption)*: same roles that correct extracted fields, never client apps | ✓ | ✓ | — |
 | **Clear a fully matched invoice** (`MATCHED` / within tolerance, no open duplicate review) | ✓ (not if they corrected a critical field) | ✓ (not if they corrected a critical field) | — |
 | Clear a **suspected** duplicate (with reason) | ✓ | ✓ | — |
 | Approve / hold / reject **any held invoice, regardless of amount** (no threshold, Q5); authorise exceptions | — | ✓ (not if they corrected a critical field) | — |
@@ -69,6 +91,9 @@
 
 **Reading and uploading:** all three roles can read records; AP Executive and Finance Manager can upload *(assumption, 24 Dec; the sessions didn't cover this)*.
 
-**Corrector cannot clear own corrections:** if a user corrected any critical field (quantities, prices, amounts, PO number, GSTIN) on an invoice, a **different** user must clear or approve it, even if it now matches.
+**Corrector cannot clear own corrections:** if a user corrected any critical field (the trust gate's list, §3: supplier GSTIN, invoice number, invoice date, PO reference, line quantity, price and amount, and totals) on an invoice, a **different** user must clear or approve it, even if it now matches.
 
 Procurement and warehouse act **outside Mizan** (in Tally). In Mizan they appear as the "waiting on" party on a case, not as logged-in users.
+
+## 7. Expected outcomes in the test dataset (E3)
+Each case stores two expected outcomes: `gold`, from perfect input values, and `e2e`, what the real file should give. They can differ: a scan with an unreadable critical field can be `MATCHED` in `gold` and `NEEDS_REVIEW` in `e2e`.

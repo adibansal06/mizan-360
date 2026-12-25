@@ -4,7 +4,18 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Text, func, text, true
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+    true,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -20,7 +31,7 @@ def _now() -> Mapped[datetime]:
 
 
 class Org(Base):
-    """The customer company. The MVP has one, but owned rows already point to it."""
+    """A client: one customer company. Its rows are hidden from every other client."""
 
     __tablename__ = "orgs"
 
@@ -34,6 +45,7 @@ class User(Base):
     __table_args__ = (
         CheckConstraint("role IN ('clerk', 'manager', 'admin')", name="role"),
         CheckConstraint("username = lower(username)", name="username_lowercase"),
+        UniqueConstraint("org_id", "id"),  # lets other tables link to a user of the same client
     )
 
     id: Mapped[UUID] = _id()
@@ -75,15 +87,22 @@ class LoginAttempt(Base):
 
 
 class AuditEvent(Base):
-    """One material action. Append-only: the app's database role can't change or delete rows."""
+    """One material action. Append-only: the app's database role can't change or delete rows.
+
+    Add rows with mizan.audit.record(). db.add() would fail when no client is set.
+    """
 
     __tablename__ = "audit_events"
-    __table_args__ = (Index(None, "entity_type", "entity_id"),)
+    __table_args__ = (
+        ForeignKeyConstraint(["org_id", "actor_user_id"], ["users.org_id", "users.id"]),
+        CheckConstraint("actor_user_id IS NULL OR org_id IS NOT NULL", name="actor_has_org"),
+        Index(None, "entity_type", "entity_id"),
+    )
 
     id: Mapped[UUID] = _id()
     created_at: Mapped[datetime] = _now()
     org_id: Mapped[UUID | None] = mapped_column(ForeignKey("orgs.id"))
-    actor_user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    actor_user_id: Mapped[UUID | None]
     action: Mapped[str] = mapped_column(Text)
     entity_type: Mapped[str] = mapped_column(Text)
     entity_id: Mapped[UUID | None]
@@ -93,7 +112,10 @@ class AuditEvent(Base):
 
 
 class ErrorEvent(Base):
-    """One unexpected failure. Holds no message, because messages can quote document text."""
+    """One unexpected failure. Holds no message, because messages can quote document text.
+
+    Add rows with insert(...).inline(). db.add() would fail when no client is set.
+    """
 
     __tablename__ = "error_events"
     __table_args__ = (
@@ -104,6 +126,7 @@ class ErrorEvent(Base):
 
     id: Mapped[UUID] = _id()
     occurred_at: Mapped[datetime] = _now()
+    org_id: Mapped[UUID | None] = mapped_column(ForeignKey("orgs.id"))
     source: Mapped[str] = mapped_column(Text)
     category: Mapped[str] = mapped_column(Text)
     error_type: Mapped[str] = mapped_column(Text)
@@ -118,12 +141,14 @@ class Job(Base):
     __tablename__ = "jobs"
     __table_args__ = (
         CheckConstraint("status IN ('queued', 'running', 'done', 'failed')", name="status"),
+        UniqueConstraint("org_id", "idempotency_key"),
     )
 
     id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = mapped_column(ForeignKey("orgs.id"))
     type: Mapped[str] = mapped_column(Text)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
-    idempotency_key: Mapped[str] = mapped_column(Text, unique=True)
+    idempotency_key: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, server_default="queued")
     attempts: Mapped[int] = mapped_column(server_default="0")
     max_attempts: Mapped[int] = mapped_column(server_default="5")

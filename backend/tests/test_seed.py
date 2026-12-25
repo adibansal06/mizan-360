@@ -18,21 +18,23 @@ def empty_tables(owner_engine: Engine) -> None:
 
 
 @pytest.mark.usefixtures("empty_tables")
-def test_seed_creates_one_user_per_role_and_can_run_twice(
+def test_seed_creates_both_clients_and_can_run_twice(
     make_settings: Callable[..., Settings],
     app_url: str,
     client: TestClient,
     owner_engine: Engine,
 ) -> None:
     settings = make_settings(database_url=app_url, demo_password=DEMO_PASSWORD)
-    assert seed(settings) == ["admin", "clerk", "manager"]
+    assert seed(settings) == ["admin", "clerk", "manager", "riverbend"]
     assert seed(settings) == []
-    for username in ("clerk", "manager", "admin"):
+    for username in ("clerk", "manager", "admin", "riverbend"):
         log_in(client, username, DEMO_PASSWORD)
     with owner_engine.connect() as conn:
-        assert conn.scalar(text("SELECT count(*) FROM orgs")) == 1
+        assert conn.scalar(text("SELECT count(*) FROM orgs")) == 2
         created = text("SELECT count(*) FROM audit_events WHERE action = 'user.created'")
-        assert conn.scalar(created) == 3
+        assert conn.scalar(created) == 4
+        clients = text("SELECT count(DISTINCT org_id) FROM audit_events")
+        assert conn.scalar(clients) == 2
 
 
 def test_seed_needs_a_password(make_settings: Callable[..., Settings]) -> None:

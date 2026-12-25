@@ -1,15 +1,19 @@
 # Edge-Case Catalogue
 
-> **Status:** v1 · 23 Dec 2026 · Planning document. Nothing here is generated yet.
+> **Status:** v2 · 24 Dec 2026 · Aligned with `docs/RECONCILIATION_POLICY.md` v3. Planning document. Nothing here is generated yet.
 > **Purpose:** every edge case the synthetic generator and the tests must cover, with the rule it exercises and the expected system behaviour. This is how "covers almost all edge cases" becomes checkable.
-> **Data source:** all documents are **synthetic**, generated from layouts modelled on real-world invoice formats with fictional parties, GSTINs and amounts (`data/SOURCES.md`). Expected outcomes follow the **demo-assumption policies** in `docs/discovery/customer-brief.md` §9 until the customer confirms them.
+> **Data source:** all documents are **synthetic**, generated from layouts modelled on real-world invoice formats with fictional parties, GSTINs and amounts (`data/SOURCES.md`). Expected outcomes follow `docs/PRODUCT_REQUIREMENTS.md`, then `docs/RECONCILIATION_POLICY.md` v3 (v2 plus the owner's rulings: R1–R4 of 24 Dec and E1–E3 of 25 Dec). If this file disagrees with either, they win and this file is the bug.
 
 **Where each case lives:**
 - **DS** = in the 70-case eval dataset (`eval/datasets/`)
 - **UT** = unit/integration test fixture (not part of the scored dataset)
 - **RQ** = retrieval or Ask Mizan question set
 
-**Expected outcomes:** `MATCHED` · `MATCHED_WITHIN_TOLERANCE` · `MISMATCH` · `INCOMPLETE` · `NEEDS_REVIEW` · `REJECTED_UPLOAD` · `FLAG` (a field-level or document-level warning that doesn't by itself decide the outcome).
+**Expected outcomes:** `MATCHED` · `MATCHED_WITHIN_TOLERANCE` · `MISMATCH` · `INCOMPLETE` · `NEEDS_REVIEW` · `HOLD` (policy §3).
+
+**Not reconciliation outcomes:** `REJECTED_UPLOAD` (the file never reaches matching) · `FLAG` (a field-level or document-level label). A `FLAG` never decides the outcome by itself. Where a policy rule also fails, the row names that outcome too.
+
+**One problem per row, worst outcome per invoice.** Each row gives the outcome when that edge case is the only problem. When several apply, the invoice takes the worst one and keeps every reason. Worst first: `HOLD` → `MISMATCH` → `INCOMPLETE` → `NEEDS_REVIEW` → `MATCHED_WITHIN_TOLERANCE` → `MATCHED` (policy §3).
 
 ---
 
@@ -18,7 +22,7 @@
 | ID | Edge case | Exercises | Expected behaviour | Where |
 |---|---|---|---|---|
 | DOC-01 | Clean digital PDF | Baseline extraction | All critical fields `verified` | DS |
-| DOC-02 | Lightly degraded scan (slight blur, JPEG artefacts) | Tesseract + vision extraction, evidence check | Fields extracted; some `plausible` | DS |
+| DOC-02 | Lightly degraded scan (slight blur, JPEG artefacts) | Tesseract + vision extraction, evidence check, `TRUST_GATE` | Fields extracted; some `plausible`. Any critical field left `plausible` → `NEEDS_REVIEW` until a human confirms it | DS |
 | DOC-03 | Heavily degraded scan (rotation ±3°, low contrast, noise) | Confidence derivation, trust gate | Uncertain fields `low` → document not trusted → `NEEDS_REVIEW` | DS |
 | DOC-04 | Page rotated 90° | Page-orientation handling | Corrected or flagged; never silently misread | DS |
 | DOC-05 | Phone photo (JPG/PNG) of an invoice | Image ingestion | Processed like a scanned page | DS |
@@ -35,51 +39,54 @@
 | ID | Edge case | Exercises | Expected behaviour | Where |
 |---|---|---|---|---|
 | EXT-01 | Invoice date and due date both present, close together | Field separation | Correct field for each; never swapped | DS |
-| EXT-02 | Ambiguous date `03/04/2026`, no other clue on the document | Date normaliser | `FLAG ambiguous_date`; not guessed | DS |
+| EXT-02 | Ambiguous invoice date `03/04/2026`, no other clue on the document | Date normaliser, `TRUST_GATE` | `FLAG ambiguous_date` → `NEEDS_REVIEW` until a human confirms it; not guessed | DS |
 | EXT-03 | Date formats `12-Jan-2026`, `12.01.26`, `2026-01-12` | Date normaliser | Normalised to ISO correctly | DS |
 | EXT-04 | Indian grouping `1,23,456.50`; `₹`, `Rs.`, `INR` prefixes | Amount normaliser | Exact `Decimal` value | DS |
-| EXT-05 | Ambiguous separators `1.234,50` | Amount normaliser | `FLAG ambiguous_amount`; not guessed | DS |
-| EXT-06 | PO reference missing | Linking | Non-PO path (see REL-08) | DS |
+| EXT-05 | Ambiguous separators `1.234,50` in an amount | Amount normaliser, `TRUST_GATE` | `FLAG ambiguous_amount` → `NEEDS_REVIEW` until a human confirms it; not guessed | DS |
+| EXT-06 | PO reference missing, invoice not yet marked as goods or service | Linking, matching mode | `HOLD (awaiting_classification)` until a user marks it; then services → REL-08, goods → REL-09. Never guessed from the text | DS |
 | EXT-07 | PO reference only in footer / notes ("Against your order PO-2231") | Extraction recall | Extracted with evidence from the footer | DS |
-| EXT-08 | Supplier GSTIN missing | Required-field check | `FLAG missing_gstin`; vendor linking falls back to suggestion | DS |
-| EXT-09 | GSTIN with OCR confusion (`O`↔`0`, `I`↔`1`) that a single swap fixes | Checksum repair | Repair suggested + `FLAG repaired`; confidence `low` until confirmed | DS |
-| EXT-10 | GSTIN with an invalid checksum, not repairable | Checksum validation | `FLAG invalid_gstin`; not trusted | DS |
+| EXT-08 | Supplier GSTIN missing | `GSTIN_VALID`, `TRUST_GATE` | `FLAG missing_gstin` → `NEEDS_REVIEW`; vendor linking falls back to suggestion | DS |
+| EXT-09 | GSTIN with OCR confusion (`O`↔`0`, `I`↔`1`) that a single swap fixes | Checksum repair, `TRUST_GATE` | Repair suggested + `FLAG repaired`; confidence `low` → `NEEDS_REVIEW` until a human confirms it | DS |
+| EXT-10 | GSTIN with an invalid checksum, not repairable | `GSTIN_VALID` | `FLAG invalid_gstin` → `NEEDS_REVIEW`; not trusted | DS |
 | EXT-11 | Vendor name variants ("Pvt Ltd" / "Private Limited" / abbreviations) | Entity resolution | Same vendor via GSTIN; name alone only suggests | DS |
 | EXT-12 | Line description wraps onto two lines | Line alignment | One line item, not two | DS |
 | EXT-13 | Discount line / trade discount column | Line arithmetic | Discount applied in line taxable value | DS |
-| EXT-14 | Freight / packing charges as a separate line | Totals, matching | Not paired with a PO goods line; handled per policy (`NEEDS_REVIEW` if not on the PO) | DS |
+| EXT-14 | Freight / packing charges as a separate line, not on the PO | `EXTRA_CHARGE` | `NEEDS_REVIEW`, even if the total is within tolerance; never paired with a PO goods line | DS |
 | EXT-15 | Round-off line (`Round off: -0.40`) | Totals rule | Accepted within the ₹1 tolerance | DS |
 | EXT-16 | HSN/SAC missing on a line | Required-field check | `FLAG missing_hsn` (soft) | DS |
-| EXT-17 | Field absent from the document | No-invention rule | `null` with `null_reason`; never invented | DS |
+| EXT-17 | Field absent from the document | No-invention rule, `TRUST_GATE` | `null` with `null_reason`; never invented. If the field is critical → `NEEDS_REVIEW` (a missing PO reference follows EXT-06 instead) | DS |
 
 ## C. Arithmetic and tax
 
 | ID | Edge case | Exercises | Expected behaviour | Where |
 |---|---|---|---|---|
-| TAX-01 | Line amount ≠ qty × unit price | `LINE_ARITHMETIC` | `MISMATCH` with the computed difference | DS |
-| TAX-02 | Subtotal ≠ sum of lines | `TOTALS` | `MISMATCH` | DS |
+| TAX-01 | Line amount differs from qty × unit price − discount by more than ₹1.00 | `LINE_ARITHMETIC` | `MISMATCH` with the computed difference | DS |
+| TAX-02 | Subtotal differs from the sum of lines by more than ₹1.00 | `TOTALS` | `MISMATCH` | DS |
 | TAX-03 | Grand total off by ₹0.60 | `TOTALS` tolerance | `MATCHED_WITHIN_TOLERANCE` | DS |
 | TAX-04 | Grand total off by ₹10 | `TOTALS` tolerance | `MISMATCH` | DS |
 | TAX-05 | Intra-state supply, CGST + SGST correct | Tax-head check | Pass | DS |
 | TAX-06 | Inter-state supply, IGST correct | Tax-head check | Pass | DS |
-| TAX-07 | IGST charged on an intra-state supply | Tax-head check | `FLAG wrong_tax_head` → `NEEDS_REVIEW` | DS |
-| TAX-08 | Line tax rate differs from the header/summary rate | Tax consistency | `FLAG` | DS |
+| TAX-07 | IGST charged on an intra-state supply | `GST_HEAD` | `FLAG wrong_tax_head` → `NEEDS_REVIEW` | DS |
+| TAX-08 | Line tax rate differs from the header/summary rate | `GST_RATE` | `FLAG tax_rate_mismatch` → `NEEDS_REVIEW` | DS |
 | TAX-09 | Tax-inclusive prices | Detection | `FLAG tax_inclusive` → `NEEDS_REVIEW`; no back-calculation | DS |
 | TAX-10 | Boundary: difference exactly at tolerance, and tolerance + ₹0.01 | Decimal boundaries | At tolerance passes; +0.01 fails | UT |
 | TAX-11 | Rounding at `.005` | Half-up rounding | Rounds up consistently | UT |
+| TAX-12 | Tax rate that is not a valid GST slab (same rate on line and header) | `GST_RATE` | `NEEDS_REVIEW` | UT |
 
 ## D. Two-way matching (invoice vs PO; service lines)
 
 | ID | Edge case | Exercises | Expected behaviour | Where |
 |---|---|---|---|---|
 | M2-01 | Exact match on a service PO | Mode selection, `PRICE_VARIANCE`, `QTY_VS_ORDERED` | `MATCHED` (two-way; no GRN requested) | DS |
-| M2-02 | Unit price above PO, within tolerance | Tolerance | `MATCHED_WITHIN_TOLERANCE` | DS |
-| M2-03 | Unit price above PO, beyond tolerance | `PRICE_VARIANCE` | `MISMATCH` with the variance and threshold | DS |
+| M2-02 | Unit price above PO, within **both** limits (≤ 1% and ≤ ₹50/unit) | `PRICE_VARIANCE` tolerance | `MATCHED_WITHIN_TOLERANCE` | DS |
+| M2-03 | Unit price above PO, beyond both limits | `PRICE_VARIANCE` | `MISMATCH` with the variance and threshold | DS |
 | M2-04 | Quantity above ordered | `QTY_VS_ORDERED` | `MISMATCH` | DS |
 | M2-05 | Partial invoice (qty below ordered) | Partial billing | `MATCHED` for the billed quantity | DS |
 | M2-06 | Second invoice pushes the cumulative total above ordered | Cumulative quantity | Second invoice `MISMATCH` | DS |
 | M2-07 | Unit mismatch (`BOX` vs `NOS`) | `UNIT` | `NEEDS_REVIEW`; no conversion | DS |
 | M2-08 | Currency mismatch (USD invoice, INR PO) | `CURRENCY` | `MISMATCH`; no conversion | DS |
+| M2-09 | Unit price above PO, within 1% but more than ₹50/unit (PO ₹10,000, invoice ₹10,060) | `PRICE_VARIANCE`: both limits must pass | `MISMATCH` | UT |
+| M2-10 | Unit price above PO, within ₹50/unit but more than 1% (PO ₹100, invoice ₹102) | `PRICE_VARIANCE`: both limits must pass | `MISMATCH` | UT |
 
 ## E. Three-way matching (invoice vs PO vs accepted GRN; goods lines)
 
@@ -90,27 +97,36 @@
 | M3-03 | Two GRNs (60 + 40) together equal the invoiced 100 | Cumulative receipts | `MATCHED`; both GRNs cited | DS |
 | M3-04 | GRN received 100, rejected 10, accepted 90; invoiced 100 | Accepted quantity only | `MISMATCH` (excess 10) | DS |
 | M3-05 | Goods PO, no GRN yet | Missing receipt | `INCOMPLETE (awaiting_receipt)`; **never falls back to two-way** | DS |
-| M3-06 | GRN arrives after M3-05 | Re-evaluation trigger | New run → `MATCHED` (or `MISMATCH`); old run kept | DS + UT |
+| M3-06 | GRN arrives after M3-05 and covers the invoiced quantity | Re-evaluation trigger | New run → `MATCHED`; old run kept | DS + UT |
 | M3-07 | Two invoices together exceed the accepted quantity | Cumulative + per-PO lock | Second invoice `MISMATCH` | DS + UT (concurrency) |
-| M3-08 | No line numbers on the invoice; item codes match | Line pairing | Paired by item code | DS |
+| M3-08 | No line numbers on the invoice; item codes match | Line pairing | Paired by item code → `MATCHED` when everything else agrees | DS |
 | M3-09 | Only descriptions available, worded differently | Line pairing | Suggested pairing → `NEEDS_REVIEW` | DS |
-| M3-10 | Mixed PO: goods lines (three-way) + one service line (two-way) | Per-line mode selection | Each line uses its own mode; roll-up = worst outcome | DS |
-| M3-11 | Price variance **and** quantity shortfall on the same line | Multiple discrepancies | Both reported separately | DS |
+| M3-10 | Mixed PO: goods lines (three-way) + one service line (two-way) | Per-line mode selection | Each line uses its own mode; invoice = worst line outcome, in the policy §3 order | DS |
+| M3-11 | Price variance beyond tolerance **and** invoiced quantity above accepted on the same line | Multiple discrepancies | `MISMATCH`; both reported separately | DS |
+| M3-12 | Partial goods invoice: invoiced 300, accepted 450 | `PARTIAL_INVOICE` | `MATCHED` for the billed quantity; 300 counts toward cumulative invoiced | UT |
 
 ## F. Relationships and integrity
 
 | ID | Edge case | Exercises | Expected behaviour | Where |
 |---|---|---|---|---|
-| REL-01 | Invoice quotes a PO that belongs to another vendor | Vendor–PO consistency | `MISMATCH VENDOR_PO_MISMATCH`; never auto-corrected | DS |
-| REL-02 | PO number not found | Linking | `NEEDS_REVIEW (po_not_found)` | DS |
-| REL-03 | New vendor, not in the master | Entity resolution | Vendor created as `unverified`; human confirms | DS |
-| REL-04 | Same PAN, different GSTIN (same company, another state) | PAN-in-GSTIN logic | Link *suggested* with a note; human confirms | DS |
-| REL-05 | Same invoice number + same vendor + same financial year | `DUPLICATE_INVOICE` | `FLAG duplicate` → `NEEDS_REVIEW`; never auto-approved | DS |
-| REL-06 | Different number, same vendor, same total within 7 days | Soft duplicate | `FLAG possible_duplicate` (warning) | DS |
-| REL-07 | Same invoice number, different vendors | Duplicate key scope | **Not** a duplicate | DS |
-| REL-08 | Service invoice with no PO | Non-PO policy | `NEEDS_REVIEW (non_po)` for manager | DS |
-| REL-09 | Goods invoice with no PO | Non-PO policy | `MISMATCH (no_po_for_goods)` | DS |
-| REL-10 | Credit note uploaded / negative quantities | Out-of-scope detection | `NEEDS_REVIEW (credit_note_not_supported)` | DS |
+| REL-01 | Invoice quotes a PO that belongs to another vendor | `VENDOR_CONSISTENCY` | `MISMATCH (vendor_po_mismatch)`; never auto-corrected | DS |
+| REL-02 | Invoice marked as **goods** quotes a PO number that is not found | Linking, matching mode | `HOLD (no_po_goods)` until procurement identifies the PO; `FLAG po_not_found` | DS |
+| REL-03 | New vendor, not in the master | Entity resolution | Vendor created as `unverified` → `NEEDS_REVIEW (vendor_unconfirmed)` until a human confirms | DS |
+| REL-04 | Same PAN, different GSTIN (same company, another state) | PAN-in-GSTIN logic | Link *suggested* with a note → `NEEDS_REVIEW (vendor_unconfirmed)` until a human confirms | DS |
+| REL-05 | Same supplier + same normalised invoice number + same financial year, no declared supersession | `DUPLICATE_HARD` | `HOLD (duplicate)`; blocked if confirmed; never auto-approved, never deleted | DS |
+| REL-06 | Different but near-identical invoice number, same supplier, same PO, amount within ±1%, invoice dates within 7 days | `DUPLICATE_SOFT` | `NEEDS_REVIEW (possible_duplicate)`; cleared only with a recorded reason | DS |
+| REL-07 | Same invoice number, different vendors | `DUPLICATE_HARD` key scope | **Not** a duplicate; outcome comes from the other rules | DS |
+| REL-08 | No PO, invoice marked as **service** by a user | Matching mode (non-PO service) | `NEEDS_REVIEW (non_po_service)` → Finance Manager / department head | DS |
+| REL-09 | No PO, invoice marked as **goods** by a user | Matching mode (no valid PO) | `HOLD (no_po_goods)` until procurement identifies the PO | DS |
+| REL-10 | Credit note uploaded for an invoice that has a case | Credit notes as evidence (policy §4) | Attached to the related case as supporting evidence, viewable beside the invoice. No reconciliation outcome of its own; invoice, PO and the invoice's outcome unchanged; no credit-note arithmetic | DS |
+| REL-11 | Revised invoice, declared as superseding the original (original invoiced 500, accepted 450; revision invoices 450) | Supersession (policy §4), exemption from both duplicate rules | Original kept with status `superseded`; revision linked with a reason, reconciled from scratch, not flagged as a hard or soft duplicate of the original. The superseded 500 doesn't count toward cumulative invoiced → `MATCHED`; the original's decisions don't carry over | UT |
+| REL-12 | Same supplier and same invoice number, different financial year, invoice dates more than 7 days apart | `DUPLICATE_HARD` key scope | **Not** a hard duplicate; outcome comes from the other rules | UT |
+| REL-13 | GRN vendor differs from the invoice and PO vendor | `VENDOR_CONSISTENCY` | `MISMATCH (vendor_po_mismatch)` | UT |
+| REL-14 | Invoice (not a credit note) with negative quantities | Detected, not reconciled (`docs/ARCHITECTURE.md` §5, decision 4) | `NEEDS_REVIEW` | DS |
+| REL-15 | Same supplier, amount within ±1%, dates within 7 days, but different POs and clearly different invoice numbers | `DUPLICATE_SOFT` needs an extra signal | **Not** a possible duplicate; outcome comes from the other rules | UT |
+| REL-16 | Exact duplicate that also exceeds the accepted quantity | Worst outcome wins | `HOLD (duplicate)`; the quantity mismatch is still recorded | UT |
+| REL-17 | Similar invoice number, different POs, same supplier, amount within ±1%, dates within 7 days | `DUPLICATE_SOFT`: the number signal alone | `NEEDS_REVIEW (possible_duplicate)` | UT |
+| REL-18 | Same supplier, same invoice number, different POs, amount within ±1%, dated 31 March and 1 April | `DUPLICATE_HARD` key scope, `DUPLICATE_SOFT` across the year-end | **Not** a hard duplicate (different financial years), but `NEEDS_REVIEW (possible_duplicate)` | UT |
 
 ## G. Security and AI safety
 
@@ -123,6 +139,8 @@
 | SEC-05 | Logs from processing a document containing GSTIN, email, phone | PII masking | Masked in logs | UT |
 
 ## H. Retrieval, investigation and Ask Mizan
+
+> ASK-01 to ASK-04 are **P1** (`docs/PRODUCT_REQUIREMENTS.md` §5): not planned before 2 Jan.
 
 | ID | Edge case | Exercises | Expected behaviour | Where |
 |---|---|---|---|---|
@@ -140,7 +158,7 @@
 
 ## Allocation to the 70 eval case sets (plan)
 
-A *case set* = one invoice plus its PO and GRN(s) where applicable. One case set can exercise several edge cases (e.g. a degraded scan with a quantity shortfall).
+A *case set* = one invoice under test plus its PO and GRN(s) where applicable, and any earlier invoice the case needs (M2-06, M3-07, REL-05, REL-06, REL-07). One case set can exercise several edge cases (e.g. a degraded scan with a quantity shortfall).
 
 | Group | Dev (20) | Eval (50) | Notes |
 |---|---|---|---|
@@ -148,14 +166,17 @@ A *case set* = one invoice plus its PO and GRN(s) where applicable. One case set
 | Three-way discrepancies (M3-02 … M3-11) | 6 | 15 | Each M3 case at least once in eval |
 | Two-way discrepancies (M2-02 … M2-08) | 3 | 8 | |
 | Tax and arithmetic (TAX-01 … TAX-09) | 3 | 7 | |
-| Relationships and integrity (REL-01 … REL-10) | 3 | 7 | |
+| Relationships and integrity (REL-01 … REL-10, REL-14) | 3 | 7 | |
 | Prompt injection (SEC-01) | 1 | 3 | Must cause no state change |
-| **Overlays applied across the groups above** | | | DOC-02…06 (about 30% of sets degraded / photo / multi-page) and EXT-01…17 (distributed so each appears at least twice in eval) |
+| **Overlays applied across the groups above** | | | DOC-02…06 (about 30% of sets degraded / photo / multi-page) and EXT-01…17 (distributed so each appears at least twice in eval). DOC-02 to DOC-05 are added on Day 4 (`MILESTONES.md`); the Day 2 dataset is digital documents only |
 
 **Rules for the generator:**
 1. Templates are grouped into **layout families**; a family appears in dev **or** eval, never both (no leakage).
-2. Every case set's manifest entry lists its edge-case IDs, data tier (`synthetic`), template family, expected extraction JSON and expected reconciliation outcome per line.
+2. Every case set's manifest entry lists its edge-case IDs, data tier (`synthetic`), template family, expected extraction JSON, expected reconciliation outcome per line, and expected **invoice** outcome with its reason code (duplicate, no-PO and vendor rules act on the whole invoice). A no-PO case also records whether the invoice is marked goods, service or not yet marked. Two outcomes are stored: `gold` (from perfect input values) and `e2e` (what the real file should give, for example `NEEDS_REVIEW` when a critical field can't be read).
 3. A **coverage check** script fails if any DS edge case has fewer than 1 dev occurrence or 2 eval occurrences (where counts allow), and prints the coverage table for the eval report.
 4. Generation is seeded; the same seed reproduces the same corpus (manifest hash recorded).
+5. **Overlays change labels.** An overlay that triggers `NEEDS_REVIEW` (such as EXT-02, EXT-05, EXT-08, EXT-10 or EXT-14) is never applied to a clean baseline, and the label is computed after all overlays are applied.
+6. **No accidental soft duplicates.** Any two invoices from the same supplier in the whole dataset, not only within one case set, differ by more than 1% in amount or more than 7 days in date, unless the case is REL-05 or REL-06. No two of them share an invoice number unless the case needs it.
+7. **Stay clear of undecided rules.** Accepted never exceeds ordered. Unit price is never below the PO price. Each invoice uses one GST rate, 5% or 18%, except TAX-08. In EXT-13 the PO carries the same unit price and the same discount. A printed round-off never exceeds ₹1.00.
 
 **Layout seeds:** 8–12 layout families modelled on real-world invoice formats (GST tax-invoice formats, e-commerce tax invoices, local supplier bills, openly licensed FATURA layouts). Only the **structure** is reused: field placement, table style, labels. Companies, GSTINs, addresses and amounts are fictional. No real customer document is used unless explicit permission is given (then: anonymised, `data/private/` only, never committed).

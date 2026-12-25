@@ -1,7 +1,7 @@
 """Gives each request an ID, logs it, and turns unexpected failures into a safe 500."""
 
 import time
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import structlog
 from anyio import to_thread
@@ -53,7 +53,8 @@ class RequestContextMiddleware:
                     500, "internal_error", "Something went wrong on our side", request_id
                 )
                 await response(scope, receive, send_with_id)
-            await to_thread.run_sync(self._record, exc, request_id, _route(scope))
+            org_id = scope["state"].get("org_id")  # set by the login check
+            await to_thread.run_sync(self._record, exc, request_id, _route(scope), org_id)
             if already_started:
                 raise  # too late for a clean reply; let the server close the connection
         finally:
@@ -65,5 +66,9 @@ class RequestContextMiddleware:
                 duration_ms=round((time.perf_counter() - started) * 1000),
             )
 
-    def _record(self, exc: Exception, request_id: str, route: str | None) -> None:
-        record_error(self.engine, exc, source="api", request_id=request_id, route=route)
+    def _record(
+        self, exc: Exception, request_id: str, route: str | None, org_id: UUID | None
+    ) -> None:
+        record_error(
+            self.engine, exc, source="api", request_id=request_id, route=route, org_id=org_id
+        )

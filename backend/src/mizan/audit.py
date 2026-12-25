@@ -5,6 +5,7 @@ from typing import Any
 from uuid import UUID
 
 import structlog
+from sqlalchemy import insert
 from sqlalchemy.orm import Session
 
 from mizan.logging import mask_data
@@ -23,8 +24,11 @@ def record(
     after: Mapping[str, Any] | None = None,
 ) -> None:
     """Add an audit row to the caller's transaction, so the action and its record save together."""
-    db.add(
-        AuditEvent(
+    # Not db.add(): it would read the new row back, which isn't allowed before login.
+    db.execute(
+        insert(AuditEvent)
+        .inline()
+        .values(
             action=action,
             entity_type=entity_type,
             entity_id=entity_id,

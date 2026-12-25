@@ -42,6 +42,7 @@ class ClaimedJob:
     """One attempt at a job. The attempt number proves that this worker still holds the job."""
 
     id: UUID
+    org_id: UUID
     type: str
     payload: dict[str, Any]
     attempts: int
@@ -49,17 +50,20 @@ class ClaimedJob:
     correlation_id: str | None
 
 
-def enqueue(db: Session, job_type: str, payload: Mapping[str, Any], *, key: str) -> bool:
-    """Add a job to the caller's transaction. Returns False if the key was already used."""
+def enqueue(
+    db: Session, job_type: str, payload: Mapping[str, Any], *, org_id: UUID, key: str
+) -> bool:
+    """Add a job to the caller's transaction. Returns False if this client already used the key."""
     statement = (
         insert(Job)
         .values(
+            org_id=org_id,
             type=job_type,
             payload=dict(payload),
             idempotency_key=key,
             correlation_id=structlog.contextvars.get_contextvars().get("request_id"),
         )
-        .on_conflict_do_nothing(index_elements=[Job.idempotency_key])
+        .on_conflict_do_nothing(index_elements=[Job.org_id, Job.idempotency_key])
         .returning(Job.id)
     )
     return db.scalar(statement) is not None
@@ -72,7 +76,7 @@ _FAIL_EXHAUSTED = text("""
     WHERE id IN (SELECT id FROM jobs
                  WHERE status = 'running' AND locked_until < now() AND attempts >= max_attempts
                  FOR UPDATE SKIP LOCKED)
-    RETURNING id, type, attempts, correlation_id
+    RETURNING id, org_id, type, attempts, correlation_id
 """)
 
 # SKIP LOCKED makes a second worker pass over a row that another is claiming, not wait for it.
@@ -87,7 +91,7 @@ _CLAIM = text("""
                        AND attempts < max_attempts)
                 ORDER BY run_after, created_at, id
                 FOR UPDATE SKIP LOCKED LIMIT 1)
-    RETURNING id, type, payload, attempts, max_attempts, correlation_id
+    RETURNING id, org_id, type, payload, attempts, max_attempts, correlation_id
 """)
 
 
@@ -100,7 +104,9 @@ def claim(engine: Engine, leases: Mapping[str, timedelta]) -> ClaimedJob | None:
     with Session(engine) as db, db.begin():
         exhausted = db.execute(_FAIL_EXHAUSTED, {"message": CRASH_MESSAGE}).all()
         for dead in exhausted:
-            db.add(_error_event(dead.type, dead.correlation_id, "unhandled", "WorkerCrashed"))
+            _save_error(
+                db, dead.org_id, dead.type, dead.correlation_id, "unhandled", "WorkerCrashed"
+            )
         row = db.execute(
             _CLAIM,
             {"leases": json.dumps(seconds), "default_lease": DEFAULT_LEASE.total_seconds()},
@@ -138,7 +144,9 @@ def record_failure(engine: Engine, job: ClaimedJob, exc: Exception) -> None:
             if ours:
                 category = "database" if isinstance(exc, SQLAlchemyError) else "unhandled"
                 location = stack[-1] if stack else None
-                db.add(_error_event(job.type, job.correlation_id, category, error_type, location))
+                _save_error(
+                    db, job.org_id, job.type, job.correlation_id, category, error_type, location
+                )
     # Not log.exception: an exception's message can quote document text.
     event = "job_lost" if not ours else "job_retry" if retry else "job_failed"
     log.warning(event, error_type=error_type, code_path=stack[-15:])
@@ -173,18 +181,27 @@ def _update_if_ours(db: Session, job: ClaimedJob, **values: Any) -> bool:
     return db.scalar(statement) is not None
 
 
-def _error_event(
+def _save_error(
+    db: Session,
+    org_id: UUID,
     job_type: str,
     correlation_id: str | None,
     category: str,
     error_type: str,
     location: str | None = None,
-) -> ErrorEvent:
-    return ErrorEvent(
-        source="worker",
-        category=category,
-        error_type=error_type,
-        location=location,
-        route=f"job:{job_type}",
-        request_id=correlation_id,
+) -> None:
+    # Not db.add(): it would read the new row back, which isn't allowed when no client is set.
+    # In claim() that error would undo the claim, and no client's jobs would run again.
+    db.execute(
+        insert(ErrorEvent)
+        .inline()
+        .values(
+            org_id=org_id,
+            source="worker",
+            category=category,
+            error_type=error_type,
+            location=location,
+            route=f"job:{job_type}",
+            request_id=correlation_id,
+        )
     )

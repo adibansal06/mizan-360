@@ -1,8 +1,8 @@
 """Shared fixtures. Tests run against a real Postgres (see docker-compose.yml)."""
 
 import os
-from collections.abc import Callable, Iterator
-from uuid import UUID
+from collections.abc import Callable, Iterable, Iterator
+from uuid import UUID, uuid4
 
 import pytest
 from alembic import command
@@ -11,12 +11,14 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
+from mizan import auth
+from mizan.auth import ClientApp
 from mizan.config import Settings
 from mizan.db import make_engine
 from mizan.main import create_app
 from mizan.migrations.config import alembic_config
 from mizan.models import Org, User
-from mizan.policy import Role
+from mizan.policy import CLIENT_APP_PERMISSIONS, Permission, Role
 from mizan.security import hash_password
 
 OWNER_URL = os.environ.get(
@@ -24,13 +26,25 @@ OWNER_URL = os.environ.get(
 )
 PASSWORD = "correct horse battery"
 PASSWORD_HASH = hash_password(PASSWORD)  # hashing is slow on purpose, so do it once
+API_KEY = "key-for-tests-only"  # works only in tests that call `use_key`
+TEST_ORG = UUID("00000000-0000-4000-8000-000000000001")  # exists in every `queue` test
 TEST_DB = "mizan_test"  # dropped and recreated on every run; never the development database
 UNREACHABLE_URL = "postgresql+psycopg://nobody:nothing@127.0.0.1:1/none"
 
 
-def _test_db_url(username: str | None = None, password: str | None = None) -> str:
-    url = make_url(OWNER_URL).set(database=TEST_DB, username=username, password=password)
+def _test_db_url(
+    username: str | None = None, password: str | None = None, database: str = TEST_DB
+) -> str:
+    url = make_url(OWNER_URL).set(database=database, username=username, password=password)
     return url.render_as_string(hide_password=False)
+
+
+def _run_as_admin(*statements: str) -> None:
+    admin = create_engine(OWNER_URL, isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        for statement in statements:
+            conn.execute(text(statement))
+    admin.dispose()
 
 
 @pytest.fixture(scope="session")
@@ -44,6 +58,16 @@ def empty_database() -> Iterator[str]:
             conn.execute(text("CREATE ROLE mizan_app LOGIN PASSWORD 'mizan_app'"))
     admin.dispose()
     yield _test_db_url()
+
+
+@pytest.fixture
+def second_database(empty_database: str) -> Iterator[str]:
+    """Another empty database, for tests that upgrade step by step. Yields the owner URL."""
+    name = f"{TEST_DB}_upgrade"
+    drop = f"DROP DATABASE IF EXISTS {name} WITH (FORCE)"
+    _run_as_admin(drop, f"CREATE DATABASE {name}")
+    yield _test_db_url(database=name)
+    _run_as_admin(drop)
 
 
 @pytest.fixture(scope="session")
@@ -120,12 +144,29 @@ def users(owner_engine: Engine) -> dict[Role, UUID]:
 def queue(
     owner_engine: Engine, make_settings: Callable[..., Settings], app_url: str
 ) -> Iterator[Engine]:
-    """The app's own engine (limited role), with an empty job queue."""
+    """The app's own engine (limited role), with an empty job queue and one client."""
     with owner_engine.begin() as conn:
         conn.execute(text("TRUNCATE jobs, error_events, orgs CASCADE"))
+        conn.execute(text("INSERT INTO orgs (id, name) VALUES (:id, 'Test')"), {"id": TEST_ORG})
     engine = make_engine(make_settings(database_url=app_url))
     yield engine
     engine.dispose()
+
+
+@pytest.fixture
+def use_key(monkeypatch: pytest.MonkeyPatch) -> Callable[..., ClientApp]:
+    """Make API_KEY work for one client. Replaces only the key lookup."""
+
+    def _use(org_id: UUID, scopes: Iterable[Permission] = CLIENT_APP_PERMISSIONS) -> ClientApp:
+        app = ClientApp(id=uuid4(), org_id=org_id, scopes=frozenset(scopes))
+        monkeypatch.setattr(auth, "find_client_app", lambda _, key: app if key == API_KEY else None)
+        return app
+
+    return _use
+
+
+def as_app() -> dict[str, str]:
+    return {"Authorization": f"Bearer {API_KEY}"}
 
 
 def log_in(client: TestClient, username: str, password: str = PASSWORD) -> None:

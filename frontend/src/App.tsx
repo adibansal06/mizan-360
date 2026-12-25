@@ -1,54 +1,55 @@
-import { Navigate, Route, Routes, useLocation } from "react-router";
-import { useMe } from "./auth";
+import { Navigate, Route, Routes, useLocation, type Location } from "react-router";
+import { useSession } from "./auth";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { ErrorState, Loading } from "./components/states";
 import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
 import { Shell } from "./Shell";
 
 export function App() {
+  const location = useLocation();
   return (
     <>
       <p className="bg-amber-100 px-4 py-1 text-center text-sm text-amber-950">
         Synthetic demo data
       </p>
-      <Pages />
+      <ErrorBoundary resetKey={location.key}>
+        <Pages />
+      </ErrorBoundary>
     </>
   );
 }
 
 function Pages() {
-  const { data: me, error, isPending, isFetching, refetch } = useMe();
+  const { data: session, error, isPending, refetch } = useSession();
   const location = useLocation();
 
-  if (isPending) return <p role="status" className="p-8 text-center">Loading…</p>;
-  if (me === undefined) {
+  if (isPending) return <Loading />;
+  if (session === undefined) {
     return (
-      <main className="p-8 text-center">
-        <p role="alert">{error?.message}</p>
-        <button
-          onClick={() => void refetch()}
-          disabled={isFetching}
-          className="mt-4 rounded border border-slate-400 px-3 py-1 disabled:opacity-60"
-        >
-          Try again
-        </button>
+      <main>
+        <ErrorState error={error} onRetry={() => void refetch()} />
       </main>
     );
   }
-  if (me === null) {
+  if (session === null || session === "expired") {
     // Remember the page they asked for, and return there after login.
     if (location.pathname !== "/login") {
-      return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+      const { search, hash } = location;
+      const pathname = location.pathname.replace(/^\/+/, "/"); // "//x" would mean another website
+      return <Navigate to="/login" replace state={{ from: { pathname, search, hash } }} />;
     }
-    return <Login />;
+    return <Login expired={session === "expired"} />;
   }
   if (location.pathname === "/login") {
-    const from = (location.state as { from?: string } | null)?.from;
+    const from = (location.state as { from?: Partial<Location> } | null)?.from;
     return <Navigate to={from ?? "/"} replace />;
   }
   return (
-    <Shell me={me}>
+    // The key makes a different user start with fresh pages, not the last one's half-filled forms.
+    <Shell key={session.id} me={session}>
       <Routes>
-        <Route path="/" element={<Home me={me} />} />
+        <Route path="/" element={<Home me={session} />} />
         <Route path="*" element={<h1 className="text-2xl font-semibold">Page not found</h1>} />
       </Routes>
     </Shell>
