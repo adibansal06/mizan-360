@@ -1,0 +1,257 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Swapnalok Hydraulics Pvt. Ltd.",
+    "raw_text": "Swapnalok Hydraulics Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "24ZQGCS0000G1ZI",
+    "raw_text": "24ZQGCS0000G1ZI",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "SH-G-3127",
+    "raw_text": "SH-G-3127",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-11-18",
+    "raw_text": "2026-11-18",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2026-12-18",
+    "raw_text": "2026-12-18",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2361",
+    "raw_text": "NIS-PO-2361",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "INR",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "23400.00",
+    "raw_text": "₹23,400.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "grand_total": {
+    "value": "27612.00",
+    "raw_text": "₹27,612.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "cgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst_rate": {
+    "value": "18",
+    "raw_text": "18%",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst": {
+    "value": "4212.00",
+    "raw_text": "₹4,212.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "HY-GP-08",
+        "raw_text": "HY-GP-08",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Hydraulic gear pump 8 cc",
+        "raw_text": "Hydraulic gear pump 8 cc",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84136010",
+        "raw_text": "84136010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "4650.00",
+        "raw_text": "4,650.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "18600.00",
+        "raw_text": "18,600.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SV-HY-INS",
+        "raw_text": "SV-HY-INS",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Installation and testing of hydraulic pump",
+        "raw_text": "Installation and testing of hydraulic pump",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "998732",
+        "raw_text": "998732",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "1200.00",
+        "raw_text": "1,200.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4800.00",
+        "raw_text": "4,800.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

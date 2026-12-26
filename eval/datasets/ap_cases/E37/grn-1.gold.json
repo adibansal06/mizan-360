@@ -1,0 +1,124 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Natakiya Electric Stores LLP",
+    "raw_text": "Natakiya Electric Stores LLP",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "07ZQUFN0000U1Z6",
+    "raw_text": "07ZQUFN0000U1Z6",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-5237",
+    "raw_text": "GRN-5237",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-10-30",
+    "raw_text": "October 30, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2437",
+    "raw_text": "NIS-PO-2437",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "NE-CD-25",
+        "raw_text": "NE-CD-25",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "PVC conduit 25 mm, 3 m",
+        "raw_text": "PVC conduit 25 mm, 3 m",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "120",
+        "raw_text": "120",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "120",
+        "raw_text": "120",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "NE-JB-04",
+        "raw_text": "NE-JB-04",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Junction box, 4 way",
+        "raw_text": "Junction box, 4 way",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "150",
+        "raw_text": "150",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "150",
+        "raw_text": "150",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

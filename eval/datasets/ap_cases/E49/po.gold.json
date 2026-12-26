@@ -1,0 +1,208 @@
+{
+  "doc_type": "purchase_order",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Pratirup Instruments Pvt. Ltd.",
+    "raw_text": "Pratirup Instruments Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "06ZQACP0000B1ZZ",
+    "raw_text": "06ZQACP0000B1ZZ",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "NIS-PO-2449",
+    "raw_text": "NIS-PO-2449",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-11-20",
+    "raw_text": "November 20, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "₹",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "21950.00",
+    "raw_text": "₹ 21,950.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "3951.00",
+    "raw_text": "₹ 3,951.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "25901.00",
+    "raw_text": "₹ 25,901.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PI-PG-10",
+        "raw_text": "PI-PG-10",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Pressure gauge 0 to 10 bar",
+        "raw_text": "Pressure gauge 0 to 10 bar",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "90262000",
+        "raw_text": "90262000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "25",
+        "raw_text": "25",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "560.00",
+        "raw_text": "560.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "14000.00",
+        "raw_text": "14,000.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PI-TG-12",
+        "raw_text": "PI-TG-12",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Dial thermometer, 120 C",
+        "raw_text": "Dial thermometer, 120 C",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "90251910",
+        "raw_text": "90251910",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "795.00",
+        "raw_text": "795.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "7950.00",
+        "raw_text": "7,950.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

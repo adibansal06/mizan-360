@@ -1,0 +1,124 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Upanyas Packaging Pvt. Ltd.",
+    "raw_text": "Upanyas Packaging Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "24ZQXCU0000X1Z0",
+    "raw_text": "24ZQXCU0000X1Z0",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-5209",
+    "raw_text": "GRN-5209",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-08-13",
+    "raw_text": "August 13, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2409",
+    "raw_text": "NIS-PO-2409",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "UP-WB-09",
+        "raw_text": "UP-WB-09",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Wooden packing box, 900 mm",
+        "raw_text": "Wooden packing box, 900 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "24",
+        "raw_text": "24",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "24",
+        "raw_text": "24",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "UP-SG-01",
+        "raw_text": "UP-SG-01",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Silica gel pouch, 100 g",
+        "raw_text": "Silica gel pouch, 100 g",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "1000",
+        "raw_text": "1000",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "1000",
+        "raw_text": "1000",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

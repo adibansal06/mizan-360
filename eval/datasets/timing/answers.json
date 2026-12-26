@@ -1,0 +1,125 @@
+{
+  "about": "SPOILER: the correct results of the timing sets, written by hand. The person being timed must not open this file before both sessions are done. Fields follow the five checks in docs/PRODUCT_REQUIREMENTS.md section 4. Any one of the accepted requests is right; a line of null means the whole invoice.",
+  "set-a/1": {
+    "discrepancy": {"type": "missing_receipt", "line": null},
+    "amounts_and_quantities": {
+      "invoiced_quantities": ["80", "120", "60"],
+      "accepted_quantities": ["0", "0", "0"]
+    },
+    "documents": {"po.pdf": "NIS-PO-2371", "invoice.pdf": "KSP-D-0718"},
+    "accepted_requests": ["no email needed"],
+    "vendor": "Kahani Safety Products LLP"
+  },
+  "set-a/2": {
+    "discrepancy": {"type": "total_error", "line": null},
+    "amounts_and_quantities": {
+      "printed_total": "37294.00",
+      "correct_total": "36934.00",
+      "difference": "360.00"
+    },
+    "documents": {"po.pdf": "NIS-PO-2372", "grn-1.pdf": "GRN-5182", "invoice.pdf": "CA/G/2143"},
+    "accepted_requests": ["revised invoice", "credit note"],
+    "vendor": "Chitrakatha Abrasives Pvt. Ltd."
+  },
+  "set-a/3": {
+    "discrepancy": {"type": "duplicate", "line": null},
+    "amounts_and_quantities": {"invoice_total": "14248.50"},
+    "documents": {
+      "po.pdf": "NIS-PO-2373",
+      "grn-1.pdf": "GRN-5183",
+      "invoice-1.pdf": "JP-1246",
+      "invoice-2.pdf": "JP 1246"
+    },
+    "accepted_requests": ["clarification", "no email needed"],
+    "vendor": "Jadui Pneumatics Pvt. Ltd."
+  },
+  "set-a/4": {
+    "discrepancy": {"type": "price_variance", "line": 2},
+    "amounts_and_quantities": {
+      "ordered_unit_price": "186.00",
+      "invoiced_unit_price": "198.00",
+      "difference_per_unit": "12.00",
+      "invoiced_quantity": "150",
+      "difference_before_gst": "1800.00"
+    },
+    "documents": {
+      "po.pdf": "NIS-PO-2374",
+      "grn-1.pdf": "GRN-5184",
+      "invoice.pdf": "KF/2627/0714"
+    },
+    "accepted_requests": ["revised invoice", "credit note"],
+    "vendor": "Kalpanik Fasteners Pvt. Ltd."
+  },
+  "set-a/5": {
+    "discrepancy": {"type": "quantity_over_received", "line": 3},
+    "amounts_and_quantities": {
+      "invoiced_quantity": "250",
+      "accepted_quantity": "230",
+      "excess_quantity": "20",
+      "unit_price": "64.00",
+      "excess_before_gst": "1280.00"
+    },
+    "documents": {"po.pdf": "NIS-PO-2375", "grn-1.pdf": "GRN-5185", "invoice.pdf": "KPL-3402"},
+    "accepted_requests": ["revised invoice", "credit note"],
+    "vendor": "Kissa Packaging Pvt. Ltd."
+  },
+  "set-b/1": {
+    "discrepancy": {"type": "duplicate", "line": null},
+    "amounts_and_quantities": {"invoice_total": "13853.20"},
+    "documents": {
+      "po.pdf": "NIS-PO-2381",
+      "grn-1.pdf": "GRN-5187",
+      "invoice-1.pdf": "UB-7853",
+      "invoice-2.pdf": "UB 7853"
+    },
+    "accepted_requests": ["clarification", "no email needed"],
+    "vendor": "Udaharan Bearings Pvt. Ltd."
+  },
+  "set-b/2": {
+    "discrepancy": {"type": "missing_receipt", "line": null},
+    "amounts_and_quantities": {
+      "invoiced_quantities": ["100", "24", "52"],
+      "accepted_quantities": ["0", "0", "0"]
+    },
+    "documents": {"po.pdf": "NIS-PO-2382", "invoice.pdf": "NCT-20964"},
+    "accepted_requests": ["no email needed"],
+    "vendor": "Namoona Cutting Tools Pvt. Ltd."
+  },
+  "set-b/3": {
+    "discrepancy": {"type": "total_error", "line": null},
+    "amounts_and_quantities": {
+      "printed_total": "36599.60",
+      "correct_total": "36249.60",
+      "difference": "350.00"
+    },
+    "documents": {"po.pdf": "NIS-PO-2383", "grn-1.pdf": "GRN-5188", "invoice.pdf": "DE/P/2217"},
+    "accepted_requests": ["revised invoice", "credit note"],
+    "vendor": "Dastaan Electricals Pvt. Ltd."
+  },
+  "set-b/4": {
+    "discrepancy": {"type": "quantity_over_received", "line": 2},
+    "amounts_and_quantities": {
+      "invoiced_quantity": "150",
+      "accepted_quantity": "138",
+      "excess_quantity": "12",
+      "unit_price": "112.00",
+      "excess_before_gst": "1344.00"
+    },
+    "documents": {"po.pdf": "NIS-PO-2384", "grn-1.pdf": "GRN-5189", "invoice.pdf": "PMC/00152"},
+    "accepted_requests": ["revised invoice", "credit note"],
+    "vendor": "Paheli Machine Care LLP"
+  },
+  "set-b/5": {
+    "discrepancy": {"type": "price_variance", "line": 3},
+    "amounts_and_quantities": {
+      "ordered_unit_price": "1250.00",
+      "invoiced_unit_price": "1330.00",
+      "difference_per_unit": "80.00",
+      "invoiced_quantity": "22",
+      "difference_before_gst": "1760.00"
+    },
+    "documents": {"po.pdf": "NIS-PO-2385", "grn-1.pdf": "GRN-5190", "invoice.pdf": "SH-G-3096"},
+    "accepted_requests": ["revised invoice", "credit note"],
+    "vendor": "Swapnalok Hydraulics Pvt. Ltd."
+  }
+}

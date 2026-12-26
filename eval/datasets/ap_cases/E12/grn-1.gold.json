@@ -1,0 +1,124 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Parikatha Bearings Pvt. Ltd.",
+    "raw_text": "Parikatha Bearings Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "06ZQSCP0000S1ZI",
+    "raw_text": "06ZQSCP0000S1ZI",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-5212",
+    "raw_text": "GRN-5212",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-08-07",
+    "raw_text": "August 7, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2412",
+    "raw_text": "NIS-PO-2412",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6207",
+        "raw_text": "PB-6207",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6207-2RS",
+        "raw_text": "Ball bearing 6207-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "50",
+        "raw_text": "50",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "50",
+        "raw_text": "50",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-UC205",
+        "raw_text": "PB-UC205",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Pillow block bearing UC205",
+        "raw_text": "Pillow block bearing UC205",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "18",
+        "raw_text": "18",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "18",
+        "raw_text": "18",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

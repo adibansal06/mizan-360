@@ -1,0 +1,124 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Riwayat Chemicals Pvt. Ltd.",
+    "raw_text": "Riwayat Chemicals Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "24ZQTCR0000T1ZF",
+    "raw_text": "24ZQTCR0000T1ZF",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-5204",
+    "raw_text": "GRN-5204",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-07-22",
+    "raw_text": "July 22, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2404",
+    "raw_text": "NIS-PO-2404",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "RC-DG-200",
+        "raw_text": "RC-DG-200",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Degreasing solvent, 200 L drum",
+        "raw_text": "Degreasing solvent, 200 L drum",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "8",
+        "raw_text": "8",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "8",
+        "raw_text": "8",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "RC-RP-020",
+        "raw_text": "RC-RP-020",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Rust preventive oil, 20 L can",
+        "raw_text": "Rust preventive oil, 20 L can",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "9",
+        "raw_text": "9",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "9",
+        "raw_text": "9",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

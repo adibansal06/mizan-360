@@ -1,0 +1,257 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Drishtant Facility Services LLP",
+    "raw_text": "Drishtant Facility Services LLP",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "07ZQWFD0000W1ZA",
+    "raw_text": "07ZQWFD0000W1ZA",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "DFS-0915",
+    "raw_text": "DFS-0915",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-08-05",
+    "raw_text": "August 5, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2026-09-04",
+    "raw_text": "September 4, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2405",
+    "raw_text": "NIS-PO-2405",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "Rs.",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "17400.00",
+    "raw_text": "Rs. 17,400.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "grand_total": {
+    "value": "20532.00",
+    "raw_text": "Rs. 20,532.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "cgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst_rate": {
+    "value": "18",
+    "raw_text": "18%",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst": {
+    "value": "3132.00",
+    "raw_text": "Rs. 3,132.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "DF-CL-WH",
+        "raw_text": "DF-CL-WH",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Deep cleaning of warehouse floor",
+        "raw_text": "Deep cleaning of warehouse floor",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "998533",
+        "raw_text": "998533",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "6750.00",
+        "raw_text": "6,750.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "13500.00",
+        "raw_text": "13,500.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "DF-PC-GN",
+        "raw_text": "DF-PC-GN",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Pest control, godown area",
+        "raw_text": "Pest control, godown area",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "998531",
+        "raw_text": "998531",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "3900.00",
+        "raw_text": "3,900.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3900.00",
+        "raw_text": "3,900.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

@@ -6,12 +6,14 @@ Every document or layout used by Mizan 360 is listed here before use.
 
 | ID | Tier | Origin / description | Licence or permission | Used for | Committed? | Added |
 |---|---|---|---|---|---|---|
-| S1 | `synthetic` | Test case sets in `eval/datasets/ap_cases/`, drawn by `data/generators/`. The page layouts were designed from the usual fields of a GST invoice; none is copied from a real document | Our own work | Tests and evaluation | Yes | 26 Dec 2026 |
+| S1 | `synthetic` | Test case sets in `eval/datasets/ap_cases/`, drawn by `data/generators/`. 70 case sets: 20 dev, 50 eval. The page layouts (8 invoice families, 2 purchase order and 2 goods receipt templates, 1 credit note) are our own design, from the standard fields of a GST invoice. None is copied from a real document or a downloaded layout | Our own work | Tests and evaluation | Yes | 26 Dec 2026 |
+| S3 | `synthetic` | Timing sets A and B in `eval/datasets/timing/`: 10 extra case sets, drawn by the same generator with the dev layouts. **Not part of the 70:** they don't count in the coverage or in the accuracy scores | Our own work | Only the before/after timing sessions | Yes | 26 Dec 2026 |
 | S2 | Font, not data | DejaVu Sans and DejaVu Sans Bold 2.37, from the [official release](https://github.com/dejavu-fonts/dejavu-fonts/releases/tag/version_2_37), unmodified | Bitstream Vera and Arev licences; DejaVu changes are public domain. Text: `data/generators/fonts/LICENSE` | Printing the PDFs (the rupee sign) | Yes | 26 Dec 2026 |
 
-**About S1:** the buyer, the vendors, their addresses, GSTINs, phone numbers and bank details are invented. The GSTINs have a correct format and check digit, but were **not checked against the real register**, so a match with a real one can't be ruled out. To make one unlikely, the PAN inside each has the digits `0000`.
+**About S1 and S3:** the buyer, the vendors, their addresses, GSTINs, phone numbers and bank details are invented. The GSTINs have a correct format and check digit (except where a case breaks it on purpose), but were **not checked against the real register**, so a match with a real one can't be ruled out. To make one unlikely, the PAN inside each has the digits `0000`. HSN/SAC codes, prices and GST rates are only examples and were not checked against the official tariff.
 
-Planned (not yet obtained):
-- 8–12 **layout families** modelled on real-world invoice formats. Only the structure is reused; all parties, identifiers and amounts are fictional (`synthetic`).
-- FATURA invoice layouts (Zenodo record 8261508; licence to be confirmed on download and recorded here) for layout variety (`public-real`, layout only).
-- Mentor-approved anonymised samples, only if explicitly provided (`authorised-anonymised`).
+**Not used:** FATURA or any other downloaded invoice layout (planned at first, dropped on 26 Dec 2026).
+
+**Mentor guidance:** the mentor asked for synthetic data "generated from real invoice layouts" (reported by the owner, 23 Dec 2026). Ours are our own designs from standard GST invoice fields. On 26 Dec 2026 the mentor saw the D04 set and the D10 invoice, with our question whether self-designed layouts count as realistic, and replied "these are good" (reported by the owner).
+
+**Not yet obtained:** mentor-approved anonymised samples (`authorised-anonymised`), only if explicitly provided.

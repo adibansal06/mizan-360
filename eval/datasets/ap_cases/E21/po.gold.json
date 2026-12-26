@@ -1,0 +1,140 @@
+{
+  "doc_type": "purchase_order",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Swaang Machine Spares Pvt. Ltd.",
+    "raw_text": "Swaang Machine Spares Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "06ZQVCS0000V1Z6",
+    "raw_text": "06ZQVCS0000V1Z6",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "NIS-PO-2421",
+    "raw_text": "NIS-PO-2421",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-10-01",
+    "raw_text": "October 1, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "₹",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "33300.00",
+    "raw_text": "₹ 33,300.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "5994.00",
+    "raw_text": "₹ 5,994.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "39294.00",
+    "raw_text": "₹ 39,294.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-CB-10",
+        "raw_text": "SM-CB-10",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Conveyor belt, 10 inch",
+        "raw_text": "Conveyor belt, 10 inch",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40101290",
+        "raw_text": "40101290",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "45",
+        "raw_text": "45",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "MTR",
+        "raw_text": "MTR",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "740.00",
+        "raw_text": "740.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "33300.00",
+        "raw_text": "33,300.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

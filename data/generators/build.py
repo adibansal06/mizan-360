@@ -3,25 +3,30 @@
 import hashlib
 import json
 import random
-from dataclasses import asdict
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
 from typing import Any
 
-from .cases import CASES, INVOICE, PO, PROVISIONAL_NAMES, SEED
+from reportlab.platypus import Flowable
+
+from .cases import CASES, SEED
+from .cases_timing import TIMING_CASES
+from .labels import PO, PROVISIONAL_NAMES
 from .layouts import (
-    INVOICE_LAYOUTS,
-    ORDER_TEMPLATES,
-    RECEIPT_TEMPLATES,
+    PrintedCreditNote,
     PrintedInvoice,
     PrintedLine,
     PrintedOrder,
     PrintedReceipt,
 )
-from .model import Case, Expected, money
-from .parties import BUYER, VENDORS, Party
+from .layouts_eval import credit_note
+from .model import Billed, Case, CreditNote, Expected, Invoice, money
+from .parties import BUYER, OUTSIDE_MASTER, PARTIES, VENDORS, Party
 from .render import Recorded, register_fonts, write_pdf
+from .templates import INVOICE_LAYOUTS, ORDER_TEMPLATES, RECEIPT_TEMPLATES
 
 Json = dict[str, Any]
 
@@ -49,6 +54,14 @@ FIELDS = {
         "document_date",
         "po_reference",
     ),
+    "credit_note": (
+        *COMMON,
+        "document_number",
+        "document_date",
+        "invoice_reference",
+        "grand_total",
+        *(f"{head}{suffix}" for head in ("cgst", "sgst", "igst") for suffix in ("_rate", "")),
+    ),
 }
 PRICED_LINE = (
     "line_no",
@@ -74,10 +87,15 @@ LINE_FIELDS = {
         "rejected_qty",
         "accepted_qty",
     ),
+    "credit_note": ("item_code", "description", "qty", "unit", "unit_price", "amount"),
 }
+ORDER_TEMPLATE = {"dev": "P01", "eval": "P02"}
+RECEIPT_TEMPLATE = {"dev": "G01", "eval": "G02"}
 
 
-def gold_extraction(doc_type: str, log: Recorded, pages: int, line_count: int) -> Json:
+def gold_extraction(
+    doc_type: str, log: Recorded, pages: int, line_count: int, charge_count: int = 0
+) -> Json:
     left = dict(log)
 
     def field(name: str) -> Json:
@@ -94,7 +112,10 @@ def gold_extraction(doc_type: str, log: Recorded, pages: int, line_count: int) -
     gold: Json = {"doc_type": doc_type, "pages": pages}
     gold |= {name: field(name) for name in FIELDS[doc_type]}
     if doc_type == "invoice":
-        gold["extra_charges"] = []
+        gold["extra_charges"] = [
+            {name: field(f"extra_charges.{n}.{name}") for name in ("description", "amount")}
+            for n in range(charge_count)
+        ]
     gold["lines"] = [
         {name: field(f"lines.{n}.{name}") for name in LINE_FIELDS[doc_type]}
         for n in range(line_count)
@@ -110,39 +131,72 @@ def write_json(path: Path, content: Json) -> None:
 
 
 def taxes_for(
-    vendor: Party, rate: int, subtotal: Decimal
+    vendor: Party, rate: int, taxable: Decimal, igst_by_mistake: bool = False
 ) -> tuple[tuple[str, Decimal, Decimal], ...]:
     full = Decimal(rate)
-    if vendor.state_code != BUYER.state_code:
-        return (("IGST", full, money(subtotal * full / 100)),)
+    if vendor.state_code != BUYER.state_code or igst_by_mistake:
+        return (("IGST", full, money(taxable * full / 100)),)
     half = full / 2
-    tax = money(subtotal * half / 100)
+    tax = money(taxable * half / 100)
     return (("CGST", half, tax), ("SGST", half, tax))
 
 
-def print_line(case: Case, po_line: int, qty: str | None, price: str | None) -> PrintedLine:
-    item = case.order.items[po_line - 1]
-    quantity, unit_price = Decimal(qty or item.qty), Decimal(price or item.price)
-    return PrintedLine(item, quantity, unit_price, money(quantity * unit_price))
+def tax_sum(taxes: tuple[tuple[str, Decimal, Decimal], ...]) -> Decimal:
+    return sum((amount for _, _, amount in taxes), Decimal(0))
 
 
-def printed_order(case: Case) -> PrintedOrder:
-    vendor = VENDORS[case.vendor]
-    lines = tuple(print_line(case, n, None, None) for n in range(1, len(case.order.items) + 1))
-    subtotal = sum((line.amount for line in lines), Decimal(0))
-    tax = sum((amount for _, _, amount in taxes_for(vendor, case.rate, subtotal)), Decimal(0))
-    order = case.order
-    return PrintedOrder(
-        vendor, order.number, order.date, lines, case.rate, subtotal, tax, subtotal + tax
+def print_line(case: Case, billed: Billed) -> PrintedLine:
+    item = case.order.items[billed.po_line - 1]
+    quantity, unit_price = Decimal(billed.qty or item.qty), Decimal(billed.price or item.price)
+    discount = Decimal(item.discount) if item.discount else None
+    amount = money(quantity * unit_price) - (discount or 0)
+    return PrintedLine(
+        replace(
+            item,
+            unit=billed.unit or item.unit,
+            description=billed.description or item.description,
+            hsn=item.hsn if billed.show_hsn else "",
+        ),
+        quantity,
+        unit_price,
+        Decimal(billed.amount) if billed.amount else amount,
+        billed.rate or case.rate,
+        discount,
     )
 
 
-def printed_invoice(case: Case, details: dict[str, str]) -> PrintedInvoice:
-    vendor, invoice = VENDORS[case.vendor], case.invoice
-    lines = tuple(print_line(case, b.po_line, b.qty, b.price) for b in invoice.lines)
+def printed_order(case: Case) -> PrintedOrder:
+    vendor, order = PARTIES[case.vendor], case.order
+    lines = tuple(print_line(case, Billed(n)) for n in range(1, len(order.items) + 1))
     subtotal = sum((line.amount for line in lines), Decimal(0))
-    taxes = taxes_for(vendor, case.rate, subtotal)
-    total = subtotal + sum((amount for _, _, amount in taxes), Decimal(0))
+    tax = Decimal(0) if case.tax_inclusive else tax_sum(taxes_for(vendor, case.rate, subtotal))
+    return PrintedOrder(
+        vendor,
+        order.number,
+        order.date,
+        lines,
+        case.rate,
+        subtotal,
+        tax,
+        subtotal + tax,
+        case.tax_inclusive,
+    )
+
+
+def printed_invoice(case: Case, invoice: Invoice, details: dict[str, str]) -> PrintedInvoice:
+    vendor = PARTIES[invoice.billed_by or case.vendor]
+    vendor = replace(vendor, name=invoice.vendor_name or vendor.name, printed_gstin=invoice.gstin)
+    lines = tuple(print_line(case, billed) for billed in invoice.lines)
+    subtotal = sum((line.amount for line in lines), Decimal(0))
+    if invoice.subtotal:
+        subtotal = Decimal(invoice.subtotal)
+    charges = tuple((label, Decimal(value)) for label, value in invoice.charges)
+    taxable = subtotal + sum((value for _, value in charges), Decimal(0))
+    taxes = (
+        () if case.tax_inclusive else taxes_for(vendor, case.rate, taxable, invoice.igst_by_mistake)
+    )
+    round_off = Decimal(invoice.round_off) if invoice.round_off else None
+    total = taxable + tax_sum(taxes) + (round_off or 0)
     return PrintedInvoice(
         vendor=vendor,
         number=invoice.number,
@@ -157,8 +211,42 @@ def printed_invoice(case: Case, details: dict[str, str]) -> PrintedInvoice:
         subtotal=subtotal,
         taxes=taxes,
         grand_total=Decimal(invoice.grand_total) if invoice.grand_total else total,
+        show_item_codes=invoice.show_item_codes,
+        po_reference=invoice.po_reference,
+        charges=charges,
+        round_off=round_off,
+        ambiguous_amount=invoice.ambiguous_amount,
+        currency=invoice.currency,
+        tax_inclusive=case.tax_inclusive,
         **details,
     )
+
+
+def printed_credit_note(case: Case, note: CreditNote) -> PrintedCreditNote:
+    vendor = PARTIES[case.vendor]
+    line = print_line(case, Billed(note.po_line, qty=note.qty))
+    taxes = taxes_for(vendor, case.rate, line.amount)
+    return PrintedCreditNote(
+        vendor,
+        note.number,
+        note.date,
+        case.invoice.number,
+        line,
+        taxes,
+        line.amount + tax_sum(taxes),
+    )
+
+
+def must_be_printed(invoice: PrintedInvoice) -> set[str]:
+    """Parts that only some layouts can draw. Without this check, one could drop them silently."""
+    names = {f"extra_charges.{n}.amount" for n in range(len(invoice.charges))}
+    names |= {f"lines.{n}.discount" for n, x in enumerate(invoice.lines) if x.discount is not None}
+    names |= {"grand_total"}
+    if invoice.round_off is not None:
+        names.add("round_off")
+    if invoice.po_reference != "none":
+        names.add("po_reference")
+    return names
 
 
 def filler(case: Case) -> dict[str, str]:
@@ -178,62 +266,105 @@ def expected_json(expected: Expected) -> Json:
     return {name: content[name] for name in ("outcome", "reasons", "flags", "lines")}
 
 
-def build_case(case: Case, root: Path) -> Json:
-    folder = root / case.id
-    folder.mkdir(parents=True, exist_ok=True)
-    vendor = VENDORS[case.vendor]
-    details = filler(case)
-    order_template = {"dev": "P01"}[case.split]
-    receipt_template = {"dev": "G01"}[case.split]
-    for registry, template in (
-        (INVOICE_LAYOUTS, case.layout),
-        (ORDER_TEMPLATES, order_template),
-        (RECEIPT_TEMPLATES, receipt_template),
-    ):
-        if registry[template][0] != case.split:
-            raise ValueError(f"{case.id}: {template} doesn't belong to the {case.split} split")
+@dataclass(frozen=True)
+class Document:
+    file: str
+    doc_type: str
+    number: str
+    author: str
+    line_count: int
+    story: Callable[[Recorded], list[Flowable]]
+    charge_count: int = 0
+    must_be_printed: frozenset[str] = frozenset()
 
-    order, invoice = printed_order(case), printed_invoice(case, details)
-    documents = [
-        (
-            PO,
-            "purchase_order",
-            order.number,
-            BUYER.name,
-            len(order.lines),
-            partial(ORDER_TEMPLATES[order_template][1], order),
-        ),
-        *(
-            (
+
+def documents_of(case: Case) -> list[Document]:
+    details = filler(case)
+    order = printed_order(case)
+    documents = []
+    if case.order.issued:
+        story = partial(ORDER_TEMPLATES[ORDER_TEMPLATE[case.split]][1], order)
+        documents.append(
+            Document(PO, "purchase_order", order.number, BUYER.name, len(order.lines), story)
+        )
+    for receipt in case.receipts:
+        printed = PrintedReceipt(
+            order.vendor, order.number, case.order.items, receipt, details["vehicle"]
+        )
+        documents.append(
+            Document(
                 receipt.file,
                 "goods_receipt",
                 receipt.number,
                 BUYER.name,
                 len(receipt.rows),
-                partial(
-                    RECEIPT_TEMPLATES[receipt_template][1],
-                    PrintedReceipt(
-                        vendor, order.number, case.order.items, receipt, details["vehicle"]
-                    ),
-                ),
+                partial(RECEIPT_TEMPLATES[RECEIPT_TEMPLATE[case.split]][1], printed),
             )
-            for receipt in case.receipts
-        ),
-        (
-            INVOICE,
-            "invoice",
-            invoice.number,
-            vendor.name,
-            len(invoice.lines),
-            partial(INVOICE_LAYOUTS[case.layout][1], invoice),
-        ),
-    ]
+        )
+    for billed in (case.earlier, case.invoice):
+        if billed is None:
+            continue
+        invoice = printed_invoice(case, billed, details)
+        documents.append(
+            Document(
+                billed.file,
+                "invoice",
+                invoice.number,
+                invoice.vendor.name,
+                len(invoice.lines),
+                partial(INVOICE_LAYOUTS[case.layout][1], invoice),
+                len(invoice.charges),
+                frozenset(must_be_printed(invoice)),
+            )
+        )
+    if case.credit_note:
+        note = printed_credit_note(case, case.credit_note)
+        documents.append(
+            Document(
+                case.credit_note.file,
+                "credit_note",
+                note.number,
+                note.vendor.name,
+                1,
+                partial(credit_note, note),
+            )
+        )
+    return documents
+
+
+def write_documents(case: Case, folder: Path) -> dict[str, Json]:
+    """Draw the PDFs of a case set. Returns the gold extraction of each."""
+    folder.mkdir(parents=True, exist_ok=True)
+    extractions = {}
+    for doc in documents_of(case):
+        running_text = f"{doc.author}   {doc.number}"
+        log, pages = write_pdf(folder / doc.file, doc.number, doc.author, doc.story, running_text)
+        if missing := doc.must_be_printed - log.keys():
+            raise ValueError(f"{case.id}: {case.layout} doesn't print {sorted(missing)}")
+        extractions[doc.file] = gold_extraction(
+            doc.doc_type, log, pages, doc.line_count, doc.charge_count
+        )
+    return extractions
+
+
+def build_timing(root: Path) -> dict[str, dict[str, Json]]:
+    """Draw the timing sets: PDFs only. What they contain is returned for the tests, not written."""
+    register_fonts()
+    return {case.id: write_documents(case, root / case.id) for case in TIMING_CASES}
+
+
+def build_case(case: Case, root: Path) -> Json:
+    folder = root / case.id
+    order_template = ORDER_TEMPLATE[case.split] if case.order.issued else None
+    receipt_template = RECEIPT_TEMPLATE[case.split] if case.receipts else None
+    if INVOICE_LAYOUTS[case.layout][0] != case.split:
+        raise ValueError(f"{case.id}: {case.layout} doesn't belong to the {case.split} split")
+
     files = []
-    for name, doc_type, number, author, line_count, story in documents:
-        log, pages = write_pdf(folder / name, number, author, story, f"{author}   {number}")
-        gold_name = name.replace(".pdf", ".gold.json")
-        write_json(folder / gold_name, gold_extraction(doc_type, log, pages, line_count))
-        for written in (name, gold_name):
+    for file, extraction in write_documents(case, folder).items():
+        gold_name = file.replace(".pdf", ".gold.json")
+        write_json(folder / gold_name, extraction)
+        for written in (file, gold_name):
             digest = hashlib.sha256((folder / written).read_bytes()).hexdigest()
             files.append({"name": written, "sha256": digest})
 
@@ -243,11 +374,11 @@ def build_case(case: Case, root: Path) -> Json:
         "tier": "synthetic",
         "layout_family": case.layout,
         "po_template": order_template,
-        "grn_template": receipt_template if case.receipts else None,
+        "grn_template": receipt_template,
         "clean_baseline": case.clean_baseline,
         "edge_cases": list(case.edge_cases),
         "vendor": case.vendor,
-        "invoice_under_test": INVOICE,
+        "invoice_under_test": case.invoice.file,
         "files": files,
         "steps": [
             {
@@ -260,6 +391,7 @@ def build_case(case: Case, root: Path) -> Json:
             }
             for n, step in enumerate(case.steps, 1)
         ],
+        "extra_uploads": [asdict(upload) for upload in case.extra_uploads],
     }
 
 
@@ -281,6 +413,7 @@ def build(root: Path) -> None:
         "seed": SEED,
         "buyer": party_json(BUYER),
         "vendors": [party_json(vendor) for vendor in VENDORS.values()],
+        "parties_outside_master": [party_json(party) for party in OUTSIDE_MASTER.values()],
         "templates": {
             "layout_family": {name: split for name, (split, _) in INVOICE_LAYOUTS.items()},
             "po_template": {name: split for name, (split, _) in ORDER_TEMPLATES.items()},

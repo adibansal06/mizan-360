@@ -1,0 +1,168 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Upanyas Packaging Pvt. Ltd.",
+    "raw_text": "Upanyas Packaging Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "24ZQXCU0000X1Z0",
+    "raw_text": "24ZQXCU0000X1Z0",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-5219",
+    "raw_text": "GRN-5219",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-09-30",
+    "raw_text": "September 30, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2418",
+    "raw_text": "NIS-PO-2418",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "UP-SF-500",
+        "raw_text": "UP-SF-500",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Stretch film roll, 500 mm",
+        "raw_text": "Stretch film roll, 500 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "ROL",
+        "raw_text": "ROL",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "UP-TP-48",
+        "raw_text": "UP-TP-48",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "BOPP tape 48 mm, brown",
+        "raw_text": "BOPP tape 48 mm, brown",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "ROL",
+        "raw_text": "ROL",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "180",
+        "raw_text": "180",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "180",
+        "raw_text": "180",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "UP-EP-01",
+        "raw_text": "UP-EP-01",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Paper edge protector, 1 m",
+        "raw_text": "Paper edge protector, 1 m",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "600",
+        "raw_text": "600",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "600",
+        "raw_text": "600",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

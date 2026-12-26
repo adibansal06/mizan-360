@@ -1,0 +1,124 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Kathanak Safety Wear Pvt. Ltd.",
+    "raw_text": "Kathanak Safety Wear Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQYCK0000Y1ZB",
+    "raw_text": "03ZQYCK0000Y1ZB",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-5234",
+    "raw_text": "GRN-5234",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-10-27",
+    "raw_text": "October 27, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2434",
+    "raw_text": "NIS-PO-2434",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SW-EP-25",
+        "raw_text": "SW-EP-25",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ear plugs, box of 25 pairs",
+        "raw_text": "Ear plugs, box of 25 pairs",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "BOX",
+        "raw_text": "BOX",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "50",
+        "raw_text": "50",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "50",
+        "raw_text": "50",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SW-MK-10",
+        "raw_text": "SW-MK-10",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Dust masks, pack of 10",
+        "raw_text": "Dust masks, pack of 10",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "PKT",
+        "raw_text": "PKT",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

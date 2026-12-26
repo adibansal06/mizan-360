@@ -1,0 +1,272 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Pratirup Instruments Pvt. Ltd.",
+    "raw_text": "Pratirup Instruments Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "06ZQACP0O00B1ZZ",
+    "raw_text": "06ZQACP0O00B1ZZ",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "PIN-4631",
+    "raw_text": "PIN-4631",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-12-14",
+    "raw_text": "14.12.26",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2027-01-13",
+    "raw_text": "13.01.27",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2449",
+    "raw_text": "NIS-PO-2449",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "INR",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "21950.00",
+    "raw_text": "INR 21,950.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "4037.40",
+    "raw_text": "INR 4,037.40",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "26467.40",
+    "raw_text": "INR 26,467.40",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "cgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst_rate": {
+    "value": "18",
+    "raw_text": "18%",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst": {
+    "value": "4037.40",
+    "raw_text": "INR 4,037.40",
+    "page": 1,
+    "null_reason": null
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [
+    {
+      "description": {
+        "value": "Packing and forwarding",
+        "raw_text": "Packing and forwarding",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "480.00",
+        "raw_text": "INR 480.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PI-PG-10",
+        "raw_text": "PI-PG-10",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Pressure gauge 0 to 10 bar",
+        "raw_text": "Pressure gauge 0 to 10 bar",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "90262000",
+        "raw_text": "90262000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "25",
+        "raw_text": "25",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "560.00",
+        "raw_text": "560.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "14000.00",
+        "raw_text": "14,000.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PI-TG-12",
+        "raw_text": "PI-TG-12",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Dial thermometer, 120 C",
+        "raw_text": "Dial thermometer, 120 C",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "90251910",
+        "raw_text": "90251910",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "795.00",
+        "raw_text": "795.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "7950.00",
+        "raw_text": "7,950.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

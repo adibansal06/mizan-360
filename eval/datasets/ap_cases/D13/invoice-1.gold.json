@@ -1,0 +1,195 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Kalpanik Fasteners Pvt. Ltd.",
+    "raw_text": "Kalpanik Fasteners Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQACK0000A1ZC",
+    "raw_text": "03ZQACK0000A1ZC",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "KF/2627/0588",
+    "raw_text": "KF/2627/0588",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-10-12",
+    "raw_text": "12-Oct-2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2026-11-11",
+    "raw_text": "11-Nov-2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2362",
+    "raw_text": "NIS-PO-2362",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "INR",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "2232.00",
+    "raw_text": "₹ 2,232.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "401.76",
+    "raw_text": "₹ 401.76",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "2633.76",
+    "raw_text": "₹ 2,633.76",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": "9",
+    "raw_text": "9%",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst": {
+    "value": "200.88",
+    "raw_text": "₹ 200.88",
+    "page": 1,
+    "null_reason": null
+  },
+  "sgst_rate": {
+    "value": "9",
+    "raw_text": "9%",
+    "page": 1,
+    "null_reason": null
+  },
+  "sgst": {
+    "value": "200.88",
+    "raw_text": "₹ 200.88",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "FB-M12-060",
+        "raw_text": "FB-M12-060",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Hex bolt M12 x 60 mm, zinc",
+        "raw_text": "Hex bolt M12 x 60 mm, zinc",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "73181500",
+        "raw_text": "73181500",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "120",
+        "raw_text": "120",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "18.60",
+        "raw_text": "18.60",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2232.00",
+        "raw_text": "2,232.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

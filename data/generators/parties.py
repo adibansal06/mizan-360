@@ -14,9 +14,12 @@ class Party:
     address: str
     state_code: str
     pan: str  # the digits are always 0000, to stay away from real taxpayers
+    printed_gstin: str | None = None  # only when a document prints a wrong one, or none ("")
 
     @property
     def gstin(self) -> str:
+        if self.printed_gstin is not None:
+            return self.printed_gstin
         return make_gstin(self.state_code, self.pan)
 
     @property
@@ -37,6 +40,7 @@ BUYER = Party(
 )
 
 # The names are Hindi and Urdu words such as "imaginary", "sample", "example" and "fairy tale".
+# V01 to V12 supply the dev sets, V13 to V27 the eval sets.
 VENDORS = {
     party.id: party
     for party in (
@@ -124,5 +128,132 @@ VENDORS = {
             "03",
             "ZQMCJ0000N",
         ),
+        Party(
+            "V13",
+            "Khayali Tools Pvt. Ltd.",
+            "Shed 31, Example Industrial Area, Ludhiana, Punjab",
+            "03",
+            "ZQNCK0000P",
+        ),
+        Party(
+            "V14",
+            "Mithak Pipe Fittings Pvt. Ltd.",
+            "Plot 27, Sample Focal Point, Jalandhar, Punjab",
+            "03",
+            "ZQPCM0000Q",
+        ),
+        Party(
+            "V15",
+            "Afsana Engineering Services LLP",
+            "Unit 8, Example Tower, Mohali, Punjab",
+            "03",
+            "ZQRFA0000R",
+        ),
+        Party(
+            "V16",
+            "Parikatha Bearings Pvt. Ltd.",
+            "Plot 112, Specimen Sector, Faridabad, Haryana",
+            "06",
+            "ZQSCP0000S",
+        ),
+        Party(
+            "V17",
+            "Riwayat Chemicals Pvt. Ltd.",
+            "Plot 5, Specimen GIDC, Vadodara, Gujarat",
+            "24",
+            "ZQTCR0000T",
+        ),
+        Party(
+            "V18",
+            "Natakiya Electric Stores LLP",
+            "Shop 40, Sample Bazaar, New Delhi, Delhi",
+            "07",
+            "ZQUFN0000U",
+        ),
+        Party(
+            "V19",
+            "Swaang Machine Spares Pvt. Ltd.",
+            "Gala 19, Example Sector, Gurugram, Haryana",
+            "06",
+            "ZQVCS0000V",
+        ),
+        Party(
+            "V20",
+            "Drishtant Facility Services LLP",
+            "Floor 2, Specimen House, New Delhi, Delhi",
+            "07",
+            "ZQWFD0000W",
+        ),
+        Party(
+            "V21",
+            "Upanyas Packaging Pvt. Ltd.",
+            "Shed 54, Example GIDC, Surat, Gujarat",
+            "24",
+            "ZQXCU0000X",
+        ),
+        Party(
+            "V22",
+            "Kathanak Safety Wear Pvt. Ltd.",
+            "Plot 73, Sample Industrial Area, Amritsar, Punjab",
+            "03",
+            "ZQYCK0000Y",
+        ),
+        Party(
+            "V23",
+            "Roopkatha Hose and Seals LLP",
+            "Plot 208, Sample GIDC, Ahmedabad, Gujarat",
+            "24",
+            "ZQZFR0000Z",
+        ),
+        Party(
+            "V24",
+            "Pratirup Instruments Pvt. Ltd.",
+            "Unit 16, Example Estate, Panchkula, Haryana",
+            "06",
+            "ZQACP0000B",
+        ),
+        Party(
+            "V25",
+            "Paribhasha Testing Services Pvt. Ltd.",
+            "Shed 2, Specimen Estate, Patiala, Punjab",
+            "03",
+            "ZQBCP0000C",
+        ),
+        Party(
+            "V26",
+            "Vrittant Machining Services Pvt. Ltd.",
+            "Plot 95, Sample Sector, Panipat, Haryana",
+            "06",
+            "ZQCCV0000D",
+        ),
+        Party(
+            "V27",
+            "Kathakaar Maintenance Services LLP",
+            "Shop 11, Example Market, Rajkot, Gujarat",
+            "24",
+            "ZQDFK0000E",
+        ),
     )
 }
+
+# Suppliers that Mizan doesn't know yet: a new one, and another state's registration of V16.
+OUTSIDE_MASTER = {
+    party.id: party
+    for party in (
+        Party(
+            "N01",
+            "Ajnabi Lubrication Systems Pvt. Ltd.",
+            "Plot 6, Sample Extension, Ludhiana, Punjab",
+            "03",
+            "ZQECA0000F",
+        ),
+        Party(
+            "N02",
+            "Parikatha Bearings Pvt. Ltd.",
+            "Khasra 30, Sample Extension, New Delhi, Delhi",
+            "07",
+            "ZQSCP0000S",
+        ),
+    )
+}
+PARTIES = VENDORS | OUTSIDE_MASTER

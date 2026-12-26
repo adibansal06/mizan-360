@@ -1,0 +1,208 @@
+{
+  "doc_type": "purchase_order",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Kathakaar Maintenance Services LLP",
+    "raw_text": "Kathakaar Maintenance Services LLP",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "24ZQDFK0000E1ZR",
+    "raw_text": "24ZQDFK0000E1ZR",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "NIS-PO-2430",
+    "raw_text": "NIS-PO-2430",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-10-12",
+    "raw_text": "October 12, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "₹",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "3680.00",
+    "raw_text": "₹ 3,680.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "662.40",
+    "raw_text": "₹ 662.40",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "4342.40",
+    "raw_text": "₹ 4,342.40",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "KM-CN-SW",
+        "raw_text": "KM-CN-SW",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "CNC controller software update",
+        "raw_text": "CNC controller software update",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "998313",
+        "raw_text": "998313",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "740.00",
+        "raw_text": "740.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2960.00",
+        "raw_text": "2,960.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "service",
+        "raw_text": "SERVICE",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "KM-CN-BK",
+        "raw_text": "KM-CN-BK",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Machine parameter backup",
+        "raw_text": "Machine parameter backup",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "998313",
+        "raw_text": "998313",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "180.00",
+        "raw_text": "180.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "720.00",
+        "raw_text": "720.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "service",
+        "raw_text": "SERVICE",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

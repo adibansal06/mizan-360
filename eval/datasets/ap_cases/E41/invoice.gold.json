@@ -1,0 +1,257 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Ajnabi Lubrication Systems Pvt. Ltd.",
+    "raw_text": "Ajnabi Lubrication Systems Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQECA0000F1Z8",
+    "raw_text": "03ZQECA0000F1Z8",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "ALS-0072",
+    "raw_text": "ALS-0072",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-11-17",
+    "raw_text": "2026-11-17",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2026-12-17",
+    "raw_text": "2026-12-17",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2441",
+    "raw_text": "NIS-PO-2441",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "₹",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "15600.00",
+    "raw_text": "₹ 15,600.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "2808.00",
+    "raw_text": "₹ 2,808.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "18408.00",
+    "raw_text": "₹ 18,408.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": "9",
+    "raw_text": "9%",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst": {
+    "value": "1404.00",
+    "raw_text": "₹ 1,404.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "sgst_rate": {
+    "value": "9",
+    "raw_text": "9%",
+    "page": 1,
+    "null_reason": null
+  },
+  "sgst": {
+    "value": "1404.00",
+    "raw_text": "₹ 1,404.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "AJ-GP-10",
+        "raw_text": "AJ-GP-10",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Grease pump, 10 kg",
+        "raw_text": "Grease pump, 10 kg",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84138190",
+        "raw_text": "84138190",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "5850.00",
+        "raw_text": "5,850.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "11700.00",
+        "raw_text": "11,700.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "AJ-GN-08",
+        "raw_text": "AJ-GN-08",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Grease nipple M8, box of 100",
+        "raw_text": "Grease nipple M8, box of 100",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84249000",
+        "raw_text": "84249000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "BOX",
+        "raw_text": "BOX",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "390.00",
+        "raw_text": "390.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3900.00",
+        "raw_text": "3,900.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

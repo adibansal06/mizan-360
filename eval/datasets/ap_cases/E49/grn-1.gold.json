@@ -1,0 +1,124 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Pratirup Instruments Pvt. Ltd.",
+    "raw_text": "Pratirup Instruments Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "06ZQACP0000B1ZZ",
+    "raw_text": "06ZQACP0000B1ZZ",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-5249",
+    "raw_text": "GRN-5249",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-12-12",
+    "raw_text": "December 12, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2449",
+    "raw_text": "NIS-PO-2449",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PI-PG-10",
+        "raw_text": "PI-PG-10",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Pressure gauge 0 to 10 bar",
+        "raw_text": "Pressure gauge 0 to 10 bar",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "25",
+        "raw_text": "25",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "25",
+        "raw_text": "25",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PI-TG-12",
+        "raw_text": "PI-TG-12",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Dial thermometer, 120 C",
+        "raw_text": "Dial thermometer, 120 C",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

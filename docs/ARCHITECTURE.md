@@ -176,7 +176,7 @@ flowchart TD
 | HTTP | httpx with explicit timeouts | All outbound calls |
 | Security | argon2-cffi, `cryptography` (Fernet) | Password hashing, OAuth token encryption |
 | Logging | structlog (JSON) | Correlation IDs, PII masking filter |
-| Frontend | React 19 + TS 5.9, Vite, React Router, TanStack Query, Tailwind, `openapi-typescript` + `openapi-fetch`. Added when a page needs them: React Hook Form + Zod, shadcn/ui (Radix) | Typed API client, polling, accessible components |
+| Frontend | React 19 + TS 5.9, Vite, React Router, TanStack Query, Tailwind, `openapi-typescript` + `openapi-fetch`. Only if a page needs them, and after asking the owner: React Hook Form + Zod, shadcn/ui (Radix) | Typed API client, polling, accessible components |
 | Testing | pytest, Hypothesis (property tests for money), Playwright (1–2 E2E journeys), Vitest (minimal) | See each feature |
 | Data generation | reportlab (PDFs), Faker `en_IN`, OpenCV/Pillow (scan degradation) | Synthetic eval corpus |
 | Delivery | Docker, GitHub Actions, GHCR, host = AWS EC2, Mumbai (ADR-029) | CI/CD, deployment |
@@ -193,7 +193,7 @@ flowchart TD
 |---|---|---|
 | Document | `uploaded → processing → extracted → needs_review → verified` / `failed` | Cannot be `verified` with an unresolved critical flag |
 | Reconciliation run | `pending → completed` (immutable after) ; newest run per invoice = current | Runs are never edited; re-reconcile creates a new run |
-| Exception (case) | `open → investigating → awaiting_vendor → decided` / `superseded` | `decided` only via an approval record |
+| Exception (case) | `open → investigating → awaiting_vendor → decided` / `superseded` / `withdrawn` (Restore opens it again, ADR-031) | `decided` only via an approval record |
 | Approval decision | `approve_as_invoiced` / `approve_with_adjustment` / `hold` / `reject` | Anyone who corrected a critical field can't approve (separation of duties); an adjustment needs a human-entered amount, reason code and basis (F6) |
 | Email | `draft → confirmed → sending → sent` / `failed` / `unknown` | `sending` only from `confirmed`, with matching body hash |
 | Sheet sync record | `queued → writing → written` / `failed` | Only from a `decided` approval |
@@ -357,7 +357,7 @@ Each feature covers: **Purpose · Architecture & flow · Technologies · Alterna
 - **Storage [D]:** original bytes in a `document_blobs` table (bytea, separate from metadata so list queries stay light). Rendered page images are cached in `document_pages.image`.
   - *Alternative:* object storage (S3/R2). Better past ~1 GB and for CDN delivery, but it adds a second consistency boundary.
   - **[C]** Fine for hundreds of documents. Upgrade path: a storage adapter interface (`BlobStore`) from day one, so moving to S3 is a config change.
-- **Duplicates:** an identical file (same sha256) links to the existing document and is not reprocessed. Business duplicates (same invoice number, different file) are caught later in validation.
+- **Duplicates:** an identical file (same sha256) is not processed again and creates no new document; the answer returns the existing one. Same type: "already uploaded". Different type: the existing document with a `type_mismatch` flag, and the person chooses. If the file was withdrawn, the answer offers Restore (ADR-031). Business duplicates (same invoice number, different file) are caught later in validation.
 - **Document type:** the user picks it at upload (invoice/PO/GRN/policy). The extractor also classifies the type, and a mismatch is flagged rather than overridden.
 - **Failure:** corrupt file → `failed` with a reason shown in the UI; worker crash mid-ingest → job retried; idempotent by document_id.
 - **Tests:** magic-byte spoofing (an `.exe` renamed `.pdf`), oversize, too many pages, encrypted PDF, decompression bomb image, duplicate upload.
@@ -382,7 +382,7 @@ class Field(BaseModel, Generic[T]):
     null_reason: Literal["not_present","illegible","ambiguous"] | None
 
 class InvoiceExtraction(BaseModel):
-    doc_type: Literal["invoice","purchase_order","goods_receipt","other"]
+    doc_type: Literal["invoice","purchase_order","goods_receipt","credit_note","other"]
     vendor_name: Field[str]; vendor_gstin: Field[str]; buyer_gstin: Field[str]
     document_number: Field[str]; document_date: Field[str]; due_date: Field[str]
     po_reference: Field[str]; currency: Field[str]
@@ -458,7 +458,7 @@ class InvoiceExtraction(BaseModel):
   - `po_line.receipt_required` → three-way, else two-way.
   - No PO reference → `invoice_only` checks + `NO_PO` exception, unless config allows non-PO invoices below a threshold.
   - Three-way required, no accepted GRN → `INCOMPLETE(awaiting_receipt)`. Never a fallback to two-way.
-- **Line pairing:** by PO line number → by item code → a description-similarity *suggestion* that gives `NEEDS_REVIEW` (never auto-pairs). Many-to-one splits are flagged (**[C]** no split-line matching in the MVP).
+- **Line pairing:** by PO line number, only when the document explicitly refers to a PO line → by item code → a description-similarity *suggestion* that gives `NEEDS_REVIEW` (never auto-pairs). An invoice's own serial number is never a PO line number. Many-to-one splits are flagged (**[C]** no split-line matching in the MVP).
 - **Rules (each a class with `id`, `version`, `applies_to(mode)`, `evaluate() -> RuleResult`):**
 
 | Rule | Check | Default tolerance (demo assumption **[M]**) |
@@ -475,8 +475,8 @@ class InvoiceExtraction(BaseModel):
 
 - **Outcomes:** per line and rolled up to the invoice: `MATCHED` · `MATCHED_WITHIN_TOLERANCE` · `MISMATCH` · `INCOMPLETE` · `NEEDS_REVIEW`. Roll-up = worst line outcome.
 - **Explanations:** each `discrepancy` stores the documents and fields compared, the values found, the rule id and version, the computed difference, the tolerance applied and a reason string **built by code**: "Invoiced 120 NOS vs accepted received 100 NOS on PO-2231 line 2 (GRN-778, GRN-791). Excess 20 exceeds tolerance 0."
-- **Config:** `rule_configs` rows are immutable; activating a new version only affects new runs. Precedence: org default → (stretch) supplier override → never per-run overrides in the MVP.
-- **Re-evaluation triggers [D]** (missed so far): a new GRN linked, a PO changed, an invoice corrected, the vendor confirmed, an invoice marked as goods or service, or a rule config activated → enqueue reconcile for affected invoices. New runs supersede old ones; **if a case was already decided on a superseded run, it's flagged `decision_on_stale_run` for review**, never silently changed.
+- **Config:** `rule_configs` rows are immutable; activating a new version only affects new runs. The engine code contains no limit; it uses only the `config` it receives (from Day 3, policy §5). Precedence: org default → (stretch) supplier override → never per-run overrides in the MVP.
+- **Re-evaluation triggers [D]** (missed so far): a new GRN linked, a PO changed, an invoice corrected, the vendor confirmed, an invoice marked as goods or service, a document withdrawn or restored (ADR-031), or a rule config activated → enqueue reconcile for affected invoices. New runs supersede old ones; **if a case was already decided on a superseded run, it's flagged `decision_on_stale_run` for review**, never silently changed.
 - **Rounding [D/M]:** `ROUND_HALF_UP` at 2 places for money, applied once at line level. Totals are summed from rounded lines (the common invoicing convention); confirm with the mentor.
 - **Concurrency:** per-PO advisory lock (§2.8).
 - **Tests (test-first):**
@@ -668,29 +668,29 @@ class EmbeddingProvider(Protocol):
 ### F13. Evaluation framework and datasets
 
 - **Corpus:** about 70 synthetic case sets (invoice + PO ± GRN), split 20 dev / 50 eval by **template family**, so no template is in both splits.
-  - Mix: ~25 two-way, ~35 three-way, ~10 non-PO.
+  - Mix: the allocation table in `docs/edge-cases.md`.
   - About 30% degraded scans (rotation ±3°, blur, JPEG artefacts, noise, low contrast).
   - Seeded discrepancies (price, quantity, partial receipt, duplicate, missing GRN, wrong GSTIN checksum, ambiguous date, totals off by ₹1/₹10, vendor/PO mismatch), plus clean cases.
-  - The generator writes **gold extraction JSON + expected reconciliation outcome + expected flags**.
+  - Each case set has **gold extraction JSON + expected reconciliation outcome, reasons and flags**. The generator records the field values it prints; the expected outcomes, reasons and flags are written by hand, never calculated.
   - Plus 3–5 synthetic policy documents, and any mentor-provided anonymised samples **[M]**.
   - `SOURCES.md` labels every item (synthetic / public-real / authorised-anonymised); `CLEANING.md` documents normalisation and exclusions.
 - **Data provenance tiers (v0.4) [D]:**
 
 | Tier | What it is | Planned count | Status |
 |---|---|---|---|
-| `synthetic` | Generated by our code from templates we wrote; mess injected deliberately; gold labels come from the generator | 70 case sets (20 dev / 50 eval) + 3–5 policy documents | Under our control |
-| `public-real` | Real documents published under a clear licence (e.g. FATURA, CC BY 4.0, for layout variety) | 0–15, layout-only use | Licence recorded per item; optional |
+| `synthetic` | Generated by our code from layouts we designed ourselves from standard GST invoice fields (no real or downloaded formats copied); mess injected deliberately; expected outcomes, reasons and flags written by hand | 70 case sets (20 dev / 50 eval) + 3–5 policy documents | Under our control |
+| `public-real` | Real documents published under a clear licence | 0 | None used; we don't use FATURA. Licence recorded per item if that changes |
 | `authorised-anonymised` | Real business documents shared by the mentor/customer with permission, names and identifiers removed | Target 5–10 | **Depends on the mentor** |
 
   - Every case carries its tier in the manifest; the eval report gives results **per tier** as well as overall, and never describes synthetic results as real-world accuracy.
   - The UI shows a "Synthetic demo data" banner whenever synthetic records are displayed.
   - Real documents never enter the repo; if the mentor shares any, they stay in git-ignored `data/private/`, and only derived anonymised fixtures are committed after review.
-- **FDE requirement 2 and the mentor confirmation needed [M]:** the guidelines ask for "at least 50 real (anonymised) or realistic examples with real-world problems", and they say to "use real public documents where you can, and generate the rest with deliberate mess". Our reading is that a 70-case synthetic corpus with deliberate mess counts as "realistic". **The mentor must confirm that in writing**, ideally while also (a) supplying or approving 5–10 authorised-anonymised examples, and (b) reviewing 3–5 synthetic samples and saying whether they look realistic. The answer goes into `docs/discovery/` and `SOURCES.md`.
+- **FDE requirement 2:** the guidelines ask for "at least 50 real (anonymised) or realistic examples with real-world problems", and they say to "use real public documents where you can, and generate the rest with deliberate mess". Our reading is that a 70-case synthetic corpus with deliberate mess counts as "realistic". On 26 Dec 2026 the mentor saw the D04 set and the D10 invoice, with our question whether self-designed layouts count as realistic, and replied "these are good" (reported by the owner). Anonymised samples from the mentor stay optional.
 - **Suites:** `extraction`, `reconciliation_gold` (deterministic, must be 100%), `reconciliation_e2e` (from extracted data), `retrieval`, `investigation`, `email_draft`, `ask_mizan`.
 - **Metrics:**
   - Per-field exact match after normalisation, reported per field with counts.
   - Line-item precision/recall with Hungarian alignment on (description similarity, amount).
-  - Outcome accuracy and confusion matrix.
+  - Outcome accuracy and confusion matrix, plus **reasons and flags** compared with the expected ones: some eval cases carry two problems with the same outcome (EXT-02, 05, 08, 09, 10, 14).
   - Exception precision/recall.
   - **Incorrectly-accepted count (target 0, actual reported)**.
   - `email_draft`: each draft from the eval cases is scored against the checklist in `docs/PRODUCT_REQUIREMENTS.md` §4 (discrepancy type/line, amounts and quantities, references, correct request, correct vendor), plus "every number in the body exists in the case data". Reported per version alongside the other suites.
@@ -766,10 +766,10 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 
 | # | Decision | Proposed answer |
 |---|---|---|
-| 1 | Correction after approval | Approved cases lock their inputs. Reopening needs a manager plus a reason; it creates a new run and marks any written Sheets row as superseded (a new row with a `supersedes` key, never an in-place edit) |
+| 1 | Correction after approval | Approved cases lock their inputs. **Reopening is P1, not before 2 Jan.** When built, it needs a manager plus a reason; it creates a new run and marks any written Sheets row as superseded (a new row with a `supersedes` key, never an in-place edit) |
 | 2 | New GRN arrives after INCOMPLETE | Auto re-reconcile; the case moves out of `awaiting_receipt` |
 | 3 | Over-billing across multiple invoices | Cumulative quantities + per-PO lock (§2.8) |
-| 4 | Credit notes / returns / negative lines | **[C]** Credit note (doc type): attached to the related case as evidence only, with no outcome of its own (policy §4, REL-10). Invoice with negative quantities: detected → `NEEDS_REVIEW`, not reconciled (REL-14) |
+| 4 | Credit notes / returns / negative lines | **[C]** Credit note (doc type): attached to the related case as evidence only, with no outcome of its own (policy §4, REL-10). Invoice with a negative line: detected → `NEEDS_REVIEW`. Only the negative line is left out of matching; the other lines are still checked (REL-14) |
 | 5 | PO amendments | **[C]** Latest PO version only; amended POs are a new document version; history kept |
 | 6 | GRN rejected quantity | Only `accepted_qty` counts; rejected is shown for context |
 | 7 | Tax-inclusive pricing | Detected (label or arithmetic) → flag; no back-calculation **[C]** |
@@ -782,7 +782,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | 14 | Data reset and synthetic banner | `make reset-demo`; banner on every page |
 | 15 | Backup *restore* (not just backup) | Tested once, documented |
 | 16 | Secrets rotation | Runbook steps for LLM keys, Fernet key (re-encrypt), session secret |
-| 17 | Accessibility | shadcn/Radix primitives, focus states, colour + text status |
+| 17 | Accessibility | Tailwind and standard HTML controls, focus states, colour + text status. shadcn/Radix only if a page needs it, and only after asking the owner |
 | 18 | One metric definition | Metrics registry shared by dashboard, profile and Ask Mizan |
 | 19 | Long documents | Page-batched extraction with line continuation merge; cap 20 pages |
 | 20 | Language scope | English-language documents only **[C]**; Tesseract `eng` |
@@ -885,7 +885,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | R1 Discovery | **Changed:** team authors the brief with mentor permission. Two documented sessions still required (the project owner role-plays the AP Executive; Claude interviews) | Discovery points |
 | Program clock | **Resolved:** deadline 2 Jan 2027; gates flexible if complete on time | — |
 | Scorecard framing | Acceptance of "one workflow: exception → resolution" for the "Fits 3 weeks" criterion | Scorecard ≥ 12 |
-| R2 Data | **Partly resolved:** mentor asked for synthetic data generated from real invoice layouts. Still needed: written confirmation that the 70-case synthetic corpus counts as "realistic"; ideally 5–10 authorised-anonymised samples and a realism review of 3–5 synthetic ones | Data handling points |
+| R2 Data | The mentor asked for synthetic data generated from real invoice layouts; ours are our own designs. On 26 Dec 2026 the mentor saw the D04 set and the D10 invoice, with our question whether self-designed layouts count as realistic, and replied "these are good" (reported by the owner). Optional: 5–10 authorised-anonymised samples | — |
 | R3 Integration | That a Mizan-created sheet (`drive.file`) + Gmail via OAuth counts as "a system the user already uses"; if not, Google Picker (option 2) | Integration points |
 | Financial rules | Tolerances, rounding convention, non-PO invoice policy, adjustment / credit-note policy | Defaults stay labelled "demo assumption" until confirmed |
 | R9 Iteration | A live trial and feedback (Day 7) | v2 eval |

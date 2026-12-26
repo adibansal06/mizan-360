@@ -1,0 +1,319 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Upanyas Packaging Pvt. Ltd.",
+    "raw_text": "Upanyas Packaging Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "24ZQXCU0000X1Z0",
+    "raw_text": "24ZQXCU0000X1Z0",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "UP-6402",
+    "raw_text": "UP-6402",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-10-01",
+    "raw_text": "October 1, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2026-10-31",
+    "raw_text": "October 31, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2418",
+    "raw_text": "NIS-PO-2418",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "Rs.",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "38180.00",
+    "raw_text": "Rs. 38,180.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "grand_total": {
+    "value": "45052.40",
+    "raw_text": "Rs. 45,052.40",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "cgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst_rate": {
+    "value": "18",
+    "raw_text": "18%",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst": {
+    "value": "6872.40",
+    "raw_text": "Rs. 6,872.40",
+    "page": 1,
+    "null_reason": null
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "item_code": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "description": {
+        "value": "Carton sealing tape, 2 inch",
+        "raw_text": "Carton sealing tape, 2 inch",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "39191000",
+        "raw_text": "39191000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "180",
+        "raw_text": "180",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "ROL",
+        "raw_text": "ROL",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "46.00",
+        "raw_text": "46.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "8280.00",
+        "raw_text": "8,280.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "item_code": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "description": {
+        "value": "Cardboard corner guards",
+        "raw_text": "Cardboard corner guards",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "48239090",
+        "raw_text": "48239090",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "600",
+        "raw_text": "600",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "17.50",
+        "raw_text": "17.50",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "10500.00",
+        "raw_text": "10,500.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "item_code": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "description": {
+        "value": "Cling wrap for pallets",
+        "raw_text": "Cling wrap for pallets",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "39201019",
+        "raw_text": "39201019",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "ROL",
+        "raw_text": "ROL",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "485.00",
+        "raw_text": "485.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "19400.00",
+        "raw_text": "19,400.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

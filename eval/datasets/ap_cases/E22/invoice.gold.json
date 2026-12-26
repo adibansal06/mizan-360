@@ -1,0 +1,257 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Parikatha Bearings Pvt. Ltd.",
+    "raw_text": "Parikatha Bearings Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "06ZQSCP0O00S1ZI",
+    "raw_text": "06ZQSCP0O00S1ZI",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "PBL-10391",
+    "raw_text": "PBL-10391",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": null,
+    "raw_text": "07/10/2026",
+    "page": 1,
+    "null_reason": "ambiguous"
+  },
+  "due_date": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "po_reference": {
+    "value": "NIS-PO-2422",
+    "raw_text": "NIS-PO-2422",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "Rs.",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "24970.00",
+    "raw_text": "Rs. 24,970.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "grand_total": {
+    "value": "29464.60",
+    "raw_text": "Rs. 29,464.60",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "cgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst_rate": {
+    "value": "18",
+    "raw_text": "18%",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst": {
+    "value": "4494.60",
+    "raw_text": "Rs. 4,494.60",
+    "page": 1,
+    "null_reason": null
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "item_code": {
+        "value": "PB-30205",
+        "raw_text": "PB-30205",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Taper bearing 30205",
+        "raw_text": "Taper bearing 30205",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84822011",
+        "raw_text": "84822011",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "28",
+        "raw_text": "28",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "415.00",
+        "raw_text": "415.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "11620.00",
+        "raw_text": "11,620.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "item_code": {
+        "value": "PB-NU206",
+        "raw_text": "PB-NU206",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Roller bearing NU206",
+        "raw_text": "Roller bearing NU206",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84825000",
+        "raw_text": "84825000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "15",
+        "raw_text": "15",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "890.00",
+        "raw_text": "890.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "13350.00",
+        "raw_text": "13,350.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,257 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Kathanak Safety Wear Pvt. Ltd.",
+    "raw_text": "Kathanak Safety Wear Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQYCK0000Y1ZB",
+    "raw_text": "03ZQYCK0000Y1ZB",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "KSW/0502",
+    "raw_text": "KSW/0502",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-12-08",
+    "raw_text": "08-Dec-2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2027-01-07",
+    "raw_text": "07-Jan-2027",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "₹",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "15940.00",
+    "raw_text": "₹15,940.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "2869.20",
+    "raw_text": "₹2,869.20",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "18809.20",
+    "raw_text": "₹18,809.20",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": "9",
+    "raw_text": "9%",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst": {
+    "value": "1434.60",
+    "raw_text": "₹1,434.60",
+    "page": 1,
+    "null_reason": null
+  },
+  "sgst_rate": {
+    "value": "9",
+    "raw_text": "9%",
+    "page": 1,
+    "null_reason": null
+  },
+  "sgst": {
+    "value": "1434.60",
+    "raw_text": "₹1,434.60",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SW-FE-06",
+        "raw_text": "SW-FE-06",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Fire extinguisher, 6 kg",
+        "raw_text": "Fire extinguisher, 6 kg",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84241000",
+        "raw_text": "84241000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "1890.00",
+        "raw_text": "1,890.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "11340.00",
+        "raw_text": "11,340.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SW-FA-KT",
+        "raw_text": "SW-FA-KT",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "First-aid kit, wall type",
+        "raw_text": "First-aid kit, wall type",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "30065000",
+        "raw_text": "30065000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "1150.00",
+        "raw_text": "1,150.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4600.00",
+        "raw_text": "4,600.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

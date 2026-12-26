@@ -1,0 +1,124 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Ajnabi Lubrication Systems Pvt. Ltd.",
+    "raw_text": "Ajnabi Lubrication Systems Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQECA0000F1Z8",
+    "raw_text": "03ZQECA0000F1Z8",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-5241",
+    "raw_text": "GRN-5241",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-11-16",
+    "raw_text": "November 16, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2441",
+    "raw_text": "NIS-PO-2441",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "AJ-GP-10",
+        "raw_text": "AJ-GP-10",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Grease pump, 10 kg",
+        "raw_text": "Grease pump, 10 kg",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "AJ-GN-08",
+        "raw_text": "AJ-GN-08",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Grease nipple M8, box of 100",
+        "raw_text": "Grease nipple M8, box of 100",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "BOX",
+        "raw_text": "BOX",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

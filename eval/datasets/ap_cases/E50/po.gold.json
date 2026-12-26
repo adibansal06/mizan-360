@@ -1,0 +1,208 @@
+{
+  "doc_type": "purchase_order",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Paribhasha Testing Services Pvt. Ltd.",
+    "raw_text": "Paribhasha Testing Services Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQBCP0000C1Z2",
+    "raw_text": "03ZQBCP0000C1Z2",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "NIS-PO-2450",
+    "raw_text": "NIS-PO-2450",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-11-06",
+    "raw_text": "November 6, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "₹",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "14490.00",
+    "raw_text": "₹ 14,490.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "2608.20",
+    "raw_text": "₹ 2,608.20",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "17098.20",
+    "raw_text": "₹ 17,098.20",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PT-CR-TS",
+        "raw_text": "PT-CR-TS",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Salt spray test, 96 hours",
+        "raw_text": "Salt spray test, 96 hours",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "998346",
+        "raw_text": "998346",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "3150.00",
+        "raw_text": "3,150.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "9450.00",
+        "raw_text": "9,450.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "service",
+        "raw_text": "SERVICE",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PT-CT-TH",
+        "raw_text": "PT-CT-TH",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Coating thickness test",
+        "raw_text": "Coating thickness test",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "998346",
+        "raw_text": "998346",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "12",
+        "raw_text": "12",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "420.00",
+        "raw_text": "420.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "5040.00",
+        "raw_text": "5,040.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "service",
+        "raw_text": "SERVICE",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}
