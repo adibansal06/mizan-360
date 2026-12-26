@@ -2,7 +2,7 @@
 
 > Hand-off note for the next work session. Update at the end of every session.
 
-**Updated:** 2026-12-25 · **Day:** 2 started early, on branch `day-2-deployment-files` (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`) · **Deadline:** 2 Jan 2027
+**Updated:** 2026-12-26 · **Live:** https://mizan.abansal.dev · **Day:** 2 in progress (Discovery 2B and the dataset are open), on branch `day-2-deployment-record` (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`) · **Deadline:** 2 Jan 2027
 **Design baseline:** Technical Design v0.4.1 plus the v0.6 addendum (API-first, 24 Dec; the addendum wins), `docs/ARCHITECTURE.md`
 **Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
@@ -26,30 +26,36 @@
   - ADR-026: failures degrade visibly and never become a pass
   - ADR-027: client apps, limits and webhooks built on what exists
   - ADR-028: what is simplified to keep 2 January
-- **Hosting decided by the owner:** AWS EC2, Mumbai (ADR-029). Nothing is deployed yet.
+- **Hosting decided by the owner:** AWS EC2, Mumbai (ADR-029).
 - **A2 exception added:** `/api/v1/openapi.json` isn't listed in the OpenAPI file, because it serves the API description itself. The "every route is documented" test must allow it.
 - **Day 2, part A (client isolation, A1):** migration 0004, `scope_to_org()`, isolation helper for later tables, startup check of the database role, second demo client. Crash test written first; it failed because row-level security refused the old error insert. Run `alembic upgrade head`, then the seed, before using it locally.
 - **Day 2, part A follow-up:** the owner reviewed and approved part A (`fd3e026`). The database role is now checked on every new connection, not only at startup, so a database that is down at startup and returns with an unsafe role is refused. New API test: each request runs as the logged-in user's client.
 - **Day 2, part B (identity check, A3):** `Principal`, `current_principal` and `require()` work for people and client apps; any `Authorization` header means client app only. `find_client_app()` in `mizan/auth.py` accepts no key until Day 8. Three new permissions, the only ones an app can hold. Header test written first; it failed because a valid cookie still gave 200. A route that needs to know the person asks for `CurrentUser`.
 - **Day 2, part C (error states: G1, and the 401 part of G2):** shared loading, empty and error states in `frontend/src/components/`; server errors (5xx) show their request ID. Error boundaries around the page and around the app. When a request fails with `not_logged_in`, `/auth/me` decides; an ended session goes to login ("Please log in again"), then back to the same address. Login, logout, an ended session and a login from another tab all clear the last user's data and stop their requests. `index.html` is sent with `Cache-Control: no-cache`. For new pages: load and save through `unwrap(api…)`, and use the shared states; `makeQueryClient()` holds the retry and session rules. Tests written first (15 of 29 frontend tests and 4 backend tests failed), and also checked in the built app with Chrome.
 - **Day 2, part C follow-up:** the owner reviewed and approved part C (`73f092e`). After a deliberate logout, the next login starts on Home; an expired session and a first visit to a link still return to the page asked for.
-- **Day 2, deployment files (nothing is deployed):** `docker-compose.prod.yml`, used on top of `docker-compose.yml`, for one t4g.small in Mumbai. Caddy provides HTTPS and is the only service that publishes ports; the api believes `X-Forwarded-For` only from Caddy. Nightly `docker/backup/backup.sh`; steps in [`docs/RUNBOOK.md`](docs/RUNBOOK.md). `docker/smoke-test-prod.sh` checks it all, including a restore, locally and in CI. Not yet run on ARM or on AWS.
+- **Day 2, deployment files:** `docker-compose.prod.yml`, used on top of `docker-compose.yml`, for one t4g.small in Mumbai. Caddy provides HTTPS and is the only service that publishes ports; the api believes `X-Forwarded-For` only from Caddy. Nightly `docker/backup/backup.sh`; steps in [`docs/RUNBOOK.md`](docs/RUNBOOK.md). `docker/smoke-test-prod.sh` checks it all, including a restore, locally and in CI.
+- **Day 2, first deployment (25 Dec, done and checked by the owner):** live at https://mizan.abansal.dev from `3f3bf00`, on a t4g.small in Mumbai; the image built on ARM.
+  - `/readyz` is all ok, also after a server reboot. The four demo users exist. Login from a phone on mobile data worked.
+  - The 6th wrong password for one username was refused, and the same username could still log in from the phone's different address. `mizan_app` has no `DELETE` right on `audit_events`.
+  - A backup restored into a separate database on the server, with 4 users.
+  - Memory after the reboot: 1196 of 1834 MB available; 2047 MB swap, unused.
+  - The daily snapshot policy is enabled. **Not seen yet:** a scheduled nightly backup, and a snapshot.
+  - The server has no SSH; connect with Session Manager. `docs/RUNBOOK.md` now matches the real server.
 - **API pages settled:** `/docs` stays (Day 9 needs it); `/redoc` and `/docs/oauth2-redirect` are removed. A test fails if any other route is missing from the OpenAPI file.
 - **Policy rulings decided by the owner (ADR-030, policy v3):** R1 superseded invoices, R2 worst outcome, R3 goods or service without a PO, R4 soft duplicates. R3 and R4 stay **assumptions** until a real accounts payable person confirms them; a role-played Session 2B doesn't count. Also decided: E1 trust-gate fields, E2 unconfirmed vendors, E3 two expected outcomes per dataset case.
 - **`docs/edge-cases.md` replaced with the corrected v2** (95 cases with REL-17 and REL-18), aligned with policy v3.
 
 ## Next (in order)
-1. Owner: review and merge the PR of `day-2-deployment-files` to `main`.
-2. Owner: AWS account, hostname and DNS (`docs/RUNBOOK.md`, First deploy, step 1).
-3. First deployment, following `docs/RUNBOOK.md`, after the merge. Correct the runbook where the real server differs.
+1. Owner: review and merge the PR of `day-2-deployment-record` to `main`.
+2. Owner, 26 Dec: check the first nightly backup (`/var/log/mizan-backup.log` and a new file in `/var/backups/mizan`).
+3. Owner, 27 Dec: check that the first disk snapshot exists (EC2 → Snapshots).
 4. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A) with synthetic documents. If a real accounts payable person takes part, also confirm R3 (goods or service without a PO) and R4 (soft-duplicate signals, including "similar number"), and that PO numbers are unique within a client. A role-played session doesn't count, so they would stay assumptions.
 5. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
-6. Right after the first deployment: log in from a phone, reboot the server once, check the first nightly backup, and only then tick the Day 2 deployment checks.
-7. Claude Code, Day 3: add `MIZAN_FAULT` and the AI settings to `docker-compose.yml`. It passes only the variables it lists, so they don't reach the containers yet.
-8. Claude Code, Day 5, written first, with the duplicate rule: unit tests for a **similar number and different POs** (REL-17), including the year-end case (REL-18: same number, 31 March and 1 April, different POs) and the leading-zero case (`INV-0045` and `INV-45`). Also, while the vendor is unconfirmed (policy §3):
+6. Claude Code, Day 3: add `MIZAN_FAULT` and the AI settings to `docker-compose.yml`. It passes only the variables it lists, so they don't reach the containers yet.
+7. Claude Code, Day 5, written first, with the duplicate rule: unit tests for a **similar number and different POs** (REL-17), including the year-end case (REL-18: same number, 31 March and 1 April, different POs) and the leading-zero case (`INV-0045` and `INV-45`). Also, while the vendor is unconfirmed (policy §3):
    - **PO lookup:** one PO found (no `HOLD`, at best `NEEDS_REVIEW (vendor_unconfirmed)`, other rules still run), none found (no-valid-PO rules), another client's PO never found, and confirming the vendor re-runs reconciliation and gives `MISMATCH (vendor_po_mismatch)` for another vendor's PO.
    - **Duplicates:** an exact match against the suggested vendor is `NEEDS_REVIEW (possible_duplicate)`, then `HOLD (duplicate)` after confirmation; with no suggested vendor, the check runs after confirmation.
-9. Check free disk space before Day 2–3 (local Docker); not urgent.
+8. Check free disk space before Day 2–3 (local Docker); not urgent.
 
 ## Blockers / waiting on
 - Google Cloud project, waiting on the owner ("Next" has the checklist).

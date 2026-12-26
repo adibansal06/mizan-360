@@ -1,10 +1,17 @@
 # Runbook: the public server
 
-One AWS EC2 t4g.small (ARM, 2 GB) in Mumbai, `ap-south-1` (ADR-029), running Docker Compose. Caddy gets the HTTPS certificate and is the only service reachable from outside.
+Mizan runs at **https://mizan.abansal.dev**, on one AWS EC2 t4g.small (ARM, 2 GB) in Mumbai, `ap-south-1` (ADR-029), with Docker Compose. Caddy gets the HTTPS certificate and is the only service reachable from outside.
 
-> **Not deployed yet.** `docker/smoke-test-prod.sh` tests this setup, including backup and restore, on ordinary (amd64) computers. The steps on AWS and on ARM are untested until the first deploy. Correct this file as you go.
+> **First deployed on 25 Dec 2026**, from `3f3bf00`. Checked on the server by the owner: the ARM build, `/readyz` (also after a reboot), login from a phone, the login limit, and restoring a backup into a separate database.
+> **Not confirmed on the server yet:** the scheduled nightly backup, the first snapshot, updating, rollback, changing a password, swapping in a restored database, and restoring on a new server. `docker/smoke-test-prod.sh` tests the restore and the swap, but not on AWS.
 
-Run every command on the server, from the repo folder (`~/mizan-360`), unless it says otherwise.
+## Connect
+There is no SSH: no key pair, and port 22 is closed. In the AWS console, open EC2 → the instance → **Connect** → **Session Manager**. Then become root and go to the repo folder:
+```
+sudo -i
+cd /opt/mizan
+```
+Run every command in this file that way, as root in `/opt/mizan`, unless it says otherwise.
 
 ## Rules
 - **Secrets** stay in two places: `.env` on the server, and the owner's password manager. Never in git, chat, tickets or screenshots.
@@ -15,27 +22,28 @@ Run every command on the server, from the repo folder (`~/mizan-360`), unless it
 
 ## First deploy
 
-### 1. AWS
-1. Launch a t4g.small in `ap-south-1`: Ubuntu 24.04 LTS, **64-bit (Arm)**, 30 GB encrypted gp3 disk.
-2. Security group, inbound: TCP 80 and 443 from anywhere, TCP 22 from your own IP only. Nothing else.
-3. Give it an Elastic IP, and point the hostname's DNS `A` record at it. Don't add an `AAAA` record. Wait until `nslookup <hostname>` shows the IP, or Caddy can't get a certificate.
-4. Set up a daily snapshot of the disk (EC2 → Lifecycle Manager), kept for 7 days. It is what takes the nightly backups off the server.
+### 1. AWS and DNS
+1. Create an instance role for EC2 with the AWS policy `AmazonSSMManagedInstanceCore`. Session Manager needs it.
+2. Launch a t4g.small in `ap-south-1`: Ubuntu Server 24.04 LTS, **64-bit (Arm)**, 20 GB encrypted gp3 disk, **no key pair**, that instance role, and termination protection on.
+3. Security group, inbound: TCP 80 and 443 from anywhere. Nothing else, and not port 22.
+4. Give it an Elastic IP.
+5. In Cloudflare, add an `A` record for the hostname with that IP, set to **DNS only**. Keep the proxy off: every visitor would seem to come from Cloudflare's addresses, and the login limit would block strangers together. Don't add an `AAAA` record. Wait until `nslookup <hostname>` shows the IP, or Caddy can't get a certificate.
+6. In EC2 → Lifecycle Manager, create a **default policy for EBS snapshots**: every day, kept 7 days. It is what takes the nightly backups off the server.
+
+Never write the IP address or any AWS account detail in this repository: it is public.
 
 The internal network uses `172.30.0.0/24`. The default VPC (`172.31.0.0/16`) doesn't overlap with it; if you use another VPC, check.
 
 ### 2. The server
-Install Docker Engine with the Compose plugin from [Docker's own Ubuntu repository](https://docs.docker.com/engine/install/ubuntu/). `docker compose version` must say 2.24.4 or later. Then:
+[Connect](#connect) with Session Manager and run `sudo -i`; `/opt/mizan` doesn't exist yet. Install Docker Engine with the Compose plugin from [Docker's own Ubuntu repository](https://docs.docker.com/engine/install/ubuntu/). `docker compose version` must say 2.24.4 or later. Then:
 ```
-sudo usermod -aG docker "$USER"      # log out and in again afterwards
-sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
-sudo mkswap /swapfile && sudo swapon /swapfile
-echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
-sudo install -d -m 700 -o "$USER" /var/backups/mizan
-git clone https://github.com/adibansal06/mizan-360.git ~/mizan-360
-cd ~/mizan-360
+fallocate -l 2G /swapfile && chmod 600 /swapfile
+mkswap /swapfile && swapon /swapfile
+echo '/swapfile none swap sw 0 0' >>/etc/fstab
+install -d -m 700 /var/backups/mizan
+git clone https://github.com/adibansal06/mizan-360.git /opt/mizan
+cd /opt/mizan
 ```
-If the repository is private, clone it with a read-only deploy key.
-
 The swap is there because the image is built on the server, and 2 GB may be too little for that.
 
 ### 3. Settings
@@ -48,7 +56,7 @@ OWNER_DB_PASSWORD=<generated>
 APP_DB_PASSWORD=<generated>
 DEMO_PASSWORD=<at least 12 characters>
 ```
-Then run `chmod 600 .env`, and save the values in the password manager.
+Then run `chmod 600 .env` in `/opt/mizan`, and save the values in the password manager.
 
 `COMPOSE_FILE` makes every plain `docker compose` command on the server use both files. Don't set it on your own computer.
 
@@ -62,14 +70,14 @@ docker compose ps
 - `/readyz` says `"status":"ready"`, with `database`, `database_role` and `migrations` all `ok`.
 - `docker compose ps` shows published ports (`0.0.0.0:…`) for `caddy` only.
 - Log in from a phone on mobile data.
-- Reboot once (`sudo reboot`). The site must come back by itself.
+- Reboot once (`reboot`). The site must come back by itself. Then check the memory with `free -m`: on 25 Dec 2026 it showed 1196 MB available of 1834 MB, with 2047 MB of swap, unused.
 
 ### 5. Nightly backup
-Run `bash docker/backup/backup.sh` once by hand. Then run `crontab -e` and add this line (20:30 UTC is 02:00 in India):
+Run `bash docker/backup/backup.sh` once by hand. Then create `/etc/cron.d/mizan-backup` with this line (20:30 UTC is 02:00 in India):
 ```
-30 20 * * * /bin/bash $HOME/mizan-360/docker/backup/backup.sh >>$HOME/mizan-backup.log 2>&1
+30 20 * * * root bash /opt/mizan/docker/backup/backup.sh >> /var/log/mizan-backup.log 2>&1
 ```
-Check the log the next day.
+The next day, check the log and that there is a new file in `/var/backups/mizan`. Within two days, check that a first snapshot exists in EC2 → Snapshots.
 
 ## Update
 Back up first, and note the version you are leaving:
@@ -87,7 +95,7 @@ Old images fill the disk: check with `df -h`, and clean up with `docker image pr
 ## Backup
 `docker/backup/backup.sh` writes `/var/backups/mizan/mizan-<UTC time>.dump` and deletes dumps older than 7 days. `BACKUP_DIR` changes the folder. If a dump fails, the script exits with an error, and nothing is saved or deleted.
 
-- Nobody is alerted when a backup fails. Check `ls -lh /var/backups/mizan` and `~/mizan-backup.log` every week.
+- Nobody is alerted when a backup fails. Check `ls -lh /var/backups/mizan` and `/var/log/mizan-backup.log` every week, and that new snapshots appear in EC2 → Snapshots.
 - A dump holds all client data and the password hashes. Treat it like a secret.
 - Until the next disk snapshot, a dump exists only on the server.
 - Dumps don't contain `.env` or the database roles.
@@ -115,13 +123,19 @@ curl -fsS https://<hostname>/readyz
 Once you are sure, delete the old data: `docker compose exec -T db dropdb -U mizan mizan_before_restore`.
 
 ### On a new server
-1. Follow steps 1–3 of [First deploy](#first-deploy). Reuse the old `SECRET_KEY`. The database passwords may be new.
-2. Copy the dump to the server as `mizan.dump` (git ignores it; delete it afterwards), then:
+Not tried on AWS yet. There is no SSH to copy files with, so the dump comes from a disk snapshot.
+1. Follow steps 1–3 of [First deploy](#first-deploy), but move the existing Elastic IP to the new server, so DNS stays the same. Take `SECRET_KEY` from the password manager. The database passwords may be new.
+2. In EC2 → Snapshots, create a volume from the latest snapshot, in the new server's availability zone, and attach it to the running server. Find its largest partition with `lsblk` (not the disk mounted at `/`, which is the server's own), then:
 ```
+mount -o ro /dev/<partition> /mnt
+ls -lh /mnt/var/backups/mizan
 docker compose up -d --wait db
-docker compose exec -T db pg_restore -U mizan -d mizan --single-transaction <mizan.dump
+docker compose exec -T db pg_restore -U mizan -d mizan --single-transaction </mnt/var/backups/mizan/<file>.dump
 docker compose up -d --build --wait caddy worker
+umount /mnt
 ```
+3. Detach and delete that volume. Then set up the nightly backup (step 5).
+
 Don't start anything but `db` before the restore: the migrations would create the tables first.
 
 ## Rollback
@@ -160,13 +174,19 @@ docker compose logs --since 1h -f caddy
 
 | Problem | Look at |
 |---|---|
-| The browser warns about the certificate | `docker compose logs caddy`; DNS; ports 80 and 443 in the security group |
+| The browser warns about the certificate | `docker compose logs caddy`; DNS; ports 80 and 443 in the security group; the Cloudflare record must be DNS only |
+| Session Manager can't connect | The instance is running and still has its role with `AmazonSSMManagedInstanceCore` |
 | 502 from Caddy | `docker compose ps`, then the api's logs |
 | `/readyz` says `database: failed` | `docker compose logs db`; `df -h`; a password changed only in `.env` |
 | `/readyz` says `database_role: failed` | The app isn't using `mizan_app`, or the role has too many rights. Don't work around it |
-| Everyone gets "Too many failed logins" | The api sees Caddy's address for all visitors: check `FORWARDED_ALLOW_IPS` in `docker-compose.prod.yml` |
+| Everyone gets "Too many failed logins" | The api sees one address for all visitors: check that the Cloudflare proxy is off, and `FORWARDED_ALLOW_IPS` in `docker-compose.prod.yml` |
 
 ## Shutdown
 - **Pause:** `docker compose stop`, and later `docker compose up -d --wait caddy worker`. Containers stopped this way stay stopped after a reboot.
 - **Save money:** also stop the instance in AWS. The disk, snapshots and Elastic IP are still charged.
-- **For good:** take a last backup and copy it off the server. Then terminate the instance, release the Elastic IP, delete the disk, the snapshots and their schedule, and remove the DNS record.
+- **For good:**
+  1. Run a last backup, then create a snapshot of the disk by hand. It is the copy you keep; snapshots made by hand aren't deleted after 7 days.
+  2. Turn off termination protection, then terminate the instance.
+  3. Release the Elastic IP. Check that the disk is gone, and delete it if not.
+  4. Delete the Lifecycle Manager policy and the snapshots you don't need.
+  5. Remove the `A` record in Cloudflare.
