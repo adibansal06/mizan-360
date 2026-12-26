@@ -1,6 +1,9 @@
 """Reading PDFs, and the ingest job that saves each page's text and image."""
 
+import io
+import json
 import subprocess
+import sys
 from collections.abc import Callable
 from uuid import UUID
 
@@ -14,10 +17,18 @@ from mizan.db import scope_to_org
 from mizan.ingest import has_usable_text
 from mizan.logging import configure_logging
 from mizan.models import Document, DocumentPage
-from mizan.pdf import UnreadablePdf
+from mizan.pdf import PageText, UnreadablePdf
 from mizan.storage import blobs
 from tests.conftest import TEST_ORG
-from tests.pdfs import INVOICE_TEXT, huge_page_pdf, locked_pdf, make_pdf
+from tests.pdfs import (
+    INVOICE_TEXT,
+    fitz,
+    huge_page_pdf,
+    locked_pdf,
+    make_pdf,
+    unpacks_to_something_huge,
+)
+from tests.test_dataset import fields_of
 from tests.test_document_jobs import job_of, state
 
 # ---- Opening a PDF ----
@@ -111,10 +122,63 @@ def test_page_image_is_150_dpi_unless_the_page_is_enormous() -> None:
 def test_a_table_row_stays_on_one_line() -> None:
     assert REPO_ROOT is not None
     invoice = REPO_ROOT / "eval" / "datasets" / "ap_cases" / "D04" / "invoice.pdf"
-    [page] = pdf.page_texts(invoice.read_bytes())
-    row = next(line for line in page.splitlines() if "BR-6205-2RS" in line)
+    [page] = pdf.read_pages(invoice.read_bytes())
+    row = next(line for line in page.text.splitlines() if "BR-6205-2RS" in line)
     cells = row.split()
     assert cells[-6:] == ["84821010", "120", "NOS", "245.00", "18%", "29,400.00"]
+
+
+@pytest.mark.parametrize("folder", [f"D{n:02}" for n in range(1, 21)])
+def test_every_printed_value_is_found_in_the_words_of_its_page(folder: str) -> None:
+    """The sorted text can't do this: when a cell wraps, its neighbours land in the middle."""
+    assert REPO_ROOT is not None
+    for gold in sorted((REPO_ROOT / "eval/datasets/ap_cases" / folder).glob("*.gold.json")):
+        file = gold.with_name(gold.name.replace(".gold.json", ".pdf"))
+        pages = [" ".join(w[4] for w in p.words) for p in pdf.read_pages(file.read_bytes())]
+        for field in fields_of(json.loads(gold.read_text("utf-8"))):
+            if field["raw_text"] is not None:
+                printed = " ".join(field["raw_text"].split())
+                assert printed in pages[field["page"] - 1], (gold.name, printed)
+
+
+@pytest.mark.parametrize("rotation", [0, 90])
+def test_words_have_positions_as_the_page_is_shown(rotation: int) -> None:
+    """Parts of the page's width and height, so they fit the picture at any size."""
+    document = fitz.open(stream=make_pdf(), filetype="pdf")
+    document[0].set_rotation(rotation)
+    [page] = pdf.read_pages(document.tobytes())
+    x0, y0, x1, y1, word = page.words[0]
+    assert word == "Tax"
+    assert 0 < x0 < x1 < 1 and 0 < y0 < y1 < 1
+    left, baseline = 72 / 595, 400 / 842  # where make_pdf() puts the text
+    if rotation == 0:
+        assert x0 == pytest.approx(left, abs=0.002) and y0 < baseline < y1
+    else:  # turned clockwise: the old bottom is now on the left
+        assert y0 == pytest.approx(left, abs=0.002) and x0 < 1 - baseline < x1
+
+
+def test_a_small_file_that_unpacks_to_something_huge_is_refused() -> None:
+    if sys.platform == "win32":
+        pytest.skip("Windows has no such limit; the server, which runs Linux, does")
+    import resource
+
+    huge = unpacks_to_something_huge()
+    assert len(huge) < 1024**2
+    assert code_of(lambda: pdf.count_pages(huge)) == "damaged_file"
+    most = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss * 1024
+    assert most <= 512 * 1024**2
+
+
+def test_running_out_of_memory_is_the_files_fault(monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_memory(*args: object) -> None:
+        raise MemoryError
+
+    monkeypatch.setattr(pdf, "_answer", no_memory)
+    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(b"")))
+    monkeypatch.setattr(pdf, "_limit_memory", lambda: None)
+    with pytest.raises(SystemExit) as stopped:
+        pdf._main()
+    assert stopped.value.code not in (0, 1)  # 1 would mean a fault of ours
 
 
 @pytest.mark.parametrize(
@@ -167,6 +231,7 @@ def test_ingest_saves_the_text_and_image_of_each_page(queue: Engine) -> None:
     first, second = saved_pages(queue)
     assert (first.page_no, second.page_no) == (1, 2)
     assert "INV-1" in first.text
+    assert [word[4] for word in second.words] == ["Page", "two"]
     assert second.text.strip() == "Page two"
     with Session(queue) as db:
         scope_to_org(db, TEST_ORG)
@@ -215,7 +280,7 @@ def test_no_transaction_is_open_while_the_pdf_is_read(
 
         monkeypatch.setattr(pdf, name, wrapped)
 
-    spy("page_texts")
+    spy("read_pages")
     spy("page_image")
     add_upload(queue, make_pdf())
     run_worker(queue)
@@ -227,13 +292,13 @@ def test_the_document_is_processing_while_the_job_runs(
 ) -> None:
     seen = []
     document = add_upload(queue, make_pdf())
-    real = pdf.page_texts
+    real = pdf.read_pages
 
-    def spy(data: bytes) -> list[str]:
+    def spy(data: bytes) -> list[PageText]:
         seen.append(state(queue, document))
         return real(data)
 
-    monkeypatch.setattr(pdf, "page_texts", spy)
+    monkeypatch.setattr(pdf, "read_pages", spy)
     assert state(queue, document) == ("uploaded", None)
     run_worker(queue)
     assert seen == [("processing", None)]

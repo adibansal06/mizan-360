@@ -83,7 +83,7 @@ def add_failed_document(engine: Engine) -> UUID:
         db.flush()
         key = {"org_id": org_id, "document_id": document.id}
         db.add(DocumentBlob(**key, content=b"x"))
-        db.add(DocumentPage(**key, page_no=1, text="", image=b"x"))
+        db.add(DocumentPage(**key, page_no=1, text="", words=[], image=b"x"))
         db.add(
             Job(
                 org_id=org_id,

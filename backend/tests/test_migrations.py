@@ -67,6 +67,54 @@ def test_0005_can_be_undone_and_applied_again(second_database: str) -> None:
     command.upgrade(config, "head")
 
 
+def test_0006_has_pages_saved_without_words_read_again(second_database: str) -> None:
+    """The app can't change a saved page, so the migration removes it and queues its document."""
+    config = alembic_config(second_database)
+    command.upgrade(config, "0005")
+    engine = create_engine(second_database)
+    with engine.begin() as conn:
+        org = conn.scalar(text("INSERT INTO orgs (name) VALUES ('A') RETURNING id"))
+        for status, reason, job in (
+            ("processing", None, "done"),
+            ("failed", "damaged_file", "failed"),
+        ):
+            document = conn.scalar(
+                text(
+                    "INSERT INTO documents (org_id, doc_type, status, failure_reason, sha256,"
+                    " file_name, byte_size, page_count)"
+                    " VALUES (:org, 'invoice', :status, :reason, :status, 'x.pdf', 1, 1)"
+                    " RETURNING id"
+                ),
+                {"org": org, "status": status, "reason": reason},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO document_pages (org_id, document_id, page_no, text, image)"
+                    " VALUES (:org, :document, 1, 'x', 'x')"
+                ),
+                {"org": org, "document": document},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO jobs (org_id, type, payload, idempotency_key, status, attempts)"
+                    " VALUES (:org, 'ingest', '{}', :key, :job, 5)"
+                ),
+                {"org": org, "key": f"ingest:{document}", "job": job},
+            )
+    command.upgrade(config, "0006")
+    with engine.connect() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM document_pages")) == 0
+        assert conn.execute(text("SELECT status FROM documents ORDER BY 1")).scalars().all() == [
+            "failed",  # waits for someone to press Retry, as before
+            "uploaded",
+        ]
+        jobs = conn.execute(text("SELECT status, max_attempts > attempts FROM jobs ORDER BY 1"))
+        assert [tuple(row) for row in jobs] == [("failed", False), ("queued", True)]
+    engine.dispose()
+    command.downgrade(config, "0005")
+    command.upgrade(config, "head")
+
+
 # ---- 0004 on a database that already has jobs ----
 
 

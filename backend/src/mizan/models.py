@@ -223,7 +223,7 @@ class DocumentBlob(Base):
 
 
 class DocumentPage(Base):
-    """One page: its text, and a picture of it (PNG)."""
+    """One page: its text, its words with their positions (mizan.pdf.PageText), and a PNG of it."""
 
     __tablename__ = "document_pages"
     __table_args__ = (
@@ -238,4 +238,5 @@ class DocumentPage(Base):
     document_id: Mapped[UUID]
     page_no: Mapped[int]  # the first page is 1
     text: Mapped[str] = mapped_column(Text)
+    words: Mapped[list[Any]] = mapped_column(JSONB)
     image: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)  # large: load it when needed

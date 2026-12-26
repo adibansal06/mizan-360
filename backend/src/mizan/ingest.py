@@ -42,14 +42,20 @@ def ingest(db: Session, job: ClaimedJob) -> None:
     db.commit()
 
     try:
-        texts = pdf.page_texts(data)
-        if not has_usable_text(texts):
+        pages = pdf.read_pages(data)
+        if not has_usable_text([page.text for page in pages]):
             raise JobFailed(FailureReason.NO_TEXT_LAYER)
-        for page_no, text in enumerate(texts, start=1):
+        for page_no, page in enumerate(pages, start=1):
             image = pdf.page_image(data, page_no)
             db.execute(
                 insert(DocumentPage)
-                .values(document_id=document_id, page_no=page_no, text=text, image=image)
+                .values(
+                    document_id=document_id,
+                    page_no=page_no,
+                    text=page.text,
+                    words=page.words,
+                    image=image,
+                )
                 .on_conflict_do_nothing(index_elements=["org_id", "document_id", "page_no"])
             )
             db.commit()

@@ -363,6 +363,9 @@ Each feature covers: **Purpose · Architecture & flow · Technologies · Alterna
 - **Document type:** the user picks it at upload (invoice/PO/GRN/policy). The extractor also classifies the type, and a mismatch is flagged rather than overridden.
 - **Failure:** a damaged or password-protected file is refused at upload with its own error code, and nothing is saved. A PDF without usable text → `failed` (`no_text_layer`). Worker crash mid-ingest → job retried; idempotent by document_id.
 - **Damaged files:** PyMuPDF repairs a cut-off PDF and opens it with content missing. So a file that needed a repair and has no end marker is refused.
+- **Text saved twice:** `document_pages.text` is sorted by position, so a table row stays on one line. That breaks a cell that wraps onto a second line, so `words` keeps each word in the file's own order, with its position. Evidence is checked against `words`; the positions also serve highlighting (Day 4).
+- **Memory:** the process that opens a PDF may use 512 MB, and the API opens one at a time.
+- **Known limitation:** someone who isn't logged in can still send up to 15 MB before the 401 (accepted for now, 26 Dec).
 - **Body limit:** a middleware counts bytes while they arrive (15 MB plus the form, 1 MB on other routes), because FastAPI reads the whole form before the login check.
 - **Tests:** magic-byte spoofing (an `.exe` renamed `.pdf`), oversize, too many pages, encrypted PDF, decompression bomb image, duplicate upload.
 - **Explain:** why validate content rather than extension; why sha256; why bytes live in the DB at this scale.

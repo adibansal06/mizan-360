@@ -118,9 +118,9 @@ _REFUSED_PDF = {
     "damaged_file": "This PDF is damaged or too complex to open. Upload a fresh copy",
 }
 
-# Two at a time: each opens its own process. The rest wait here without a thread or a database
-# connection, so other requests carry on.
-_pdf_readers = CapacityLimiter(2)
+# One at a time: each opens its own process, of up to 512 MB (mizan.pdf). The rest wait here
+# without a thread or a database connection, so other requests carry on.
+_pdf_readers = CapacityLimiter(1)
 
 
 def label(file_name: str | None) -> str:

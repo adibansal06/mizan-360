@@ -204,11 +204,13 @@ def test_two_uploads_at_the_same_moment_make_one_document(
 ) -> None:
     together = threading.Barrier(2, timeout=20)
 
-    def count_together(data: bytes) -> int:
-        together.wait()  # both files are checked, and neither is saved yet
-        return 1
+    real = documents._save
 
-    monkeypatch.setattr(pdf, "count_pages", count_together)
+    def save_together(*args: Any) -> Any:
+        together.wait()  # both files are checked, and neither is saved yet
+        return real(*args)
+
+    monkeypatch.setattr(documents, "_save", save_together)
     with ThreadPoolExecutor(2) as pool:
         sent = [pool.submit(upload, clerk) for _ in range(2)]
         responses = [future.result(timeout=30) for future in sent]
@@ -216,6 +218,26 @@ def test_two_uploads_at_the_same_moment_make_one_document(
     assert len({r.json()["document"]["id"] for r in responses}) == 1
     assert count(owner_engine, "documents") == count(owner_engine, "jobs") == 1
     assert count(owner_engine, "document_blobs") == 1
+
+
+def test_pdfs_are_opened_one_at_a_time(clerk: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each may use 512 MB, and the server has little to spare."""
+    now_open, most = 0, 0
+
+    def slow(data: bytes) -> int:
+        nonlocal now_open, most
+        now_open += 1
+        most = max(most, now_open)
+        time.sleep(0.2)
+        now_open -= 1
+        return 1
+
+    monkeypatch.setattr(pdf, "count_pages", slow)
+    files = [make_pdf([f"{INVOICE_TEXT} {n}"]) for n in range(3)]
+    with ThreadPoolExecutor(3) as pool:
+        responses = list(pool.map(lambda data: upload(clerk, data), files))
+    assert [r.status_code for r in responses] == [202] * 3
+    assert most == 1
 
 
 def test_another_client_gets_its_own_document_and_learns_nothing(
@@ -254,8 +276,8 @@ def test_another_client_cannot_link_to_a_document(
         other = conn.scalar(text("SELECT id FROM orgs WHERE name = 'Riverbend'"))
     add = {
         "document_blobs": "INSERT INTO document_blobs (document_id, content) VALUES (:id, 'x')",
-        "document_pages": "INSERT INTO document_pages (document_id, page_no, text, image)"
-        " VALUES (:id, 9, '', 'x')",
+        "document_pages": "INSERT INTO document_pages (document_id, page_no, text, words, image)"
+        " VALUES (:id, 9, '', '[]', 'x')",
     }
     with Session(app.state.engine) as db:
         scope_to_org(db, other)

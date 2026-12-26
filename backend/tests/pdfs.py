@@ -37,3 +37,16 @@ def huge_page_pdf() -> bytes:
     pdf.new_page(width=14400, height=14400).insert_text((72, 72), INVOICE_TEXT)
     data: bytes = pdf.tobytes()
     return data
+
+
+def unpacks_to_something_huge() -> bytes:
+    """Well under 1 MB on disk, but one page of 20 million letters."""
+    pdf = fitz.open()
+    page = pdf.new_page()
+    page.insert_text((72, 72), INVOICE_TEXT)
+    [content] = page.get_contents()
+    letters = b"(" + b"A" * 100 + b") Tj\n"
+    drawing = pdf.xref_stream(content)
+    pdf.update_stream(content, drawing.replace(b"ET", letters * 200_000 + b"ET"), compress=True)
+    data: bytes = pdf.tobytes()
+    return data

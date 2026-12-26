@@ -35,7 +35,7 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 - **Alternatives:** template/regex extraction; Textract/Azure document AI; OCR-only.
 - **Consequences:** Tesseract adds ~30 MB and CPU per scanned page; poor scans go to human review.
 - **Licence note, 26 Dec 2026 (owner):** PyMuPDF is now part of the running app. It is licensed under the AGPL or commercially. That is accepted while this repository is public. It must be decided again before any closed-source use: buy a licence, or replace the library.
-- **Added, 26 Dec 2026:** PyMuPDF always runs in a separate process with a time and memory limit (`mizan/pdf.py`). It holds up all other Python threads while it works and isn't safe to use from several threads, and a hostile file could crash or hang it.
+- **Added, 26 Dec 2026:** PyMuPDF always runs in a separate process with a time limit and at most 512 MB of memory (`mizan/pdf.py`), one at a time in the API. It holds up all other Python threads while it works and isn't safe to use from several threads, and a hostile file could crash or hang it.
 
 ### ADR-006 · One LLM and one embedding provider behind adapters; chosen by spike — Accepted
 - **Context:** provider not yet chosen; avoid building three integrations.
