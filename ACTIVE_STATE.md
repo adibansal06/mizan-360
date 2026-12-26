@@ -44,6 +44,7 @@
 - **API pages settled:** `/docs` stays (Day 9 needs it); `/redoc` and `/docs/oauth2-redirect` are removed. A test fails if any other route is missing from the OpenAPI file.
 - **Policy rulings decided by the owner (ADR-030, policy v3):** R1 superseded invoices, R2 worst outcome, R3 goods or service without a PO, R4 soft duplicates. R3 and R4 stay **assumptions** until a real accounts payable person confirms them; a role-played Session 2B doesn't count. Also decided: E1 trust-gate fields, E2 unconfirmed vendors, E3 two expected outcomes per dataset case.
 - **`docs/edge-cases.md` replaced with the corrected v2** (95 cases with REL-17 and REL-18), aligned with policy v3.
+- **Day 2, test dataset, stage 1 of 3 (waiting for the owner's OK):** the first 10 of 70 case sets, all dev, in `eval/datasets/ap_cases/` (`D01`–`D10`), drawn by `data/generators/`. These unblock Day 3. The expected outcomes are written by hand in `data/generators/cases.py`; `backend/tests/test_dataset.py` checks that the printed numbers contain the stated problem and no other. Stage 2 is the full 70; stage 3 is Sets A and B for the timing session.
 
 ## Next (in order)
 1. Owner, 27 Dec: check that the first disk snapshot exists (EC2 → Snapshots).

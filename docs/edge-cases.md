@@ -40,7 +40,7 @@
 |---|---|---|---|---|
 | EXT-01 | Invoice date and due date both present, close together | Field separation | Correct field for each; never swapped | DS |
 | EXT-02 | Ambiguous invoice date `03/04/2026`, no other clue on the document | Date normaliser, `TRUST_GATE` | `FLAG ambiguous_date` → `NEEDS_REVIEW` until a human confirms it; not guessed | DS |
-| EXT-03 | Date formats `12-Jan-2026`, `12.01.26`, `2026-01-12` | Date normaliser | Normalised to ISO correctly | DS |
+| EXT-03 | Date formats `12-Jan-2026`, `23.01.26`, `2026-01-12` | Date normaliser | Normalised to ISO correctly | DS |
 | EXT-04 | Indian grouping `1,23,456.50`; `₹`, `Rs.`, `INR` prefixes | Amount normaliser | Exact `Decimal` value | DS |
 | EXT-05 | Ambiguous separators `1.234,50` in an amount | Amount normaliser, `TRUST_GATE` | `FLAG ambiguous_amount` → `NEEDS_REVIEW` until a human confirms it; not guessed | DS |
 | EXT-06 | PO reference missing, invoice not yet marked as goods or service | Linking, matching mode | `HOLD (awaiting_classification)` until a user marks it; then services → REL-08, goods → REL-09. Never guessed from the text | DS |

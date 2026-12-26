@@ -1,0 +1,124 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Jadui Pneumatics Pvt. Ltd.",
+    "raw_text": "Jadui Pneumatics Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQMCJ0000N1ZA",
+    "raw_text": "03ZQMCJ0000N1ZA",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-5156",
+    "raw_text": "GRN-5156",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-11-13",
+    "raw_text": "13-Nov-2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2348",
+    "raw_text": "NIS-PO-2348",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PN-FRL-14",
+        "raw_text": "PN-FRL-14",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "FRL unit 1/4 inch, with gauge",
+        "raw_text": "FRL unit 1/4 inch, with gauge",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "15",
+        "raw_text": "15",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "15",
+        "raw_text": "15",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PN-SV-52",
+        "raw_text": "PN-SV-52",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Solenoid valve 5/2 way, 24 V DC",
+        "raw_text": "Solenoid valve 5/2 way, 24 V DC",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

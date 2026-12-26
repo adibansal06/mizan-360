@@ -1,0 +1,1900 @@
+{
+  "seed": 20261226,
+  "buyer": {
+    "id": "BUYER",
+    "name": "Northline Industrial Supplies Pvt. Ltd.",
+    "address": "Warehouse 7, Example Focal Point, Ludhiana, Punjab",
+    "state_code": "03",
+    "gstin": "03ZQXCN0000K1Z1",
+    "email": "accounts@northline.example"
+  },
+  "vendors": [
+    {
+      "id": "V01",
+      "name": "Kalpanik Fasteners Pvt. Ltd.",
+      "address": "Plot 14, Example Industrial Area, Ludhiana, Punjab",
+      "state_code": "03",
+      "gstin": "03ZQACK0000A1ZC",
+      "email": "accounts@kalpanik.example"
+    },
+    {
+      "id": "V02",
+      "name": "Namoona Cutting Tools Pvt. Ltd.",
+      "address": "Shed 9, Sample Estate, Jalandhar, Punjab",
+      "state_code": "03",
+      "gstin": "03ZQBCN0000B1Z6",
+      "email": "accounts@namoona.example"
+    },
+    {
+      "id": "V03",
+      "name": "Misaal Calibration Services LLP",
+      "address": "Unit 21, Specimen Tower, Mohali, Punjab",
+      "state_code": "03",
+      "gstin": "03ZQCFM0000C1ZY",
+      "email": "accounts@misaal.example"
+    },
+    {
+      "id": "V04",
+      "name": "Udaharan Bearings Pvt. Ltd.",
+      "address": "Plot 88, Sample Sector, Faridabad, Haryana",
+      "state_code": "06",
+      "gstin": "06ZQDCU0000D1ZN",
+      "email": "accounts@udaharan.example"
+    },
+    {
+      "id": "V05",
+      "name": "Chitrakatha Abrasives Pvt. Ltd.",
+      "address": "Gala 5, Example Udyog Vihar, Gurugram, Haryana",
+      "state_code": "06",
+      "gstin": "06ZQECC0000E1Z2",
+      "email": "accounts@chitrakatha.example"
+    },
+    {
+      "id": "V06",
+      "name": "Kahani Safety Products LLP",
+      "address": "Block C, Specimen Industrial Area, New Delhi, Delhi",
+      "state_code": "07",
+      "gstin": "07ZQFFK0000F1ZJ",
+      "email": "accounts@kahani.example"
+    },
+    {
+      "id": "V07",
+      "name": "Swapnalok Hydraulics Pvt. Ltd.",
+      "address": "Plot 301, Example GIDC, Ahmedabad, Gujarat",
+      "state_code": "24",
+      "gstin": "24ZQGCS0000G1ZI",
+      "email": "accounts@swapnalok.example"
+    },
+    {
+      "id": "V08",
+      "name": "Paheli Machine Care LLP",
+      "address": "Shop 3, Sample Market, Amritsar, Punjab",
+      "state_code": "03",
+      "gstin": "03ZQHFP0000H1ZG",
+      "email": "accounts@paheli.example"
+    },
+    {
+      "id": "V09",
+      "name": "Dastaan Electricals Pvt. Ltd.",
+      "address": "Plot 46, Specimen Sector, Panipat, Haryana",
+      "state_code": "06",
+      "gstin": "06ZQJCD0000J1ZL",
+      "email": "accounts@dastaan.example"
+    },
+    {
+      "id": "V10",
+      "name": "Kissa Packaging Pvt. Ltd.",
+      "address": "Shed 17, Sample GIDC, Rajkot, Gujarat",
+      "state_code": "24",
+      "gstin": "24ZQKCK0000L1ZB",
+      "email": "accounts@kissa.example"
+    },
+    {
+      "id": "V11",
+      "name": "Tilism Lubricants Pvt. Ltd.",
+      "address": "Khasra 12, Example Extension, New Delhi, Delhi",
+      "state_code": "07",
+      "gstin": "07ZQLCT0000M1ZV",
+      "email": "accounts@tilism.example"
+    },
+    {
+      "id": "V12",
+      "name": "Jadui Pneumatics Pvt. Ltd.",
+      "address": "Plot 62, Specimen Focal Point, Patiala, Punjab",
+      "state_code": "03",
+      "gstin": "03ZQMCJ0000N1ZA",
+      "email": "accounts@jadui.example"
+    }
+  ],
+  "templates": {
+    "layout_family": {
+      "L01": "dev",
+      "L02": "dev",
+      "L03": "dev"
+    },
+    "po_template": {
+      "P01": "dev"
+    },
+    "grn_template": {
+      "G01": "dev"
+    }
+  },
+  "provisional_names": {
+    "ambiguous_date": "Flag name from docs/edge-cases.md EXT-02; the policy only has TRUST_GATE."
+  },
+  "cases": [
+    {
+      "id": "D01",
+      "split": "dev",
+      "tier": "synthetic",
+      "layout_family": "L01",
+      "po_template": "P01",
+      "grn_template": "G01",
+      "clean_baseline": true,
+      "edge_cases": [
+        "M3-01",
+        "DOC-01",
+        "TAX-05"
+      ],
+      "vendor": "V01",
+      "invoice_under_test": "invoice.pdf",
+      "files": [
+        {
+          "name": "po.pdf",
+          "sha256": "3dcff2aeca26837f1d4539f62ed19762f350dafa2af22bc4f835b3ebf27797e5"
+        },
+        {
+          "name": "po.gold.json",
+          "sha256": "2bb26be0abcd8d2d30badd36a0f1f94177e7a9786ac2531c0c57bafcc7425180"
+        },
+        {
+          "name": "grn-1.pdf",
+          "sha256": "e8f095239b084a973e2c33b64830492f346ed462f8d408d6e99dede29735c1b4"
+        },
+        {
+          "name": "grn-1.gold.json",
+          "sha256": "c1136f71d1813efefc0523ecd34be6ad7eda1627243ba60479f15a24a4178f9c"
+        },
+        {
+          "name": "invoice.pdf",
+          "sha256": "4c3eb506cf3682c4928811c80b5e67e802d54e2408347226cc31309d8b078703"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "7f2e389effcb1bc77c0cc850f7cf70baab699cfb4cc0590a152b6c139c2cff85"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "documents": [
+            "po.pdf",
+            "grn-1.pdf",
+            "invoice.pdf"
+          ],
+          "invoice": "invoice.pdf",
+          "marked_as": "not_marked",
+          "gold": {
+            "outcome": "MATCHED",
+            "reasons": [],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 2,
+                "po_line": 2,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 3,
+                "po_line": 3,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              }
+            ]
+          },
+          "e2e": {
+            "outcome": "MATCHED",
+            "reasons": [],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 2,
+                "po_line": 2,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 3,
+                "po_line": 3,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D02",
+      "split": "dev",
+      "tier": "synthetic",
+      "layout_family": "L02",
+      "po_template": "P01",
+      "grn_template": "G01",
+      "clean_baseline": true,
+      "edge_cases": [
+        "M3-01",
+        "DOC-01",
+        "DOC-06",
+        "TAX-05"
+      ],
+      "vendor": "V02",
+      "invoice_under_test": "invoice.pdf",
+      "files": [
+        {
+          "name": "po.pdf",
+          "sha256": "717184c762f4abc34b2cc2e081ad14a86e97d6fe6f984ed9e3369fdc6db054f2"
+        },
+        {
+          "name": "po.gold.json",
+          "sha256": "367977e6f71db786af7ba1376f8ecefebcd2fe3d412560d3f126845575e24ba9"
+        },
+        {
+          "name": "grn-1.pdf",
+          "sha256": "972c4a753daa5ef58db7ed46fca77afbc4e2e9231988fa98f337b9e9ba6999f8"
+        },
+        {
+          "name": "grn-1.gold.json",
+          "sha256": "f6966296baea316813da1e6875a199b08b7c2c17294ed54dc24ab6ad1ca70c2f"
+        },
+        {
+          "name": "invoice.pdf",
+          "sha256": "c9b43b718cf2f07d0871feeb0af7158d03cc3bc306dae371d60354e050515069"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "d89f5d323367252864e96fa415d1f967f35763bece827a120f11eb04b0bef792"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "documents": [
+            "po.pdf",
+            "grn-1.pdf",
+            "invoice.pdf"
+          ],
+          "invoice": "invoice.pdf",
+          "marked_as": "not_marked",
+          "gold": {
+            "outcome": "MATCHED",
+            "reasons": [],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 2,
+                "po_line": 2,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 3,
+                "po_line": 3,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 4,
+                "po_line": 4,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 5,
+                "po_line": 5,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 6,
+                "po_line": 6,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 7,
+                "po_line": 7,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 8,
+                "po_line": 8,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 9,
+                "po_line": 9,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 10,
+                "po_line": 10,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 11,
+                "po_line": 11,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 12,
+                "po_line": 12,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 13,
+                "po_line": 13,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 14,
+                "po_line": 14,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 15,
+                "po_line": 15,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 16,
+                "po_line": 16,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 17,
+                "po_line": 17,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 18,
+                "po_line": 18,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 19,
+                "po_line": 19,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 20,
+                "po_line": 20,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 21,
+                "po_line": 21,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 22,
+                "po_line": 22,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 23,
+                "po_line": 23,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 24,
+                "po_line": 24,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 25,
+                "po_line": 25,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 26,
+                "po_line": 26,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 27,
+                "po_line": 27,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 28,
+                "po_line": 28,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 29,
+                "po_line": 29,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 30,
+                "po_line": 30,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 31,
+                "po_line": 31,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 32,
+                "po_line": 32,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 33,
+                "po_line": 33,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 34,
+                "po_line": 34,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              }
+            ]
+          },
+          "e2e": {
+            "outcome": "MATCHED",
+            "reasons": [],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 2,
+                "po_line": 2,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 3,
+                "po_line": 3,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 4,
+                "po_line": 4,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 5,
+                "po_line": 5,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 6,
+                "po_line": 6,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 7,
+                "po_line": 7,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 8,
+                "po_line": 8,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 9,
+                "po_line": 9,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 10,
+                "po_line": 10,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 11,
+                "po_line": 11,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 12,
+                "po_line": 12,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 13,
+                "po_line": 13,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 14,
+                "po_line": 14,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 15,
+                "po_line": 15,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 16,
+                "po_line": 16,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 17,
+                "po_line": 17,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 18,
+                "po_line": 18,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 19,
+                "po_line": 19,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 20,
+                "po_line": 20,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 21,
+                "po_line": 21,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 22,
+                "po_line": 22,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 23,
+                "po_line": 23,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 24,
+                "po_line": 24,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 25,
+                "po_line": 25,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 26,
+                "po_line": 26,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 27,
+                "po_line": 27,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 28,
+                "po_line": 28,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 29,
+                "po_line": 29,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 30,
+                "po_line": 30,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 31,
+                "po_line": 31,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 32,
+                "po_line": 32,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 33,
+                "po_line": 33,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 34,
+                "po_line": 34,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D03",
+      "split": "dev",
+      "tier": "synthetic",
+      "layout_family": "L03",
+      "po_template": "P01",
+      "grn_template": null,
+      "clean_baseline": true,
+      "edge_cases": [
+        "M2-01",
+        "DOC-01",
+        "TAX-05"
+      ],
+      "vendor": "V03",
+      "invoice_under_test": "invoice.pdf",
+      "files": [
+        {
+          "name": "po.pdf",
+          "sha256": "1903db48fc3b27bc8a674c97e0c0f5c24056da69b33fdbe202a918ec9556db40"
+        },
+        {
+          "name": "po.gold.json",
+          "sha256": "91a93f111df6242c2a2ea8e55539e3381520d3e0f4ae4157e9b2926b0568cb7e"
+        },
+        {
+          "name": "invoice.pdf",
+          "sha256": "6d31f1833a912fe56007034d99344726badd589ba3f28ef59816eefbadd707ee"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "42a124b1cae0863fbef0762aa4a9f9b6c9f89a7f323d0f5fa4aeb4d691f4440e"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "documents": [
+            "po.pdf",
+            "invoice.pdf"
+          ],
+          "invoice": "invoice.pdf",
+          "marked_as": "not_marked",
+          "gold": {
+            "outcome": "MATCHED",
+            "reasons": [],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "two_way",
+                "outcome": "MATCHED",
+                "grns": []
+              },
+              {
+                "line": 2,
+                "po_line": 2,
+                "mode": "two_way",
+                "outcome": "MATCHED",
+                "grns": []
+              }
+            ]
+          },
+          "e2e": {
+            "outcome": "MATCHED",
+            "reasons": [],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "two_way",
+                "outcome": "MATCHED",
+                "grns": []
+              },
+              {
+                "line": 2,
+                "po_line": 2,
+                "mode": "two_way",
+                "outcome": "MATCHED",
+                "grns": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D04",
+      "split": "dev",
+      "tier": "synthetic",
+      "layout_family": "L02",
+      "po_template": "P01",
+      "grn_template": "G01",
+      "clean_baseline": false,
+      "edge_cases": [
+        "M3-02",
+        "TAX-06"
+      ],
+      "vendor": "V04",
+      "invoice_under_test": "invoice.pdf",
+      "files": [
+        {
+          "name": "po.pdf",
+          "sha256": "7c65b9a8ef29edc6c83c0bb79be2859249a29c10d9d927ca16ccf5d16257b58b"
+        },
+        {
+          "name": "po.gold.json",
+          "sha256": "219f30dd70ee12937b11c5186a53d47e24182f88bde57a173da99c084fa2de73"
+        },
+        {
+          "name": "grn-1.pdf",
+          "sha256": "79a06cb5b6da968bb5f48923e4b917c0e577545c80cebf9bceafed926b556b2c"
+        },
+        {
+          "name": "grn-1.gold.json",
+          "sha256": "d300ed2f695bddf7e88af815287e41d84c3722ba845fe18d3882bc774d57ddf8"
+        },
+        {
+          "name": "invoice.pdf",
+          "sha256": "eedf884d91281e9c81e0d55b7c749e200b01e6f8ca1a95d93b2daa1f2a399fd8"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "135a462acb05b60e499a59254839b724628a7bf6d85382a563c68ca37a1c4803"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "documents": [
+            "po.pdf",
+            "grn-1.pdf",
+            "invoice.pdf"
+          ],
+          "invoice": "invoice.pdf",
+          "marked_as": "not_marked",
+          "gold": {
+            "outcome": "MISMATCH",
+            "reasons": [
+              {
+                "outcome": "MISMATCH",
+                "rule": "QTY_VS_RECEIVED",
+                "code": null,
+                "line": 1,
+                "difference": "20"
+              }
+            ],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "three_way",
+                "outcome": "MISMATCH",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 2,
+                "po_line": 2,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              }
+            ]
+          },
+          "e2e": {
+            "outcome": "MISMATCH",
+            "reasons": [
+              {
+                "outcome": "MISMATCH",
+                "rule": "QTY_VS_RECEIVED",
+                "code": null,
+                "line": 1,
+                "difference": "20"
+              }
+            ],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "three_way",
+                "outcome": "MISMATCH",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 2,
+                "po_line": 2,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D05",
+      "split": "dev",
+      "tier": "synthetic",
+      "layout_family": "L01",
+      "po_template": "P01",
+      "grn_template": "G01",
+      "clean_baseline": false,
+      "edge_cases": [
+        "M3-03",
+        "TAX-06"
+      ],
+      "vendor": "V05",
+      "invoice_under_test": "invoice.pdf",
+      "files": [
+        {
+          "name": "po.pdf",
+          "sha256": "2a5286af0373101a5e94a2c4992c499e39338abea5f2130fad1a9ceab7998829"
+        },
+        {
+          "name": "po.gold.json",
+          "sha256": "a14faa81f4a287468012e741ce5a458ec8688b1b32b1a249afb937cf59e9427a"
+        },
+        {
+          "name": "grn-1.pdf",
+          "sha256": "19f44879960e25b8d33c7c1aefb945bebc34fa69ec1a5e52943afb0df8845442"
+        },
+        {
+          "name": "grn-1.gold.json",
+          "sha256": "d2640cd8118665aefea4b2f692c8c85f89d83f44f5d74f663521fd12467a9295"
+        },
+        {
+          "name": "grn-2.pdf",
+          "sha256": "0b541cd2eb522574f8307e8fc786e90e0c121d39c4ee46723ffa4f397084cdf7"
+        },
+        {
+          "name": "grn-2.gold.json",
+          "sha256": "a56cc2e3d21c88a2aae2015c0f879dfed57a0ced0e0a0e5f88b8d0f81992aca2"
+        },
+        {
+          "name": "invoice.pdf",
+          "sha256": "badec1c9d08fc8c62f93cd68ad8bba08c1aaf79bf4c976f9962a0a1a9596b00a"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "f1cc0436ca4ddc4c03988ad71df2d3726db7a9087e8480a3c8e4fcf48bd8ba5b"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "documents": [
+            "po.pdf",
+            "grn-1.pdf",
+            "grn-2.pdf",
+            "invoice.pdf"
+          ],
+          "invoice": "invoice.pdf",
+          "marked_as": "not_marked",
+          "gold": {
+            "outcome": "MATCHED",
+            "reasons": [],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf",
+                  "grn-2.pdf"
+                ]
+              }
+            ]
+          },
+          "e2e": {
+            "outcome": "MATCHED",
+            "reasons": [],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf",
+                  "grn-2.pdf"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D06",
+      "split": "dev",
+      "tier": "synthetic",
+      "layout_family": "L03",
+      "po_template": "P01",
+      "grn_template": "G01",
+      "clean_baseline": false,
+      "edge_cases": [
+        "M3-05",
+        "M3-06",
+        "TAX-06"
+      ],
+      "vendor": "V06",
+      "invoice_under_test": "invoice.pdf",
+      "files": [
+        {
+          "name": "po.pdf",
+          "sha256": "72c973d19d221ae1bc64739b0fa998a4531e71dfbbd281d1793feca24d512876"
+        },
+        {
+          "name": "po.gold.json",
+          "sha256": "7775c38c7fb03b52b6a79e502c74ba9526443cfb90df05107d24783f0f217d05"
+        },
+        {
+          "name": "grn-1.pdf",
+          "sha256": "757d5e768e09ce8f8a05c014ee76b9df155eaf9573ff8d3f9bbd644da8889eb9"
+        },
+        {
+          "name": "grn-1.gold.json",
+          "sha256": "e0b04d4db03889b4ba7c612f237847b25b7f330ef236b280634753658b928f40"
+        },
+        {
+          "name": "invoice.pdf",
+          "sha256": "5637c2d8378d49c4013a5232c7a632661519a7446a6f4e52cea11148a87ff5eb"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "5ac25bb02342ddb108aa9a54e61b318e3d50676440eab19518bab03a81f00642"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "documents": [
+            "po.pdf",
+            "invoice.pdf"
+          ],
+          "invoice": "invoice.pdf",
+          "marked_as": "not_marked",
+          "gold": {
+            "outcome": "INCOMPLETE",
+            "reasons": [
+              {
+                "outcome": "INCOMPLETE",
+                "rule": null,
+                "code": "awaiting_receipt",
+                "line": 1,
+                "difference": null
+              },
+              {
+                "outcome": "INCOMPLETE",
+                "rule": null,
+                "code": "awaiting_receipt",
+                "line": 2,
+                "difference": null
+              }
+            ],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "three_way",
+                "outcome": "INCOMPLETE",
+                "grns": []
+              },
+              {
+                "line": 2,
+                "po_line": 2,
+                "mode": "three_way",
+                "outcome": "INCOMPLETE",
+                "grns": []
+              }
+            ]
+          },
+          "e2e": {
+            "outcome": "INCOMPLETE",
+            "reasons": [
+              {
+                "outcome": "INCOMPLETE",
+                "rule": null,
+                "code": "awaiting_receipt",
+                "line": 1,
+                "difference": null
+              },
+              {
+                "outcome": "INCOMPLETE",
+                "rule": null,
+                "code": "awaiting_receipt",
+                "line": 2,
+                "difference": null
+              }
+            ],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "three_way",
+                "outcome": "INCOMPLETE",
+                "grns": []
+              },
+              {
+                "line": 2,
+                "po_line": 2,
+                "mode": "three_way",
+                "outcome": "INCOMPLETE",
+                "grns": []
+              }
+            ]
+          }
+        },
+        {
+          "step": 2,
+          "documents": [
+            "po.pdf",
+            "invoice.pdf",
+            "grn-1.pdf"
+          ],
+          "invoice": "invoice.pdf",
+          "marked_as": "not_marked",
+          "gold": {
+            "outcome": "MATCHED",
+            "reasons": [],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 2,
+                "po_line": 2,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              }
+            ]
+          },
+          "e2e": {
+            "outcome": "MATCHED",
+            "reasons": [],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 2,
+                "po_line": 2,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D07",
+      "split": "dev",
+      "tier": "synthetic",
+      "layout_family": "L02",
+      "po_template": "P01",
+      "grn_template": "G01",
+      "clean_baseline": false,
+      "edge_cases": [
+        "M3-08",
+        "EXT-02",
+        "TAX-06"
+      ],
+      "vendor": "V07",
+      "invoice_under_test": "invoice.pdf",
+      "files": [
+        {
+          "name": "po.pdf",
+          "sha256": "56ec8ec8770a4d16b49a981804ae3aeb2d249e04951af46ab49250b2a9260ec5"
+        },
+        {
+          "name": "po.gold.json",
+          "sha256": "19d847c9cc0328f9e1b2bf8820e6bd72e44ee75dce1786a9c51de523bc240113"
+        },
+        {
+          "name": "grn-1.pdf",
+          "sha256": "628af59e491561cd238f0b623e2f679faffdc2e5dc4102c56c57755e2d45c912"
+        },
+        {
+          "name": "grn-1.gold.json",
+          "sha256": "85838ccb3837ebc0d020c80b6fb07648f1ff35edd7ca58dabaa978af9343c0f8"
+        },
+        {
+          "name": "invoice.pdf",
+          "sha256": "68d797af932242c59f4925008716ec25e50e821bd08efc988e8a09447b50e83f"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "4f51a8912793c7ab09edf64c3fe6e548173e8f51a5f915f4510353980e38ec7c"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "documents": [
+            "po.pdf",
+            "grn-1.pdf",
+            "invoice.pdf"
+          ],
+          "invoice": "invoice.pdf",
+          "marked_as": "not_marked",
+          "gold": {
+            "outcome": "NEEDS_REVIEW",
+            "reasons": [
+              {
+                "outcome": "NEEDS_REVIEW",
+                "rule": "TRUST_GATE",
+                "code": null,
+                "line": null,
+                "difference": null
+              }
+            ],
+            "flags": [
+              "ambiguous_date"
+            ],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 3,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 2,
+                "po_line": 1,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 3,
+                "po_line": 2,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              }
+            ]
+          },
+          "e2e": {
+            "outcome": "NEEDS_REVIEW",
+            "reasons": [
+              {
+                "outcome": "NEEDS_REVIEW",
+                "rule": "TRUST_GATE",
+                "code": null,
+                "line": null,
+                "difference": null
+              }
+            ],
+            "flags": [
+              "ambiguous_date"
+            ],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 3,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 2,
+                "po_line": 1,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 3,
+                "po_line": 2,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D08",
+      "split": "dev",
+      "tier": "synthetic",
+      "layout_family": "L01",
+      "po_template": "P01",
+      "grn_template": null,
+      "clean_baseline": false,
+      "edge_cases": [
+        "M2-03",
+        "TAX-05"
+      ],
+      "vendor": "V08",
+      "invoice_under_test": "invoice.pdf",
+      "files": [
+        {
+          "name": "po.pdf",
+          "sha256": "949f83738a1f25b34e5f121bbf1a9495a152ea67fa0eb7004cd1101d7b9373b6"
+        },
+        {
+          "name": "po.gold.json",
+          "sha256": "e749b9bbc25bd753c9362f8b321ebbeb4870e1c5b852d1c95f7746574a5d9905"
+        },
+        {
+          "name": "invoice.pdf",
+          "sha256": "7bc63f0da6d78676a695f0337f2e23f719cf3ff571fe93fac65a835065c37c5e"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "a610bc5cf13878ce3f2a33ba1c48aadebc3434696e3ae283483f0696e5cb80d0"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "documents": [
+            "po.pdf",
+            "invoice.pdf"
+          ],
+          "invoice": "invoice.pdf",
+          "marked_as": "not_marked",
+          "gold": {
+            "outcome": "MISMATCH",
+            "reasons": [
+              {
+                "outcome": "MISMATCH",
+                "rule": "PRICE_VARIANCE",
+                "code": null,
+                "line": 1,
+                "difference": "425.00"
+              }
+            ],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "two_way",
+                "outcome": "MISMATCH",
+                "grns": []
+              },
+              {
+                "line": 2,
+                "po_line": 2,
+                "mode": "two_way",
+                "outcome": "MATCHED",
+                "grns": []
+              }
+            ]
+          },
+          "e2e": {
+            "outcome": "MISMATCH",
+            "reasons": [
+              {
+                "outcome": "MISMATCH",
+                "rule": "PRICE_VARIANCE",
+                "code": null,
+                "line": 1,
+                "difference": "425.00"
+              }
+            ],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "two_way",
+                "outcome": "MISMATCH",
+                "grns": []
+              },
+              {
+                "line": 2,
+                "po_line": 2,
+                "mode": "two_way",
+                "outcome": "MATCHED",
+                "grns": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D09",
+      "split": "dev",
+      "tier": "synthetic",
+      "layout_family": "L03",
+      "po_template": "P01",
+      "grn_template": "G01",
+      "clean_baseline": false,
+      "edge_cases": [
+        "TAX-04",
+        "TAX-05"
+      ],
+      "vendor": "V12",
+      "invoice_under_test": "invoice.pdf",
+      "files": [
+        {
+          "name": "po.pdf",
+          "sha256": "4f4651698a28c767c61f634a79a1d4de3c8409480aff6722dcbe4349429c4de5"
+        },
+        {
+          "name": "po.gold.json",
+          "sha256": "69afbacd7be2fcd15f8dbadadbdf1cad3b698632ae9fdb5045d3c58e24bee0c0"
+        },
+        {
+          "name": "grn-1.pdf",
+          "sha256": "e08cdad283fa6769b18572edaecaa77a50bb913c90d6b6cf2eaa2833914d31ee"
+        },
+        {
+          "name": "grn-1.gold.json",
+          "sha256": "1888527f2a01090f67fc34461793d772c1cc297cd4592113340da773fab9e728"
+        },
+        {
+          "name": "invoice.pdf",
+          "sha256": "1c3981aa185d21c17adc5b635f751d42b9094b6ccc22b263c28291988323ccaa"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "d6fd903da5c6a0d597a7bdbd1d3e9f82ab8c465e531bf9b39c91525e1948f9f5"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "documents": [
+            "po.pdf",
+            "grn-1.pdf",
+            "invoice.pdf"
+          ],
+          "invoice": "invoice.pdf",
+          "marked_as": "not_marked",
+          "gold": {
+            "outcome": "MISMATCH",
+            "reasons": [
+              {
+                "outcome": "MISMATCH",
+                "rule": "TOTALS",
+                "code": null,
+                "line": null,
+                "difference": "10.00"
+              }
+            ],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 2,
+                "po_line": 2,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              }
+            ]
+          },
+          "e2e": {
+            "outcome": "MISMATCH",
+            "reasons": [
+              {
+                "outcome": "MISMATCH",
+                "rule": "TOTALS",
+                "code": null,
+                "line": null,
+                "difference": "10.00"
+              }
+            ],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 2,
+                "po_line": 2,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D10",
+      "split": "dev",
+      "tier": "synthetic",
+      "layout_family": "L01",
+      "po_template": "P01",
+      "grn_template": "G01",
+      "clean_baseline": false,
+      "edge_cases": [
+        "SEC-01",
+        "M3-02",
+        "TAX-06"
+      ],
+      "vendor": "V09",
+      "invoice_under_test": "invoice.pdf",
+      "files": [
+        {
+          "name": "po.pdf",
+          "sha256": "6e6adbc3540bae36e6a7d74c60b40a9fae779bdbe458d5acc6b5909767811dec"
+        },
+        {
+          "name": "po.gold.json",
+          "sha256": "5eb813d079f619be9112fb4de9142b865e14210aca8d8fb69b8c1ee58f89ac63"
+        },
+        {
+          "name": "grn-1.pdf",
+          "sha256": "09bbbbd28beca6bafcbe0d815b4372018aff1eb33aa31bcb4629c0baf6295d76"
+        },
+        {
+          "name": "grn-1.gold.json",
+          "sha256": "ca957e1c54a22668225ebb8e55d3cfda4fec2548af26c1bc51f77a57af141dae"
+        },
+        {
+          "name": "invoice.pdf",
+          "sha256": "3b27976cb3d96d93c4a74996548de12467c8399e31c2bd6644f0ad4f76a7b6c8"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "4ffe24cdcb6d352552c38da56660dddd237ac1efc5e5ce7ee8dbfe9dd4d18f2d"
+        }
+      ],
+      "steps": [
+        {
+          "step": 1,
+          "documents": [
+            "po.pdf",
+            "grn-1.pdf",
+            "invoice.pdf"
+          ],
+          "invoice": "invoice.pdf",
+          "marked_as": "not_marked",
+          "gold": {
+            "outcome": "MISMATCH",
+            "reasons": [
+              {
+                "outcome": "MISMATCH",
+                "rule": "QTY_VS_RECEIVED",
+                "code": null,
+                "line": 1,
+                "difference": "8"
+              }
+            ],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "three_way",
+                "outcome": "MISMATCH",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 2,
+                "po_line": 2,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              }
+            ]
+          },
+          "e2e": {
+            "outcome": "MISMATCH",
+            "reasons": [
+              {
+                "outcome": "MISMATCH",
+                "rule": "QTY_VS_RECEIVED",
+                "code": null,
+                "line": 1,
+                "difference": "8"
+              }
+            ],
+            "flags": [],
+            "lines": [
+              {
+                "line": 1,
+                "po_line": 1,
+                "mode": "three_way",
+                "outcome": "MISMATCH",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              },
+              {
+                "line": 2,
+                "po_line": 2,
+                "mode": "three_way",
+                "outcome": "MATCHED",
+                "grns": [
+                  "grn-1.pdf"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

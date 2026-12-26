@@ -1,0 +1,319 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Swapnalok Hydraulics Pvt. Ltd.",
+    "raw_text": "Swapnalok Hydraulics Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "24ZQGCS0000G1ZI",
+    "raw_text": "24ZQGCS0000G1ZI",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "SH-G-3052",
+    "raw_text": "SH-G-3052",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": null,
+    "raw_text": "08/09/2026",
+    "page": 1,
+    "null_reason": "ambiguous"
+  },
+  "due_date": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "po_reference": {
+    "value": "NIS-PO-2316",
+    "raw_text": "NIS-PO-2316",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "INR",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "38240.00",
+    "raw_text": "₹38,240.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "grand_total": {
+    "value": "45123.20",
+    "raw_text": "₹45,123.20",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "cgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst_rate": {
+    "value": "18",
+    "raw_text": "18%",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst": {
+    "value": "6883.20",
+    "raw_text": "₹6,883.20",
+    "page": 1,
+    "null_reason": null
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "item_code": {
+        "value": "HY-SK-50",
+        "raw_text": "HY-SK-50",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Seal kit for 50 mm cylinder",
+        "raw_text": "Seal kit for 50 mm cylinder",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84879000",
+        "raw_text": "84879000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "SET",
+        "raw_text": "SET",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "560.00",
+        "raw_text": "560.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "5600.00",
+        "raw_text": "5,600.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "item_code": {
+        "value": "HY-HS-12",
+        "raw_text": "HY-HS-12",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Hydraulic hose 1/2 inch, 2 wire",
+        "raw_text": "Hydraulic hose 1/2 inch, 2 wire",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40092100",
+        "raw_text": "40092100",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "80",
+        "raw_text": "80",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "MTR",
+        "raw_text": "MTR",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "285.00",
+        "raw_text": "285.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "22800.00",
+        "raw_text": "22,800.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "item_code": {
+        "value": "HY-QC-12",
+        "raw_text": "HY-QC-12",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Quick coupler 1/2 inch, steel",
+        "raw_text": "Quick coupler 1/2 inch, steel",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "73079990",
+        "raw_text": "73079990",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "24",
+        "raw_text": "24",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "410.00",
+        "raw_text": "410.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "9840.00",
+        "raw_text": "9,840.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}
