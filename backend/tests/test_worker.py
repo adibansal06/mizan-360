@@ -98,7 +98,7 @@ def test_claim_is_visible_to_others_while_the_handler_runs(queue: Engine) -> Non
 
 def test_transient_error_is_retried_with_backoff_then_failed(queue: Engine) -> None:
     job_id = add_job(queue, max_attempts=3)
-    handler = types(raises(TransientError("429")))
+    handler = types(raises(TransientError()))
 
     for attempt, base in [(1, 1), (2, 2)]:
         worker.run_once(queue, handler)

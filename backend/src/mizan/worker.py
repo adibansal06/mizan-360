@@ -8,6 +8,7 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import timedelta
+from functools import partial
 
 import structlog
 from sqlalchemy import Engine
@@ -15,7 +16,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from mizan import jobs
-from mizan.config import get_settings
+from mizan.ai import Ai, ai_from
+from mizan.config import AiSettings, get_settings
 from mizan.db import UnsafeDatabaseRole, check_database_role, make_engine, scope_to_org
 from mizan.documents import fail_document
 from mizan.ingest import ingest
@@ -38,12 +40,13 @@ class JobType:
     on_failed: OnFailed | None = None  # marks the job's document as failed too
 
 
-# Every job type is listed here. Don't add to it from another module: `python -m` loads this file
-# as __main__, so an importer would change a second copy that the running worker never sees.
-JOB_TYPES: dict[str, JobType] = {
-    # Worst case: 30 s to read the text and 10 s for each of 20 pages (mizan.pdf), plus saving.
-    "ingest": JobType(ingest, timedelta(minutes=5), fail_document),
-}
+def job_types(ai: Ai) -> dict[str, JobType]:
+    """Every job type is listed here."""
+    return {
+        # Worst case: 30 s to read the text and 10 s for each of 20 pages (mizan.pdf), then two
+        # calls to the AI of 65 s (mizan.llm), plus saving.
+        "ingest": JobType(partial(ingest, ai=ai), timedelta(minutes=10), fail_document),
+    }
 
 
 class StopSignal:
@@ -114,9 +117,14 @@ def main() -> None:
     signal.signal(signal.SIGINT, stop.request)
     signal.signal(signal.SIGTERM, stop.request)
     engine = make_engine(settings)
-    log.info("worker_started", job_types=sorted(JOB_TYPES))
+    ai = ai_from(AiSettings(), settings.mizan_fault)
+    types = job_types(ai)
+    log.info(
+        "worker_started", job_types=sorted(types), ai=ai.provider is not None, model=ai.model,
+        planned_fault=ai.fault,
+    )  # fmt: skip
     try:
-        run_forever(engine, JOB_TYPES, stop)
+        run_forever(engine, types, stop)
     except UnsafeDatabaseRole as exc:
         raise SystemExit(str(exc)) from None
     finally:

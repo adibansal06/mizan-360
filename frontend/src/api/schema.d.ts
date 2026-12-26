@@ -142,7 +142,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get one document */
+        /**
+         * Get one document
+         * @description With everything that was read from it. Values are strings, never JSON numbers.
+         */
         get: operations["get_document_api_v1_documents__document_id__get"];
         put?: never;
         post?: never;
@@ -212,6 +215,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say what a document is
+         * @description For a document with `type_mismatch`. Only a logged-in person can choose. The document is
+         *     then read as that type. If the uploader's type is kept, the answer we have is used.
+         *
+         *     409 `type_not_in_question` if there is no mismatch, or someone has already chosen · 422
+         *     `credit_note_not_supported`.
+         */
+        post: operations["choose_type_api_v1_documents__document_id__type_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -227,12 +254,76 @@ export interface components {
             /** @description What the document is. `credit_note` is refused for now. */
             doc_type: components["schemas"]["DocumentType"];
         };
+        /**
+         * Confidence
+         * @enum {string}
+         */
+        Confidence: "verified" | "plausible" | "low" | "missing";
         /** Credentials */
         Credentials: {
             /** Username */
             username: string;
             /** Password */
             password: string;
+        };
+        /**
+         * DetectedType
+         * @description What the AI thinks a document is.
+         * @enum {string}
+         */
+        DetectedType: "invoice" | "purchase_order" | "goods_receipt" | "credit_note" | "other";
+        /** DocumentDetail */
+        DocumentDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            doc_type: components["schemas"]["DocumentType"];
+            status: components["schemas"]["DocumentStatus"];
+            /** @description Set only when the status is `failed`. `no_text_layer`: a scan without text, which can't be read yet. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again. */
+            failure_reason: components["schemas"]["FailureReason"] | null;
+            /**
+             * File Name
+             * @description The uploader's name for the file. Only a label.
+             */
+            file_name: string;
+            /** Page Count */
+            page_count: number;
+            /**
+             * Document Number
+             * @description Empty until the document has been read.
+             */
+            document_number: string | null;
+            /**
+             * Vendor Name
+             * @description As printed on the document. Empty until read.
+             */
+            vendor_name: string | null;
+            /** @description What the AI thinks the document is. */
+            detected_type: components["schemas"]["DetectedType"] | null;
+            /**
+             * Type Mismatch
+             * @description `detected_type` differs from `doc_type`. The document isn't matched until a person chooses the type.
+             */
+            type_mismatch: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Fields
+             * @description Empty until the document has been read.
+             */
+            fields: components["schemas"]["FieldOut"][];
+            /** Lines */
+            lines: components["schemas"]["LineOut"][];
+            /**
+             * Unreadable Pages
+             * @description Pages without text, such as scans. Nothing on them can be verified yet.
+             */
+            unreadable_pages: number[];
         };
         /** DocumentList */
         DocumentList: {
@@ -253,7 +344,7 @@ export interface components {
             id: string;
             doc_type: components["schemas"]["DocumentType"];
             status: components["schemas"]["DocumentStatus"];
-            /** @description Set only when the status is `failed`. `no_text_layer`: a scan without text, which can't be read yet. */
+            /** @description Set only when the status is `failed`. `no_text_layer`: a scan without text, which can't be read yet. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again. */
             failure_reason: components["schemas"]["FailureReason"] | null;
             /**
              * File Name
@@ -272,6 +363,13 @@ export interface components {
              * @description As printed on the document. Empty until read.
              */
             vendor_name: string | null;
+            /** @description What the AI thinks the document is. */
+            detected_type: components["schemas"]["DetectedType"] | null;
+            /**
+             * Type Mismatch
+             * @description `detected_type` differs from `doc_type`. The document isn't matched until a person chooses the type.
+             */
+            type_mismatch: boolean;
             /**
              * Created At
              * Format: date-time
@@ -283,7 +381,7 @@ export interface components {
          * @description The states a document can reach so far. Later ones are added when they exist.
          * @enum {string}
          */
-        DocumentStatus: "uploaded" | "processing" | "failed";
+        DocumentStatus: "uploaded" | "processing" | "extracted" | "needs_review" | "failed";
         /**
          * DocumentType
          * @enum {string}
@@ -312,13 +410,67 @@ export interface components {
          * @description Why a document is `failed`. Fixed codes, which the screens turn into sentences.
          * @enum {string}
          */
-        FailureReason: "no_text_layer" | "damaged_file" | "worker_crashed" | "internal_error";
+        FailureReason: "no_text_layer" | "damaged_file" | "ai_not_configured" | "ai_unavailable" | "budget_exceeded" | "schema" | "worker_crashed" | "internal_error";
+        /** FieldOut */
+        FieldOut: {
+            /**
+             * Raw Text
+             * @description Exactly as read from the page.
+             */
+            raw_text: string | null;
+            /**
+             * Value
+             * @description What it means: an amount without signs and commas, or a date as YYYY-MM-DD. Null if that isn't certain.
+             */
+            value: string | null;
+            /** @description From our own checks, never from the AI. `verified`: found on the page and valid. `plausible`: valid, but not found where the AI said. `low`: not a valid value, or it can be read in two ways. `missing`: nothing was read. */
+            confidence: components["schemas"]["Confidence"];
+            /**
+             * Problem
+             * @description A fixed code that says why it isn't `verified`.
+             */
+            problem: string | null;
+            /**
+             * Needs Check
+             * @description A person must check this before it can be trusted.
+             */
+            needs_check: boolean;
+            /** Name */
+            name: string;
+            /** Page */
+            page: number | null;
+            /**
+             * Evidence
+             * @description The words on the page that show this value.
+             */
+            evidence: string | null;
+        };
         /** FieldProblem */
         FieldProblem: {
             /** Field */
             field: string;
             /** Problem */
             problem: string;
+        };
+        /**
+         * LineKind
+         * @enum {string}
+         */
+        LineKind: "line" | "charge";
+        /** LineOut */
+        LineOut: {
+            /** @description `charge`: a charge outside the table, such as freight. */
+            kind: components["schemas"]["LineKind"];
+            /** Position */
+            position: number;
+            /** Page */
+            page: number;
+            /** Evidence */
+            evidence: string;
+            /** Cells */
+            cells: {
+                [key: string]: components["schemas"]["ValueOut"];
+            };
         };
         /** Me */
         Me: {
@@ -338,6 +490,10 @@ export interface components {
          * @enum {string}
          */
         Role: "clerk" | "manager" | "admin";
+        /** TypeChoice */
+        TypeChoice: {
+            doc_type: components["schemas"]["DocumentType"];
+        };
         /** UploadOut */
         UploadOut: {
             document: components["schemas"]["DocumentOut"];
@@ -367,6 +523,31 @@ export interface components {
             role: components["schemas"]["Role"];
             /** Is Active */
             is_active: boolean;
+        };
+        /** ValueOut */
+        ValueOut: {
+            /**
+             * Raw Text
+             * @description Exactly as read from the page.
+             */
+            raw_text: string | null;
+            /**
+             * Value
+             * @description What it means: an amount without signs and commas, or a date as YYYY-MM-DD. Null if that isn't certain.
+             */
+            value: string | null;
+            /** @description From our own checks, never from the AI. `verified`: found on the page and valid. `plausible`: valid, but not found where the AI said. `low`: not a valid value, or it can be read in two ways. `missing`: nothing was read. */
+            confidence: components["schemas"]["Confidence"];
+            /**
+             * Problem
+             * @description A fixed code that says why it isn't `verified`.
+             */
+            problem: string | null;
+            /**
+             * Needs Check
+             * @description A person must check this before it can be trusted.
+             */
+            needs_check: boolean;
         };
     };
     responses: never;
@@ -740,7 +921,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DocumentOut"];
+                    "application/json": components["schemas"]["DocumentDetail"];
                 };
             };
             /** @description Unauthorized */
@@ -908,6 +1089,77 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    choose_type_api_v1_documents__document_id__type_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TypeChoice"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {

@@ -274,11 +274,11 @@ Every result row stores the versions that produced it:
 |---|---|---|
 | Extraction schema | `schemas/extraction_vN.py` | `extraction_runs.schema_version` |
 | Prompts | `prompts/<task>/vN.md` (file hash) | `llm_calls.prompt_version` |
-| Model | Pinned dated model ID in config | `llm_calls.model` |
+| Model | Model ID in config. The current Anthropic models have no dated ID, so the provider could change what is behind the name; the evals would show it | `llm_calls.model` |
 | Rule config | `rule_configs` table (immutable rows) | `reconciliation_runs.rule_config_id` |
 | Chunker | Code constant | `text_chunks.chunker_version` |
 | Embedding model | `embedding_models` table | `chunk_embeddings.model_id` |
-| Price table | `prices/vN.yaml` | `llm_calls.price_table_version` |
+| Price table | `mizan/prices.py`, with a version | `llm_calls.price_version` |
 | Dataset | `eval/datasets/<suite>/manifest.json` (file hashes) | eval result JSON |
 
 ### 2.4 Audit and provenance
@@ -399,13 +399,20 @@ class InvoiceExtraction(BaseModel):
 
   - Amounts are strings in the schema, so Decimal parsing is ours and no float ever enters the system.
   - The prompt forbids arithmetic and filling in missing values ("if absent, null with null_reason").
-  - Temperature 0, a pinned model.
+  - No temperature is sent: the current Anthropic models refuse one (26 Dec). So answers can vary between runs; F13 measures by how much. Effort is set to `low`.
 - **Schema handling:** provider-native structured output where available (see F12). If parsing fails, retry once with the validation errors; then `failed:schema`.
 - **Provenance verification:** normalise whitespace and case, then fuzzy-search the `evidence` string in that page's text layer (exact, then token-set ratio ≥ 0.9). On a hit, store the bbox from PyMuPDF words or Tesseract boxes, so the UI can highlight it on the page image.
 - **Alternatives:**
   - Template/regex extraction: brittle across layouts. This is the answer to the interview question "why AI?"
   - Textract AnalyzeExpense / Azure invoice model: strong, but another vendor, less control over the schema, and its own cost. **[C]** It can become an eval comparison later.
   - OCR → text-only LLM: loses layout cues. We give the model both image and text.
+- **As built (Day 3, `mizan/extraction/`):**
+  - The AI returns only `raw_text`, page, evidence and a reason for an empty value. Our code turns `raw_text` into the value and decides the confidence.
+  - Digits must match the page exactly; only words may differ a little. A table row has one quote, and its quantity, price and amount must stand on that row's own printed line, beside its item code or description, in the same column as in the other rows.
+  - **What these checks can't see:** a correct number under the wrong name, such as the subtotal given as the grand total; or a quantity and price swapped in every row, or in a table with one row.
+  - If the taxes are printed but no total tax, the separate taxes count as the critical value.
+  - A page without text can't be verified, so its document needs review.
+  - Each answer is saved as it came (`extraction_runs`), so a retry never pays for it again.
 - **Security:** document text is untrusted. The extraction call has no tools; its output is validated; injected instructions can at worst corrupt fields, which the validators and human review catch.
 - **Testing:** schema round-trip tests; replayed provider responses; evidence-matching unit tests (OCR noise, line breaks); multi-page line continuation test; eval suite (F13).
 - **Explain:** why LLM self-reported confidence isn't used; what "provenance" means concretely; why amounts are strings at the boundary.
@@ -667,7 +674,7 @@ class EmbeddingProvider(Protocol):
   - Spend cap about $5 per provider. Result: ADR-00x with the numbers, then the chosen adapter is built properly with tests.
   - **[V]** Prices and model names are checked on the providers' pages that day, not taken from memory.
 - **Schema portability:** schemas use a common JSON-Schema subset (no `oneOf`, explicit nullables, enums). Each adapter maps to its provider's structured-output or tool-use mechanism. Validation is always ours (Pydantic) regardless of provider guarantees.
-- **Cross-cutting wrapper:** timeouts/retries (§2.6), cost from the price table, `llm_calls` row, **budget guard** (daily and per-document cost caps; when exceeded, the job fails clean with `budget_exceeded` instead of running up a bill), model pinning, temperature 0.
+- **Cross-cutting wrapper:** timeouts/retries (§2.6), cost from the price table, `llm_calls` row, **budget guard** (daily and per-document cost caps; when exceeded, the job fails clean with `budget_exceeded` instead of running up a bill). The daily cap is **per client**, by Indian calendar day, because `llm_calls` has row-level security; the spending limit in the provider's console covers the total. Before each call its highest possible cost is counted, and it stays counted if no answer comes back.
 - **Record/replay:** requests are hashed (model + prompt version + inputs) → stored responses ("cassettes"). CI and eval reruns are reproducible and free; fresh v1/v2 runs record new cassettes.
 - **Selection timing:** LLM spike on Day 3, embedding spike on Day 4 (it needs chunks from the indexer).
 - **Explain:** the adapter pattern (a universal travel plug); why validation is still ours; how cost is computed from logged usage, not estimated.
@@ -702,7 +709,7 @@ class EmbeddingProvider(Protocol):
   - **Incorrectly-accepted count (target 0, actual reported)**.
   - `email_draft`: each draft from the eval cases is scored against the checklist in `docs/PRODUCT_REQUIREMENTS.md` §4 (discrepancy type/line, amounts and quantities, references, correct request, correct vendor), plus "every number in the body exists in the case data". Reported per version alongside the other suites.
   - Cost/doc, p50/p95 latency, schema-valid rate, and the retrieval/answer metrics from F7–F9.
-- **Runner:** `python -m eval run --suite extraction --tag v1 [--provider …] [--replay]` → `eval/results/<suite>/<tag>.json` with git sha, dataset hash, config versions, cost. `python -m eval report` → `eval/REPORT.md` diff table across versions.
+- **Runner:** `python -m eval run --suite extraction --split dev --tag v1 [--model …] [--cases D01-D10] [--max-cost …] [--estimate] [--replay]` → `eval/results/<suite>/<tag>.json` with git sha, dataset hash, config versions, cost. `python -m eval report` → `eval/REPORT.md` diff table across versions.
 - **Honesty mechanics:** small n → show counts alongside %; LLM nondeterminism → rerun a 10-case subset 3× and report the spread; failures are listed with examples.
 - **CI:** a replay smoke run on 5 cases must pass and must reproduce the scores in the stored cassette results.
 - **Explain:** dev/eval split and leakage; why per-field metrics instead of one blended number; why "incorrectly accepted" is the safety metric.
@@ -783,7 +790,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | 8 | Fiscal year and time zone | Asia/Kolkata for business dates; Indian FY Apr–Mar for duplicate keys and period filters |
 | 9 | LLM spend runaway | Budget guard with daily cap and kill switch (F12) |
 | 10 | Model deprecation | Pinned model IDs; config change + eval rerun required to switch |
-| 11 | Nondeterminism | Temperature 0, cassettes, spread reported |
+| 11 | Nondeterminism | Stored answers for replay; spread between runs reported (no temperature: the models refuse one) |
 | 12 | API retries/double-clicks | Idempotency-Key on all side-effecting POSTs |
 | 13 | Upload abuse / DoS | Size/page caps, per-user upload rate limit, job priority (interactive > bulk) |
 | 14 | Data reset and synthetic banner | `make reset-demo`; banner on every page |

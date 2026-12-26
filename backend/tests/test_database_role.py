@@ -13,7 +13,7 @@ from sqlalchemy.engine.interfaces import DBAPIConnection
 from sqlalchemy.orm import Session
 
 from mizan import worker
-from mizan.config import Settings
+from mizan.config import AiSettings, Settings
 from mizan.db import (
     UnsafeDatabaseRole,
     _refuse_unsafe_role,
@@ -263,6 +263,7 @@ def test_the_worker_process_exits_with_a_clear_message(
     make_settings: MakeSettings, owner_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(worker, "get_settings", lambda: make_settings(database_url=owner_url))
+    monkeypatch.setattr(worker, "AiSettings", lambda: AiSettings(_env_file=None))
     monkeypatch.setattr("signal.signal", lambda *_: None)
     monkeypatch.setattr(worker.StopSignal, "requested", property(_true_after(1)))
     with pytest.raises(SystemExit, match="client isolation") as error:

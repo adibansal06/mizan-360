@@ -14,6 +14,15 @@ x-app-environment: &app-environment
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
   SECRET_KEY: ${SECRET_KEY:?copy .env.example to .env first}
   DATABASE_URL: postgresql+psycopg://mizan_app:mizan_app@db:5432/mizan # limited rights
+  MIZAN_FAULT: ${MIZAN_FAULT:-} # shows a fallback on purpose; refused when APP_ENV=demo
+
+# Only the worker calls the AI, so only the worker gets the key. Without one, uploads still work.
+x-ai-environment: &ai-environment
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  LLM_PROVIDER: ${LLM_PROVIDER:-}
+  LLM_MODEL: ${LLM_MODEL:-}
+  LLM_DAILY_BUDGET_USD: ${LLM_DAILY_BUDGET_USD:-}
+  LLM_PER_DOCUMENT_BUDGET_USD: ${LLM_PER_DOCUMENT_BUDGET_USD:-}
 
 services:
   db:
@@ -64,7 +73,8 @@ services:
   worker:
     <<: *app
     command: ["python", "-m", "mizan.worker"]
-    environment: *app-environment
+    environment:
+      <<: [*app-environment, *ai-environment]
     depends_on:
       migrate: { condition: service_completed_successfully }
     # A crashed worker's jobs are only picked up again while some worker is running. Not

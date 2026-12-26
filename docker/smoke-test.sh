@@ -12,6 +12,8 @@ CANARY=mizan-smoke-canary
 PASSWORD=smoke-test-password
 export MIZAN_IMAGE=mizan:smoke DB_PORT=15433 API_PORT=18000
 export APP_ENV=ci LOG_LEVEL=INFO SECRET_KEY=$(printf "x%.0s" {1..40}) DEMO_PASSWORD=$PASSWORD
+# No AI key, whatever is set in this shell.
+export ANTHROPIC_API_KEY= LLM_PROVIDER= LLM_MODEL= MIZAN_FAULT=
 API=http://127.0.0.1:$API_PORT
 
 cd "$(dirname "$0")/.."
@@ -74,6 +76,11 @@ for service in api worker; do
     fail "$service has the owner's database URL"
 done
 
+[[ $(compose exec -T worker env) == *ANTHROPIC_API_KEY=* ]] || fail "the worker can't get an AI key"
+[[ $(compose exec -T api env) != *ANTHROPIC_API_KEY* ]] || fail "the api can see the AI key"
+compose exec -T worker python -c \
+  "from mizan.extraction.read import prompt_version; prompt_version()" || fail "no prompt files"
+
 step "The API and the frontend respond"
 curl -fsS "$API/readyz" | grep -q '"status":"ready"' || fail "/readyz"
 page=$(curl -fsS -H "Accept: text/html" "$API/login")
@@ -109,6 +116,10 @@ page_ready() {
   head -c 4 page.png | grep -q PNG
 }
 wait_for 60 "the page image" page_ready
+not_configured() {
+  curl -s -b "$jar" "$API/api/v1/documents/$id" | grep -q '"failure_reason":"ai_not_configured"'
+}
+wait_for 60 "the plain answer that no AI is set up" not_configured
 [ "$(upload "$invoice" invoice)" = 200 ] || fail "the same file was accepted twice"
 head -c 3000 "$invoice" >cut.pdf
 [ "$(upload cut.pdf invoice)" = 422 ] || fail "a damaged file was accepted"

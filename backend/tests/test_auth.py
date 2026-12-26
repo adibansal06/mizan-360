@@ -6,7 +6,7 @@ from uuid import UUID
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from httpx import Response
+from httpx2 import Response
 from sqlalchemy import Engine, text
 
 from mizan.config import Settings
@@ -157,7 +157,7 @@ def test_change_without_a_valid_csrf_token_is_403(
     client: TestClient, headers: dict[str, str]
 ) -> None:
     log_in(client, "clerk")
-    encoded = {k: v.encode() for k, v in headers.items()}
+    encoded = [(k.encode(), v.encode()) for k, v in headers.items()]
     response = client.post(LOGOUT, headers=encoded)
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "csrf_failed"

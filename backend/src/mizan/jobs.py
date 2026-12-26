@@ -14,7 +14,7 @@ from uuid import UUID
 
 import psycopg
 import structlog
-from sqlalchemy import Engine, func, text, update
+from sqlalchemy import Engine, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -32,7 +32,17 @@ CRASH_MESSAGE = "worker crashed or timed out on final attempt"
 
 
 class TransientError(Exception):
-    """A failure that may go away by itself, such as a timeout, 429 or 5xx. The job is retried."""
+    """A failure that may go away by itself, such as a timeout, 429 or 5xx. The job is retried.
+    The reason is what the document gets if the last attempt fails too. With a reason of its own
+    the failure is expected, and adds no error_events row."""
+
+    def __init__(self, reason: str = "internal_error") -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+class JobLost(Exception):
+    """Another worker has taken this job, or failed it. Nothing more may be saved."""
 
 
 class JobFailed(Exception):
@@ -204,6 +214,16 @@ def _fail_crashed_job(engine: Engine, job: ClaimedJob, on_failed: OnFailed | Non
     return True
 
 
+def hold(db: Session, job: ClaimedJob) -> None:
+    """Raises JobLost unless this worker still has the job. Call it in the transaction that saves
+    the result of a slow step: until that ends, nobody can take the job."""
+    ours = select(Job.id).where(
+        Job.id == job.id, Job.status == "running", Job.attempts == job.attempts
+    )
+    if db.scalar(ours.with_for_update()) is None:
+        raise JobLost
+
+
 def complete(db: Session, job: ClaimedJob) -> bool:
     """Mark the job done in the handler's transaction. False means the job is no longer ours."""
     return _update_if_ours(db, job, status="done", last_error=None)
@@ -224,8 +244,10 @@ def record_failure(
                 db, job, status="queued", run_after=run_after, last_error=error_type
             )
         else:
-            expected = isinstance(exc, JobFailed)
-            reason = exc.reason if isinstance(exc, JobFailed) else "internal_error"
+            reason = "internal_error"
+            if isinstance(exc, JobFailed | TransientError):
+                reason = exc.reason
+            expected = reason != "internal_error"
             ours = _update_if_ours(
                 db, job, status="failed", last_error=reason if expected else error_type
             )

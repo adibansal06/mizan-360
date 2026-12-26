@@ -1,7 +1,7 @@
 """Who may do what: docs/RECONCILIATION_POLICY.md section 6 and PRODUCT_REQUIREMENTS section 1."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
 
@@ -41,6 +41,7 @@ class Access:
     roles: frozenset[Role]
     apps: bool  # may a client app with the right scope call it?
     form: bool = False  # send an upload form
+    body: dict[str, str] | None = field(default=None, hash=False)  # send this as JSON
 
 
 DOCUMENT = "/api/v1/documents/{document_id}"
@@ -62,6 +63,7 @@ ROUTES = {
     ("get", f"{DOCUMENT}/file"): Access(frozenset(Role), apps=True),
     ("get", f"{DOCUMENT}/pages/{{page_no}}/image"): Access(frozenset(Role), apps=True),
     ("post", f"{DOCUMENT}/retry"): Access(UPLOADERS, apps=True),
+    ("post", f"{DOCUMENT}/type"): Access(UPLOADERS, apps=False, body={"doc_type": "invoice"}),
 }
 
 
@@ -74,6 +76,7 @@ def add_failed_document(engine: Engine) -> UUID:
             doc_type="invoice",
             status="failed",
             failure_reason="internal_error",
+            detected_type="purchase_order",  # so that its type can be chosen
             sha256="0" * 64,
             file_name="x.pdf",
             byte_size=1,
@@ -140,7 +143,7 @@ def test_every_route_with_every_caller(
             expected = (403, "forbidden")
 
     path = route[1].format(document_id=add_failed_document(owner_engine), page_no=1)
-    form: dict[str, Any] = {}
+    form: dict[str, Any] = {"json": access.body} if access.body else {}
     if access.form:
         form = {"files": {"file": ("x.pdf", make_pdf())}, "data": {"doc_type": "invoice"}}
     response = client.request(route[0].upper(), path, headers=headers, **form)

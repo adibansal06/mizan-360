@@ -17,12 +17,13 @@ from sqlalchemy import func, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from mizan import audit, jobs, pdf
-from mizan.auth import Principal, require
+from mizan import audit, jobs, pdf, records
+from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
 from mizan.errors import ApiError, error_responses
+from mizan.extraction.fields import SPECS
 from mizan.jobs import ClaimedJob
-from mizan.models import Document, DocumentPage, User
+from mizan.models import Document, DocumentPage, ExtractedField, User
 from mizan.pdf import UnreadablePdf
 from mizan.policy import Permission
 from mizan.storage import blobs
@@ -40,11 +41,23 @@ class DocumentType(StrEnum):
     CREDIT_NOTE = "credit_note"
 
 
+class DetectedType(StrEnum):
+    """What the AI thinks a document is."""
+
+    INVOICE = "invoice"
+    PURCHASE_ORDER = "purchase_order"
+    GOODS_RECEIPT = "goods_receipt"
+    CREDIT_NOTE = "credit_note"
+    OTHER = "other"
+
+
 class DocumentStatus(StrEnum):
     """The states a document can reach so far. Later ones are added when they exist."""
 
     UPLOADED = "uploaded"
     PROCESSING = "processing"
+    EXTRACTED = "extracted"
+    NEEDS_REVIEW = "needs_review"
     FAILED = "failed"
 
 
@@ -53,6 +66,10 @@ class FailureReason(StrEnum):
 
     NO_TEXT_LAYER = "no_text_layer"
     DAMAGED_FILE = "damaged_file"
+    AI_NOT_CONFIGURED = "ai_not_configured"
+    AI_UNAVAILABLE = "ai_unavailable"
+    BUDGET_EXCEEDED = "budget_exceeded"
+    SCHEMA = "schema"
     WORKER_CRASHED = "worker_crashed"
     INTERNAL_ERROR = "internal_error"
 
@@ -65,13 +82,69 @@ class DocumentOut(BaseModel):
     status: DocumentStatus
     failure_reason: FailureReason | None = Field(
         description="Set only when the status is `failed`. `no_text_layer`: a scan without text,"
-        " which can't be read yet."
+        " which can't be read yet. `ai_unavailable`: the AI service didn't answer. `schema`: its"
+        " answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe,"
+        " and `POST /documents/{id}/retry` tries again."
     )
     file_name: str = Field(description="The uploader's name for the file. Only a label.")
     page_count: int
     document_number: str | None = Field(description="Empty until the document has been read.")
     vendor_name: str | None = Field(description="As printed on the document. Empty until read.")
+    detected_type: DetectedType | None = Field(description="What the AI thinks the document is.")
+    type_mismatch: bool = Field(
+        description="`detected_type` differs from `doc_type`. The document isn't matched until a"
+        " person chooses the type."
+    )
     created_at: datetime
+
+
+class Confidence(StrEnum):
+    VERIFIED = "verified"
+    PLAUSIBLE = "plausible"
+    LOW = "low"
+    MISSING = "missing"
+
+
+class ValueOut(BaseModel):
+    raw_text: str | None = Field(description="Exactly as read from the page.")
+    value: str | None = Field(
+        description="What it means: an amount without signs and commas, or a date as YYYY-MM-DD."
+        " Null if that isn't certain."
+    )
+    confidence: Confidence = Field(
+        description="From our own checks, never from the AI. `verified`: found on the page and"
+        " valid. `plausible`: valid, but not found where the AI said. `low`: not a valid value, or"
+        " it can be read in two ways. `missing`: nothing was read."
+    )
+    problem: str | None = Field(description="A fixed code that says why it isn't `verified`.")
+    needs_check: bool = Field(description="A person must check this before it can be trusted.")
+
+
+class FieldOut(ValueOut):
+    name: str
+    page: int | None
+    evidence: str | None = Field(description="The words on the page that show this value.")
+
+
+class LineKind(StrEnum):
+    LINE = "line"
+    CHARGE = "charge"
+
+
+class LineOut(BaseModel):
+    kind: LineKind = Field(description="`charge`: a charge outside the table, such as freight.")
+    position: int
+    page: int
+    evidence: str
+    cells: dict[str, ValueOut]
+
+
+class DocumentDetail(DocumentOut):
+    fields: list[FieldOut] = Field(description="Empty until the document has been read.")
+    lines: list[LineOut]
+    unreadable_pages: list[int] = Field(
+        description="Pages without text, such as scans. Nothing on them can be verified yet."
+    )
 
 
 class UploadOut(BaseModel):
@@ -90,11 +163,14 @@ class DocumentList(BaseModel):
 
 
 Uploader = Annotated[Principal, Depends(require(Permission.UPLOAD_DOCUMENTS))]
+Corrector = Annotated[Principal, Depends(require(Permission.WORK_CASES))]
 can_read = Depends(require(Permission.READ_RECORDS))
 
 
-def ingest_key(document_id: UUID) -> str:
-    return f"ingest:{document_id}"
+def ingest_key(document: Document) -> str:
+    """Choosing the type starts a second job, because a finished one can't run again."""
+    chosen = f":{document.doc_type}" if document.type_chosen_at else ""
+    return f"ingest:{document.id}{chosen}"
 
 
 def fail_document(db: Session, job: ClaimedJob, reason: str) -> None:
@@ -160,12 +236,18 @@ def _save(
         return db.scalars(select(Document).where(Document.sha256 == sha256)).one(), False
     blobs.put(db, document.id, data)
     payload = {"document_id": str(document.id)}
-    jobs.enqueue(db, "ingest", payload, org_id=principal.org_id, key=ingest_key(document.id))
+    jobs.enqueue(db, "ingest", payload, org_id=principal.org_id, key=ingest_key(document))
     _audit(db, principal, "document.uploaded", document)
     return document, True
 
 
-def _audit(db: Session, principal: Principal, action: str, document: Document) -> None:
+def _audit(
+    db: Session,
+    principal: Principal,
+    action: str,
+    document: Document,
+    before: dict[str, str | None] | None = None,
+) -> None:
     caller = principal.caller
     audit.record(
         db,
@@ -174,6 +256,7 @@ def _audit(db: Session, principal: Principal, action: str, document: Document) -
         entity_id=document.id,
         org_id=principal.org_id,
         actor=caller if isinstance(caller, User) else None,
+        before=before,
         after={"doc_type": document.doc_type},
     )
 
@@ -323,8 +406,40 @@ def _file_response(media_type: str) -> dict[int | str, dict[str, Any]]:
     dependencies=[can_read],
     responses=error_responses(401, 403, 404, 422),
 )
-def get_document(db: Db, document_id: UUID) -> DocumentOut:
-    return DocumentOut.model_validate(_document(db, document_id))
+def get_document(db: Db, document_id: UUID) -> DocumentDetail:
+    """With everything that was read from it. Values are strings, never JSON numbers."""
+    document = _document(db, document_id)
+    texts = db.scalars(
+        select(DocumentPage.text)
+        .where(DocumentPage.document_id == document.id)
+        .order_by(DocumentPage.page_no)
+    )
+    unreadable = [n for n, page in enumerate(texts, start=1) if not pdf.has_usable_text([page])]
+    run = records.current_run(db, document)
+    fields = {field.name: field for field in records.fields_of(db, run)} if run else {}
+    return DocumentDetail(
+        **DocumentOut.model_validate(document).model_dump(),
+        fields=[
+            FieldOut(
+                name=name, page=fields[name].page_no, evidence=fields[name].evidence,
+                **_value(fields[name]),
+            )
+            for name in (SPECS[document.doc_type].header if fields else ())
+        ],
+        lines=[
+            LineOut(
+                kind=LineKind(line.kind), position=line.position, page=line.page_no,
+                evidence=line.evidence,
+                cells={name: ValueOut(**cell) for name, cell in line.cells.items()},
+            )
+            for line in (records.lines_of(db, run) if run else ())
+        ],
+        unreadable_pages=unreadable,
+    )  # fmt: skip
+
+
+def _value(field: ExtractedField) -> dict[str, Any]:
+    return {name: getattr(field, name) for name in ValueOut.model_fields}
 
 
 @router.get(
@@ -375,13 +490,57 @@ def get_page_image(
 def retry_document(db: Db, principal: Uploader, document_id: UUID) -> DocumentOut:
     """409 `not_failed` if it isn't `failed`, so two quick clicks give one retry."""
     document = _document(db, document_id)
-    if not jobs.retry(db, org_id=principal.org_id, key=ingest_key(document.id)):
+    if not jobs.retry(db, org_id=principal.org_id, key=ingest_key(document)):
         raise ApiError(409, "not_failed", "This document isn't marked as failed")
     db.refresh(document)  # a retry that has just finished may have changed it
     document.status, document.failure_reason = "uploaded", None
     document.updated_at = func.now()
     _audit(db, principal, "document.retried", document)
     db.flush()
+    result = DocumentOut.model_validate(document)
+    db.commit()
+    return result
+
+
+# ---- Choose the type ----
+
+
+class TypeChoice(BaseModel):
+    doc_type: DocumentType
+
+
+@router.post(
+    "/{document_id}/type",
+    status_code=202,
+    summary="Say what a document is",
+    responses=error_responses(401, 403, 404, 409, 422),
+)
+def choose_type(
+    db: Db, principal: Corrector, user: CurrentUser, document_id: UUID, body: TypeChoice
+) -> DocumentOut:
+    """For a document with `type_mismatch`. Only a logged-in person can choose. The document is
+    then read as that type. If the uploader's type is kept, the answer we have is used.
+
+    409 `type_not_in_question` if there is no mismatch, or someone has already chosen · 422
+    `credit_note_not_supported`.
+    """
+    document = db.scalar(select(Document).where(Document.id == document_id).with_for_update())
+    if document is None:
+        raise _not_found()
+    if not document.type_mismatch:
+        raise ApiError(409, "type_not_in_question", "This document's type isn't in question")
+    if body.doc_type is DocumentType.CREDIT_NOTE:
+        raise ApiError(422, "credit_note_not_supported", "Credit notes can't be read yet")
+    before = {"doc_type": document.doc_type, "detected_type": document.detected_type}
+    document.doc_type = body.doc_type.value
+    document.type_chosen_by = user.id
+    document.type_chosen_at = document.updated_at = func.now()
+    document.status, document.failure_reason = "uploaded", None
+    db.flush()
+    db.refresh(document)
+    payload = {"document_id": str(document.id)}
+    jobs.enqueue(db, "ingest", payload, org_id=principal.org_id, key=ingest_key(document))
+    _audit(db, principal, "document.type_chosen", document, before)
     result = DocumentOut.model_validate(document)
     db.commit()
     return result

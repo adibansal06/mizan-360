@@ -1,10 +1,11 @@
 from collections.abc import Callable
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
-from mizan.config import Settings, find_repo_root
+from mizan.config import AiSettings, Settings, find_repo_root
 
 MakeSettings = Callable[..., Settings]
 
@@ -63,3 +64,62 @@ def test_repo_folder_is_found_in_a_checkout(tmp_path: Path) -> None:
     (tmp_path / "backend").mkdir()
     (tmp_path / "backend" / "pyproject.toml").touch()
     assert find_repo_root(tmp_path / "backend" / "src" / "mizan" / "config.py") == tmp_path
+
+
+# ---- AI ----
+
+
+def make_ai_settings(**values: object) -> AiSettings:
+    return AiSettings(_env_file=None, **values)  # type: ignore[arg-type]
+
+
+def test_the_app_starts_without_any_ai_setting() -> None:
+    settings = make_ai_settings()
+    assert settings.anthropic_api_key is None
+    assert settings.llm_daily_budget_usd == Decimal("2.00")
+    assert settings.llm_per_document_budget_usd == Decimal("0.10")
+
+
+def test_empty_and_placeholder_values_mean_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("ANTHROPIC_API_KEY", "LLM_DAILY_BUDGET_USD"):
+        monkeypatch.setenv(name, "")
+    for name in ("LLM_PROVIDER", "LLM_MODEL"):
+        monkeypatch.setenv(name, "replace-after-spike")
+    settings = make_ai_settings()
+    assert settings.anthropic_api_key is None
+    assert settings.llm_model == AiSettings.model_fields["llm_model"].default
+    assert settings.llm_daily_budget_usd == Decimal("2.00")
+
+
+def test_only_the_worker_ever_holds_the_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-secret")
+    assert "anthropic_api_key" not in Settings.model_fields
+    settings = make_ai_settings()
+    assert "sk-secret" not in repr(settings)
+    assert settings.anthropic_api_key is not None
+
+
+@pytest.mark.parametrize("fault", ["llm:timeout", "llm:429", "llm:500", "llm:bad_output"])
+def test_planned_faults(
+    fault: str, make_settings: MakeSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("MIZAN_FAULT", "")
+    assert make_settings().mizan_fault is None
+    assert make_settings(mizan_fault=fault).mizan_fault == fault
+    with pytest.raises(ValidationError, match="MIZAN_FAULT"):
+        make_settings(mizan_fault=fault, app_env="demo")
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [{"llm_model": "unknown-model"}, {"llm_provider": "openai"},
+     {"llm_daily_budget_usd": "-1"}],
+)  # fmt: skip
+def test_wrong_ai_settings_are_refused(wrong: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        make_ai_settings(**wrong)
+
+
+def test_an_unknown_fault_is_refused(make_settings: MakeSettings) -> None:
+    with pytest.raises(ValidationError):
+        make_settings(mizan_fault="llm:typo")

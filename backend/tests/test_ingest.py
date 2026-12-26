@@ -12,12 +12,12 @@ from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session
 
 from mizan import jobs, pdf, worker
+from mizan.ai import Ai
 from mizan.config import REPO_ROOT
 from mizan.db import scope_to_org
-from mizan.ingest import has_usable_text
 from mizan.logging import configure_logging
 from mizan.models import Document, DocumentPage
-from mizan.pdf import PageText, UnreadablePdf
+from mizan.pdf import PageText, UnreadablePdf, has_usable_text
 from mizan.storage import blobs
 from tests.conftest import TEST_ORG
 from tests.pdfs import (
@@ -214,7 +214,8 @@ def add_upload(engine: Engine, data: bytes, pages: int = 1) -> UUID:
 
 
 def run_worker(engine: Engine) -> None:
-    while worker.run_once(engine, worker.JOB_TYPES):
+    """Without an API key: the pages are saved, then the document fails."""
+    while worker.run_once(engine, worker.job_types(Ai())):
         pass
 
 
@@ -227,7 +228,7 @@ def saved_pages(engine: Engine) -> list[DocumentPage]:
 def test_ingest_saves_the_text_and_image_of_each_page(queue: Engine) -> None:
     document = add_upload(queue, make_pdf([INVOICE_TEXT, "Page two"]), pages=2)
     run_worker(queue)
-    assert job_of(queue, document).status == "done"
+    assert state(queue, document) == ("failed", "ai_not_configured")
     first, second = saved_pages(queue)
     assert (first.page_no, second.page_no) == (1, 2)
     assert "INV-1" in first.text
@@ -254,7 +255,7 @@ def test_ingest_can_run_twice(queue: Engine) -> None:
     with queue.begin() as conn:
         conn.execute(text("UPDATE jobs SET status = 'queued'"))
     run_worker(queue)
-    assert job_of(queue, document).status == "done"
+    assert state(queue, document) == ("failed", "ai_not_configured")
     assert [page.id for page in saved_pages(queue)] == before
 
 
@@ -309,5 +310,5 @@ def test_document_text_is_never_logged(queue: Engine, capsys: pytest.CaptureFixt
     add_upload(queue, make_pdf())
     run_worker(queue)
     captured = capsys.readouterr()
-    assert "job_done" in captured.out
+    assert "job_failed" in captured.out  # no API key
     assert "Example Traders" not in captured.out + captured.err

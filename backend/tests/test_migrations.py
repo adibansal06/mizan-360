@@ -115,6 +115,34 @@ def test_0006_has_pages_saved_without_words_read_again(second_database: str) -> 
     command.upgrade(config, "head")
 
 
+def test_0007_continues_documents_that_stopped_before_the_ai_step(second_database: str) -> None:
+    config = alembic_config(second_database)
+    command.upgrade(config, "0006")
+    engine = create_engine(second_database)
+    with engine.begin() as conn:
+        org = conn.scalar(text("INSERT INTO orgs (name) VALUES ('A') RETURNING id"))
+        conn.execute(
+            text(
+                "INSERT INTO documents (org_id, doc_type, status, sha256, file_name, byte_size,"
+                " page_count) VALUES (:org, 'invoice', 'processing', 'x', 'x.pdf', 1, 1)"
+            ),
+            {"org": org},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO jobs (org_id, type, payload, idempotency_key, status, attempts)"
+                " VALUES (:org, 'ingest', '{}', 'k', 'done', 5)"
+            ),
+            {"org": org},
+        )
+    command.upgrade(config, "0007")
+    with engine.connect() as conn:
+        assert conn.scalar(text("SELECT status FROM documents")) == "uploaded"
+        job = conn.execute(text("SELECT status, max_attempts > attempts FROM jobs")).one()
+        assert tuple(job) == ("queued", True)
+    engine.dispose()
+
+
 # ---- 0004 on a database that already has jobs ----
 
 

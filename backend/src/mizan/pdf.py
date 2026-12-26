@@ -13,6 +13,7 @@ import math
 import os
 import subprocess
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -26,6 +27,19 @@ MAX_WORDS = 100_000  # a full page of small print has about 1,000
 MAX_MEMORY = 512 * 1024**2
 OPEN_SECONDS = 30
 RENDER_SECONDS = 10
+
+
+MIN_LETTERS = 50  # on one page. A scanner app's stamp has fewer; a real document has hundreds
+
+
+def has_usable_text(pages: Sequence[str]) -> bool:
+    """False for scans, and for fonts that don't turn into letters."""
+    for page in pages:
+        characters = "".join(page.split())
+        readable = sum(c.isalnum() for c in characters)
+        if readable >= MIN_LETTERS and readable * 2 >= len(characters):
+            return True
+    return False
 
 
 class UnreadablePdf(Exception):

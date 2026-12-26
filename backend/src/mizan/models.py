@@ -1,6 +1,7 @@
 """Database tables. Every change here needs a migration (a test checks this)."""
 
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -11,6 +12,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     LargeBinary,
+    Numeric,
     Text,
     UniqueConstraint,
     func,
@@ -186,6 +188,13 @@ class Document(Base):
         CheckConstraint(
             "(status = 'failed') = (failure_reason IS NOT NULL)", name="failed_has_reason"
         ),
+        CheckConstraint(
+            "detected_type IN ('invoice', 'purchase_order', 'goods_receipt', 'credit_note',"
+            " 'other')",
+            name="detected_type",
+        ),
+        CheckConstraint("(type_chosen_by IS NULL) = (type_chosen_at IS NULL)", name="type_chosen"),
+        ForeignKeyConstraint(["org_id", "type_chosen_by"], ["users.org_id", "users.id"]),
         UniqueConstraint("org_id", "id"),
         UniqueConstraint("org_id", "sha256"),
         Index(None, "org_id", "created_at", "id"),
@@ -202,8 +211,16 @@ class Document(Base):
     page_count: Mapped[int]
     document_number: Mapped[str | None] = mapped_column(Text)
     vendor_name: Mapped[str | None] = mapped_column(Text)  # as printed on the document
+    detected_type: Mapped[str | None] = mapped_column(Text)  # what the AI thinks it is
+    type_chosen_by: Mapped[UUID | None]  # the person who settled a difference
+    type_chosen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = _now()
+
+    @property
+    def type_mismatch(self) -> bool:
+        """The AI sees another type than the uploader chose, and nobody has settled it yet."""
+        return self.detected_type not in (None, self.doc_type) and self.type_chosen_at is None
 
 
 class DocumentBlob(Base):
@@ -240,3 +257,258 @@ class DocumentPage(Base):
     text: Mapped[str] = mapped_column(Text)
     words: Mapped[list[Any]] = mapped_column(JSONB)
     image: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)  # large: load it when needed
+
+
+# ---- Read with AI ----
+
+
+def _link(column: str, table: str) -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(["org_id", column], [f"{table}.org_id", f"{table}.id"])
+
+
+def _text() -> Mapped[str | None]:
+    return mapped_column(Text)
+
+
+def _number() -> Mapped[Decimal | None]:
+    """No fixed number of decimals, so a printed amount is never rounded by the database."""
+    return mapped_column(Numeric)
+
+
+class LlmCall(Base):
+    """One attempt at asking the AI. Saved before the call with its highest possible cost, then
+    updated. Never holds the question or the answer."""
+
+    __tablename__ = "llm_calls"
+    __table_args__ = (
+        _link("document_id", "documents"),
+        CheckConstraint("cost_usd >= 0", name="cost_usd"),
+        UniqueConstraint("org_id", "id"),
+        Index(None, "org_id", "created_at"),
+        Index(None, "org_id", "document_id"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    document_id: Mapped[UUID | None]
+    purpose: Mapped[str] = mapped_column(Text)
+    provider: Mapped[str] = mapped_column(Text)
+    model: Mapped[str] = mapped_column(Text)
+    prompt_version: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text)  # started, ok, or what went wrong (mizan.external)
+    input_tokens: Mapped[int | None]
+    output_tokens: Mapped[int | None]
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric)
+    is_worst_case: Mapped[bool]  # no answer arrived, but it may have been billed
+    price_version: Mapped[str] = mapped_column(Text)
+    latency_ms: Mapped[int | None]
+    request_id: Mapped[str | None] = _text()
+    created_at: Mapped[datetime] = _now()
+
+
+class ExtractionRun(Base):
+    """One answer of the AI about one document, exactly as it came. Never changed."""
+
+    __tablename__ = "extraction_runs"
+    __table_args__ = (
+        _link("document_id", "documents"),
+        _link("llm_call_id", "llm_calls"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "llm_call_id"),
+        Index(None, "org_id", "document_id", "created_at"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    document_id: Mapped[UUID]
+    llm_call_id: Mapped[UUID]
+    doc_type: Mapped[str] = mapped_column(Text)  # the type we asked about
+    model: Mapped[str] = mapped_column(Text)
+    prompt_version: Mapped[str] = mapped_column(Text)
+    input_hash: Mapped[str] = mapped_column(Text)  # the same question gives the same hash
+    stop_reason: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(Text)
+    problems: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))  # null: usable
+    created_at: Mapped[datetime] = _now()
+
+
+class ExtractedField(Base):
+    """One value outside a table: what the AI read, and what our checks say about it."""
+
+    __tablename__ = "extracted_fields"
+    __table_args__ = (
+        _link("run_id", "extraction_runs"),
+        CheckConstraint(
+            "confidence IN ('verified', 'plausible', 'low', 'missing')", name="confidence"
+        ),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "run_id", "name"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    run_id: Mapped[UUID]
+    name: Mapped[str] = mapped_column(Text)
+    raw_text: Mapped[str | None] = _text()
+    value: Mapped[str | None] = _text()
+    page_no: Mapped[int | None]
+    evidence: Mapped[str | None] = _text()
+    confidence: Mapped[str] = mapped_column(Text)
+    problem: Mapped[str | None] = _text()  # why it isn't verified, or why it is missing
+    needs_check: Mapped[bool]
+
+
+class ExtractedLine(Base):
+    """One table row, or one other charge. `cells`: name -> raw_text, value, confidence, problem,
+    needs_check. Values are strings, never JSON numbers."""
+
+    __tablename__ = "extracted_lines"
+    __table_args__ = (
+        _link("run_id", "extraction_runs"),
+        CheckConstraint("kind IN ('line', 'charge')", name="kind"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "run_id", "kind", "position"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    run_id: Mapped[UUID]
+    kind: Mapped[str] = mapped_column(Text)
+    position: Mapped[int]  # the first is 1
+    page_no: Mapped[int]
+    evidence: Mapped[str] = mapped_column(Text)
+    cells: Mapped[dict[str, dict[str, Any]]] = mapped_column(JSONB)
+
+
+# ---- Orders, receipts and invoices, filled from what was read (mizan.records) ----
+
+
+class _Record:
+    """One per document. A value that couldn't be read is null."""
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    document_id: Mapped[UUID]
+    run_id: Mapped[UUID]
+    document_number: Mapped[str | None] = _text()
+    document_date: Mapped[date | None]
+    vendor_name: Mapped[str | None] = _text()
+    vendor_gstin: Mapped[str | None] = _text()
+    created_at: Mapped[datetime] = _now()
+
+
+class _Totals:
+    buyer_name: Mapped[str | None] = _text()
+    buyer_gstin: Mapped[str | None] = _text()
+    currency: Mapped[str | None] = _text()
+    subtotal: Mapped[Decimal | None] = _number()
+    discount: Mapped[Decimal | None] = _number()
+    tax_total: Mapped[Decimal | None] = _number()
+    grand_total: Mapped[Decimal | None] = _number()
+
+
+class _Line:
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    extracted_line_id: Mapped[UUID]  # says which cells are verified
+    position: Mapped[int]
+    line_no: Mapped[str | None] = _text()  # as printed. On an invoice, never a PO line number
+    item_code: Mapped[str | None] = _text()
+    description: Mapped[str | None] = _text()
+    unit: Mapped[str | None] = _text()
+
+
+class _Priced:
+    hsn_sac: Mapped[str | None] = _text()
+    qty: Mapped[Decimal | None] = _number()
+    unit_price: Mapped[Decimal | None] = _number()
+    discount: Mapped[Decimal | None] = _number()
+    tax_rate: Mapped[Decimal | None] = _number()
+    amount: Mapped[Decimal | None] = _number()
+
+
+def _record_rules() -> tuple[ForeignKeyConstraint | UniqueConstraint, ...]:
+    return (
+        _link("document_id", "documents"),
+        _link("run_id", "extraction_runs"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "document_id"),
+    )
+
+
+def _line_rules(parent: str, table: str) -> tuple[ForeignKeyConstraint | UniqueConstraint, ...]:
+    return (
+        _link(parent, table),
+        _link("extracted_line_id", "extracted_lines"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "extracted_line_id"),
+    )
+
+
+class PurchaseOrder(_Record, _Totals, Base):
+    """The number isn't unique: if two orders share one, a person decides."""
+
+    __tablename__ = "purchase_orders"
+    __table_args__ = (*_record_rules(), Index(None, "org_id", "document_number"))
+
+
+class PoLine(_Line, _Priced, Base):
+    __tablename__ = "po_lines"
+    __table_args__ = (
+        *_line_rules("purchase_order_id", "purchase_orders"),
+        Index(None, "org_id", "purchase_order_id"),
+    )
+
+    purchase_order_id: Mapped[UUID]
+    receipt_required: Mapped[bool | None]  # goods: yes, service: no, null: the order doesn't say
+
+
+class GoodsReceipt(_Record, Base):
+    __tablename__ = "goods_receipts"
+    __table_args__ = (*_record_rules(), Index(None, "org_id", "po_reference"))
+
+    po_reference: Mapped[str | None] = _text()
+
+
+class GrnLine(_Line, Base):
+    __tablename__ = "grn_lines"
+    __table_args__ = (
+        *_line_rules("goods_receipt_id", "goods_receipts"),
+        Index(None, "org_id", "goods_receipt_id"),
+    )
+
+    goods_receipt_id: Mapped[UUID]
+    received_qty: Mapped[Decimal | None] = _number()
+    rejected_qty: Mapped[Decimal | None] = _number()
+    accepted_qty: Mapped[Decimal | None] = _number()
+
+
+class Invoice(_Record, _Totals, Base):
+    __tablename__ = "invoices"
+    __table_args__ = (*_record_rules(), Index(None, "org_id", "po_reference"))
+
+    due_date: Mapped[date | None]
+    po_reference: Mapped[str | None] = _text()
+    place_of_supply: Mapped[str | None] = _text()  # the GST state code
+    cgst_rate: Mapped[Decimal | None] = _number()
+    cgst: Mapped[Decimal | None] = _number()
+    sgst_rate: Mapped[Decimal | None] = _number()
+    sgst: Mapped[Decimal | None] = _number()
+    igst_rate: Mapped[Decimal | None] = _number()
+    igst: Mapped[Decimal | None] = _number()
+    round_off: Mapped[Decimal | None] = _number()
+
+
+class InvoiceLine(_Line, _Priced, Base):
+    __tablename__ = "invoice_lines"
+    __table_args__ = (
+        *_line_rules("invoice_id", "invoices"),
+        CheckConstraint(
+            "line_kind IN ('item', 'freight', 'packing', 'other_charge', 'discount', 'round_off')",
+            name="line_kind",
+        ),
+        Index(None, "org_id", "invoice_id"),
+    )
+
+    invoice_id: Mapped[UUID]
+    line_kind: Mapped[str] = mapped_column(Text)

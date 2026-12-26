@@ -188,5 +188,5 @@ def configure_logging(level: str) -> None:
         library.handlers = []
         library.propagate = True
     # These log full URLs, which can carry data. We write our own request log instead.
-    for name in ("uvicorn.access", "httpx", "httpcore"):
+    for name in ("uvicorn.access", "httpx", "httpcore", "httpx2", "httpcore2", "anthropic"):
         logging.getLogger(name).setLevel(logging.WARNING)

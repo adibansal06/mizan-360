@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from mizan import documents, pdf, worker
+from mizan.ai import Ai
 from mizan.auth import ClientApp
 from mizan.db import scope_to_org
 from mizan.documents import MAX_FILE_BYTES
@@ -69,7 +70,8 @@ def stranger(app: FastAPI, clerk: TestClient, owner_engine: Engine) -> TestClien
 
 
 def run_worker(app: FastAPI) -> None:
-    while worker.run_once(app.state.engine, worker.JOB_TYPES):
+    """Without an API key, so a document ends as `failed` after its pages are saved."""
+    while worker.run_once(app.state.engine, worker.job_types(Ai())):
         pass
 
 
@@ -100,7 +102,8 @@ def test_upload_saves_file_document_and_job_together(
         assert (event.action, str(event.entity_id)) == ("document.uploaded", document["id"])
         assert event.actor_user_id is not None
         assert "July" not in str(event.after)
-    assert clerk.get(f"{URL}/{document['id']}").json() == document
+    detail = clerk.get(f"{URL}/{document['id']}").json()
+    assert {name: detail[name] for name in document} == document
 
 
 def test_nothing_is_saved_if_the_job_cannot_be(
@@ -574,7 +577,7 @@ def test_logs_hold_no_file_name_and_no_text(
     clerk.get(URL, params={"q": "Sharma"})
     run_worker(app)
     captured = capsys.readouterr()
-    assert "job_done" in captured.out
+    assert "job_failed" in captured.out  # no API key
     for secret in ("Sharma", "Example Traders"):
         assert secret not in captured.out + captured.err
     with owner_engine.connect() as conn:

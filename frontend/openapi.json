@@ -465,6 +465,7 @@
           "documents"
         ],
         "summary": "Get one document",
+        "description": "With everything that was read from it. Values are strings, never JSON numbers.",
         "operationId": "get_document_api_v1_documents__document_id__get",
         "parameters": [
           {
@@ -484,7 +485,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DocumentOut"
+                  "$ref": "#/components/schemas/DocumentDetail"
                 }
               }
             }
@@ -776,6 +777,100 @@
           }
         }
       }
+    },
+    "/api/v1/documents/{document_id}/type": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Say what a document is",
+        "description": "For a document with `type_mismatch`. Only a logged-in person can choose. The document is\nthen read as that type. If the uploader's type is kept, the answer we have is used.\n\n409 `type_not_in_question` if there is no mismatch, or someone has already chosen · 422\n`credit_note_not_supported`.",
+        "operationId": "choose_type_api_v1_documents__document_id__type_post",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TypeChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -801,6 +896,16 @@
         ],
         "title": "Body_upload_document_api_v1_documents_post"
       },
+      "Confidence": {
+        "type": "string",
+        "enum": [
+          "verified",
+          "plausible",
+          "low",
+          "missing"
+        ],
+        "title": "Confidence"
+      },
       "Credentials": {
         "properties": {
           "username": {
@@ -822,6 +927,139 @@
           "password"
         ],
         "title": "Credentials"
+      },
+      "DetectedType": {
+        "type": "string",
+        "enum": [
+          "invoice",
+          "purchase_order",
+          "goods_receipt",
+          "credit_note",
+          "other"
+        ],
+        "title": "DetectedType",
+        "description": "What the AI thinks a document is."
+      },
+      "DocumentDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "doc_type": {
+            "$ref": "#/components/schemas/DocumentType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DocumentStatus"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FailureReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set only when the status is `failed`. `no_text_layer`: a scan without text, which can't be read yet. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again."
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name",
+            "description": "The uploader's name for the file. Only a label."
+          },
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count"
+          },
+          "document_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Number",
+            "description": "Empty until the document has been read."
+          },
+          "vendor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Name",
+            "description": "As printed on the document. Empty until read."
+          },
+          "detected_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DetectedType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the AI thinks the document is."
+          },
+          "type_mismatch": {
+            "type": "boolean",
+            "title": "Type Mismatch",
+            "description": "`detected_type` differs from `doc_type`. The document isn't matched until a person chooses the type."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldOut"
+            },
+            "type": "array",
+            "title": "Fields",
+            "description": "Empty until the document has been read."
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineOut"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "unreadable_pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unreadable Pages",
+            "description": "Pages without text, such as scans. Nothing on them can be verified yet."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "doc_type",
+          "status",
+          "failure_reason",
+          "file_name",
+          "page_count",
+          "document_number",
+          "vendor_name",
+          "detected_type",
+          "type_mismatch",
+          "created_at",
+          "fields",
+          "lines",
+          "unreadable_pages"
+        ],
+        "title": "DocumentDetail"
       },
       "DocumentList": {
         "properties": {
@@ -874,7 +1112,7 @@
                 "type": "null"
               }
             ],
-            "description": "Set only when the status is `failed`. `no_text_layer`: a scan without text, which can't be read yet."
+            "description": "Set only when the status is `failed`. `no_text_layer`: a scan without text, which can't be read yet. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again."
           },
           "file_name": {
             "type": "string",
@@ -909,6 +1147,22 @@
             "title": "Vendor Name",
             "description": "As printed on the document. Empty until read."
           },
+          "detected_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DetectedType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the AI thinks the document is."
+          },
+          "type_mismatch": {
+            "type": "boolean",
+            "title": "Type Mismatch",
+            "description": "`detected_type` differs from `doc_type`. The document isn't matched until a person chooses the type."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -925,6 +1179,8 @@
           "page_count",
           "document_number",
           "vendor_name",
+          "detected_type",
+          "type_mismatch",
           "created_at"
         ],
         "title": "DocumentOut"
@@ -934,6 +1190,8 @@
         "enum": [
           "uploaded",
           "processing",
+          "extracted",
+          "needs_review",
           "failed"
         ],
         "title": "DocumentStatus",
@@ -1005,11 +1263,103 @@
         "enum": [
           "no_text_layer",
           "damaged_file",
+          "ai_not_configured",
+          "ai_unavailable",
+          "budget_exceeded",
+          "schema",
           "worker_crashed",
           "internal_error"
         ],
         "title": "FailureReason",
         "description": "Why a document is `failed`. Fixed codes, which the screens turn into sentences."
+      },
+      "FieldOut": {
+        "properties": {
+          "raw_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Text",
+            "description": "Exactly as read from the page."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "What it means: an amount without signs and commas, or a date as YYYY-MM-DD. Null if that isn't certain."
+          },
+          "confidence": {
+            "$ref": "#/components/schemas/Confidence",
+            "description": "From our own checks, never from the AI. `verified`: found on the page and valid. `plausible`: valid, but not found where the AI said. `low`: not a valid value, or it can be read in two ways. `missing`: nothing was read."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "A fixed code that says why it isn't `verified`."
+          },
+          "needs_check": {
+            "type": "boolean",
+            "title": "Needs Check",
+            "description": "A person must check this before it can be trusted."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence",
+            "description": "The words on the page that show this value."
+          }
+        },
+        "type": "object",
+        "required": [
+          "raw_text",
+          "value",
+          "confidence",
+          "problem",
+          "needs_check",
+          "name",
+          "page",
+          "evidence"
+        ],
+        "title": "FieldOut"
       },
       "FieldProblem": {
         "properties": {
@@ -1028,6 +1378,50 @@
           "problem"
         ],
         "title": "FieldProblem"
+      },
+      "LineKind": {
+        "type": "string",
+        "enum": [
+          "line",
+          "charge"
+        ],
+        "title": "LineKind"
+      },
+      "LineOut": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/LineKind",
+            "description": "`charge`: a charge outside the table, such as freight."
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "evidence": {
+            "type": "string",
+            "title": "Evidence"
+          },
+          "cells": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ValueOut"
+            },
+            "type": "object",
+            "title": "Cells"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "position",
+          "page",
+          "evidence",
+          "cells"
+        ],
+        "title": "LineOut"
       },
       "Me": {
         "properties": {
@@ -1065,6 +1459,18 @@
           "admin"
         ],
         "title": "Role"
+      },
+      "TypeChoice": {
+        "properties": {
+          "doc_type": {
+            "$ref": "#/components/schemas/DocumentType"
+          }
+        },
+        "type": "object",
+        "required": [
+          "doc_type"
+        ],
+        "title": "TypeChoice"
       },
       "UploadOut": {
         "properties": {
@@ -1126,6 +1532,64 @@
           "is_active"
         ],
         "title": "UserOut"
+      },
+      "ValueOut": {
+        "properties": {
+          "raw_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Text",
+            "description": "Exactly as read from the page."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "What it means: an amount without signs and commas, or a date as YYYY-MM-DD. Null if that isn't certain."
+          },
+          "confidence": {
+            "$ref": "#/components/schemas/Confidence",
+            "description": "From our own checks, never from the AI. `verified`: found on the page and valid. `plausible`: valid, but not found where the AI said. `low`: not a valid value, or it can be read in two ways. `missing`: nothing was read."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "A fixed code that says why it isn't `verified`."
+          },
+          "needs_check": {
+            "type": "boolean",
+            "title": "Needs Check",
+            "description": "A person must check this before it can be trusted."
+          }
+        },
+        "type": "object",
+        "required": [
+          "raw_text",
+          "value",
+          "confidence",
+          "problem",
+          "needs_check"
+        ],
+        "title": "ValueOut"
       }
     }
   }
