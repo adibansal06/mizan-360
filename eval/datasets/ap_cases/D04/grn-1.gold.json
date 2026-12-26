@@ -1,0 +1,124 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Udaharan Bearings Pvt. Ltd.",
+    "raw_text": "Udaharan Bearings Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "06ZQDCU0000D1ZN",
+    "raw_text": "06ZQDCU0000D1ZN",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-5119",
+    "raw_text": "GRN-5119",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-08-28",
+    "raw_text": "28-Aug-2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2318",
+    "raw_text": "NIS-PO-2318",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "BR-6205-2RS",
+        "raw_text": "BR-6205-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6205-2RS",
+        "raw_text": "Ball bearing 6205-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "100",
+        "raw_text": "100",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "100",
+        "raw_text": "100",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "BR-6206-2RS",
+        "raw_text": "BR-6206-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6206-2RS",
+        "raw_text": "Ball bearing 6206-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "60",
+        "raw_text": "60",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "60",
+        "raw_text": "60",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

@@ -2,8 +2,8 @@
 
 Mizan runs at **https://mizan.abansal.dev**, on one AWS EC2 t4g.small (ARM, 2 GB) in Mumbai, `ap-south-1` (ADR-029), with Docker Compose. Caddy gets the HTTPS certificate and is the only service reachable from outside.
 
-> **First deployed on 25 Dec 2026**, from `3f3bf00`. Checked on the server by the owner: the ARM build, `/readyz` (also after a reboot), login from a phone, the login limit, and restoring a backup into a separate database.
-> **Not confirmed on the server yet:** the scheduled nightly backup, the first snapshot, updating, rollback, changing a password, swapping in a restored database, and restoring on a new server. `docker/smoke-test-prod.sh` tests the restore and the swap, but not on AWS.
+> **First deployed on 25 Dec 2026**, from `3f3bf00`. Checked on the server by the owner: the ARM build, `/readyz` (also after a reboot), login from a phone, the login limit, and restoring a backup into a separate database. The first scheduled nightly backup ran at 20:30 UTC that day (02:00 IST on 26 Dec) and saved a 22K dump.
+> **Not confirmed on the server yet:** the first snapshot, updating, rollback, changing a password, swapping in a restored database, and restoring on a new server. `docker/smoke-test-prod.sh` tests the restore and the swap, but not on AWS.
 
 ## Connect
 There is no SSH: no key pair, and port 22 is closed. In the AWS console, open EC2 → the instance → **Connect** → **Session Manager**. Then become root and go to the repo folder:
@@ -125,7 +125,7 @@ Once you are sure, delete the old data: `docker compose exec -T db dropdb -U miz
 ### On a new server
 Not tried on AWS yet. There is no SSH to copy files with, so the dump comes from a disk snapshot.
 1. Follow steps 1–3 of [First deploy](#first-deploy), but move the existing Elastic IP to the new server, so DNS stays the same. Take `SECRET_KEY` from the password manager. The database passwords may be new.
-2. In EC2 → Snapshots, create a volume from the latest snapshot, in the new server's availability zone, and attach it to the running server. Find its largest partition with `lsblk` (not the disk mounted at `/`, which is the server's own), then:
+2. In EC2 → Snapshots, create a volume from the latest snapshot, in the new server's availability zone, and attach it to the running server. Find its largest partition with `lsblk` (not the disk mounted at `/`, which is the server's own). **Don't reboot while the old disk is attached:** the server could start from the wrong disk. Then:
 ```
 mount -o ro /dev/<partition> /mnt
 ls -lh /mnt/var/backups/mizan

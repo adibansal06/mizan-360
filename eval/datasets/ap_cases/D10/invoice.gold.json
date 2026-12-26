@@ -1,0 +1,257 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Dastaan Electricals Pvt. Ltd.",
+    "raw_text": "Dastaan Electricals Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "06ZQJCD0000J1ZL",
+    "raw_text": "06ZQJCD0000J1ZL",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "DE/P/2290",
+    "raw_text": "DE/P/2290",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-11-24",
+    "raw_text": "24-Nov-2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2026-12-24",
+    "raw_text": "24-Dec-2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2356",
+    "raw_text": "NIS-PO-2356",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "INR",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "66480.00",
+    "raw_text": "₹ 66,480.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "11966.40",
+    "raw_text": "₹ 11,966.40",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "78446.40",
+    "raw_text": "₹ 78,446.40",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "cgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst_rate": {
+    "value": "18",
+    "raw_text": "18%",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst": {
+    "value": "11966.40",
+    "raw_text": "₹ 11,966.40",
+    "page": 1,
+    "null_reason": null
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "EL-MCB-32",
+        "raw_text": "EL-MCB-32",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "MCB 32 A, 3 pole, C curve",
+        "raw_text": "MCB 32 A, 3 pole, C curve",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "85362030",
+        "raw_text": "85362030",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "48",
+        "raw_text": "48",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "685.00",
+        "raw_text": "685.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "32880.00",
+        "raw_text": "32,880.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "EL-CBL-40",
+        "raw_text": "EL-CBL-40",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Copper cable 4 sq mm, flexible, 4 core",
+        "raw_text": "Copper cable 4 sq mm, flexible, 4 core",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "85444999",
+        "raw_text": "85444999",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "200",
+        "raw_text": "200",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "MTR",
+        "raw_text": "MTR",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "168.00",
+        "raw_text": "168.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "33600.00",
+        "raw_text": "33,600.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

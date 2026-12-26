@@ -1,0 +1,1532 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Namoona Cutting Tools Pvt. Ltd.",
+    "raw_text": "Namoona Cutting Tools Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQBCN0000B1Z6",
+    "raw_text": "03ZQBCN0000B1Z6",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-5108",
+    "raw_text": "GRN-5108",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-07-24",
+    "raw_text": "24-Jul-2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2307",
+    "raw_text": "NIS-PO-2307",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "DB-030",
+        "raw_text": "DB-030",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "HSS twist drill 3.0 mm",
+        "raw_text": "HSS twist drill 3.0 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "60",
+        "raw_text": "60",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "60",
+        "raw_text": "60",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "DB-035",
+        "raw_text": "DB-035",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "HSS twist drill 3.5 mm",
+        "raw_text": "HSS twist drill 3.5 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "60",
+        "raw_text": "60",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "60",
+        "raw_text": "60",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "DB-040",
+        "raw_text": "DB-040",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "HSS twist drill 4.0 mm",
+        "raw_text": "HSS twist drill 4.0 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "60",
+        "raw_text": "60",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "60",
+        "raw_text": "60",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "DB-045",
+        "raw_text": "DB-045",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "HSS twist drill 4.5 mm",
+        "raw_text": "HSS twist drill 4.5 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "50",
+        "raw_text": "50",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "50",
+        "raw_text": "50",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "5",
+        "raw_text": "5",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "DB-050",
+        "raw_text": "DB-050",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "HSS twist drill 5.0 mm",
+        "raw_text": "HSS twist drill 5.0 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "80",
+        "raw_text": "80",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "80",
+        "raw_text": "80",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "DB-055",
+        "raw_text": "DB-055",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "HSS twist drill 5.5 mm",
+        "raw_text": "HSS twist drill 5.5 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "7",
+        "raw_text": "7",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "DB-060",
+        "raw_text": "DB-060",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "HSS twist drill 6.0 mm",
+        "raw_text": "HSS twist drill 6.0 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "80",
+        "raw_text": "80",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "80",
+        "raw_text": "80",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "8",
+        "raw_text": "8",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "DB-065",
+        "raw_text": "DB-065",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "HSS twist drill 6.5 mm",
+        "raw_text": "HSS twist drill 6.5 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "9",
+        "raw_text": "9",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "DB-070",
+        "raw_text": "DB-070",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "HSS twist drill 7.0 mm",
+        "raw_text": "HSS twist drill 7.0 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "DB-075",
+        "raw_text": "DB-075",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "HSS twist drill 7.5 mm",
+        "raw_text": "HSS twist drill 7.5 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "30",
+        "raw_text": "30",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "30",
+        "raw_text": "30",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "11",
+        "raw_text": "11",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "DB-080",
+        "raw_text": "DB-080",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "HSS twist drill 8.0 mm",
+        "raw_text": "HSS twist drill 8.0 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "60",
+        "raw_text": "60",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "60",
+        "raw_text": "60",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "12",
+        "raw_text": "12",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "DB-085",
+        "raw_text": "DB-085",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "HSS twist drill 8.5 mm",
+        "raw_text": "HSS twist drill 8.5 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "30",
+        "raw_text": "30",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "30",
+        "raw_text": "30",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "13",
+        "raw_text": "13",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "DB-090",
+        "raw_text": "DB-090",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "HSS twist drill 9.0 mm",
+        "raw_text": "HSS twist drill 9.0 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "30",
+        "raw_text": "30",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "30",
+        "raw_text": "30",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "14",
+        "raw_text": "14",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "DB-100",
+        "raw_text": "DB-100",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "HSS twist drill 10.0 mm",
+        "raw_text": "HSS twist drill 10.0 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "50",
+        "raw_text": "50",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "50",
+        "raw_text": "50",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "15",
+        "raw_text": "15",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "DB-110",
+        "raw_text": "DB-110",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "HSS twist drill 11.0 mm",
+        "raw_text": "HSS twist drill 11.0 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "16",
+        "raw_text": "16",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "DB-120",
+        "raw_text": "DB-120",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "HSS twist drill 12.0 mm",
+        "raw_text": "HSS twist drill 12.0 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "25",
+        "raw_text": "25",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "25",
+        "raw_text": "25",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "17",
+        "raw_text": "17",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "TP-M04",
+        "raw_text": "TP-M04",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Hand tap set M4",
+        "raw_text": "Hand tap set M4",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "15",
+        "raw_text": "15",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "15",
+        "raw_text": "15",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "18",
+        "raw_text": "18",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "TP-M05",
+        "raw_text": "TP-M05",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Hand tap set M5",
+        "raw_text": "Hand tap set M5",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "15",
+        "raw_text": "15",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "15",
+        "raw_text": "15",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "19",
+        "raw_text": "19",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "TP-M06",
+        "raw_text": "TP-M06",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Hand tap set M6",
+        "raw_text": "Hand tap set M6",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "TP-M08",
+        "raw_text": "TP-M08",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Hand tap set M8",
+        "raw_text": "Hand tap set M8",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "21",
+        "raw_text": "21",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "TP-M10",
+        "raw_text": "TP-M10",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Hand tap set M10",
+        "raw_text": "Hand tap set M10",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "12",
+        "raw_text": "12",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "12",
+        "raw_text": "12",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "22",
+        "raw_text": "22",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "TP-M12",
+        "raw_text": "TP-M12",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Hand tap set M12",
+        "raw_text": "Hand tap set M12",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "23",
+        "raw_text": "23",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "EM-060",
+        "raw_text": "EM-060",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Carbide end mill 6 mm, 4 flute",
+        "raw_text": "Carbide end mill 6 mm, 4 flute",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "8",
+        "raw_text": "8",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "8",
+        "raw_text": "8",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "24",
+        "raw_text": "24",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "EM-080",
+        "raw_text": "EM-080",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Carbide end mill 8 mm, 4 flute",
+        "raw_text": "Carbide end mill 8 mm, 4 flute",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "8",
+        "raw_text": "8",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "8",
+        "raw_text": "8",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "25",
+        "raw_text": "25",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "EM-100",
+        "raw_text": "EM-100",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Carbide end mill 10 mm, 4 flute",
+        "raw_text": "Carbide end mill 10 mm, 4 flute",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "26",
+        "raw_text": "26",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "EM-120",
+        "raw_text": "EM-120",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Carbide end mill 12 mm, 4 flute",
+        "raw_text": "Carbide end mill 12 mm, 4 flute",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "5",
+        "raw_text": "5",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "5",
+        "raw_text": "5",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "27",
+        "raw_text": "27",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "RM-060",
+        "raw_text": "RM-060",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Machine reamer 6 mm H7",
+        "raw_text": "Machine reamer 6 mm H7",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "28",
+        "raw_text": "28",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "RM-080",
+        "raw_text": "RM-080",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Machine reamer 8 mm H7",
+        "raw_text": "Machine reamer 8 mm H7",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "29",
+        "raw_text": "29",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "RM-100",
+        "raw_text": "RM-100",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Machine reamer 10 mm H7",
+        "raw_text": "Machine reamer 10 mm H7",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "30",
+        "raw_text": "30",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "CB-M06",
+        "raw_text": "CB-M06",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Counterbore for M6 socket screw",
+        "raw_text": "Counterbore for M6 socket screw",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "5",
+        "raw_text": "5",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "5",
+        "raw_text": "5",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "31",
+        "raw_text": "31",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "CB-M08",
+        "raw_text": "CB-M08",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Counterbore for M8 socket screw",
+        "raw_text": "Counterbore for M8 socket screw",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "5",
+        "raw_text": "5",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "5",
+        "raw_text": "5",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "32",
+        "raw_text": "32",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "CS-090",
+        "raw_text": "CS-090",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Countersink 90 degree, 16 mm",
+        "raw_text": "Countersink 90 degree, 16 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "33",
+        "raw_text": "33",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SD-200",
+        "raw_text": "SD-200",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Step drill 4 to 20 mm",
+        "raw_text": "Step drill 4 to 20 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "7",
+        "raw_text": "7",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "7",
+        "raw_text": "7",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "34",
+        "raw_text": "34",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "HS-050",
+        "raw_text": "HS-050",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Bi-metal hole saw 50 mm",
+        "raw_text": "Bi-metal hole saw 50 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "9",
+        "raw_text": "9",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "9",
+        "raw_text": "9",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

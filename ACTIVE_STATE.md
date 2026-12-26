@@ -2,7 +2,7 @@
 
 > Hand-off note for the next work session. Update at the end of every session.
 
-**Updated:** 2026-12-26 · **Live:** https://mizan.abansal.dev · **Day:** 2 in progress (Discovery 2B and the dataset are open), on branch `day-2-deployment-record` (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`) · **Deadline:** 2 Jan 2027
+**Updated:** 2026-12-26 · **Live:** https://mizan.abansal.dev · **Day:** 2 in progress (Discovery 2B and the dataset are open), on branch `day-2-dataset` (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`) · **Deadline:** 2 Jan 2027
 **Design baseline:** Technical Design v0.4.1 plus the v0.6 addendum (API-first, 24 Dec; the addendum wins), `docs/ARCHITECTURE.md`
 **Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
@@ -39,23 +39,22 @@
   - The 6th wrong password for one username was refused, and the same username could still log in from the phone's different address. `mizan_app` has no `DELETE` right on `audit_events`.
   - A backup restored into a separate database on the server, with 4 users.
   - Memory after the reboot: 1196 of 1834 MB available; 2047 MB swap, unused.
-  - The daily snapshot policy is enabled. **Not seen yet:** a scheduled nightly backup, and a snapshot.
+  - The daily snapshot policy is enabled. The first scheduled nightly backup ran at 20:30 UTC on 25 Dec (02:00 IST on 26 Dec) and saved a 22K dump. **Not seen yet:** a snapshot.
   - The server has no SSH; connect with Session Manager. `docs/RUNBOOK.md` now matches the real server.
 - **API pages settled:** `/docs` stays (Day 9 needs it); `/redoc` and `/docs/oauth2-redirect` are removed. A test fails if any other route is missing from the OpenAPI file.
 - **Policy rulings decided by the owner (ADR-030, policy v3):** R1 superseded invoices, R2 worst outcome, R3 goods or service without a PO, R4 soft duplicates. R3 and R4 stay **assumptions** until a real accounts payable person confirms them; a role-played Session 2B doesn't count. Also decided: E1 trust-gate fields, E2 unconfirmed vendors, E3 two expected outcomes per dataset case.
 - **`docs/edge-cases.md` replaced with the corrected v2** (95 cases with REL-17 and REL-18), aligned with policy v3.
+- **Day 2, test dataset, stage 1 of 3 (waiting for the owner's OK):** the first 10 of 70 case sets, all dev, in `eval/datasets/ap_cases/` (`D01`–`D10`), drawn by `data/generators/`. These unblock Day 3. The expected outcomes are written by hand in `data/generators/cases.py`; `backend/tests/test_dataset.py` checks that the printed numbers contain the stated problem and no other. Stage 2 is the full 70; stage 3 is Sets A and B for the timing session.
 
 ## Next (in order)
-1. Owner: review and merge the PR of `day-2-deployment-record` to `main`.
-2. Owner, 26 Dec: check the first nightly backup (`/var/log/mizan-backup.log` and a new file in `/var/backups/mizan`).
-3. Owner, 27 Dec: check that the first disk snapshot exists (EC2 → Snapshots).
-4. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A) with synthetic documents. If a real accounts payable person takes part, also confirm R3 (goods or service without a PO) and R4 (soft-duplicate signals, including "similar number"), and that PO numbers are unique within a client. A role-played session doesn't count, so they would stay assumptions.
-5. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
-6. Claude Code, Day 3: add `MIZAN_FAULT` and the AI settings to `docker-compose.yml`. It passes only the variables it lists, so they don't reach the containers yet.
-7. Claude Code, Day 5, written first, with the duplicate rule: unit tests for a **similar number and different POs** (REL-17), including the year-end case (REL-18: same number, 31 March and 1 April, different POs) and the leading-zero case (`INV-0045` and `INV-45`). Also, while the vendor is unconfirmed (policy §3):
+1. Owner, 27 Dec: check that the first disk snapshot exists (EC2 → Snapshots).
+2. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A) with synthetic documents. If a real accounts payable person takes part, also confirm R3 (goods or service without a PO) and R4 (soft-duplicate signals, including "similar number"), and that PO numbers are unique within a client. A role-played session doesn't count, so they would stay assumptions.
+3. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
+4. Claude Code, Day 3: add `MIZAN_FAULT` and the AI settings to `docker-compose.yml`. It passes only the variables it lists, so they don't reach the containers yet.
+5. Claude Code, Day 5, written first, with the duplicate rule: unit tests for a **similar number and different POs** (REL-17), including the year-end case (REL-18: same number, 31 March and 1 April, different POs) and the leading-zero case (`INV-0045` and `INV-45`). Also, while the vendor is unconfirmed (policy §3):
    - **PO lookup:** one PO found (no `HOLD`, at best `NEEDS_REVIEW (vendor_unconfirmed)`, other rules still run), none found (no-valid-PO rules), another client's PO never found, and confirming the vendor re-runs reconciliation and gives `MISMATCH (vendor_po_mismatch)` for another vendor's PO.
    - **Duplicates:** an exact match against the suggested vendor is `NEEDS_REVIEW (possible_duplicate)`, then `HOLD (duplicate)` after confirmation; with no suggested vendor, the check runs after confirmation.
-8. Check free disk space before Day 2–3 (local Docker); not urgent.
+6. Check free disk space before Day 2–3 (local Docker); not urgent.
 
 ## Blockers / waiting on
 - Google Cloud project, waiting on the owner ("Next" has the checklist).
