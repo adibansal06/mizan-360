@@ -13,4 +13,6 @@ Every document or layout used by Mizan 360 is listed here before use.
 
 **Not used:** FATURA or any other downloaded invoice layout (planned at first, dropped on 26 Dec 2026).
 
+**Mentor guidance:** the mentor asked for synthetic data "generated from real invoice layouts" (reported by the owner, 23 Dec 2026). Ours are our own designs from standard GST invoice fields. On 26 Dec 2026 the mentor saw the D04 set and the D10 invoice, with our question whether self-designed layouts count as realistic, and replied "these are good" (reported by the owner).
+
 **Not yet obtained:** mentor-approved anonymised samples (`authorised-anonymised`), only if explicitly provided.

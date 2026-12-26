@@ -1,13 +1,13 @@
 # Product Requirements — Mizan 360 MVP
 
-> **Status:** v3 · **approved scope** · 2026-12-24 (v2 scope plus the API-first direction, §3a–§3c). Mentor call of 24 Dec, reported by the owner: a production-minded AI service that other applications can use, with a simple but complete frontend, and graceful fallbacks as a priority.
+> **Status:** v3 · **approved scope** · 2026-12-24 (v2 scope plus the API-first direction, §3a–§3c); on 26 Dec the owner added capabilities 11 and 12 and a new §3c. Mentor call of 24 Dec, reported by the owner: a production-minded AI service that other applications can use, with a simple but complete frontend, and graceful fallbacks as a priority.
 > Sources: discovery (`docs/discovery/discovery-summary.md`), owner decisions D1–D4 and Q1–Q11 (`docs/discovery/session-2a-2026-12-23.md`, addendum). Rules: `docs/RECONCILIATION_POLICY.md` · Sync: `docs/SHEETS_SYNC.md` · Data: `docs/DATA_MODEL.md` · Architecture: `docs/ARCHITECTURE.md`.
 
 ## 1. Users and permissions
-- **AP Executive (clerk):** ingests, corrects, investigates, assigns and follows up, drafts and sends confirmed emails, **clears fully matched invoices**, clears suspected duplicates with a reason.
-- **Finance Manager (manager):** decides **all held invoices** regardless of amount (no threshold); edits policies; cannot clear or approve an invoice on which they corrected a critical field (the same applies to the AP Executive).
+- **AP Executive (clerk):** ingests, corrects, investigates, assigns and follows up, drafts and sends confirmed emails, **clears fully matched invoices**, clears suspected duplicates with a reason, withdraws a wrong upload with a reason (assumption, §3 no. 12).
+- **Finance Manager (manager):** decides **all held invoices** regardless of amount (no threshold); edits policies; can also withdraw a wrong upload (assumption); cannot clear or approve an invoice on which they corrected a critical field (the same applies to the AP Executive).
 - **Admin:** users, Google connection, policies.
-- **Client app (API key, from Day 8):** another program acting for one client organisation. It can upload documents, read results and request an investigation. It can **never** correct a field, clear, approve, send an email or change settings: those need a logged-in person.
+- **Client app (API key, from Day 8):** another program acting for one client organisation. It can upload documents, read results and request an investigation. It can **never** correct a field, withdraw or restore a document, clear, approve, send an email or change settings: those need a logged-in person.
 - Procurement, warehouse, supplier: external "waiting on" parties (not users).
 
 ## 2. The one workflow (what the demo shows)
@@ -17,9 +17,9 @@ Supplier invoice arrives → upload → AI extraction with evidence → link PO 
 
 | # | Capability | Acceptance criteria (automated tests unless ✋) |
 |---|---|---|
-| 1 | **Ingestion + AI extraction** (PDF/JPG/PNG; invoice, PO, GRN, credit note) | Spoofed/oversize/encrypted files rejected · each critical field has page + evidence, or a null reason · derived confidence; an unverified critical field can never give `MATCHED`; the other rules still run (R2) · corrections keep the original + audit · extraction eval v1 and v2 recorded |
+| 1 | **Ingestion + AI extraction** (PDF/JPG/PNG; invoice, PO, GRN, credit note) | Spoofed/oversize/encrypted files rejected · each critical field has page + evidence, or a null reason · derived confidence; an unverified critical field can never give `MATCHED`; the other rules still run (R2) · corrections keep the original + audit · the same file uploaded again is not processed again: same type → "already uploaded"; different type → the existing document with a `type_mismatch` flag, and the person chooses · extraction eval v1 and v2 recorded |
 | 2 | **PO/GRN linking + two/three-way reconciliation** | Every M2/M3/REL case in `docs/edge-cases.md` has a scenario test · multiple GRNs and cumulative accepted quantities · partial invoices allowed · missing GRN → `INCOMPLETE` · extra charges not on the PO → review · replay = stored outcome · gold reconciliation eval 50/50 |
-| 3 | **Deterministic matching with configurable policies** (settings screen) | Only manager/admin can save · validation rejects invalid values · protected rules not editable · quantity relaxation needs reason + second confirmation · new version doesn't alter existing results · every result shows threshold + policy version |
+| 3 | **Deterministic matching with configurable policies** (settings screen) | Only manager/admin can save · validation rejects invalid values · protected rules not editable · quantity relaxation needs reason + second confirmation · new version doesn't alter existing results · every result shows threshold + policy version · the matching code contains no limit; it receives the client's active policy as an input (from Day 3) · the same documents under two policy versions give different outcomes with no code change; two clients can have different limits |
 | 4 | **Evidence-backed AI investigation** (hybrid RAG on pgvector) | Output separates facts (cited) / rule result (by code) / interpretation / missing information / recommended action · validator catches fake citations and ungrounded numbers · insufficient evidence → says so · retrieval eval (lexical vs vector vs hybrid) recorded · investigation answer eval recorded |
 | 5 | **Exception ownership, status and manual follow-ups** | Case shows assignee, waiting-on, last/next follow-up · every change is a `case_event` · active vs waiting time computed · "my open cases" and "follow-up due" lists |
 | 6 | **Vendor email drafting with human approval** | Draft generated only from verified discrepancy data · numbers in the body match the case (check) · edit → explicit confirm (hash) → send via Gmail · no auto-send · allow-list in non-production · timeout after send → `unknown`, no retry · sent message ID + case in audit · `email_draft` eval: each draft from the eval cases scored against the §4 checklist (discrepancy type/line, amounts and quantities, references, correct request, correct vendor) plus "every number in the body exists in the case data"; reported per version alongside the other suites |
@@ -27,6 +27,8 @@ Supplier invoice arrives → upload → AI extraction with evidence → link PO 
 | 8 | **Human approval + complete audit history** | AP clears only matched invoices · all held invoices → Finance Manager · corrector ≠ approver: a user who corrected any critical field (the trust gate's list: supplier GSTIN, invoice number, invoice date, PO reference, line quantity, price and amount, and totals) gets a rejection when clearing or approving that invoice, even if it now matches; a different user with the right role succeeds · adjustment = human-entered amount + reason + basis (proposal never synced as payable) · append-only audit for every material action |
 | 9 | **Google Sheets import + controlled write-back** | All tests in `docs/SHEETS_SYNC.md` §5: Picker-selected file only; re-import makes no duplicates; only allow-listed cells written; found by hidden key; lost response → no duplicate; conflict → not overwritten; deleted row → not recreated; failure → "Sync pending", decision safe |
 | 10 | **Operational dashboard + policy settings screen** | Dashboard counts = direct DB counts (test): incoming, by status, exceptions by type, pending by owner, follow-ups due, awaiting decision, cleared, sync pending · synthetic-data banner |
+| 11 | **Find documents** (Day 3) | One list screen for invoices, purchase orders and goods receipts, using the paginated API; clicking a row opens the record · search by document number or vendor name (on Day 3 the name printed on the document; from Day 4 also the linked vendor); filter by document type and status; statuses that arrive on a later day join the filter on that day · search runs in the database, not in the browser: it finds a record that isn't on the first page, and never returns another client's record |
+| 12 | **Withdraw a wrong upload** (Day 5; ADR-031, policy §4a) | AP Executive or Finance Manager withdraws an invoice, PO, GRN or credit note with a required reason; a client app gets 403 `human_required` · nothing is deleted; who, when and why are stored, plus an audit event; the list can still show withdrawn documents · a withdrawn document counts nowhere, and affected invoices are reconciled again (withdrawing the only GRN: `MATCHED` → `INCOMPLETE (awaiting_receipt)`) · a withdrawn invoice can't be cleared, approved or emailed about; nothing is written to the tracker · 409 after a clear, approve or reject decision · **Restore**, also with a reason, reconciles again; uploading a withdrawn file again offers Restore · revised invoices, credit notes, open cases and quantities counted in another decision: policy §4a. *Assumptions:* who may withdraw, the refusal after a decision, and those further cases |
 | X | **Platform** | Client isolation, public API and fallbacks (§3a–§3c); login + roles; Docker; CI on every push; public URL; LLM/embedding call logs (latency, tokens, estimated cost); error counts; PII-masked logs |
 
 ## 3a. API-first service (approved 24 Dec)
@@ -70,8 +72,16 @@ Supplier invoice arrives → upload → AI extraction with evidence → link PO 
 
 **Showing it in the demo.** `call_external()` reads one setting, `MIZAN_FAULT` (for example `llm:timeout`, `embedding:500`, `sheets:429`), so any outside failure can be shown on request. The app refuses to start with it set when `APP_ENV=demo`, so these failures are shown locally or in the video, never on the public site.
 
-## 3c. Frontend standard
-Simple but complete: every screen has loading, empty and error states built from the same shared components. No charts, animation or custom design work.
+## 3c. Frontend standard (updated by the owner, 26 Dec)
+Every screen has loading, empty and error states built from the same shared components. No charts or animation. One simple shared style, built with the Tailwind we already have:
+
+- **Menu** on the left, collapsing to a top menu on a phone. A page is in the menu only when it exists.
+- **Look:** white cards on a light grey background, one blue for the main button, and one main button per screen.
+- **Dashboard:** count cards at the top, always real database counts.
+- **Tables** have search and filters. Amounts are right-aligned, in rupees with Indian grouping. Quantities are shown as units ("100 of 120"), not percentages.
+- **Status badges:** green for matched, red for mismatch, amber for needs review and incomplete, grey for hold. Every badge also has words, so colour is never the only signal.
+- **"Matched" never reads as "approved":** a matched invoice says "Matched, ready to clear".
+- **No edit button on table rows.** Corrections happen on the document screen, beside the evidence, so the original value and the reason are kept.
 
 ## 4. Success metric (agreed) — and how it covers the AI features
 
@@ -97,7 +107,9 @@ A case only counts as finished when all boxes are ticked. Time spent fixing a wr
 **Target:** ≥ 50% reduction (goal, not result). **Limitation:** the owner is the participant (simulated measurement), n = 5 per condition.
 
 ## 5. P1 (not planned before 2 Jan)
-Ask Mizan (catalogue queries, read-only), vendor profile page, policy diff view, automatic follow-up reminders, typing in a whole document by hand when AI extraction fails. The time reserved for these goes to §3a and §3b (ADR-028).
+Ask Mizan (catalogue queries, read-only), vendor profile page, policy diff view, automatic follow-up reminders, typing in a whole document by hand when AI extraction fails, more client settings, reopening a decided case. The time reserved for these goes to §3a and §3b (ADR-028).
+
+**More client settings, only when a real client asks:** limits per vendor, a small freight allowance, an approval amount threshold. The last two would change decisions Q6 and Q5 (§7), so they need the owner's decision first.
 
 ## 6. Out of scope (explicit)
 Writing to TallyPrime · supplier-portal ingestion · credit-note arithmetic · automatic email sending · reply tracking · payments or bank details of any kind · currency/unit conversion · client self-sign-up, billing and per-client branding (client *isolation* is in scope, §3a) · browser apps on other websites calling the API directly · Ask Mizan narrative answers.

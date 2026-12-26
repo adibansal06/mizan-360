@@ -31,8 +31,8 @@
 | DOC-08 | Corrupt or truncated PDF | Upload validation | `REJECTED_UPLOAD` | UT |
 | DOC-09 | Non-PDF renamed `.pdf` (e.g. `.exe`) | Magic-byte check | `REJECTED_UPLOAD` | UT |
 | DOC-10 | Oversize file / too many pages / decompression-bomb image | Limits | `REJECTED_UPLOAD` | UT |
-| DOC-11 | Exact duplicate file uploaded twice | sha256 dedupe | Linked to the existing document; not reprocessed | UT |
-| DOC-12 | A PO uploaded as "invoice" | Type classification | Type mismatch `FLAG`; human chooses | DS |
+| DOC-11 | Exact duplicate file uploaded twice | sha256 dedupe | Not processed again and no new document; the answer returns the existing one. Same type: only "already uploaded". Different type: see DOC-12 | UT |
+| DOC-12 | A PO uploaded as "invoice" | Type classification | `FLAG type_mismatch`; human chooses. If the same file is already there as a purchase order, nothing is processed again and no new document is created: the answer returns the existing document with the flag ("already uploaded as a purchase order") | DS |
 
 ## B. Field extraction and normalisation
 
@@ -45,9 +45,9 @@
 | EXT-05 | Ambiguous separators `1.234,50` in an amount | Amount normaliser, `TRUST_GATE` | `FLAG ambiguous_amount` → `NEEDS_REVIEW` until a human confirms it; not guessed | DS |
 | EXT-06 | PO reference missing, invoice not yet marked as goods or service | Linking, matching mode | `HOLD (awaiting_classification)` until a user marks it; then services → REL-08, goods → REL-09. Never guessed from the text | DS |
 | EXT-07 | PO reference only in footer / notes ("Against your order PO-2231") | Extraction recall | Extracted with evidence from the footer | DS |
-| EXT-08 | Supplier GSTIN missing | `GSTIN_VALID`, `TRUST_GATE` | `FLAG missing_gstin` → `NEEDS_REVIEW`; vendor linking falls back to suggestion | DS |
-| EXT-09 | GSTIN with OCR confusion (`O`↔`0`, `I`↔`1`) that a single swap fixes | Checksum repair, `TRUST_GATE` | Repair suggested + `FLAG repaired`; confidence `low` → `NEEDS_REVIEW` until a human confirms it | DS |
-| EXT-10 | GSTIN with an invalid checksum, not repairable | `GSTIN_VALID` | `FLAG invalid_gstin` → `NEEDS_REVIEW`; not trusted | DS |
+| EXT-08 | Supplier GSTIN missing | `GSTIN_VALID`, `TRUST_GATE` | `FLAG missing_gstin` → `NEEDS_REVIEW`; vendor linking falls back to suggestion, so also `vendor_unconfirmed` | DS |
+| EXT-09 | GSTIN with OCR confusion (`O`↔`0`, `I`↔`1`) that a single swap fixes | Checksum repair, `TRUST_GATE` | Repair suggested + `FLAG repaired`; confidence `low` → `NEEDS_REVIEW` until a human confirms it; the vendor is only suggested, so also `vendor_unconfirmed` | DS |
+| EXT-10 | GSTIN with an invalid checksum, not repairable | `GSTIN_VALID` | `FLAG invalid_gstin` → `NEEDS_REVIEW`; not trusted, so also `vendor_unconfirmed` | DS |
 | EXT-11 | Vendor name variants ("Pvt Ltd" / "Private Limited" / abbreviations) | Entity resolution | Same vendor via GSTIN; name alone only suggests | DS |
 | EXT-12 | Line description wraps onto two lines | Line alignment | One line item, not two | DS |
 | EXT-13 | Discount line / trade discount column | Line arithmetic | Discount applied in line taxable value | DS |
@@ -122,11 +122,15 @@
 | REL-11 | Revised invoice, declared as superseding the original (original invoiced 500, accepted 450; revision invoices 450) | Supersession (policy §4), exemption from both duplicate rules | Original kept with status `superseded`; revision linked with a reason, reconciled from scratch, not flagged as a hard or soft duplicate of the original. The superseded 500 doesn't count toward cumulative invoiced → `MATCHED`; the original's decisions don't carry over | UT |
 | REL-12 | Same supplier and same invoice number, different financial year, invoice dates more than 7 days apart | `DUPLICATE_HARD` key scope | **Not** a hard duplicate; outcome comes from the other rules | UT |
 | REL-13 | GRN vendor differs from the invoice and PO vendor | `VENDOR_CONSISTENCY` | `MISMATCH (vendor_po_mismatch)` | UT |
-| REL-14 | Invoice (not a credit note) with negative quantities | Detected, not reconciled (`docs/ARCHITECTURE.md` §5, decision 4) | `NEEDS_REVIEW` | DS |
+| REL-14 | Invoice (not a credit note) with negative quantities | Negative line detected (`docs/ARCHITECTURE.md` §5, decision 4) | `NEEDS_REVIEW`. Only the negative line is left out of matching; the other lines are still checked | DS |
 | REL-15 | Same supplier, amount within ±1%, dates within 7 days, but different POs and clearly different invoice numbers | `DUPLICATE_SOFT` needs an extra signal | **Not** a possible duplicate; outcome comes from the other rules | UT |
 | REL-16 | Exact duplicate that also exceeds the accepted quantity | Worst outcome wins | `HOLD (duplicate)`; the quantity mismatch is still recorded | UT |
 | REL-17 | Similar invoice number, different POs, same supplier, amount within ±1%, dates within 7 days | `DUPLICATE_SOFT`: the number signal alone | `NEEDS_REVIEW (possible_duplicate)` | UT |
 | REL-18 | Same supplier, same invoice number, different POs, amount within ±1%, dated 31 March and 1 April | `DUPLICATE_HARD` key scope, `DUPLICATE_SOFT` across the year-end | **Not** a hard duplicate (different financial years), but `NEEDS_REVIEW (possible_duplicate)` | UT |
+| REL-19 | The only GRN of a matched invoice is withdrawn | Withdrawn documents (policy §4a), re-evaluation trigger | `MATCHED` → `INCOMPLETE (awaiting_receipt)`; old run kept, GRN kept | UT |
+| REL-20 | An earlier invoice on the same PO is withdrawn, after the second one exceeded the accepted quantity (M3-07) | Cumulative quantity ignores withdrawn invoices | The second invoice is reconciled again without it → `MATCHED` | UT |
+| REL-21 | Withdrawing an invoice that has a clear, approve or reject decision, a PO or GRN that such an invoice uses, or a credit note whose case is decided | Decision keeps its documents (policy §4a, assumption) | Refused (409); nothing changes | UT |
+| REL-22 | A withdrawn document is restored, with a reason (GRN from REL-19) | Restore, re-evaluation trigger | Reconciled again; the earlier outcome comes back (`MATCHED`) | UT |
 
 ## G. Security and AI safety
 
@@ -173,7 +177,7 @@ A *case set* = one invoice under test plus its PO and GRN(s) where applicable, a
 **Rules for the generator:**
 1. Templates are grouped into **layout families**; a family appears in dev **or** eval, never both (no leakage).
 2. Every case set's manifest entry lists its edge-case IDs, data tier (`synthetic`), template family, expected extraction JSON, expected reconciliation outcome per line, and expected **invoice** outcome with its reason code (duplicate, no-PO and vendor rules act on the whole invoice). A no-PO case also records whether the invoice is marked goods, service or not yet marked. Two outcomes are stored: `gold` (from perfect input values) and `e2e` (what the real file should give, for example `NEEDS_REVIEW` when a critical field can't be read).
-3. **Coverage.** Every DS case appears at least once in eval, and each EXT case at least twice; dev coverage is only reported. Each M2, M3, TAX and REL case decides the outcome by itself in at least one eval set (REL-10 can't: a credit note has no outcome of its own). DOC-02 to DOC-05 are excluded until Day 4. `python -m generators.coverage` prints the table and fails if this isn't met.
+3. **Coverage.** Every DS case appears at least once in eval, and each EXT case at least twice; dev coverage is only reported. Each M2, M3, TAX and REL case decides the outcome by itself in at least one eval set (REL-10 can't: a credit note has no outcome of its own). In eval, EXT-02, 05, 08, 09, 10 and 14 appear only in pairs, so the score compares reasons and flags as well as the outcome. DOC-02 to DOC-05 are excluded until Day 4. `python -m generators.coverage` prints the table and fails if this isn't met.
 4. Generation is seeded; the same seed reproduces the same corpus (manifest hash recorded).
 5. **Overlays change labels.** An overlay that triggers `NEEDS_REVIEW` (such as EXT-02, EXT-05, EXT-08, EXT-10 or EXT-14) is never applied to a clean baseline, and the label is written by hand and states the result with all overlays applied.
 6. **No accidental soft duplicates.** Any two invoices from the same supplier in the whole dataset, not only within one case set, differ by more than 1% in amount or more than 7 days in date, unless the case is REL-05 or REL-06. No two invoices share an invoice number unless the case needs it (REL-05 and REL-07).

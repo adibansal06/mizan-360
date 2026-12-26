@@ -1,6 +1,6 @@
 # Reconciliation Policy Specification
 
-> **Status:** v3 · 2026-12-24 (owner decisions Q4–Q11 and rulings R1–R4 applied; **R3 and R4 are *assumptions***, until a real accounts payable person confirms them; a role-played Session 2B doesn't count). Rulings E1–E3 added 2026-12-25. Defaults are **confirmed (simulated)** in Discovery Session 2A unless marked *assumption*. Engine design: `docs/ARCHITECTURE.md` F5. Decisions: ADR-004, ADR-018, ADR-019, ADR-030.
+> **Status:** v3 · 2026-12-24 (owner decisions Q4–Q11 and rulings R1–R4 applied; **R3 and R4 are *assumptions***, until a real accounts payable person confirms them; a role-played Session 2B doesn't count). Rulings E1–E3 added 2026-12-25. Withdrawn documents (§4a, ADR-031) and the notes on configurable limits (§5) added 2026-12-26. Defaults are **confirmed (simulated)** in Discovery Session 2A unless marked *assumption*. Engine design: `docs/ARCHITECTURE.md` F5. Decisions: ADR-004, ADR-018, ADR-019, ADR-030.
 
 ## 1. Principles
 1. Rules are **deterministic code**. The LLM never evaluates, overrides or explains-away a rule result.
@@ -19,12 +19,14 @@
 | Goods invoice, no valid PO | `HOLD (no_po_goods)` until procurement identifies the PO |
 | Service invoice, no valid PO | `NEEDS_REVIEW (non_po_service)` → Finance Manager / department head |
 
+**Lines without a PO:** when there is no valid PO, the invoice lines have no outcome (null), because there is nothing to compare them with. Only the invoice gets an outcome.
+
 ## 3. Rules and defaults
 
 | Rule ID | Check | Default | Configurable? | Fails as |
 |---|---|---|---|---|
 | `PRICE_VARIANCE` | Invoice unit price vs PO unit price | Pass only if variance ≤ **1%** of PO price **and** ≤ **₹50**/unit | Yes (% and ₹) | `MISMATCH` |
-| `QTY_VS_RECEIVED` | Cumulative invoiced (this + earlier invoices that are neither rejected nor superseded, R1) ≤ cumulative accepted received | Tolerance **0** units | Yes, **guarded** (see §5) | `MISMATCH` |
+| `QTY_VS_RECEIVED` | Cumulative invoiced (this + earlier invoices that are not rejected, superseded or withdrawn, R1 and §4a) ≤ cumulative accepted received | Tolerance **0** units | Yes, **guarded** (see §5) | `MISMATCH` |
 | `QTY_VS_ORDERED` | Cumulative invoiced (same count as `QTY_VS_RECEIVED`, R1) ≤ ordered (two-way) | Tolerance 0 | Yes, guarded | `MISMATCH` |
 | `LINE_ARITHMETIC` | qty × price − discount = line amount | ≤ ₹1.00 | Yes (₹) | `MISMATCH` |
 | `TOTALS` | Σ lines, tax, round-off, grand total | ≤ **₹1.00** | Yes (₹) | `MISMATCH` |
@@ -68,6 +70,23 @@ A similar number gives `NEEDS_REVIEW (possible_duplicate)`, only together with t
 - Both duplicate rules, hard and soft, ignore a declared supersession pair. Matches with any other invoice still count.
 - Credit notes (confirmed Q10): attached to the related case as **supporting evidence**, viewable beside the invoice. They **never automatically change** the original invoice, PO or any payment record; no credit-note arithmetic in the MVP.
 
+## 4a. Withdrawn documents (ADR-031)
+For a wrong upload: an invoice, PO, GRN or credit note that should not be in Mizan.
+
+- **Who:** AP Executive or Finance Manager, with a required reason *(assumption, to confirm with a real accounts payable person)*. A client app can't (403 `human_required`).
+- **Nothing is deleted.** The file, the fields and the history stay. Who, when and why are stored, plus an audit event.
+- **It no longer counts anywhere:** not as a PO, not in accepted or invoiced quantity, and not in duplicate checks.
+- **Affected invoices are reconciled again.** Example: withdrawing the only GRN turns `MATCHED` into `INCOMPLETE (awaiting_receipt)`.
+- **A withdrawn invoice** can't be cleared, approved or emailed about.
+- **Withdrawing is not a decision** and writes nothing to the tracker.
+- **Refused (409)** when the invoice, or an invoice that uses this PO or GRN, already has a clear, approve or reject decision, because a decision must keep the documents it was based on *(assumption, to confirm with a real accounts payable person)*. A `hold` doesn't block it.
+- **More cases** *(assumption, to confirm with a real accounts payable person)*:
+  - **A revised invoice is withdrawn:** the original counts again and is reconciled again. Its old decision doesn't come back, so it needs a new one. Restoring the revision is refused (409) if the original has been decided since.
+  - **An invoice counted in another invoice's decision** can be withdrawn if it has no clear, approve or reject decision itself. The other decision doesn't change.
+  - **A credit note** can't be withdrawn after its case is decided (409).
+  - **The open case of a withdrawn invoice** closes with status `withdrawn`. Restore opens it again.
+- **Restore** is possible, also with a reason, and reconciles again. It is needed because the same file can't be uploaded twice: uploading a withdrawn file again offers Restore, not only "duplicate".
+
 ## 5. Policy configuration (settings screen)
 - **Who:** Finance Manager or Admin only (server-side permission check).
 - **What:** only rules marked *Configurable* above. **Protected** rules can't be disabled or relaxed in the UI.
@@ -75,6 +94,8 @@ A similar number gives `NEEDS_REVIEW (possible_duplicate)`, only together with t
 - **Versioning:** each save creates a new immutable `rule_configs` version (editor, timestamp, reason, diff from previous). Old versions are never edited.
 - **Prospective only:** a new version applies to reconciliation runs started after activation. Existing runs, decisions and synced rows are unchanged. Re-reconciling an *open* case under the new version is an explicit, audited user action.
 - **Explainability:** every result shows the applicable threshold and policy version.
+- **No limit in the code:** the matching code receives the client's active policy as an input. Each client has one default version, with the defaults in §3, from the start. It is marked as a system default and has no human author; every later version needs a person. Every result stores the policy version and the limit used, from the first result on.
+- **Safe extension:** a new setting is a new key with a default that keeps today's behaviour, so old results still replay the same. Protected rules stay protected.
 
 ## 6. Who may do what
 | Action | AP Executive (clerk) | Finance Manager (manager) | Admin |
@@ -83,11 +104,12 @@ A similar number gives `NEEDS_REVIEW (possible_duplicate)`, only together with t
 | Mark an invoice with no valid PO as goods or service *(R3, assumption)*: same roles that correct extracted fields, never client apps | ✓ | ✓ | — |
 | **Clear a fully matched invoice** (`MATCHED` / within tolerance, no open duplicate review) | ✓ (not if they corrected a critical field) | ✓ (not if they corrected a critical field) | — |
 | Clear a **suspected** duplicate (with reason) | ✓ | ✓ | — |
+| Withdraw or restore a document (with reason) *(assumption, §4a)* | ✓ | ✓ | — |
 | Approve / hold / reject **any held invoice, regardless of amount** (no threshold, Q5); authorise exceptions | — | ✓ (not if they corrected a critical field) | — |
 | Change policy settings | — | ✓ | ✓ |
 | Confirm and send a vendor email | ✓ | ✓ | — |
 
-**Client apps (API keys)** can do none of the actions above except request an investigation. They can also upload documents and read results. Corrections, decisions, emails and settings always need a logged-in person (ADR-025).
+**Client apps (API keys)** can do none of the actions above except request an investigation. They can also upload documents and read results. Corrections, withdrawals, decisions, emails and settings always need a logged-in person (ADR-025).
 
 **Reading and uploading:** all three roles can read records; AP Executive and Finance Manager can upload *(assumption, 24 Dec; the sessions didn't cover this)*.
 

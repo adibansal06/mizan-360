@@ -245,7 +245,7 @@ def test_edge_case_ids_exist_in_the_catalogue_as_dataset_cases() -> None:
     catalogue = (REPO / "docs" / "edge-cases.md").read_text("utf-8")
     rows = re.findall(r"^\| ([A-Z]+\d?-\d\d) \|.*\| ([^|]+) \|$", catalogue, re.M)
     dataset_ids = {row_id for row_id, where in rows if where.startswith("DS")}
-    assert len(rows) == 95
+    assert len(rows) == 99
     for case in CASES:
         assert case["tier"] == "synthetic"
         assert case["edge_cases"] and set(case["edge_cases"]) <= dataset_ids, case["id"]
