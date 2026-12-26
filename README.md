@@ -2,7 +2,9 @@
 
 **Financial exception intelligence for Accounts Payable**: an FDE-style project (simulated customer engagement).
 
-> **Status: Day 1, foundation in progress.** The backend base (settings, masked logging, error handling, health checks), login with roles, the job queue and worker, a frontend shell with a login page, and the Docker image exist. There are no product features yet. Nothing in this README claims a working feature until it is implemented and tested.
+> **Live:** https://mizan.abansal.dev (login page; first deployed on 25 December 2026)
+>
+> **Status: Day 2, foundation in progress.** The backend base (settings, masked logging, error handling, health checks), login with roles, the job queue and worker, a frontend shell with a login page, and the Docker image exist. There are no product features yet. Nothing in this README claims a working feature until it is implemented and tested.
 
 ## What it will do
 Turn supplier invoices, purchase orders and goods-receipt notes into linked, verified records. Run deterministic two-way/three-way matching. Investigate exceptions with cited evidence. Let a human decide. Then record approved outcomes in Google Sheets and send confirmed vendor emails via Gmail.
@@ -13,7 +15,7 @@ Turn supplier invoices, purchase orders and goods-receipt notes into linked, ver
 | `backend/` | FastAPI app, migrations and tests |
 | `frontend/` | React app; its API types are generated from `openapi.json` |
 | `Dockerfile`, `docker-compose.yml`, `docker/` | One image for the api, worker and migrations; the local stack; the smoke tests |
-| `docker-compose.prod.yml`, `docs/RUNBOOK.md` | The public server, used on top of `docker-compose.yml`, and how to run it (not deployed yet) |
+| `docker-compose.prod.yml`, `docs/RUNBOOK.md` | The public server, used on top of `docker-compose.yml`, and how to run it. Live at https://mizan.abansal.dev |
 | `docs/ARCHITECTURE.md` | Technical Design v0.4.1 (approved baseline) |
 | `DECISIONS.md` | Architecture decision records |
 | `ACTIVE_STATE.md` | Current status, next steps, blockers |
