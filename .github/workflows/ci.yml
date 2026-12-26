@@ -40,7 +40,14 @@ jobs:
       - run: uv run ruff check . ../data/generators ../eval
       - run: uv run ruff format --check . ../data/generators ../eval
       - run: uv run mypy
-      - run: uv run pytest # includes "migrations run from an empty database"
+      # Includes "migrations run from an empty database". Failed tests are also shown on the run's
+      # summary page, which can be read without the log.
+      - run: |
+          set -o pipefail
+          uv run pytest 2>&1 | tee pytest.log ||
+            { grep -E '^(FAILED|ERROR) ' pytest.log | head -10 | sed 's/^/::error::/'; exit 1; }
+        env:
+          COLUMNS: 400 # don't cut the messages short
 
   frontend:
     runs-on: ubuntu-latest
