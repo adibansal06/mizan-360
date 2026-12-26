@@ -10,6 +10,7 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    LargeBinary,
     Text,
     UniqueConstraint,
     func,
@@ -20,6 +21,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from mizan.db import Base
+from mizan.migrations.isolation import CURRENT_ORG
 
 
 def _id() -> Mapped[UUID]:
@@ -28,6 +30,11 @@ def _id() -> Mapped[UUID]:
 
 def _now() -> Mapped[datetime]:
     return mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+def _org() -> Mapped[UUID]:
+    """The client a row belongs to. Postgres fills in the session's client (mizan.db)."""
+    return mapped_column(ForeignKey("orgs.id"), server_default=text(CURRENT_ORG))
 
 
 class Org(Base):
@@ -159,3 +166,76 @@ class Job(Base):
     correlation_id: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = _now()
+
+
+class Document(Base):
+    """One uploaded file. A client's copy of a file is never linked to another client's."""
+
+    __tablename__ = "documents"
+    __table_args__ = (
+        CheckConstraint(
+            "doc_type IN ('invoice', 'purchase_order', 'goods_receipt', 'credit_note', 'policy',"
+            " 'other')",
+            name="doc_type",
+        ),
+        CheckConstraint(
+            "status IN ('uploaded', 'processing', 'extracted', 'needs_review', 'verified',"
+            " 'failed')",
+            name="status",
+        ),
+        CheckConstraint(
+            "(status = 'failed') = (failure_reason IS NOT NULL)", name="failed_has_reason"
+        ),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "sha256"),
+        Index(None, "org_id", "created_at", "id"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    doc_type: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default="uploaded")
+    failure_reason: Mapped[str | None] = mapped_column(Text)
+    sha256: Mapped[str] = mapped_column(Text)
+    file_name: Mapped[str] = mapped_column(Text)  # the uploader's label, never a path
+    byte_size: Mapped[int]
+    page_count: Mapped[int]
+    document_number: Mapped[str | None] = mapped_column(Text)
+    vendor_name: Mapped[str | None] = mapped_column(Text)  # as printed on the document
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
+
+
+class DocumentBlob(Base):
+    """The original file. Read and written only through mizan.storage."""
+
+    __tablename__ = "document_blobs"
+    __table_args__ = (
+        ForeignKeyConstraint(["org_id", "document_id"], ["documents.org_id", "documents.id"]),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "document_id"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    document_id: Mapped[UUID]
+    content: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class DocumentPage(Base):
+    """One page: its text, and a picture of it (PNG)."""
+
+    __tablename__ = "document_pages"
+    __table_args__ = (
+        ForeignKeyConstraint(["org_id", "document_id"], ["documents.org_id", "documents.id"]),
+        CheckConstraint("page_no >= 1", name="page_no"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "document_id", "page_no"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    document_id: Mapped[UUID]
+    page_no: Mapped[int]  # the first page is 1
+    text: Mapped[str] = mapped_column(Text)
+    image: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)  # large: load it when needed

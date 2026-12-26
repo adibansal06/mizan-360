@@ -1,15 +1,17 @@
-"""Gives each request an ID, logs it, and turns unexpected failures into a safe 500."""
+"""Gives each request an ID, logs it, turns unexpected failures into a safe 500, and limits how
+much a caller can send."""
 
 import time
+from collections.abc import Mapping
 from uuid import UUID, uuid4
 
 import structlog
 from anyio import to_thread
 from sqlalchemy import Engine
-from starlette.datastructures import MutableHeaders
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from mizan.errors import error_response, record_error
+from mizan.errors import ApiError, error_response, record_error
 
 log = structlog.get_logger(__name__)
 
@@ -72,3 +74,42 @@ class RequestContextMiddleware:
         record_error(
             self.engine, exc, source="api", request_id=request_id, route=route, org_id=org_id
         )
+
+
+class BodyLimitMiddleware:
+    """Stops an oversized body while it arrives.
+
+    FastAPI reads the whole form, onto the disk, before a route's login check runs. So without
+    this anyone could fill the disk. The Content-Length header may be missing or false: it can
+    only refuse a body earlier, never let one through.
+    """
+
+    def __init__(self, app: ASGIApp, limit: int, exceptions: Mapping[str, int]) -> None:
+        self.app = app
+        self.limit = limit
+        self.exceptions = exceptions  # path -> its own limit
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        limit = self.exceptions.get(scope["path"], self.limit)
+        declared = Headers(scope=scope).get("content-length", "")
+        received = 0
+
+        async def receive_limited() -> Message:
+            nonlocal received
+            if declared.isdecimal() and int(declared) > limit:
+                raise _too_large()
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > limit:
+                raise _too_large()
+            return message
+
+        await self.app(scope, receive_limited, send)
+
+
+def _too_large() -> ApiError:
+    """Raised inside the route's own reading of the body, so FastAPI answers in our format."""
+    return ApiError(413, "too_large", "This is too large. The limit for a file is 15 MB")

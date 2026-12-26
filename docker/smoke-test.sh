@@ -91,6 +91,28 @@ curl -fsS -H "Content-Type: application/json" \
   -d "{\"username\":\"clerk\",\"password\":\"$PASSWORD\"}" "$API/api/v1/auth/login" |
   grep -q '"role":"clerk"' || fail "login"
 
+step "The worker reads an uploaded PDF"
+jar=cookies.txt # relative paths, which curl for Windows understands too
+curl -fsS -c "$jar" -H "Content-Type: application/json" \
+  -d "{\"username\":\"clerk\",\"password\":\"$PASSWORD\"}" "$API/api/v1/auth/login" >/dev/null
+csrf=$(awk '$6 == "mizan_csrf" { print $7 }' "$jar")
+# Prints the status code. Arguments: the file, then its type.
+upload() {
+  curl -s -b "$jar" -H "X-CSRF-Token: $csrf" -F "file=@$1" -F "doc_type=$2" \
+    -o reply.json -w '%{http_code}' "$API/api/v1/documents"
+}
+invoice=eval/datasets/ap_cases/D01/invoice.pdf
+[ "$(upload "$invoice" invoice)" = 202 ] || fail "upload: $(cat reply.json)"
+id=$(grep -o '"id":"[^"]*"' reply.json | head -1 | cut -d'"' -f4)
+page_ready() {
+  curl -s -b "$jar" -o page.png "$API/api/v1/documents/$id/pages/1/image"
+  head -c 4 page.png | grep -q PNG
+}
+wait_for 60 "the page image" page_ready
+[ "$(upload "$invoice" invoice)" = 200 ] || fail "the same file was accepted twice"
+head -c 3000 "$invoice" >cut.pdf
+[ "$(upload cut.pdf invoice)" = 422 ] || fail "a damaged file was accepted"
+
 worker=$(compose ps --quiet worker)
 state() { docker inspect --format "{{.$1}}" "$worker"; }
 starts() { compose logs --no-log-prefix worker | grep -c '"worker_started"' || true; }

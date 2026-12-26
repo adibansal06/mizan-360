@@ -7,14 +7,14 @@ import structlog
 from fastapi import FastAPI
 from sqlalchemy.exc import OperationalError
 
-from mizan import auth, users
+from mizan import auth, documents, users
 from mizan.config import Settings, get_settings
 from mizan.db import check_database_role, make_engine
 from mizan.errors import add_error_handlers
 from mizan.frontend import add_frontend
 from mizan.health import health_router
 from mizan.logging import configure_logging
-from mizan.middleware import RequestContextMiddleware
+from mizan.middleware import BodyLimitMiddleware, RequestContextMiddleware
 
 log = structlog.get_logger(__name__)
 
@@ -42,11 +42,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.engine = engine
+    # The last one added runs first, so a refused body still gets a request ID and a log line.
+    app.add_middleware(
+        BodyLimitMiddleware,
+        limit=1024**2,
+        # A little more than the file, for the rest of the form.
+        exceptions={documents.UPLOAD_PATH: documents.MAX_FILE_BYTES + 64 * 1024},
+    )
     app.add_middleware(RequestContextMiddleware, engine=engine)
     add_error_handlers(app)
     app.include_router(health_router(engine))
     app.include_router(auth.router)
     app.include_router(users.router)
+    app.include_router(documents.router)
     if settings.frontend_dir:
         add_frontend(app, settings.frontend_dir)
     return app

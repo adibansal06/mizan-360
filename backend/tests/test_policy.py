@@ -2,16 +2,20 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 from uuid import UUID
 
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
+from sqlalchemy.orm import Session
 
 from mizan.auth import ClientApp, require
+from mizan.models import Document, DocumentBlob, DocumentPage, Job
 from mizan.policy import CLIENT_APP_PERMISSIONS, Permission, Role, is_allowed
 from tests.conftest import as_app, csrf, log_in
+from tests.pdfs import make_pdf
 
 pytestmark = pytest.mark.usefixtures("users")
 
@@ -36,6 +40,11 @@ EXPECTED = {
 class Access:
     roles: frozenset[Role]
     apps: bool  # may a client app with the right scope call it?
+    form: bool = False  # send an upload form
+
+
+DOCUMENT = "/api/v1/documents/{document_id}"
+UPLOADERS = frozenset({CLERK, MANAGER})
 
 
 CALLERS = ["nobody", *(role.value for role in Role), "app with all scopes", "app with no scopes"]
@@ -47,7 +56,44 @@ ROUTES = {
     ("get", "/api/v1/auth/me"): Access(frozenset(Role), apps=False),
     ("post", "/api/v1/auth/logout"): Access(frozenset(Role), apps=False),
     ("get", "/api/v1/users"): Access(frozenset({ADMIN}), apps=False),
+    ("post", "/api/v1/documents"): Access(UPLOADERS, apps=True, form=True),
+    ("get", "/api/v1/documents"): Access(frozenset(Role), apps=True),
+    ("get", DOCUMENT): Access(frozenset(Role), apps=True),
+    ("get", f"{DOCUMENT}/file"): Access(frozenset(Role), apps=True),
+    ("get", f"{DOCUMENT}/pages/{{page_no}}/image"): Access(frozenset(Role), apps=True),
+    ("post", f"{DOCUMENT}/retry"): Access(UPLOADERS, apps=True),
 }
+
+
+def add_failed_document(engine: Engine) -> UUID:
+    """With everything the routes above need: a file, a page and a failed job."""
+    with Session(engine) as db, db.begin():
+        org_id = db.scalars(text("SELECT id FROM orgs")).one()
+        document = Document(
+            org_id=org_id,
+            doc_type="invoice",
+            status="failed",
+            failure_reason="internal_error",
+            sha256="0" * 64,
+            file_name="x.pdf",
+            byte_size=1,
+            page_count=1,
+        )
+        db.add(document)
+        db.flush()
+        key = {"org_id": org_id, "document_id": document.id}
+        db.add(DocumentBlob(**key, content=b"x"))
+        db.add(DocumentPage(**key, page_no=1, text="", image=b"x"))
+        db.add(
+            Job(
+                org_id=org_id,
+                type="ingest",
+                payload={},
+                idempotency_key=f"ingest:{document.id}",
+                status="failed",
+            )
+        )
+        return document.id
 
 
 def test_permission_matrix_matches_the_policy_document() -> None:
@@ -93,7 +139,11 @@ def test_every_route_with_every_caller(
         elif not has_scopes:
             expected = (403, "forbidden")
 
-    response = client.request(route[0].upper(), route[1], headers=headers)
+    path = route[1].format(document_id=add_failed_document(owner_engine), page_no=1)
+    form: dict[str, Any] = {}
+    if access.form:
+        form = {"files": {"file": ("x.pdf", make_pdf())}, "data": {"doc_type": "invoice"}}
+    response = client.request(route[0].upper(), path, headers=headers, **form)
     if expected:
         assert (response.status_code, response.json()["error"]["code"]) == expected
     else:

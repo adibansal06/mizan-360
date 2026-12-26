@@ -1,0 +1,387 @@
+"""Upload, find, open and retry documents (PRODUCT_REQUIREMENTS §3 nos. 1 and 11)."""
+
+import base64
+import binascii
+import hashlib
+import re
+from datetime import datetime
+from enum import StrEnum
+from typing import Annotated, Any
+from urllib.parse import quote
+from uuid import UUID
+
+from anyio import CapacityLimiter, to_thread
+from fastapi import APIRouter, Depends, File, Form, Path, Query, Response, UploadFile
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from sqlalchemy import func, or_, select, tuple_, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from mizan import audit, jobs, pdf
+from mizan.auth import Principal, require
+from mizan.db import Db
+from mizan.errors import ApiError, error_responses
+from mizan.jobs import ClaimedJob
+from mizan.models import Document, DocumentPage, User
+from mizan.pdf import UnreadablePdf
+from mizan.policy import Permission
+from mizan.storage import blobs
+
+MAX_FILE_BYTES = 15 * 1024 * 1024
+UPLOAD_PATH = "/api/v1/documents"
+
+router = APIRouter(prefix=UPLOAD_PATH, tags=["documents"])
+
+
+class DocumentType(StrEnum):
+    INVOICE = "invoice"
+    PURCHASE_ORDER = "purchase_order"
+    GOODS_RECEIPT = "goods_receipt"
+    CREDIT_NOTE = "credit_note"
+
+
+class DocumentStatus(StrEnum):
+    """The states a document can reach so far. Later ones are added when they exist."""
+
+    UPLOADED = "uploaded"
+    PROCESSING = "processing"
+    FAILED = "failed"
+
+
+class FailureReason(StrEnum):
+    """Why a document is `failed`. Fixed codes, which the screens turn into sentences."""
+
+    NO_TEXT_LAYER = "no_text_layer"
+    DAMAGED_FILE = "damaged_file"
+    WORKER_CRASHED = "worker_crashed"
+    INTERNAL_ERROR = "internal_error"
+
+
+class DocumentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    doc_type: DocumentType
+    status: DocumentStatus
+    failure_reason: FailureReason | None = Field(
+        description="Set only when the status is `failed`. `no_text_layer`: a scan without text,"
+        " which can't be read yet."
+    )
+    file_name: str = Field(description="The uploader's name for the file. Only a label.")
+    page_count: int
+    document_number: str | None = Field(description="Empty until the document has been read.")
+    vendor_name: str | None = Field(description="As printed on the document. Empty until read.")
+    created_at: datetime
+
+
+class UploadOut(BaseModel):
+    document: DocumentOut
+    already_uploaded: bool = Field(description="This exact file was already here. Nothing changed.")
+    type_mismatch: bool = Field(
+        description="It was uploaded before as another type: compare `document.doc_type` with"
+        " `requested_type`. A person must choose."
+    )
+    requested_type: DocumentType
+
+
+class DocumentList(BaseModel):
+    items: list[DocumentOut]
+    next_cursor: str | None = Field(description="Send it back as `cursor`. Null on the last page.")
+
+
+Uploader = Annotated[Principal, Depends(require(Permission.UPLOAD_DOCUMENTS))]
+can_read = Depends(require(Permission.READ_RECORDS))
+
+
+def ingest_key(document_id: UUID) -> str:
+    return f"ingest:{document_id}"
+
+
+def fail_document(db: Session, job: ClaimedJob, reason: str) -> None:
+    """Runs in the transaction that fails the job (jobs.OnFailed)."""
+    failed = db.scalar(
+        update(Document)
+        .where(Document.id == UUID(job.payload["document_id"]))
+        .values(status="failed", failure_reason=reason, updated_at=func.now())
+        .returning(Document.id)
+        .execution_options(synchronize_session=False)
+    )
+    if failed is None:  # no client set, or the wrong one: Postgres raises nothing by itself
+        raise LookupError("The job's document isn't visible")
+
+
+# ---- Upload ----
+
+_REFUSED_PDF = {
+    "password_protected": "This PDF has a password. Remove it and upload the file again",
+    "too_many_pages": f"This PDF has more than {pdf.MAX_PAGES} pages",
+    "damaged_file": "This PDF is damaged or too complex to open. Upload a fresh copy",
+}
+
+# Two at a time: each opens its own process. The rest wait here without a thread or a database
+# connection, so other requests carry on.
+_pdf_readers = CapacityLimiter(2)
+
+
+def label(file_name: str | None) -> str:
+    """The last part of the name, without control characters. It is shown, never opened."""
+    last = re.split(r"[\\/]", file_name or "")[-1]
+    name = "".join(c for c in last if c.isprintable()).strip()[:200]
+    return name if name.removesuffix(".pdf").strip(". ") else "document.pdf"
+
+
+def _check_kind(start: bytes) -> None:
+    """Looks at the content. The name and the declared type prove nothing."""
+    if start.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")):
+        raise ApiError(415, "image_not_supported", "Images can't be read yet. Upload a PDF")
+    if not start.startswith(b"%PDF-"):
+        raise ApiError(415, "not_a_pdf", "This file isn't a PDF")
+
+
+def _save(
+    db: Session, principal: Principal, doc_type: DocumentType, file_name: str, data: bytes, n: int
+) -> tuple[Document, bool]:
+    """The document, and whether it is new. Two uploads at once can't both insert: the second
+    waits for the first one's transaction, then finds its document."""
+    sha256 = hashlib.sha256(data).hexdigest()
+    document = db.scalar(
+        insert(Document)
+        .values(
+            doc_type=doc_type.value,
+            sha256=sha256,
+            file_name=file_name,
+            byte_size=len(data),
+            page_count=n,
+        )
+        .on_conflict_do_nothing(index_elements=[Document.org_id, Document.sha256])
+        .returning(Document)
+    )
+    if document is None:
+        return db.scalars(select(Document).where(Document.sha256 == sha256)).one(), False
+    blobs.put(db, document.id, data)
+    payload = {"document_id": str(document.id)}
+    jobs.enqueue(db, "ingest", payload, org_id=principal.org_id, key=ingest_key(document.id))
+    _audit(db, principal, "document.uploaded", document)
+    return document, True
+
+
+def _audit(db: Session, principal: Principal, action: str, document: Document) -> None:
+    caller = principal.caller
+    audit.record(
+        db,
+        action,
+        entity_type="document",
+        entity_id=document.id,
+        org_id=principal.org_id,
+        actor=caller if isinstance(caller, User) else None,
+        after={"doc_type": document.doc_type},
+    )
+
+
+@router.post(
+    "",
+    status_code=202,
+    summary="Upload a PDF",
+    responses={
+        200: {"model": UploadOut, "description": "This file was already uploaded"},
+        **error_responses(401, 403, 413, 415, 422),
+    },
+)
+async def upload_document(
+    response: Response,
+    db: Db,
+    principal: Uploader,
+    file: Annotated[UploadFile, File(description="One PDF, up to 15 MB and 20 pages")],
+    doc_type: Annotated[
+        DocumentType, Form(description="What the document is. `credit_note` is refused for now.")
+    ],
+) -> UploadOut:
+    """Saves the file and starts reading it. Poll `GET /documents/{id}` for the result.
+
+    The same file is never saved twice: sending it again returns the existing document with 200.
+
+    Refusals: 413 `too_large` · 415 `not_a_pdf`, `image_not_supported` · 422 `too_many_pages`,
+    `password_protected`, `damaged_file`, `credit_note_not_supported`.
+    """
+    if doc_type is DocumentType.CREDIT_NOTE:
+        raise ApiError(422, "credit_note_not_supported", "Credit notes can't be uploaded yet")
+    if file.size is None or file.size > MAX_FILE_BYTES:
+        raise ApiError(413, "too_large", "This file is over 15 MB")
+    _check_kind(await file.read(16))
+    await to_thread.run_sync(db.commit)  # hands the connection back while we wait and read
+
+    async with _pdf_readers:
+        await file.seek(0)
+        data = await file.read()
+        try:
+            pages = await to_thread.run_sync(pdf.count_pages, data)
+        except UnreadablePdf as exc:
+            raise ApiError(422, exc.code, _REFUSED_PDF[exc.code]) from None
+
+    def save() -> UploadOut:
+        document, is_new = _save(db, principal, doc_type, label(file.filename), data, pages)
+        result = UploadOut(
+            document=DocumentOut.model_validate(document),
+            already_uploaded=not is_new,
+            type_mismatch=document.doc_type != doc_type,
+            requested_type=doc_type,
+        )
+        db.commit()
+        return result
+
+    result = await to_thread.run_sync(save)
+    if result.already_uploaded:
+        response.status_code = 200
+    return result
+
+
+# ---- Find ----
+
+
+def _encode_cursor(document: Document) -> str:
+    position = f"{document.created_at.isoformat()}|{document.id}"
+    return base64.urlsafe_b64encode(position.encode()).decode()
+
+
+def _decode_cursor(cursor: str) -> tuple[datetime, UUID]:
+    try:
+        created_at, _, document_id = base64.urlsafe_b64decode(cursor).decode().partition("|")
+        position = datetime.fromisoformat(created_at), UUID(document_id)
+        if position[0].tzinfo is None:
+            raise ValueError
+    except (ValueError, binascii.Error):
+        raise ApiError(422, "invalid_cursor", "The cursor isn't valid") from None
+    return position
+
+
+@router.get(
+    "", summary="List and search", dependencies=[can_read], responses=error_responses(401, 403, 422)
+)
+def list_documents(
+    db: Db,
+    q: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, max_length=100, pattern=r"^[^\x00]*$"),
+        Query(description="Part of the document number or of the vendor name, in any case"),
+    ] = "",
+    doc_type: DocumentType | None = None,
+    status: DocumentStatus | None = None,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+) -> DocumentList:
+    """Newest first. Search and filters cover every document, not only the current page."""
+    found = select(Document).order_by(Document.created_at.desc(), Document.id.desc())
+    if q:  # autoescape: % and _ are ordinary characters
+        found = found.where(
+            or_(
+                Document.document_number.icontains(q, autoescape=True),
+                Document.vendor_name.icontains(q, autoescape=True),
+            )
+        )
+    if doc_type:
+        found = found.where(Document.doc_type == doc_type.value)
+    if status:
+        found = found.where(Document.status == status.value)
+    if cursor:
+        found = found.where(tuple_(Document.created_at, Document.id) < _decode_cursor(cursor))
+    rows = db.scalars(found.limit(limit + 1)).all()  # one extra shows whether there is more
+    page = rows[:limit]
+    return DocumentList(
+        items=[DocumentOut.model_validate(row) for row in page],
+        next_cursor=_encode_cursor(page[-1]) if len(rows) > limit else None,
+    )
+
+
+# ---- Open ----
+
+
+def _not_found() -> ApiError:
+    """The same answer for another client's document and for one that doesn't exist."""
+    return ApiError(404, "not_found", "Not found")
+
+
+def _document(db: Db, document_id: UUID) -> Document:
+    document = db.scalar(select(Document).where(Document.id == document_id))
+    if document is None:
+        raise _not_found()
+    return document
+
+
+def _private_file(content: bytes, media_type: str, **headers: str) -> Response:
+    always = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
+    return Response(content, media_type=media_type, headers={**always, **headers})
+
+
+def _file_response(media_type: str) -> dict[int | str, dict[str, Any]]:
+    schema = {"type": "string", "format": "binary"}
+    return {200: {"content": {media_type: {"schema": schema}}, "description": "The file"}}
+
+
+@router.get(
+    "/{document_id}",
+    summary="Get one document",
+    dependencies=[can_read],
+    responses=error_responses(401, 403, 404, 422),
+)
+def get_document(db: Db, document_id: UUID) -> DocumentOut:
+    return DocumentOut.model_validate(_document(db, document_id))
+
+
+@router.get(
+    "/{document_id}/file",
+    summary="Download the original file",
+    dependencies=[can_read],
+    response_class=Response,
+    responses={**_file_response("application/pdf"), **error_responses(401, 403, 404, 422)},
+)
+def get_file(db: Db, document_id: UUID) -> Response:
+    """Exactly as it was uploaded. Also available when the document couldn't be read."""
+    document = _document(db, document_id)
+    disposition = f"attachment; filename*=UTF-8''{quote(document.file_name, safe='')}"
+    content = blobs.get(db, document.id)
+    return _private_file(content, "application/pdf", **{"Content-Disposition": disposition})
+
+
+@router.get(
+    "/{document_id}/pages/{page_no}/image",
+    summary="Get a picture of one page",
+    dependencies=[can_read],
+    response_class=Response,
+    responses={**_file_response("image/png"), **error_responses(401, 403, 404, 422)},
+)
+def get_page_image(
+    db: Db, document_id: UUID, page_no: Annotated[int, Path(ge=1, le=pdf.MAX_PAGES)]
+) -> Response:
+    """The first page is 1. 404 until the page has been read."""
+    image = db.scalar(
+        select(DocumentPage.image).where(
+            DocumentPage.document_id == document_id, DocumentPage.page_no == page_no
+        )
+    )
+    if image is None:
+        raise _not_found()
+    return _private_file(image, "image/png")
+
+
+# ---- Retry ----
+
+
+@router.post(
+    "/{document_id}/retry",
+    status_code=202,
+    summary="Read a failed document again",
+    responses=error_responses(401, 403, 404, 409, 422),
+)
+def retry_document(db: Db, principal: Uploader, document_id: UUID) -> DocumentOut:
+    """409 `not_failed` if it isn't `failed`, so two quick clicks give one retry."""
+    document = _document(db, document_id)
+    if not jobs.retry(db, org_id=principal.org_id, key=ingest_key(document.id)):
+        raise ApiError(409, "not_failed", "This document isn't marked as failed")
+    db.refresh(document)  # a retry that has just finished may have changed it
+    document.status, document.failure_reason = "uploaded", None
+    document.updated_at = func.now()
+    _audit(db, principal, "document.retried", document)
+    db.flush()
+    result = DocumentOut.model_validate(document)
+    db.commit()
+    return result

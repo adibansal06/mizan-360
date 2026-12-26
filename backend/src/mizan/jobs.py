@@ -6,7 +6,7 @@ every handler must be safe to run twice.
 
 import json
 import random
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
@@ -19,18 +19,29 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from mizan.db import scope_to_org
 from mizan.logging import stack_of
 from mizan.models import ErrorEvent, Job
 
 log = structlog.get_logger(__name__)
 
 DEFAULT_LEASE = timedelta(minutes=5)
+MAX_ATTEMPTS = 5  # the normal limit; also the column's default
 MAX_BACKOFF_SECONDS = 300
 CRASH_MESSAGE = "worker crashed or timed out on final attempt"
 
 
 class TransientError(Exception):
     """A failure that may go away by itself, such as a timeout, 429 or 5xx. The job is retried."""
+
+
+class JobFailed(Exception):
+    """An expected failure that trying again won't fix, such as a scan without text. The reason is
+    a fixed code of ours. It isn't a fault in Mizan, so it adds no error_events row."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
 
 
 class UnknownJobType(Exception):
@@ -48,6 +59,12 @@ class ClaimedJob:
     attempts: int
     max_attempts: int
     correlation_id: str | None
+
+
+# Called when a job ends as failed, with a fixed reason code and in the same transaction, to mark
+# what the job was working on. The session belongs to the job's client. It must raise if it finds
+# nothing to mark, because row-level security hides a wrong client's rows without an error.
+OnFailed = Callable[[Session, ClaimedJob, str], None]
 
 
 def enqueue(
@@ -69,14 +86,49 @@ def enqueue(
     return db.scalar(statement) is not None
 
 
-# Without this, a document that crashes the worker would be claimed again forever.
-_FAIL_EXHAUSTED = text("""
+def retry(db: Session, *, org_id: UUID, key: str) -> bool:
+    """Put a failed job back in the queue, in the caller's transaction. False: it isn't failed.
+
+    Attempts are never reset, because the late-worker check relies on numbers not repeating.
+    A second click waits for the first one's transaction, then finds nothing to do.
+    """
+    statement = (
+        update(Job)
+        .where(Job.org_id == org_id, Job.idempotency_key == key, Job.status == "failed")
+        .values(
+            status="queued",
+            max_attempts=Job.attempts + MAX_ATTEMPTS,
+            run_after=func.now(),
+            last_error=None,
+            correlation_id=structlog.contextvars.get_contextvars().get("request_id"),
+            updated_at=func.now(),
+        )
+        .returning(Job.id)
+        .execution_options(synchronize_session=False)
+    )
+    return db.scalar(statement) is not None
+
+
+# Jobs whose worker died on the last allowed attempt. Without this, a document that crashes the
+# worker would be claimed again forever.
+_CRASHED = text("""
+    SELECT id, org_id, type, payload, attempts, max_attempts, correlation_id FROM jobs
+    WHERE status = 'running' AND locked_until < now() AND attempts >= max_attempts
+""")
+
+_FAIL_CRASHED = text("""
     UPDATE jobs
     SET status = 'failed', last_error = :message, locked_until = NULL, updated_at = now()
-    WHERE id IN (SELECT id FROM jobs
-                 WHERE status = 'running' AND locked_until < now() AND attempts >= max_attempts
-                 FOR UPDATE SKIP LOCKED)
-    RETURNING id, org_id, type, attempts, correlation_id
+    WHERE id = (SELECT id FROM jobs
+                WHERE id = :id AND status = 'running' AND locked_until < now()
+                  AND attempts >= max_attempts
+                FOR UPDATE SKIP LOCKED)
+    RETURNING id
+""")
+
+_LOOK_AGAIN_LATER = text("""
+    UPDATE jobs SET locked_until = now() + :wait
+    WHERE id = :id AND status = 'running' AND attempts = :attempts
 """)
 
 # SKIP LOCKED makes a second worker pass over a row that another is claiming, not wait for it.
@@ -95,32 +147,61 @@ _CLAIM = text("""
 """)
 
 
-def claim(engine: Engine, leases: Mapping[str, timedelta]) -> ClaimedJob | None:
+def claim(
+    engine: Engine,
+    leases: Mapping[str, timedelta],
+    on_failed: Mapping[str, OnFailed] | None = None,
+) -> ClaimedJob | None:
     """Take the next job, after failing any whose worker died on the last allowed attempt.
 
     Commits before returning, so a crash can't undo the attempt count.
     """
+    _fail_crashed_jobs(engine, on_failed or {})
     seconds = {job_type: lease.total_seconds() for job_type, lease in leases.items()}
     with Session(engine) as db, db.begin():
-        exhausted = db.execute(_FAIL_EXHAUSTED, {"message": CRASH_MESSAGE}).all()
-        for dead in exhausted:
-            _save_error(
-                db, dead.org_id, dead.type, dead.correlation_id, "unhandled", "WorkerCrashed"
-            )
         row = db.execute(
             _CLAIM,
             {"leases": json.dumps(seconds), "default_lease": DEFAULT_LEASE.total_seconds()},
         ).one_or_none()
-    for dead in exhausted:
-        log.error(
-            "job_failed",
-            request_id=dead.correlation_id,
-            job_id=str(dead.id),
-            job_type=dead.type,
-            attempt=dead.attempts,
-            error_type="WorkerCrashed",
-        )
     return ClaimedJob(**row._mapping) if row else None
+
+
+def _fail_crashed_jobs(engine: Engine, on_failed: Mapping[str, OnFailed]) -> None:
+    with Session(engine) as db:
+        crashed = [ClaimedJob(**row._mapping) for row in db.execute(_CRASHED)]
+    for job in crashed:
+        details = {
+            "request_id": job.correlation_id,
+            "job_id": str(job.id),
+            "job_type": job.type,
+            "attempt": job.attempts,
+        }
+        try:
+            failed = _fail_crashed_job(engine, job, on_failed.get(job.type))
+        except Exception as exc:  # whatever is wrong with this one, other clients' jobs must run
+            error_type, stack = type(exc).__name__, stack_of(exc.__traceback__)
+            log.error("job_not_failed", **details, error_type=error_type, code_path=stack[-15:])
+            with engine.begin() as conn:
+                conn.execute(
+                    _LOOK_AGAIN_LATER,
+                    {"id": job.id, "attempts": job.attempts, "wait": DEFAULT_LEASE},
+                )
+        else:
+            if failed:
+                log.error("job_failed", **details, error_type="WorkerCrashed")
+
+
+def _fail_crashed_job(engine: Engine, job: ClaimedJob, on_failed: OnFailed | None) -> bool:
+    """The job, its document and the error row together, as the job's client."""
+    with Session(engine) as db:
+        scope_to_org(db, job.org_id)
+        if db.scalar(_FAIL_CRASHED, {"id": job.id, "message": CRASH_MESSAGE}) is None:
+            return False  # another worker got there first
+        _save_error(db, job, "unhandled", "WorkerCrashed")
+        if on_failed:
+            on_failed(db, job, "worker_crashed")
+        db.commit()
+    return True
 
 
 def complete(db: Session, job: ClaimedJob) -> bool:
@@ -128,27 +209,34 @@ def complete(db: Session, job: ClaimedJob) -> bool:
     return _update_if_ours(db, job, status="done", last_error=None)
 
 
-def record_failure(engine: Engine, job: ClaimedJob, exc: Exception) -> None:
-    """Retry the job later if that could help; otherwise mark it failed."""
+def record_failure(
+    engine: Engine, job: ClaimedJob, exc: Exception, on_failed: OnFailed | None = None
+) -> None:
+    """Retry the job later if that could help; otherwise mark it, and its document, failed."""
     error_type = type(exc).__name__
     stack = stack_of(exc.__traceback__)
-    retry = is_transient(exc) and job.attempts < job.max_attempts
-    with Session(engine) as db, db.begin():
-        if retry:
+    retrying = is_transient(exc) and job.attempts < job.max_attempts
+    with Session(engine) as db:
+        scope_to_org(db, job.org_id)
+        if retrying:
             run_after = func.now() + backoff(job.attempts)
             ours = _update_if_ours(
                 db, job, status="queued", run_after=run_after, last_error=error_type
             )
         else:
-            ours = _update_if_ours(db, job, status="failed", last_error=error_type)
-            if ours:
+            expected = isinstance(exc, JobFailed)
+            reason = exc.reason if isinstance(exc, JobFailed) else "internal_error"
+            ours = _update_if_ours(
+                db, job, status="failed", last_error=reason if expected else error_type
+            )
+            if ours and not expected:
                 category = "database" if isinstance(exc, SQLAlchemyError) else "unhandled"
-                location = stack[-1] if stack else None
-                _save_error(
-                    db, job.org_id, job.type, job.correlation_id, category, error_type, location
-                )
+                _save_error(db, job, category, error_type, stack[-1] if stack else None)
+            if ours and on_failed:
+                on_failed(db, job, reason)
+        db.commit()
     # Not log.exception: an exception's message can quote document text.
-    event = "job_lost" if not ours else "job_retry" if retry else "job_failed"
+    event = "job_lost" if not ours else "job_retry" if retrying else "job_failed"
     log.warning(event, error_type=error_type, code_path=stack[-15:])
 
 
@@ -182,26 +270,19 @@ def _update_if_ours(db: Session, job: ClaimedJob, **values: Any) -> bool:
 
 
 def _save_error(
-    db: Session,
-    org_id: UUID,
-    job_type: str,
-    correlation_id: str | None,
-    category: str,
-    error_type: str,
-    location: str | None = None,
+    db: Session, job: ClaimedJob, category: str, error_type: str, location: str | None = None
 ) -> None:
-    # Not db.add(): it would read the new row back, which isn't allowed when no client is set.
-    # In claim() that error would undo the claim, and no client's jobs would run again.
+    # insert().inline(), as for every error row: see ErrorEvent.
     db.execute(
         insert(ErrorEvent)
         .inline()
         .values(
-            org_id=org_id,
+            org_id=job.org_id,
             source="worker",
             category=category,
             error_type=error_type,
             location=location,
-            route=f"job:{job_type}",
-            request_id=correlation_id,
+            route=f"job:{job.type}",
+            request_id=job.correlation_id,
         )
     )

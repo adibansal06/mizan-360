@@ -17,7 +17,9 @@ from sqlalchemy.orm import Session
 from mizan import jobs
 from mizan.config import get_settings
 from mizan.db import UnsafeDatabaseRole, check_database_role, make_engine, scope_to_org
-from mizan.jobs import ClaimedJob, UnknownJobType
+from mizan.documents import fail_document
+from mizan.ingest import ingest
+from mizan.jobs import ClaimedJob, OnFailed, UnknownJobType
 from mizan.logging import configure_logging
 
 log = structlog.get_logger(__name__)
@@ -33,11 +35,15 @@ Handler = Callable[[Session, ClaimedJob], None]
 class JobType:
     handler: Handler
     lease: timedelta  # longer than the job can possibly take, or a second worker will start it
+    on_failed: OnFailed | None = None  # marks the job's document as failed too
 
 
 # Every job type is listed here. Don't add to it from another module: `python -m` loads this file
 # as __main__, so an importer would change a second copy that the running worker never sees.
-JOB_TYPES: dict[str, JobType] = {}
+JOB_TYPES: dict[str, JobType] = {
+    # Worst case: 30 s to read the text and 10 s for each of 20 pages (mizan.pdf), plus saving.
+    "ingest": JobType(ingest, timedelta(minutes=5), fail_document),
+}
 
 
 class StopSignal:
@@ -51,7 +57,8 @@ class StopSignal:
 
 def run_once(engine: Engine, job_types: Mapping[str, JobType]) -> bool:
     """Claim and run one job. Returns False if there was nothing to do."""
-    job = jobs.claim(engine, {name: job_type.lease for name, job_type in job_types.items()})
+    hooks = {name: t.on_failed for name, t in job_types.items() if t.on_failed}
+    job = jobs.claim(engine, {name: t.lease for name, t in job_types.items()}, hooks)
     if job is None:
         return False
     with structlog.contextvars.bound_contextvars(
@@ -60,7 +67,10 @@ def run_once(engine: Engine, job_types: Mapping[str, JobType]) -> bool:
         try:
             _run(engine, job, job_types)
         except Exception as exc:
-            jobs.record_failure(engine, job, exc)
+            try:
+                jobs.record_failure(engine, job, exc, hooks.get(job.type))
+            except Exception as unsaved:  # the job's lease will run out, and it is handled then
+                log.error("job_not_failed", error_type=type(unsaved).__name__)
     return True
 
 

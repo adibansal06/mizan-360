@@ -224,15 +224,15 @@ CREATE TABLE jobs (
 ```
 
 - **Clients:** one queue serves every client, so `jobs` has no row-level security. The worker claims with no client set, then calls `scope_to_org()` with the job's `org_id` before the handler runs. Anywhere that lists jobs must filter by `org_id`.
-- **Claim (also handles crash recovery):** two statements in one transaction, which commits **before the handler starts**. Otherwise a crash would undo `attempts + 1` and the job would be retried forever.
+- **Claim (also handles crash recovery):** jobs that crashed for the last time are failed first; then the next job is taken, in a transaction that commits **before the handler starts**. Otherwise a crash would undo `attempts + 1` and the job would be retried forever.
   ```sql
-  -- 1. The worker died on the last allowed attempt: give up. Also inserts an error_events row for
-  --    the job's client.
+  -- 1. The worker died on the last allowed attempt: give up. One transaction per job, as the
+  --    job's client, together with its document and an error_events row.
   UPDATE jobs SET status='failed', locked_until=NULL, updated_at=now(),
                   last_error='worker crashed or timed out on final attempt'
-  WHERE id IN (SELECT id FROM jobs
-               WHERE status='running' AND locked_until<now() AND attempts>=max_attempts
-               FOR UPDATE SKIP LOCKED);
+  WHERE id = (SELECT id FROM jobs
+              WHERE id=:id AND status='running' AND locked_until<now() AND attempts>=max_attempts
+              FOR UPDATE SKIP LOCKED);
   -- 2. Take the next job. :lease is looked up by job type.
   UPDATE jobs SET status='running', attempts=attempts+1, locked_until=now()+:lease, updated_at=now()
   WHERE id = (SELECT id FROM jobs
@@ -246,11 +246,13 @@ CREATE TABLE jobs (
 - **Finish:** success → `done`. Transient error (timeout, 429, 5xx) → `queued` with `run_after = now() + min(2^(attempts-1), 300)s + jitter` (1, 2, 4… s). Permanent error or `attempts = max_attempts` → `failed` with `last_error`; it shows on the Ops page with a "retry" button that puts it back to `queued` (rule below).
 - **Late workers:** a worker may finish, retry or fail a job only while the job is still `running` on that worker's own attempt number. Otherwise its uncommitted database work is rolled back.
 - **What is retried:** only `TransientError`, lost database connections, deadlocks and serialization failures. Every other error fails immediately, because retrying doesn't fix a bug. **So `call_external()` (§2.6, not built yet) must turn timeouts, 429 and 5xx into `TransientError`.**
-- **Manual retry (not built yet):** must set `max_attempts = attempts + the normal limit` and must never reset `attempts`. The late-worker check relies on attempt numbers never repeating.
+- **Manual retry (`jobs.retry()`):** puts a `failed` job back to `queued` with `max_attempts = attempts + the normal limit`. It never resets `attempts`, because the late-worker check relies on attempt numbers never repeating. Two quick clicks give one retry.
 - **`last_error`** holds only an exception type or a fixed message of ours, never the exception's own text: masking can't remove vendor names or other document text. Worker failure logs follow the same rule.
-- **Handlers that read, then make a slow call (rule for later):** a handler that reads the database before a slow call must end that transaction first, then save its results in a new one. Otherwise the transaction stays open for the whole call.
+- **Handlers that read, then make a slow call:** a handler that reads the database before a slow call must end that transaction first, then save its results in a new one. Otherwise the transaction stays open for the whole call. `ingest` does this while the PDF is read.
 - **Adding a job type (rule for later):** deploy the worker before the API, because an old worker fails unknown types permanently.
-- **Re-running a failed job (rule for later):** `enqueue()` ignores a key that already exists, even if that job failed. It needs the manual retry function, to be built with `ingest`.
+- **Re-running a failed job:** `enqueue()` ignores a key that already exists, even if that job failed, so a retry must use `jobs.retry()`.
+- **When a job fails, so does its document (`JobType.on_failed`):** the hook marks the document `failed` with a fixed reason code, in the same transaction as the job, also when the worker crashed on the last attempt. Because `documents` has row-level security, each failed job is handled in its own session as its own client. With no client set, the UPDATE would change nothing and raise nothing, so the hook raises an error if it finds no document. If one job can't be marked, it is logged and tried again after another 5 minutes, and the rest of the queue carries on.
+- **Expected failures:** a handler raises `JobFailed(reason)` when trying again won't help, such as a scan without text. The job and document fail at once. It isn't a fault in Mizan, so no `error_events` row is written.
 - **Running the worker:** exec-form command, so it gets SIGTERM directly and finishes its current job. The restart policy is `unless-stopped`, because expired jobs are only recovered while a worker is alive. If a job outlasts the 60 s stop grace period, its lease recovers it.
 - **Idempotency, two layers:**
   1. Enqueue uses `INSERT … ON CONFLICT (org_id, idempotency_key) DO NOTHING`, with keys such as `extract:{document_id}:{schema_version}`.
@@ -309,7 +311,7 @@ One `call_external()` wrapper makes a single attempt and handles the timeout, er
 ### 2.7 Observability
 
 - structlog JSON to stdout. A `request_id` middleware creates a correlation ID, which travels into jobs and outbound-call logs.
-- Tables: `llm_calls`, `embedding_calls`, `integration_calls` (provider, op, status, latency, tokens, cost, error_type), and `error_events` (written by the global exception handler and by failed jobs, categorised).
+- Tables: `llm_calls`, `embedding_calls`, `integration_calls` (provider, op, status, latency, tokens, cost, error_type), and `error_events` (written by the global exception handler and by jobs that fail unexpectedly, categorised).
 - `/api/v1/ops/summary` aggregates these tables for the Ops page (F14). This is what the rubric means by "an error count you can show".
 - `/healthz` (process up) and `/readyz` (DB reachable, migrations current).
 - **PII masking:** a structlog processor masks GSTIN/PAN/email/phone patterns and drops document text fields. A unit test feeds it sample PII and asserts the output is masked.
@@ -353,13 +355,15 @@ Each feature covers: **Purpose · Architecture & flow · Technologies · Alterna
 ### F1. Document ingestion and storage
 
 - **Flow:** `POST /documents` (multipart) → validate → store bytes → create `documents` row + `ingest` job in one transaction → 202.
-- **Validation:** check magic bytes (`%PDF-`, JPEG, PNG, TIFF); size ≤ 15 MB; pages ≤ 20; reject encrypted PDFs; set Pillow `MAX_IMAGE_PIXELS`; render at a fixed DPI (150 for display, 300 for OCR); never use the client filename as a path.
+- **Validation:** check magic bytes (`%PDF-`, JPEG, PNG, TIFF); size ≤ 15 MB; pages ≤ 20; reject PDFs that need a password to open; set Pillow `MAX_IMAGE_PIXELS`; render at a fixed DPI (150 for display, 300 for OCR); never use the client filename as a path.
 - **Storage [D]:** original bytes in a `document_blobs` table (bytea, separate from metadata so list queries stay light). Rendered page images are cached in `document_pages.image`.
   - *Alternative:* object storage (S3/R2). Better past ~1 GB and for CDN delivery, but it adds a second consistency boundary.
   - **[C]** Fine for hundreds of documents. Upgrade path: a storage adapter interface (`BlobStore`) from day one, so moving to S3 is a config change.
 - **Duplicates:** an identical file (same sha256) is not processed again and creates no new document; the answer returns the existing one. Same type: "already uploaded". Different type: the existing document with a `type_mismatch` flag, and the person chooses. If the file was withdrawn, the answer offers Restore (ADR-031). Business duplicates (same invoice number, different file) are caught later in validation.
 - **Document type:** the user picks it at upload (invoice/PO/GRN/policy). The extractor also classifies the type, and a mismatch is flagged rather than overridden.
-- **Failure:** corrupt file → `failed` with a reason shown in the UI; worker crash mid-ingest → job retried; idempotent by document_id.
+- **Failure:** a damaged or password-protected file is refused at upload with its own error code, and nothing is saved. A PDF without usable text → `failed` (`no_text_layer`). Worker crash mid-ingest → job retried; idempotent by document_id.
+- **Damaged files:** PyMuPDF repairs a cut-off PDF and opens it with content missing. So a file that needed a repair and has no end marker is refused.
+- **Body limit:** a middleware counts bytes while they arrive (15 MB plus the form, 1 MB on other routes), because FastAPI reads the whole form before the login check.
 - **Tests:** magic-byte spoofing (an `.exe` renamed `.pdf`), oversize, too many pages, encrypted PDF, decompression bomb image, duplicate upload.
 - **Explain:** why validate content rather than extension; why sha256; why bytes live in the DB at this scale.
 

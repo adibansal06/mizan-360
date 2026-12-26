@@ -18,6 +18,9 @@ def test_upgrade_from_empty_creates_extensions_and_tables(owner_engine: Engine) 
         "audit_events",
         "error_events",
         "jobs",
+        "documents",
+        "document_blobs",
+        "document_pages",
     } <= set(inspect(owner_engine).get_table_names())
 
 
@@ -38,6 +41,11 @@ def test_models_and_migrations_agree(owner_url: str) -> None:
         "TRUNCATE error_events",
         "DELETE FROM jobs",
         "TRUNCATE jobs",
+        "DELETE FROM documents",
+        "UPDATE document_blobs SET content = 'x'",
+        "DELETE FROM document_blobs",
+        "UPDATE document_pages SET text = 'x'",
+        "DELETE FROM document_pages",
         "DROP TABLE error_events",
         "CREATE TABLE sneaky (id int)",
     ],
@@ -47,6 +55,16 @@ def test_app_role_cannot_rewrite_history_or_change_tables(app_url: str, statemen
     with engine.connect() as conn, pytest.raises(ProgrammingError, match=r"permission|must be own"):
         conn.execute(text(statement))
     engine.dispose()
+
+
+def test_0005_can_be_undone_and_applied_again(second_database: str) -> None:
+    config = alembic_config(second_database)
+    command.upgrade(config, "head")
+    command.downgrade(config, "0004")
+    engine = create_engine(second_database)
+    assert not {"documents", "document_pages"} & set(inspect(engine).get_table_names())
+    engine.dispose()
+    command.upgrade(config, "head")
 
 
 # ---- 0004 on a database that already has jobs ----
