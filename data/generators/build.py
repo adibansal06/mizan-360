@@ -13,6 +13,7 @@ from typing import Any
 from reportlab.platypus import Flowable
 
 from .cases import CASES, SEED
+from .cases_timing import TIMING_CASES
 from .labels import PO, PROVISIONAL_NAMES
 from .layouts import (
     PrintedCreditNote,
@@ -331,26 +332,39 @@ def documents_of(case: Case) -> list[Document]:
     return documents
 
 
+def write_documents(case: Case, folder: Path) -> dict[str, Json]:
+    """Draw the PDFs of a case set. Returns the gold extraction of each."""
+    folder.mkdir(parents=True, exist_ok=True)
+    extractions = {}
+    for doc in documents_of(case):
+        running_text = f"{doc.author}   {doc.number}"
+        log, pages = write_pdf(folder / doc.file, doc.number, doc.author, doc.story, running_text)
+        if missing := doc.must_be_printed - log.keys():
+            raise ValueError(f"{case.id}: {case.layout} doesn't print {sorted(missing)}")
+        extractions[doc.file] = gold_extraction(
+            doc.doc_type, log, pages, doc.line_count, doc.charge_count
+        )
+    return extractions
+
+
+def build_timing(root: Path) -> dict[str, dict[str, Json]]:
+    """Draw the timing sets: PDFs only. What they contain is returned for the tests, not written."""
+    register_fonts()
+    return {case.id: write_documents(case, root / case.id) for case in TIMING_CASES}
+
+
 def build_case(case: Case, root: Path) -> Json:
     folder = root / case.id
-    folder.mkdir(parents=True, exist_ok=True)
     order_template = ORDER_TEMPLATE[case.split] if case.order.issued else None
     receipt_template = RECEIPT_TEMPLATE[case.split] if case.receipts else None
     if INVOICE_LAYOUTS[case.layout][0] != case.split:
         raise ValueError(f"{case.id}: {case.layout} doesn't belong to the {case.split} split")
 
     files = []
-    for doc in documents_of(case):
-        running_text = f"{doc.author}   {doc.number}"
-        log, pages = write_pdf(folder / doc.file, doc.number, doc.author, doc.story, running_text)
-        if missing := doc.must_be_printed - log.keys():
-            raise ValueError(f"{case.id}: {case.layout} doesn't print {sorted(missing)}")
-        gold_name = doc.file.replace(".pdf", ".gold.json")
-        write_json(
-            folder / gold_name,
-            gold_extraction(doc.doc_type, log, pages, doc.line_count, doc.charge_count),
-        )
-        for written in (doc.file, gold_name):
+    for file, extraction in write_documents(case, folder).items():
+        gold_name = file.replace(".pdf", ".gold.json")
+        write_json(folder / gold_name, extraction)
+        for written in (file, gold_name):
             digest = hashlib.sha256((folder / written).read_bytes()).hexdigest()
             files.append({"name": written, "sha256": digest})
 

@@ -1,4 +1,4 @@
-"""Regenerate eval/datasets/ap_cases.
+"""Regenerate eval/datasets/ap_cases and the PDFs of eval/datasets/timing.
 
 From data/: uv run --project ../backend python -m generators
 """
@@ -6,11 +6,15 @@ From data/: uv run --project ../backend python -m generators
 import shutil
 from pathlib import Path
 
-from .build import build
+from .build import build, build_timing
 
-DATASET = Path(__file__).resolve().parents[2] / "eval" / "datasets" / "ap_cases"
+DATASETS = Path(__file__).resolve().parents[2] / "eval" / "datasets"
+DATASET, TIMING = DATASETS / "ap_cases", DATASETS / "timing"
 
-if DATASET.exists():
-    shutil.rmtree(DATASET)  # only generated files live here
+# Only generated files live here. timing/answers.json is written by hand and is not touched.
+for folder in (DATASET, TIMING / "set-a", TIMING / "set-b"):
+    if folder.exists():
+        shutil.rmtree(folder)
 build(DATASET)
-print(f"Wrote {DATASET}")
+build_timing(TIMING)
+print(f"Wrote {DATASET} and {TIMING}")
