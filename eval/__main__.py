@@ -1,0 +1,81 @@
+"""python -m eval run --suite extraction --split dev [--replay]
+
+From the repo root: uv run --project backend python -m eval run ...
+"""
+
+import argparse
+import json
+import sys
+from dataclasses import replace
+from decimal import Decimal
+
+from eval import extraction
+from mizan.ai import ai_from
+from mizan.config import AiSettings
+from mizan.llm import RecordingProvider, ReplayProvider
+from mizan.prices import PRICES
+
+ANSWERS = extraction.ROOT / "eval" / "answers" / "extraction"
+RESULTS = extraction.ROOT / "eval" / "results" / "extraction"
+
+
+def _case_range(text: str) -> tuple[str, str]:
+    first, _, last = text.partition("-")
+    return first, last or first
+
+
+def _arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="eval")
+    run = parser.add_subparsers(required=True).add_parser("run")
+    run.add_argument("--suite", choices=["extraction"], required=True)
+    run.add_argument("--split", choices=["dev", "eval"], default="dev")
+    run.add_argument("--cases", type=_case_range, help="such as D01-D10")
+    run.add_argument("--model", choices=sorted(PRICES), help="default: LLM_MODEL")
+    run.add_argument("--effort", choices=["low", "medium", "high"], default="low")
+    run.add_argument("--tag", required=True, help="names the result and the stored answers")
+    run.add_argument("--max-cost", type=Decimal, default=Decimal("1.00"), help="US dollars")
+    run.add_argument("--replay", action="store_true", help="use the stored answers; no calls")
+    run.add_argument("--estimate", action="store_true", help="print the highest cost and stop")
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = _arguments()
+    if args.split == "eval" and args.cases:
+        sys.exit("The scoring half is always run whole")
+    result_file = RESULTS / f"{args.tag}.json"
+    if not args.replay and not args.estimate and result_file.exists():
+        sys.exit(f"{result_file.name} exists. Use another --tag")
+    ai = replace(ai_from(AiSettings()), effort=args.effort)
+    ai = replace(ai, model=args.model or ai.model)
+    if ai.model is None:
+        sys.exit("Choose a model with --model or LLM_MODEL")
+    cases = extraction.cases_of(args.split, args.cases)
+    uploads = list(extraction.uploads_of(cases))
+    if args.estimate:
+        most = extraction.estimate(uploads, ai)
+        print(f"{len(uploads)} documents with {ai.model}: at most ${most:.4f} with one call each")
+        return 0
+    if args.replay:
+        ai = replace(ai, provider=ReplayProvider(ANSWERS / args.tag))
+    elif ai.provider is None:
+        sys.exit("No ANTHROPIC_API_KEY. Use --replay for stored answers")
+    else:
+        ai = replace(ai, provider=RecordingProvider(ai.provider, ANSWERS / args.tag))
+
+    result = extraction.run(
+        uploads, ai, args.max_cost,
+        progress=lambda d: print(f"{d.where} {d.status} ${d.cost_usd:.5f} {d.seconds:.1f}s"),
+    )  # fmt: skip
+    found = extraction.report(result, ai, cases, args.tag)
+    print(extraction.as_text(found))
+    if not args.replay:
+        RESULTS.mkdir(parents=True, exist_ok=True)
+        text = json.dumps(found, indent=1, ensure_ascii=False, default=str) + "\n"
+        result_file.write_text(text, "utf-8", newline="\n")
+        print(f"Saved {result_file.relative_to(extraction.ROOT)}")
+    return 1 if result.stopped else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

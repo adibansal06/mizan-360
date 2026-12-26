@@ -27,7 +27,7 @@
 No `make`. Database, from the repo root: `docker compose up -d --wait db` (Postgres on port 5433).
 Backend, from `backend/`:
 - Migrate: `uv run alembic upgrade head` · Demo users: `uv run python -m mizan.seed` · Run the API: `uv run uvicorn --factory mizan.main:create_app --reload` · Run the worker: `uv run python -m mizan.worker`
-- Test: `uv run pytest` · Lint and types: `uv run ruff check . ../data/generators`, `uv run ruff format --check . ../data/generators`, `uv run mypy`
+- Test: `uv run pytest` · Lint and types: `uv run ruff check . ../data/generators ../eval`, `uv run ruff format --check . ../data/generators ../eval`, `uv run mypy`
 - After changing a route or its models: `uv run python -m mizan.openapi`, then `npm run types` in `frontend/`
 
 Test dataset, from `data/`: `uv run --project ../backend python -m generators` rewrites all of `eval/datasets/ap_cases/` and the PDFs in `eval/datasets/timing/`. Never edit those files by hand. The timing answers (`eval/datasets/timing/answers.json`) are written by hand; never tell the owner what is in them, or which timing folder has which problem, before both timing sessions are done. Coverage of the edge cases: `uv run --project ../backend python -m generators.coverage`
@@ -35,7 +35,9 @@ Test dataset, from `data/`: `uv run --project ../backend python -m generators` r
 Frontend, from `frontend/` (Node 24.15+): `npm ci` · Dev server (needs the API running): `npm run dev` · Checks: `npm run lint`, `npm test`, `npm run build`
 Whole app in Docker, from the repo root: `docker compose up -d --build --wait api worker` · Demo users: `docker compose run --rm seed` · Image and stack test: `bash docker/smoke-test.sh` · Production files: `bash docker/smoke-test-prod.sh`
 
-Eval and reset-demo commands are added here when they exist.
+Eval, from the repo root: `uv run --project backend python -m eval run --suite extraction --split dev --tag NAME [--model …] [--cases D01-D10]`. It calls the real AI and stops at `--max-cost` (default $1). `--estimate` prints the highest cost and stops; `--replay` uses the answers stored under that tag. Never run `--split eval` to try something out.
+
+The reset-demo command is added here when it exists.
 
 ## Definition of done
 Acceptance tests for the task pass · CI green · `ACTIVE_STATE.md` updated · evals run if extraction/retrieval changed · PR description contains a 3-line "what this code does" note so the owner can explain it.

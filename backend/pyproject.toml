@@ -23,7 +23,7 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["../data"] # the test dataset generator, data/generators
+pythonpath = ["../data", ".."] # data/generators and eval
 addopts = "-ra --strict-markers"
 
 [tool.ruff]
@@ -39,8 +39,8 @@ select = ["E", "F", "I", "B", "UP", "S", "DTZ", "RUF"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src", "tests", "../data/generators"]
-mypy_path = "../data"
+files = ["src", "tests", "../data/generators", "../eval"]
+mypy_path = "../data:.."
 plugins = ["pydantic.mypy"]
 
 [dependency-groups]

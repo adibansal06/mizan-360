@@ -1,0 +1,122 @@
+"""The extraction score: right answers score full marks, and planted mistakes are counted."""
+
+from dataclasses import replace
+from decimal import Decimal
+from typing import Any
+
+import pytest
+from eval import extraction
+from eval.extraction import Upload, uploads_of
+
+from mizan.ai import Ai
+from mizan.llm import RecordingProvider as Recording
+from mizan.llm import ReplayProvider
+from mizan.pdf import PageText
+from tests.ai import MODEL, answered, down, make_ai, perfect
+from tests.gold import gold, page_texts, perfect_answer
+
+PNG = b"\x89PNG" + bytes(20)
+D04 = extraction.cases_of("dev", ("D04", "D04"))
+
+
+def pages_of(upload: Upload) -> list[tuple[PageText, bytes]]:
+    return [(page, PNG) for page in page_texts(upload.where)]
+
+
+def run(uploads: list[Upload], ai: Ai, max_cost: str = "1") -> extraction.Run:
+    return extraction.run(
+        uploads, ai, Decimal(max_cost), pages_of=pages_of, sleep=lambda seconds: None
+    )
+
+
+def test_perfect_answers_on_every_dev_document() -> None:
+    cases = extraction.cases_of("dev")
+    uploads = list(uploads_of(cases))
+    assert len(uploads) == 56
+    result = run(uploads, make_ai(*[perfect(upload.where) for upload in uploads])[0])
+    found = extraction.report(result, Ai(model=MODEL), cases, "test")
+    assert [found["values"][name] for name in ("wrong", "missed", "invented")] == [0, 0, 0]
+    assert found["rows"]["found"] == found["rows"]["printed"] and found["rows"]["extra"] == 0
+    assert found["flags"].get("flagged_but_right", 0) == 0
+    assert found["types"] == {"right_type": 56, "wrongly_questioned": 0}
+    assert found["statuses"] == {"extracted": 54, "needs_review": 2}
+    assert found["cost_usd"] == str(56 * Decimal("0.001"))
+    assert "field" in extraction.as_text(found)
+
+
+def invoice() -> list[Upload]:
+    return [upload for upload in uploads_of(D04) if upload.file == "invoice.pdf"]
+
+
+def test_planted_mistakes_are_counted() -> None:
+    answer: dict[str, Any] = perfect_answer("D04/invoice")
+    answer["grand_total"] |= {"raw_text": "₹48,150.00", "evidence": "₹48,150.00"}  # the subtotal
+    answer["discount"] |= {"raw_text": "5.00", "evidence": "5.00", "page": 1}  # not printed
+    answer["due_date"] |= {"raw_text": "", "evidence": "", "null_reason": "not_present"}
+    answer["lines"][1] = {**answer["lines"][1], **dict.fromkeys(answer["lines"][1], "x"),
+                          "page": 1, "illegible": []}  # fmt: skip
+    score = run(invoice(), make_ai(answered(answer))[0]).score
+    assert score.fields["grand_total"]["wrong"] == 1
+    assert score.fields["discount"]["invented"] == 1
+    assert score.fields["due_date"]["missed"] == 1
+    assert score.rows == {"printed": 2, "found": 1, "missed": 1, "extra": 1}
+    assert score.flagged["verified_but_wrong"] == 1  # the total: evidence alone can't catch it
+    assert not any("48,150" in failure for failure in score.failures)
+
+
+def test_an_ambiguous_date_must_not_be_chosen() -> None:
+    [upload] = [u for u in uploads_of(extraction.cases_of("dev", ("D07", "D07")))
+                if u.file == "invoice.pdf"]  # fmt: skip
+    score = run([upload], make_ai(perfect("D07/invoice"))[0]).score
+    assert score.fields["document_date"]["right"] == 1
+
+
+def test_a_file_uploaded_as_another_type_counts_only_if_that_is_noticed() -> None:
+    case = {**D04[0], "extra_uploads": [{"document": "po.pdf", "uploaded_as": "invoice"}]}
+    extra = list(uploads_of([case]))[-1]
+    assert (extra.where, extra.doc_type, extra.right_type) == ("D04/po", "invoice", False)
+    noticed = {**perfect_answer("D04/invoice"), "detected_type": "purchase_order"}
+    result = run([extra, extra], make_ai(answered(noticed), perfect("D04/invoice"))[0])
+    assert result.wrong_type == {"wrong_type": 2, "noticed": 1}
+    assert result.score.fields == {}
+
+
+def test_failures_and_the_limit_on_cost() -> None:
+    uploads = invoice() * 2
+    result = run(uploads, make_ai(*[down()] * 5, answered("{"), answered("{"))[0])
+    assert [document.status for document in result.documents] == ["ai_unavailable", "schema"]
+    result = run(uploads, make_ai()[0], max_cost="0.0001")
+    assert result.stopped and result.documents == []
+    result = run(uploads, make_ai(document_budget=Decimal(0))[0])
+    assert {document.status for document in result.documents} == {"budget_exceeded"}
+
+
+def test_the_scoring_half_reports_only_totals() -> None:
+    cases = [{**D04[0], "split": "eval"}]
+    ai, _ = make_ai(perfect("D04/invoice"))
+    found = extraction.report(run(invoice(), ai), ai, cases, "v1")
+    assert found["failures"] is None and found["per_document"] is None
+
+
+def test_stored_answers_give_the_same_score(tmp_path: Any) -> None:
+    ai, _ = make_ai(perfect("D04/invoice"))
+    assert ai.provider is not None
+    live = run(invoice(), replace(ai, provider=Recording(ai.provider, tmp_path)))
+    replayed = run(invoice(), replace(ai, provider=ReplayProvider(tmp_path)))
+    assert replayed.score == live.score
+    assert replayed.documents[0].cost_usd == live.documents[0].cost_usd
+
+
+@pytest.mark.parametrize("name", ["D04/invoice", "D02/invoice"])
+def test_a_normal_document_fits_its_budget_on_both_models(name: str) -> None:
+    from mizan.extraction.read import PageInput, first_request
+    from mizan.llm import worst_cost
+
+    size = (1240).to_bytes(4) + (1754).to_bytes(4)
+    png = PNG[:4] + bytes(12) + size
+    pages = [PageInput(page.text, png) for page in page_texts(name)]
+    for model in ("claude-haiku-5-5", "claude-sonnet-5-6"):
+        request = first_request(Ai(model=model), gold(name)["doc_type"], pages)
+        worst = worst_cost(request)
+        print(name, model, request.max_tokens, worst)
+        assert worst <= Decimal("0.10")
