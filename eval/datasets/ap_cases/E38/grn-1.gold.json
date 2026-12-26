@@ -1,0 +1,124 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Upanyas Packaging Pvt. Ltd.",
+    "raw_text": "Upanyas Packaging Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "24ZQXCU0000X1Z0",
+    "raw_text": "24ZQXCU0000X1Z0",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-5238",
+    "raw_text": "GRN-5238",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-11-04",
+    "raw_text": "November 4, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2438",
+    "raw_text": "NIS-PO-2438",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "UP-PB-10",
+        "raw_text": "UP-PB-10",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Poly bag 10 x 14 inch",
+        "raw_text": "Poly bag 10 x 14 inch",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "PKT",
+        "raw_text": "PKT",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "80",
+        "raw_text": "80",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "80",
+        "raw_text": "80",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "UP-LB-01",
+        "raw_text": "UP-LB-01",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Barcode label roll",
+        "raw_text": "Barcode label roll",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "ROL",
+        "raw_text": "ROL",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

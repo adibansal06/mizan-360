@@ -1,0 +1,195 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Kathanak Safety Wear Pvt. Ltd.",
+    "raw_text": "Kathanak Safety Wear Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQYCK0000Y1ZB",
+    "raw_text": "03ZQYCK0000Y1ZB",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "KSW/0457",
+    "raw_text": "KSW/0457",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-11-17",
+    "raw_text": "17-Nov-2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2026-12-17",
+    "raw_text": "17-Dec-2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2443",
+    "raw_text": "NIS-PO-2443",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "₹",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "22050.00",
+    "raw_text": "₹22,050.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "3969.00",
+    "raw_text": "₹3,969.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "26019.00",
+    "raw_text": "₹26,019.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": "9",
+    "raw_text": "9%",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst": {
+    "value": "1984.50",
+    "raw_text": "₹1,984.50",
+    "page": 1,
+    "null_reason": null
+  },
+  "sgst_rate": {
+    "value": "9",
+    "raw_text": "9%",
+    "page": 1,
+    "null_reason": null
+  },
+  "sgst": {
+    "value": "1984.50",
+    "raw_text": "₹1,984.50",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SW-SH-08",
+        "raw_text": "SW-SH-08",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Safety shoes, size 8",
+        "raw_text": "Safety shoes, size 8",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "64034000",
+        "raw_text": "64034000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "30",
+        "raw_text": "30",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "PRS",
+        "raw_text": "PRS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "735.00",
+        "raw_text": "735.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "22050.00",
+        "raw_text": "22,050.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

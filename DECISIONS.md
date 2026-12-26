@@ -59,6 +59,7 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 
 ### ADR-011 · Synthetic data with explicit provenance tiers — Accepted
 - **Decision:** 70 synthetic case sets (20 dev / 50 eval, split by layout family) generated from layouts modelled on real-world formats; tiers `synthetic` / `public-real` / `authorised-anonymised`; results reported per tier; real documents only with permission, in git-ignored `data/private/`.
+- **Note, 26 Dec 2026 (owner):** the layouts are our own designs, made from the standard fields of a GST invoice. We don't use FATURA and don't copy real formats, so there are no `public-real` items. The rest of the decision stands.
 
 ### ADR-012 · Original files stored in PostgreSQL behind a `BlobStore` interface — Accepted
 - **Consequences:** fine for hundreds of documents; moving to S3/R2 is a configuration change.

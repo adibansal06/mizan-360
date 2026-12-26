@@ -1,0 +1,319 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Riwayat Chemicals Pvt. Ltd.",
+    "raw_text": "Riwayat Chemicals Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "24ZQTCR0000T1ZF",
+    "raw_text": "24ZQTCR0000T1ZF",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "RCPL/V/958",
+    "raw_text": "RCPL/V/958",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-12-14",
+    "raw_text": "14.12.26",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2027-01-13",
+    "raw_text": "13.01.27",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2447",
+    "raw_text": "NIS-PO-2447",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "INR",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "18100.00",
+    "raw_text": "INR 18,100.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "3258.00",
+    "raw_text": "INR 3,258.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "21358.00",
+    "raw_text": "INR 21,358.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "cgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst_rate": {
+    "value": "18",
+    "raw_text": "18%",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst": {
+    "value": "3258.00",
+    "raw_text": "INR 3,258.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "RC-PT-ZN",
+        "raw_text": "RC-PT-ZN",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Zinc rich primer, 4 L",
+        "raw_text": "Zinc rich primer, 4 L",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "32089090",
+        "raw_text": "32089090",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "1460.00",
+        "raw_text": "1,460.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "14600.00",
+        "raw_text": "14,600.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "RC-TH-05",
+        "raw_text": "RC-TH-05",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Paint thinner, 5 L",
+        "raw_text": "Paint thinner, 5 L",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "38140010",
+        "raw_text": "38140010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "12",
+        "raw_text": "12",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "620.00",
+        "raw_text": "620.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "7440.00",
+        "raw_text": "7,440.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "RC-EM-GY",
+        "raw_text": "RC-EM-GY",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Enamel paint, grey, 4 L",
+        "raw_text": "Enamel paint, grey, 4 L",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "32089090",
+        "raw_text": "32089090",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "-4",
+        "raw_text": "-4",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "985.00",
+        "raw_text": "985.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "-3940.00",
+        "raw_text": "-3,940.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

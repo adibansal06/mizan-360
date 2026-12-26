@@ -1,0 +1,257 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Kathanak Safety Wear Private Limited",
+    "raw_text": "Kathanak Safety Wear Private Limited",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQYCK0000Y1ZB",
+    "raw_text": "03ZQYCK0000Y1ZB",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "2627/0318",
+    "raw_text": "2627/0318",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-08-12",
+    "raw_text": "12-Aug-2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2026-09-11",
+    "raw_text": "11-Sep-2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2406",
+    "raw_text": "NIS-PO-2406",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "₹",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "38800.00",
+    "raw_text": "₹38,800.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "1940.00",
+    "raw_text": "₹1,940.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "40740.00",
+    "raw_text": "₹40,740.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": "2.5",
+    "raw_text": "2.5%",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst": {
+    "value": "970.00",
+    "raw_text": "₹970.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "sgst_rate": {
+    "value": "2.5",
+    "raw_text": "2.5%",
+    "page": 1,
+    "null_reason": null
+  },
+  "sgst": {
+    "value": "970.00",
+    "raw_text": "₹970.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SW-VS-M",
+        "raw_text": "SW-VS-M",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Reflective safety vest, size M",
+        "raw_text": "Reflective safety vest, size M",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "62103030",
+        "raw_text": "62103030",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "200",
+        "raw_text": "200",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "84.00",
+        "raw_text": "84.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "5",
+        "raw_text": "5%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "16800.00",
+        "raw_text": "16,800.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SW-VS-L",
+        "raw_text": "SW-VS-L",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Reflective safety vest, size L",
+        "raw_text": "Reflective safety vest, size L",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "62103030",
+        "raw_text": "62103030",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "250",
+        "raw_text": "250",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "88.00",
+        "raw_text": "88.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "5",
+        "raw_text": "5%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "22000.00",
+        "raw_text": "22,000.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

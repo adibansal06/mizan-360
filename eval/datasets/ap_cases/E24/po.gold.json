@@ -1,0 +1,208 @@
+{
+  "doc_type": "purchase_order",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Afsana Engineering Services LLP",
+    "raw_text": "Afsana Engineering Services LLP",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQRFA0000R1Z0",
+    "raw_text": "03ZQRFA0000R1Z0",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "NIS-PO-2424",
+    "raw_text": "NIS-PO-2424",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-08-18",
+    "raw_text": "August 18, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "₹",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "17300.00",
+    "raw_text": "₹ 17,300.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "3114.00",
+    "raw_text": "₹ 3,114.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "20414.00",
+    "raw_text": "₹ 20,414.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "AE-CR-SV",
+        "raw_text": "AE-CR-SV",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Half-yearly crane service",
+        "raw_text": "Half-yearly crane service",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "998717",
+        "raw_text": "998717",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "6400.00",
+        "raw_text": "6,400.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "12800.00",
+        "raw_text": "12,800.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "service",
+        "raw_text": "SERVICE",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "AE-LT-EX",
+        "raw_text": "AE-LT-EX",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Load test, 5 tonne",
+        "raw_text": "Load test, 5 tonne",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "998346",
+        "raw_text": "998346",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "2250.00",
+        "raw_text": "2,250.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4500.00",
+        "raw_text": "4,500.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "service",
+        "raw_text": "SERVICE",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

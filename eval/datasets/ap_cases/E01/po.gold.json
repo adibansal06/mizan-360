@@ -1,0 +1,276 @@
+{
+  "doc_type": "purchase_order",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Khayali Tools Pvt. Ltd.",
+    "raw_text": "Khayali Tools Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQNCK0000P1Z4",
+    "raw_text": "03ZQNCK0000P1Z4",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "NIS-PO-2401",
+    "raw_text": "NIS-PO-2401",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-07-03",
+    "raw_text": "July 3, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "₹",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "28180.00",
+    "raw_text": "₹ 28,180.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "5072.40",
+    "raw_text": "₹ 5,072.40",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "33252.40",
+    "raw_text": "₹ 33,252.40",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "KT-SP-14",
+        "raw_text": "KT-SP-14",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Combination spanner 14 mm",
+        "raw_text": "Combination spanner 14 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "82041110",
+        "raw_text": "82041110",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "60",
+        "raw_text": "60",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "145.00",
+        "raw_text": "145.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "8700.00",
+        "raw_text": "8,700.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "KT-SP-17",
+        "raw_text": "KT-SP-17",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Combination spanner 17 mm",
+        "raw_text": "Combination spanner 17 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "82041110",
+        "raw_text": "82041110",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "60",
+        "raw_text": "60",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "168.00",
+        "raw_text": "168.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "10080.00",
+        "raw_text": "10,080.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "KT-PL-08",
+        "raw_text": "KT-PL-08",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Combination plier 8 inch",
+        "raw_text": "Combination plier 8 inch",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "82032000",
+        "raw_text": "82032000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "235.00",
+        "raw_text": "235.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "9400.00",
+        "raw_text": "9,400.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

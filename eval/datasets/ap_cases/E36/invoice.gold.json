@@ -1,0 +1,257 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Khayali Tools Pvt. Ltd.",
+    "raw_text": "Khayali Tools Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQNCK0000P1Z4",
+    "raw_text": "03ZQNCK0000P1Z4",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "KT-60869",
+    "raw_text": "KT-60869",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-11-28",
+    "raw_text": "28/11/2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2026-12-28",
+    "raw_text": "28/12/2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2436",
+    "raw_text": "NIS-PO-2436",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "Rs.",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "32700.00",
+    "raw_text": "Rs. 32,700.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "grand_total": {
+    "value": "38586.00",
+    "raw_text": "Rs. 38,586.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "cgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst_rate": {
+    "value": "18",
+    "raw_text": "18%",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst": {
+    "value": "5886.00",
+    "raw_text": "Rs. 5,886.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "KT-TW-12",
+        "raw_text": "KT-TW-12",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Torque wrench, 1/2 inch",
+        "raw_text": "Torque wrench, 1/2 inch",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "82041110",
+        "raw_text": "82041110",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "2950.00",
+        "raw_text": "2,950.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "17700.00",
+        "raw_text": "17,700.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "KT-SK-24",
+        "raw_text": "KT-SK-24",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Socket set, 24 pieces",
+        "raw_text": "Socket set, 24 pieces",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "82042000",
+        "raw_text": "82042000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "8",
+        "raw_text": "8",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "SET",
+        "raw_text": "SET",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "1875.00",
+        "raw_text": "1,875.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "15000.00",
+        "raw_text": "15,000.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

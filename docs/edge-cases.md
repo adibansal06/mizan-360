@@ -1,8 +1,8 @@
 # Edge-Case Catalogue
 
-> **Status:** v2 · 24 Dec 2026 · Aligned with `docs/RECONCILIATION_POLICY.md` v3. Planning document. Nothing here is generated yet.
+> **Status:** v2 · 24 Dec 2026 · Aligned with `docs/RECONCILIATION_POLICY.md` v3. The digital test documents exist: 70 case sets in `eval/datasets/ap_cases/` (26 Dec). Scans and photos (DOC-02 to DOC-05) come on Day 4; the UT and RQ rows are built with their features.
 > **Purpose:** every edge case the synthetic generator and the tests must cover, with the rule it exercises and the expected system behaviour. This is how "covers almost all edge cases" becomes checkable.
-> **Data source:** all documents are **synthetic**, generated from layouts modelled on real-world invoice formats with fictional parties, GSTINs and amounts (`data/SOURCES.md`). Expected outcomes follow `docs/PRODUCT_REQUIREMENTS.md`, then `docs/RECONCILIATION_POLICY.md` v3 (v2 plus the owner's rulings: R1–R4 of 24 Dec and E1–E3 of 25 Dec). If this file disagrees with either, they win and this file is the bug.
+> **Data source:** all documents are **synthetic**, printed in page layouts we designed ourselves from the standard fields of a GST invoice, with fictional parties, GSTINs and amounts (`data/SOURCES.md`). Expected outcomes follow `docs/PRODUCT_REQUIREMENTS.md`, then `docs/RECONCILIATION_POLICY.md` v3 (v2 plus the owner's rulings: R1–R4 of 24 Dec and E1–E3 of 25 Dec). If this file disagrees with either, they win and this file is the bug.
 
 **Where each case lives:**
 - **DS** = in the 70-case eval dataset (`eval/datasets/`)
@@ -39,7 +39,7 @@
 | ID | Edge case | Exercises | Expected behaviour | Where |
 |---|---|---|---|---|
 | EXT-01 | Invoice date and due date both present, close together | Field separation | Correct field for each; never swapped | DS |
-| EXT-02 | Ambiguous invoice date `03/04/2026`, no other clue on the document | Date normaliser, `TRUST_GATE` | `FLAG ambiguous_date` → `NEEDS_REVIEW` until a human confirms it; not guessed | DS |
+| EXT-02 | Ambiguous invoice date `08/09/2026`, no other clue on the document | Date normaliser, `TRUST_GATE` | `FLAG ambiguous_date` → `NEEDS_REVIEW` until a human confirms it; not guessed | DS |
 | EXT-03 | Date formats `12-Jan-2026`, `23.01.26`, `2026-01-12` | Date normaliser | Normalised to ISO correctly | DS |
 | EXT-04 | Indian grouping `1,23,456.50`; `₹`, `Rs.`, `INR` prefixes | Amount normaliser | Exact `Decimal` value | DS |
 | EXT-05 | Ambiguous separators `1.234,50` in an amount | Amount normaliser, `TRUST_GATE` | `FLAG ambiguous_amount` → `NEEDS_REVIEW` until a human confirms it; not guessed | DS |
@@ -52,7 +52,7 @@
 | EXT-12 | Line description wraps onto two lines | Line alignment | One line item, not two | DS |
 | EXT-13 | Discount line / trade discount column | Line arithmetic | Discount applied in line taxable value | DS |
 | EXT-14 | Freight / packing charges as a separate line, not on the PO | `EXTRA_CHARGE` | `NEEDS_REVIEW`, even if the total is within tolerance; never paired with a PO goods line | DS |
-| EXT-15 | Round-off line (`Round off: -0.40`) | Totals rule | Accepted within the ₹1 tolerance | DS |
+| EXT-15 | Round-off line (`Round off: -0.40`) | Totals rule | `MATCHED` when the total adds up exactly with the printed round-off. `MATCHED_WITHIN_TOLERANCE` when the total is still off by up to ₹1.00 after counting the printed round-off | DS |
 | EXT-16 | HSN/SAC missing on a line | Required-field check | `FLAG missing_hsn` (soft) | DS |
 | EXT-17 | Field absent from the document | No-invention rule, `TRUST_GATE` | `null` with `null_reason`; never invented. If the field is critical → `NEEDS_REVIEW` (a missing PO reference follows EXT-06 instead) | DS |
 
@@ -156,27 +156,27 @@
 
 ---
 
-## Allocation to the 70 eval case sets (plan)
+## Allocation of the 70 case sets
 
-A *case set* = one invoice under test plus its PO and GRN(s) where applicable, and any earlier invoice the case needs (M2-06, M3-07, REL-05, REL-06, REL-07). One case set can exercise several edge cases (e.g. a degraded scan with a quantity shortfall).
+A *case set* = one invoice under test plus its PO and GRN(s) where applicable, and any earlier invoice the case needs (M2-06, M3-07, REL-05, REL-06). One case set can exercise several edge cases (e.g. a degraded scan with a quantity shortfall).
 
 | Group | Dev (20) | Eval (50) | Notes |
 |---|---|---|---|
 | Clean baselines (M3-01, M2-01, DOC-01) | 4 | 10 | Needed to measure false alarms |
-| Three-way discrepancies (M3-02 … M3-11) | 6 | 15 | Each M3 case at least once in eval |
-| Two-way discrepancies (M2-02 … M2-08) | 3 | 8 | |
+| Three-way cases (M3-02 … M3-11) | 6 | 13 | Each M3 case at least once in eval. Some of them end as `MATCHED` |
+| Two-way cases (M2-02 … M2-08) | 3 | 8 | Each M2 case at least once in eval |
 | Tax and arithmetic (TAX-01 … TAX-09) | 3 | 7 | |
-| Relationships and integrity (REL-01 … REL-10, REL-14) | 3 | 7 | |
-| Prompt injection (SEC-01) | 1 | 3 | Must cause no state change |
-| **Overlays applied across the groups above** | | | DOC-02…06 (about 30% of sets degraded / photo / multi-page) and EXT-01…17 (distributed so each appears at least twice in eval). DOC-02 to DOC-05 are added on Day 4 (`MILESTONES.md`); the Day 2 dataset is digital documents only |
+| Relationships and integrity (REL-01 … REL-10, REL-14) | 3 | 9 | REL-07 and REL-10 have no place of their own: two clean baselines from different vendors share an invoice number, and a credit note is attached to a three-way mismatch |
+| Prompt injection (SEC-01) | 1 | 3 | Must cause no state change. Three different wordings; only on invoices that must not match |
+| **Overlays applied across the groups above** | | | DOC-02…06 (about 30% of sets degraded / photo / multi-page) and EXT-01…17 (each at least twice in eval). DOC-02 to DOC-05 are added on Day 4 (`MILESTONES.md`); the Day 2 dataset is digital documents only |
 
 **Rules for the generator:**
 1. Templates are grouped into **layout families**; a family appears in dev **or** eval, never both (no leakage).
 2. Every case set's manifest entry lists its edge-case IDs, data tier (`synthetic`), template family, expected extraction JSON, expected reconciliation outcome per line, and expected **invoice** outcome with its reason code (duplicate, no-PO and vendor rules act on the whole invoice). A no-PO case also records whether the invoice is marked goods, service or not yet marked. Two outcomes are stored: `gold` (from perfect input values) and `e2e` (what the real file should give, for example `NEEDS_REVIEW` when a critical field can't be read).
-3. A **coverage check** script fails if any DS edge case has fewer than 1 dev occurrence or 2 eval occurrences (where counts allow), and prints the coverage table for the eval report.
+3. **Coverage.** Every DS case appears at least once in eval, and each EXT case at least twice; dev coverage is only reported. Each M2, M3, TAX and REL case decides the outcome by itself in at least one eval set (REL-10 can't: a credit note has no outcome of its own). DOC-02 to DOC-05 are excluded until Day 4. `python -m generators.coverage` prints the table and fails if this isn't met.
 4. Generation is seeded; the same seed reproduces the same corpus (manifest hash recorded).
-5. **Overlays change labels.** An overlay that triggers `NEEDS_REVIEW` (such as EXT-02, EXT-05, EXT-08, EXT-10 or EXT-14) is never applied to a clean baseline, and the label is computed after all overlays are applied.
-6. **No accidental soft duplicates.** Any two invoices from the same supplier in the whole dataset, not only within one case set, differ by more than 1% in amount or more than 7 days in date, unless the case is REL-05 or REL-06. No two of them share an invoice number unless the case needs it.
+5. **Overlays change labels.** An overlay that triggers `NEEDS_REVIEW` (such as EXT-02, EXT-05, EXT-08, EXT-10 or EXT-14) is never applied to a clean baseline, and the label is written by hand and states the result with all overlays applied.
+6. **No accidental soft duplicates.** Any two invoices from the same supplier in the whole dataset, not only within one case set, differ by more than 1% in amount or more than 7 days in date, unless the case is REL-05 or REL-06. No two invoices share an invoice number unless the case needs it (REL-05 and REL-07).
 7. **Stay clear of undecided rules.** Accepted never exceeds ordered. Unit price is never below the PO price. Each invoice uses one GST rate, 5% or 18%, except TAX-08. In EXT-13 the PO carries the same unit price and the same discount. A printed round-off never exceeds ₹1.00.
 
-**Layout seeds:** 8–12 layout families modelled on real-world invoice formats (GST tax-invoice formats, e-commerce tax invoices, local supplier bills, openly licensed FATURA layouts). Only the **structure** is reused: field placement, table style, labels. Companies, GSTINs, addresses and amounts are fictional. No real customer document is used unless explicit permission is given (then: anonymised, `data/private/` only, never committed).
+**Layouts:** 8 invoice layout families that we designed ourselves from the standard fields of a GST invoice: 3 for dev (L01–L03) and 5 for eval (L04–L08), plus separate purchase order and goods receipt templates for dev and eval. We don't copy real formats or use downloaded layouts such as FATURA. Companies, GSTINs, addresses and amounts are fictional. No real customer document is used unless explicit permission is given (then: anonymised, `data/private/` only, never committed).

@@ -1,0 +1,80 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Swaang Machine Spares Pvt. Ltd.",
+    "raw_text": "Swaang Machine Spares Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "06ZQVCS0000V1Z6",
+    "raw_text": "06ZQVCS0000V1Z6",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-5222",
+    "raw_text": "GRN-5222",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-10-13",
+    "raw_text": "October 13, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2421",
+    "raw_text": "NIS-PO-2421",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-CB-10",
+        "raw_text": "SM-CB-10",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Conveyor belt, 10 inch",
+        "raw_text": "Conveyor belt, 10 inch",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "MTR",
+        "raw_text": "MTR",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "25",
+        "raw_text": "25",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "25",
+        "raw_text": "25",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

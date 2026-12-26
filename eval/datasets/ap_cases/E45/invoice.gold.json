@@ -1,0 +1,257 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Kathakaar Maintenance Services LLP",
+    "raw_text": "Kathakaar Maintenance Services LLP",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "24ZQDFK0000E1ZR",
+    "raw_text": "24ZQDFK0000E1ZR",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "KMS/0871",
+    "raw_text": "KMS/0871",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-11-19",
+    "raw_text": "19.11.26",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2026-12-19",
+    "raw_text": "19.12.26",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "INR",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "7450.00",
+    "raw_text": "INR 7,450.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "1341.00",
+    "raw_text": "INR 1,341.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "8791.00",
+    "raw_text": "INR 8,791.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "cgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst_rate": {
+    "value": "18",
+    "raw_text": "18%",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst": {
+    "value": "1341.00",
+    "raw_text": "INR 1,341.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "KM-BD-VS",
+        "raw_text": "KM-BD-VS",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Breakdown visit, CNC lathe",
+        "raw_text": "Breakdown visit, CNC lathe",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "998717",
+        "raw_text": "998717",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "4200.00",
+        "raw_text": "4,200.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4200.00",
+        "raw_text": "4,200.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "KM-LB-HR",
+        "raw_text": "KM-LB-HR",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Labour, senior technician",
+        "raw_text": "Labour, senior technician",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "998717",
+        "raw_text": "998717",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "5",
+        "raw_text": "5",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "HRS",
+        "raw_text": "HRS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "650.00",
+        "raw_text": "650.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3250.00",
+        "raw_text": "3,250.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

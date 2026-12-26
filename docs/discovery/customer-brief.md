@@ -86,7 +86,7 @@
 
 ## 10. Data for this engagement
 
-- No real customer data. Documents are **synthetic**, generated from layouts modelled on real-world invoice formats (with fictional companies, identifiers and amounts), plus openly licensed public layouts. See `data/SOURCES.md` and `docs/edge-cases.md`.
+- No real customer data. Documents are **synthetic**, printed in page layouts we designed ourselves from the standard fields of a GST invoice (with fictional companies, identifiers and amounts). No real or downloaded invoice format is copied. See `data/SOURCES.md` and `docs/edge-cases.md`.
 - Real documents are used only with explicit permission, anonymised, kept in the git-ignored `data/private/` folder, and never committed.
 
 ---

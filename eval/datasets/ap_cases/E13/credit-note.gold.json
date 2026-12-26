@@ -1,0 +1,128 @@
+{
+  "doc_type": "credit_note",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Mithak Pipe Fittings Pvt. Ltd.",
+    "raw_text": "Mithak Pipe Fittings Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQPCM0000Q1ZY",
+    "raw_text": "03ZQPCM0000Q1ZY",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "MPF-CN-041",
+    "raw_text": "MPF-CN-041",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-09-25",
+    "raw_text": "September 25, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "invoice_reference": {
+    "value": "MPF-8193",
+    "raw_text": "MPF-8193",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "4861.60",
+    "raw_text": "₹ 4,861.60",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": "9",
+    "raw_text": "9%",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst": {
+    "value": "370.80",
+    "raw_text": "₹ 370.80",
+    "page": 1,
+    "null_reason": null
+  },
+  "sgst_rate": {
+    "value": "9",
+    "raw_text": "9%",
+    "page": 1,
+    "null_reason": null
+  },
+  "sgst": {
+    "value": "370.80",
+    "raw_text": "₹ 370.80",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "lines": [
+    {
+      "item_code": {
+        "value": "MP-BV-25",
+        "raw_text": "MP-BV-25",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Brass ball valve 25 mm",
+        "raw_text": "Brass ball valve 25 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "412.00",
+        "raw_text": "412.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4120.00",
+        "raw_text": "4,120.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

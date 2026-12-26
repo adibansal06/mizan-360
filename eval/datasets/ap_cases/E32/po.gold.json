@@ -1,0 +1,3064 @@
+{
+  "doc_type": "purchase_order",
+  "pages": 2,
+  "vendor_name": {
+    "value": "Parikatha Bearings Pvt. Ltd.",
+    "raw_text": "Parikatha Bearings Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "06ZQSCP0000S1ZI",
+    "raw_text": "06ZQSCP0000S1ZI",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "NIS-PO-2432",
+    "raw_text": "NIS-PO-2432",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-10-14",
+    "raw_text": "October 14, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "₹",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "154722.00",
+    "raw_text": "₹ 1,54,722.00",
+    "page": 2,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "27849.96",
+    "raw_text": "₹ 27,849.96",
+    "page": 2,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "182571.96",
+    "raw_text": "₹ 1,82,571.96",
+    "page": 2,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6000",
+        "raw_text": "PB-6000",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6000-2RS",
+        "raw_text": "Ball bearing 6000-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "78.00",
+        "raw_text": "78.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3120.00",
+        "raw_text": "3,120.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6001",
+        "raw_text": "PB-6001",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6001-2RS",
+        "raw_text": "Ball bearing 6001-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "82.00",
+        "raw_text": "82.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3280.00",
+        "raw_text": "3,280.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6002",
+        "raw_text": "PB-6002",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6002-2RS",
+        "raw_text": "Ball bearing 6002-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "89.00",
+        "raw_text": "89.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3560.00",
+        "raw_text": "3,560.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6003",
+        "raw_text": "PB-6003",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6003-2RS",
+        "raw_text": "Ball bearing 6003-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "30",
+        "raw_text": "30",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "97.00",
+        "raw_text": "97.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2910.00",
+        "raw_text": "2,910.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "5",
+        "raw_text": "5",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6004",
+        "raw_text": "PB-6004",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6004-2RS",
+        "raw_text": "Ball bearing 6004-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "30",
+        "raw_text": "30",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "116.00",
+        "raw_text": "116.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3480.00",
+        "raw_text": "3,480.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6005",
+        "raw_text": "PB-6005",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6005-2RS",
+        "raw_text": "Ball bearing 6005-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "30",
+        "raw_text": "30",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "138.00",
+        "raw_text": "138.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4140.00",
+        "raw_text": "4,140.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "7",
+        "raw_text": "7",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6006",
+        "raw_text": "PB-6006",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6006-2RS",
+        "raw_text": "Ball bearing 6006-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "172.00",
+        "raw_text": "172.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3440.00",
+        "raw_text": "3,440.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "8",
+        "raw_text": "8",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6007",
+        "raw_text": "PB-6007",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6007-2RS",
+        "raw_text": "Ball bearing 6007-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "215.00",
+        "raw_text": "215.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4300.00",
+        "raw_text": "4,300.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "9",
+        "raw_text": "9",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6008",
+        "raw_text": "PB-6008",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6008-2RS",
+        "raw_text": "Ball bearing 6008-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "16",
+        "raw_text": "16",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "248.00",
+        "raw_text": "248.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3968.00",
+        "raw_text": "3,968.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6009",
+        "raw_text": "PB-6009",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6009-2RS",
+        "raw_text": "Ball bearing 6009-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "12",
+        "raw_text": "12",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "296.00",
+        "raw_text": "296.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3552.00",
+        "raw_text": "3,552.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "11",
+        "raw_text": "11",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6010",
+        "raw_text": "PB-6010",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6010-2RS",
+        "raw_text": "Ball bearing 6010-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "342.00",
+        "raw_text": "342.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3420.00",
+        "raw_text": "3,420.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "12",
+        "raw_text": "12",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6200",
+        "raw_text": "PB-6200",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6200-2RS",
+        "raw_text": "Ball bearing 6200-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "84.00",
+        "raw_text": "84.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3360.00",
+        "raw_text": "3,360.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "13",
+        "raw_text": "13",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6201",
+        "raw_text": "PB-6201",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6201-2RS",
+        "raw_text": "Ball bearing 6201-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "88.00",
+        "raw_text": "88.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3520.00",
+        "raw_text": "3,520.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "14",
+        "raw_text": "14",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6202",
+        "raw_text": "PB-6202",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6202-2RS",
+        "raw_text": "Ball bearing 6202-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "94.00",
+        "raw_text": "94.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3760.00",
+        "raw_text": "3,760.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "15",
+        "raw_text": "15",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6203",
+        "raw_text": "PB-6203",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6203-2RS",
+        "raw_text": "Ball bearing 6203-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "108.00",
+        "raw_text": "108.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4320.00",
+        "raw_text": "4,320.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "16",
+        "raw_text": "16",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6204",
+        "raw_text": "PB-6204",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6204-2RS",
+        "raw_text": "Ball bearing 6204-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "132.00",
+        "raw_text": "132.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "5280.00",
+        "raw_text": "5,280.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "17",
+        "raw_text": "17",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6208",
+        "raw_text": "PB-6208",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6208-2RS",
+        "raw_text": "Ball bearing 6208-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "12",
+        "raw_text": "12",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "378.00",
+        "raw_text": "378.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4536.00",
+        "raw_text": "4,536.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "18",
+        "raw_text": "18",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6209",
+        "raw_text": "PB-6209",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6209-2RS",
+        "raw_text": "Ball bearing 6209-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "425.00",
+        "raw_text": "425.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4250.00",
+        "raw_text": "4,250.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "19",
+        "raw_text": "19",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6210",
+        "raw_text": "PB-6210",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6210-2RS",
+        "raw_text": "Ball bearing 6210-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "468.00",
+        "raw_text": "468.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4680.00",
+        "raw_text": "4,680.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6300",
+        "raw_text": "PB-6300",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6300-2RS",
+        "raw_text": "Ball bearing 6300-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "24",
+        "raw_text": "24",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "112.00",
+        "raw_text": "112.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2688.00",
+        "raw_text": "2,688.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "21",
+        "raw_text": "21",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6301",
+        "raw_text": "PB-6301",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6301-2RS",
+        "raw_text": "Ball bearing 6301-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "24",
+        "raw_text": "24",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "124.00",
+        "raw_text": "124.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2976.00",
+        "raw_text": "2,976.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "22",
+        "raw_text": "22",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6302",
+        "raw_text": "PB-6302",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6302-2RS",
+        "raw_text": "Ball bearing 6302-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "24",
+        "raw_text": "24",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "143.00",
+        "raw_text": "143.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3432.00",
+        "raw_text": "3,432.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "23",
+        "raw_text": "23",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6303",
+        "raw_text": "PB-6303",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6303-2RS",
+        "raw_text": "Ball bearing 6303-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "168.00",
+        "raw_text": "168.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3360.00",
+        "raw_text": "3,360.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "24",
+        "raw_text": "24",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6304",
+        "raw_text": "PB-6304",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6304-2RS",
+        "raw_text": "Ball bearing 6304-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "204.00",
+        "raw_text": "204.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4080.00",
+        "raw_text": "4,080.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "25",
+        "raw_text": "25",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6306",
+        "raw_text": "PB-6306",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6306-2RS",
+        "raw_text": "Ball bearing 6306-2RS",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "12",
+        "raw_text": "12",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "336.00",
+        "raw_text": "336.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4032.00",
+        "raw_text": "4,032.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "26",
+        "raw_text": "26",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6307",
+        "raw_text": "PB-6307",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6307-2RS",
+        "raw_text": "Ball bearing 6307-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "428.00",
+        "raw_text": "428.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4280.00",
+        "raw_text": "4,280.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "27",
+        "raw_text": "27",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6308",
+        "raw_text": "PB-6308",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6308-2RS",
+        "raw_text": "Ball bearing 6308-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "8",
+        "raw_text": "8",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "535.00",
+        "raw_text": "535.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4280.00",
+        "raw_text": "4,280.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "28",
+        "raw_text": "28",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6309",
+        "raw_text": "PB-6309",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6309-2RS",
+        "raw_text": "Ball bearing 6309-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "690.00",
+        "raw_text": "690.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4140.00",
+        "raw_text": "4,140.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "29",
+        "raw_text": "29",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6310",
+        "raw_text": "PB-6310",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6310-2RS",
+        "raw_text": "Ball bearing 6310-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "845.00",
+        "raw_text": "845.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "5070.00",
+        "raw_text": "5,070.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "30",
+        "raw_text": "30",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6311",
+        "raw_text": "PB-6311",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6311-2RS",
+        "raw_text": "Ball bearing 6311-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "1040.00",
+        "raw_text": "1,040.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4160.00",
+        "raw_text": "4,160.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "31",
+        "raw_text": "31",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6312",
+        "raw_text": "PB-6312",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6312-2RS",
+        "raw_text": "Ball bearing 6312-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "1265.00",
+        "raw_text": "1,265.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "5060.00",
+        "raw_text": "5,060.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "32",
+        "raw_text": "32",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6313",
+        "raw_text": "PB-6313",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6313-2RS",
+        "raw_text": "Ball bearing 6313-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "1510.00",
+        "raw_text": "1,510.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3020.00",
+        "raw_text": "3,020.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "33",
+        "raw_text": "33",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6314",
+        "raw_text": "PB-6314",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6314-2RS",
+        "raw_text": "Ball bearing 6314-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "1780.00",
+        "raw_text": "1,780.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3560.00",
+        "raw_text": "3,560.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "34",
+        "raw_text": "34",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6315",
+        "raw_text": "PB-6315",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6315-2RS",
+        "raw_text": "Ball bearing 6315-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "2090.00",
+        "raw_text": "2,090.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4180.00",
+        "raw_text": "4,180.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "35",
+        "raw_text": "35",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6801",
+        "raw_text": "PB-6801",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6801-2RS",
+        "raw_text": "Ball bearing 6801-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "96.00",
+        "raw_text": "96.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "1920.00",
+        "raw_text": "1,920.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "36",
+        "raw_text": "36",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6802",
+        "raw_text": "PB-6802",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6802-2RS",
+        "raw_text": "Ball bearing 6802-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "104.00",
+        "raw_text": "104.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2080.00",
+        "raw_text": "2,080.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "37",
+        "raw_text": "37",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6803",
+        "raw_text": "PB-6803",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6803-2RS",
+        "raw_text": "Ball bearing 6803-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "112.00",
+        "raw_text": "112.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2240.00",
+        "raw_text": "2,240.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "38",
+        "raw_text": "38",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6804",
+        "raw_text": "PB-6804",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6804-2RS",
+        "raw_text": "Ball bearing 6804-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "126.00",
+        "raw_text": "126.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2520.00",
+        "raw_text": "2,520.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "39",
+        "raw_text": "39",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6805",
+        "raw_text": "PB-6805",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6805-2RS",
+        "raw_text": "Ball bearing 6805-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "16",
+        "raw_text": "16",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "138.00",
+        "raw_text": "138.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2208.00",
+        "raw_text": "2,208.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6806",
+        "raw_text": "PB-6806",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6806-2RS",
+        "raw_text": "Ball bearing 6806-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "16",
+        "raw_text": "16",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "152.00",
+        "raw_text": "152.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2432.00",
+        "raw_text": "2,432.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "41",
+        "raw_text": "41",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6900",
+        "raw_text": "PB-6900",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6900-2RS",
+        "raw_text": "Ball bearing 6900-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "24",
+        "raw_text": "24",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "94.00",
+        "raw_text": "94.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2256.00",
+        "raw_text": "2,256.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "42",
+        "raw_text": "42",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6901",
+        "raw_text": "PB-6901",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6901-2RS",
+        "raw_text": "Ball bearing 6901-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "24",
+        "raw_text": "24",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "98.00",
+        "raw_text": "98.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2352.00",
+        "raw_text": "2,352.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "43",
+        "raw_text": "43",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6902",
+        "raw_text": "PB-6902",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6902-2RS",
+        "raw_text": "Ball bearing 6902-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "24",
+        "raw_text": "24",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "109.00",
+        "raw_text": "109.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2616.00",
+        "raw_text": "2,616.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "44",
+        "raw_text": "44",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PB-6903",
+        "raw_text": "PB-6903",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Ball bearing 6903-2RS",
+        "raw_text": "Ball bearing 6903-2RS",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821010",
+        "raw_text": "84821010",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "24",
+        "raw_text": "24",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "121.00",
+        "raw_text": "121.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2904.00",
+        "raw_text": "2,904.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": "goods",
+        "raw_text": "GOODS",
+        "page": 2,
+        "null_reason": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,257 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Riwayat Chemicals Pvt. Ltd.",
+    "raw_text": "Riwayat Chemicals Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "24ZQTCR0000T1ZF",
+    "raw_text": "24ZQTCR0000T1ZF",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "RCPL/V/771",
+    "raw_text": "RCPL/V/771",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-07-23",
+    "raw_text": "23.07.26",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2026-08-22",
+    "raw_text": "22.08.26",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2404",
+    "raw_text": "NIS-PO-2404",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "INR",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "148189.50",
+    "raw_text": "INR 1,48,189.50",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "26674.11",
+    "raw_text": "INR 26,674.11",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "174864.00",
+    "raw_text": "INR 1,74,864.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "cgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst_rate": {
+    "value": "18",
+    "raw_text": "18%",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst": {
+    "value": "26674.11",
+    "raw_text": "INR 26,674.11",
+    "page": 1,
+    "null_reason": null
+  },
+  "round_off": {
+    "value": "0.39",
+    "raw_text": "0.39",
+    "page": 1,
+    "null_reason": null
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "RC-DG-200",
+        "raw_text": "RC-DG-200",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Degreasing solvent, 200 L drum",
+        "raw_text": "Degreasing solvent, 200 L drum",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "38140010",
+        "raw_text": "38140010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "8",
+        "raw_text": "8",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "14850.00",
+        "raw_text": "14,850.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "118800.00",
+        "raw_text": "1,18,800.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "RC-RP-020",
+        "raw_text": "RC-RP-020",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Rust preventive oil, 20 L can",
+        "raw_text": "Rust preventive oil, 20 L can",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "34039900",
+        "raw_text": "34039900",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "9",
+        "raw_text": "9",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "3265.50",
+        "raw_text": "3,265.50",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "29389.50",
+        "raw_text": "29,389.50",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

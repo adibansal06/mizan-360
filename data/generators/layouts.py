@@ -1,4 +1,4 @@
-"""Page templates. A template belongs to dev or to eval, never to both.
+"""The pieces that all page templates share, and the dev templates.
 
 Designed from the usual fields of a GST invoice; not copied from any real document.
 """
@@ -38,6 +38,8 @@ class PrintedLine:
     qty: Decimal
     price: Decimal
     amount: Decimal
+    rate: int
+    discount: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -60,6 +62,13 @@ class PrintedInvoice:
     phone: str
     account: str
     vehicle: str
+    show_item_codes: bool = True
+    po_reference: str = "header"
+    charges: tuple[tuple[str, Decimal], ...] = ()
+    round_off: Decimal | None = None
+    ambiguous_amount: str | None = None
+    currency: str = "INR"
+    tax_inclusive: bool = False
 
     @property
     def tax_total(self) -> Decimal:
@@ -75,6 +84,18 @@ class PrintedOrder:
     rate: int
     subtotal: Decimal
     tax_total: Decimal
+    grand_total: Decimal
+    tax_inclusive: bool = False
+
+
+@dataclass(frozen=True)
+class PrintedCreditNote:
+    vendor: Party
+    number: str
+    date: dt.date
+    invoice_number: str
+    line: PrintedLine
+    taxes: tuple[tuple[str, Decimal, Decimal], ...]
     grand_total: Decimal
 
 
@@ -117,6 +138,28 @@ def iso_value(name: str, value: dt.date, form: Callable[[dt.date], str]) -> Valu
     return Value(name, form(value), value.isoformat())
 
 
+def order_in_header(doc: PrintedInvoice) -> Value | None:
+    return plain("po_reference", doc.po_number) if doc.po_reference == "header" else None
+
+
+def note_parts(doc: PrintedInvoice) -> list[list[str | Value]]:
+    """One entry per paragraph of notes."""
+    notes: list[list[str | Value]] = [[doc.notes]] if doc.notes else []
+    if doc.po_reference == "notes":
+        notes.append(["Against your order ", plain("po_reference", doc.po_number), "."])
+    return notes
+
+
+def charge_rows(doc: PrintedInvoice, prefix: str = "") -> list[tuple[Value, Value]]:
+    return [
+        (
+            plain(f"extra_charges.{n}.description", label),
+            amount(f"extra_charges.{n}.amount", value, prefix),
+        )
+        for n, (label, value) in enumerate(doc.charges)
+    ]
+
+
 def place_of_supply() -> Value:
     return Value("place_of_supply", BUYER.state, BUYER.state_code)
 
@@ -155,7 +198,9 @@ def invoice_l01(doc: PrintedInvoice, log: Recorded) -> list[Flowable]:
             pair("Dated", invoice_date(doc, date_with_month)),
         ],
         [
-            pair("Purchase Order No.", plain("po_reference", doc.po_number)),
+            pair("Purchase Order No.", order)
+            if (order := order_in_header(doc))
+            else [pen("Reverse Charge", size=7), pen("No")],
             pair("Due Date", iso_value("due_date", doc.due, date_with_month))
             if doc.due
             else [pen("Terms: 30 days", size=7)],
@@ -234,8 +279,10 @@ def invoice_l01(doc: PrintedInvoice, log: Recorded) -> list[Flowable]:
                 pen(amount(key, tax, "₹ "), align="right"),
             ]
         )
+    totals.append([pen("Total Tax"), pen(amount("tax_total", doc.tax_total, "₹ "), align="right")])
+    if doc.round_off is not None:
+        totals.append([pen("Round off"), pen(amount("round_off", doc.round_off), align="right")])
     totals += [
-        [pen("Total Tax"), pen(amount("tax_total", doc.tax_total, "₹ "), align="right")],
         [
             pen("Grand Total", bold=True, size=9),
             pen(amount("grand_total", doc.grand_total, "₹ "), bold=True, size=9, align="right"),
@@ -248,8 +295,8 @@ def invoice_l01(doc: PrintedInvoice, log: Recorded) -> list[Flowable]:
         pen("All amounts are in ", rupee("INR"), ".", size=7),
         pen(f"Bank: Demo Bank   A/c: {doc.account}   IFSC: DEMO0000001", size=7),
     ]
-    if doc.notes:
-        left += [Spacer(1, 6), pen("Terms and notes", size=7), pen(doc.notes, size=7)]
+    if notes := note_parts(doc):
+        left += [Spacer(1, 6), pen("Terms and notes", size=7), *[pen(*n, size=7) for n in notes]]
     summary = grid(
         [[left, grid(totals, [86, 108], [("LINEBELOW", (0, 0), (-1, -2), 0.4, BLACK)])]],
         [WIDTH - 206, 206],
@@ -502,6 +549,8 @@ def invoice_l03(doc: PrintedInvoice, log: Recorded) -> list[Flowable]:
         rows.append(["", label, "", "", "", "", "", "", pen(value, bold=bold, align="right")])
 
     total_row(pen("Total before tax", align="right"), amount("subtotal", doc.subtotal))
+    for label, value in charge_rows(doc):
+        total_row(pen(label, align="right"), value)
     for name, rate, tax in doc.taxes:
         key = name.lower()
         total_row(
@@ -728,16 +777,3 @@ def receipt_g01(doc: PrintedReceipt, log: Recorded) -> list[Flowable]:
         items,
         KeepTogether([Spacer(1, 40), signatures]),
     ]
-
-
-INVOICE_LAYOUTS: dict[str, tuple[str, Callable[[PrintedInvoice, Recorded], list[Flowable]]]] = {
-    "L01": ("dev", invoice_l01),
-    "L02": ("dev", invoice_l02),
-    "L03": ("dev", invoice_l03),
-}
-ORDER_TEMPLATES: dict[str, tuple[str, Callable[[PrintedOrder, Recorded], list[Flowable]]]] = {
-    "P01": ("dev", order_p01),
-}
-RECEIPT_TEMPLATES: dict[str, tuple[str, Callable[[PrintedReceipt, Recorded], list[Flowable]]]] = {
-    "G01": ("dev", receipt_g01),
-}

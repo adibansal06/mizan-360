@@ -1,0 +1,168 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Swaang Machine Spares Pvt. Ltd.",
+    "raw_text": "Swaang Machine Spares Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "06ZQVCS0000V1Z6",
+    "raw_text": "06ZQVCS0000V1Z6",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-5218",
+    "raw_text": "GRN-5218",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-09-28",
+    "raw_text": "September 28, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2417",
+    "raw_text": "NIS-PO-2417",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-GB-30",
+        "raw_text": "SM-GB-30",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Worm gearbox, ratio 30:1",
+        "raw_text": "Worm gearbox, ratio 30:1",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-MB-19",
+        "raw_text": "SM-MB-19",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Motor base plate, 19 inch",
+        "raw_text": "Motor base plate, 19 inch",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-LB-16",
+        "raw_text": "SM-LB-16",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Linear bearing LM16UU",
+        "raw_text": "Linear bearing LM16UU",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "24",
+        "raw_text": "24",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "24",
+        "raw_text": "24",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

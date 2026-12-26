@@ -1,0 +1,124 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Mithak Pipe Fittings Pvt. Ltd.",
+    "raw_text": "Mithak Pipe Fittings Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQPCM0000Q1ZY",
+    "raw_text": "03ZQPCM0000Q1ZY",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-5214",
+    "raw_text": "GRN-5214",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-09-14",
+    "raw_text": "September 14, 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2413",
+    "raw_text": "NIS-PO-2413",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "MP-BV-25",
+        "raw_text": "MP-BV-25",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Brass ball valve 25 mm",
+        "raw_text": "Brass ball valve 25 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "100",
+        "raw_text": "100",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "90",
+        "raw_text": "90",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "MP-TE-25",
+        "raw_text": "MP-TE-25",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "GI equal tee 25 mm",
+        "raw_text": "GI equal tee 25 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "100",
+        "raw_text": "100",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "100",
+        "raw_text": "100",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

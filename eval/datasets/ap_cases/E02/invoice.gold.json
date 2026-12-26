@@ -1,0 +1,2365 @@
+{
+  "doc_type": "invoice",
+  "pages": 2,
+  "vendor_name": {
+    "value": "Swaang Machine Spares Pvt. Ltd.",
+    "raw_text": "Swaang Machine Spares Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "06ZQVCS0000V1Z6",
+    "raw_text": "06ZQVCS0000V1Z6",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "SMS/1096",
+    "raw_text": "SMS/1096",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-07-20",
+    "raw_text": "2026-07-20",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2026-08-19",
+    "raw_text": "2026-08-19",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2402",
+    "raw_text": "NIS-PO-2402",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "₹",
+    "page": 2,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "93059.50",
+    "raw_text": "₹ 93,059.50",
+    "page": 2,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "16750.71",
+    "raw_text": "₹ 16,750.71",
+    "page": 2,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "109810.21",
+    "raw_text": "₹ 1,09,810.21",
+    "page": 2,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "cgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst_rate": {
+    "value": "18",
+    "raw_text": "18%",
+    "page": 2,
+    "null_reason": null
+  },
+  "igst": {
+    "value": "16750.71",
+    "raw_text": "₹ 16,750.71",
+    "page": 2,
+    "null_reason": null
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-VB-A36",
+        "raw_text": "SM-VB-A36",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "V-belt A36",
+        "raw_text": "V-belt A36",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40103190",
+        "raw_text": "40103190",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "118.00",
+        "raw_text": "118.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2360.00",
+        "raw_text": "2,360.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-VB-A42",
+        "raw_text": "SM-VB-A42",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "V-belt A42",
+        "raw_text": "V-belt A42",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40103190",
+        "raw_text": "40103190",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "134.00",
+        "raw_text": "134.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2680.00",
+        "raw_text": "2,680.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-VB-A48",
+        "raw_text": "SM-VB-A48",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "V-belt A48",
+        "raw_text": "V-belt A48",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40103190",
+        "raw_text": "40103190",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "15",
+        "raw_text": "15",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "149.00",
+        "raw_text": "149.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2235.00",
+        "raw_text": "2,235.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-VB-B52",
+        "raw_text": "SM-VB-B52",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "V-belt B52",
+        "raw_text": "V-belt B52",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40103190",
+        "raw_text": "40103190",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "15",
+        "raw_text": "15",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "212.00",
+        "raw_text": "212.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3180.00",
+        "raw_text": "3,180.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "5",
+        "raw_text": "5",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-VB-B60",
+        "raw_text": "SM-VB-B60",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "V-belt B60",
+        "raw_text": "V-belt B60",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40103190",
+        "raw_text": "40103190",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "12",
+        "raw_text": "12",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "238.00",
+        "raw_text": "238.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2856.00",
+        "raw_text": "2,856.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-VB-B75",
+        "raw_text": "SM-VB-B75",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "V-belt B75",
+        "raw_text": "V-belt B75",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40103190",
+        "raw_text": "40103190",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "287.00",
+        "raw_text": "287.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2870.00",
+        "raw_text": "2,870.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "7",
+        "raw_text": "7",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-VB-C85",
+        "raw_text": "SM-VB-C85",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "V-belt C85",
+        "raw_text": "V-belt C85",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40103190",
+        "raw_text": "40103190",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "8",
+        "raw_text": "8",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "465.00",
+        "raw_text": "465.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3720.00",
+        "raw_text": "3,720.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "8",
+        "raw_text": "8",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-VB-C96",
+        "raw_text": "SM-VB-C96",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "V-belt C96",
+        "raw_text": "V-belt C96",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40103190",
+        "raw_text": "40103190",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "8",
+        "raw_text": "8",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "512.00",
+        "raw_text": "512.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4096.00",
+        "raw_text": "4,096.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "9",
+        "raw_text": "9",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-TB-050",
+        "raw_text": "SM-TB-050",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Timing belt T5, 500 mm",
+        "raw_text": "Timing belt T5, 500 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40103590",
+        "raw_text": "40103590",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "196.00",
+        "raw_text": "196.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "1960.00",
+        "raw_text": "1,960.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-TB-063",
+        "raw_text": "SM-TB-063",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Timing belt T5, 630 mm",
+        "raw_text": "Timing belt T5, 630 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40103590",
+        "raw_text": "40103590",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "224.00",
+        "raw_text": "224.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2240.00",
+        "raw_text": "2,240.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "11",
+        "raw_text": "11",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-TB-100",
+        "raw_text": "SM-TB-100",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Timing belt T10, 1000 mm",
+        "raw_text": "Timing belt T10, 1000 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40103590",
+        "raw_text": "40103590",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "418.00",
+        "raw_text": "418.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2508.00",
+        "raw_text": "2,508.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "12",
+        "raw_text": "12",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-PL-A3",
+        "raw_text": "SM-PL-A3",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "V-pulley A section, 3 inch",
+        "raw_text": "V-pulley A section, 3 inch",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84835090",
+        "raw_text": "84835090",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "265.00",
+        "raw_text": "265.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2650.00",
+        "raw_text": "2,650.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "13",
+        "raw_text": "13",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-PL-A4",
+        "raw_text": "SM-PL-A4",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "V-pulley A section, 4 inch",
+        "raw_text": "V-pulley A section, 4 inch",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84835090",
+        "raw_text": "84835090",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "328.00",
+        "raw_text": "328.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3280.00",
+        "raw_text": "3,280.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "14",
+        "raw_text": "14",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-PL-B5",
+        "raw_text": "SM-PL-B5",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "V-pulley B section, 5 inch",
+        "raw_text": "V-pulley B section, 5 inch",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84835090",
+        "raw_text": "84835090",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "476.00",
+        "raw_text": "476.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2856.00",
+        "raw_text": "2,856.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "15",
+        "raw_text": "15",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-PL-B6",
+        "raw_text": "SM-PL-B6",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "V-pulley B section, 6 inch",
+        "raw_text": "V-pulley B section, 6 inch",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84835090",
+        "raw_text": "84835090",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "595.00",
+        "raw_text": "595.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3570.00",
+        "raw_text": "3,570.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "16",
+        "raw_text": "16",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-CH-08",
+        "raw_text": "SM-CH-08",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Roller chain 08B, 5 m",
+        "raw_text": "Roller chain 08B, 5 m",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "73151100",
+        "raw_text": "73151100",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "1140.00",
+        "raw_text": "1,140.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "4560.00",
+        "raw_text": "4,560.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "17",
+        "raw_text": "17",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-CH-10",
+        "raw_text": "SM-CH-10",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Roller chain 10B, 5 m",
+        "raw_text": "Roller chain 10B, 5 m",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "73151100",
+        "raw_text": "73151100",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "1385.00",
+        "raw_text": "1,385.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "5540.00",
+        "raw_text": "5,540.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "18",
+        "raw_text": "18",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-CH-12",
+        "raw_text": "SM-CH-12",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Roller chain 12B, 5 m",
+        "raw_text": "Roller chain 12B, 5 m",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "73151100",
+        "raw_text": "73151100",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "1720.00",
+        "raw_text": "1,720.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "5160.00",
+        "raw_text": "5,160.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "19",
+        "raw_text": "19",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-SP-15",
+        "raw_text": "SM-SP-15",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Sprocket 08B, 15 teeth",
+        "raw_text": "Sprocket 08B, 15 teeth",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84839000",
+        "raw_text": "84839000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "8",
+        "raw_text": "8",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "310.00",
+        "raw_text": "310.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2480.00",
+        "raw_text": "2,480.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-SP-19",
+        "raw_text": "SM-SP-19",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Sprocket 08B, 19 teeth",
+        "raw_text": "Sprocket 08B, 19 teeth",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84839000",
+        "raw_text": "84839000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "8",
+        "raw_text": "8",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "365.00",
+        "raw_text": "365.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2920.00",
+        "raw_text": "2,920.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "21",
+        "raw_text": "21",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-SP-25",
+        "raw_text": "SM-SP-25",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Sprocket 10B, 25 teeth",
+        "raw_text": "Sprocket 10B, 25 teeth",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84839000",
+        "raw_text": "84839000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "5",
+        "raw_text": "5",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "540.00",
+        "raw_text": "540.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2700.00",
+        "raw_text": "2,700.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "22",
+        "raw_text": "22",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-CP-L90",
+        "raw_text": "SM-CP-L90",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Jaw coupling L090",
+        "raw_text": "Jaw coupling L090",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84836090",
+        "raw_text": "84836090",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "420.00",
+        "raw_text": "420.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2520.00",
+        "raw_text": "2,520.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "23",
+        "raw_text": "23",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-CP-L95",
+        "raw_text": "SM-CP-L95",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Jaw coupling L095",
+        "raw_text": "Jaw coupling L095",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84836090",
+        "raw_text": "84836090",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "515.00",
+        "raw_text": "515.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3090.00",
+        "raw_text": "3,090.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "24",
+        "raw_text": "24",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-CP-L10",
+        "raw_text": "SM-CP-L10",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Jaw coupling L100",
+        "raw_text": "Jaw coupling L100",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84836090",
+        "raw_text": "84836090",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "740.00",
+        "raw_text": "740.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2960.00",
+        "raw_text": "2,960.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "25",
+        "raw_text": "25",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-SD-90",
+        "raw_text": "SM-SD-90",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Coupling spider L090",
+        "raw_text": "Coupling spider L090",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40169990",
+        "raw_text": "40169990",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "68.00",
+        "raw_text": "68.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "1360.00",
+        "raw_text": "1,360.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "26",
+        "raw_text": "26",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-SD-95",
+        "raw_text": "SM-SD-95",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Coupling spider L095",
+        "raw_text": "Coupling spider L095",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40169990",
+        "raw_text": "40169990",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "82.00",
+        "raw_text": "82.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "1640.00",
+        "raw_text": "1,640.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "27",
+        "raw_text": "27",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-SD-10",
+        "raw_text": "SM-SD-10",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Coupling spider L100",
+        "raw_text": "Coupling spider L100",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40169990",
+        "raw_text": "40169990",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "15",
+        "raw_text": "15",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "104.00",
+        "raw_text": "104.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "1560.00",
+        "raw_text": "1,560.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "28",
+        "raw_text": "28",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-OS-25",
+        "raw_text": "SM-OS-25",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Oil seal 25 x 47 x 7",
+        "raw_text": "Oil seal 25 x 47 x 7",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40169330",
+        "raw_text": "40169330",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "50",
+        "raw_text": "50",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "42.00",
+        "raw_text": "42.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2100.00",
+        "raw_text": "2,100.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "29",
+        "raw_text": "29",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-OS-30",
+        "raw_text": "SM-OS-30",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Oil seal 30 x 52 x 7",
+        "raw_text": "Oil seal 30 x 52 x 7",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40169330",
+        "raw_text": "40169330",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "50",
+        "raw_text": "50",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "48.00",
+        "raw_text": "48.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2400.00",
+        "raw_text": "2,400.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "30",
+        "raw_text": "30",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-OS-35",
+        "raw_text": "SM-OS-35",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Oil seal 35 x 62 x 8",
+        "raw_text": "Oil seal 35 x 62 x 8",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40169330",
+        "raw_text": "40169330",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "40",
+        "raw_text": "40",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "57.00",
+        "raw_text": "57.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2280.00",
+        "raw_text": "2,280.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "31",
+        "raw_text": "31",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-CR-20",
+        "raw_text": "SM-CR-20",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Circlip, external, 20 mm",
+        "raw_text": "Circlip, external, 20 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "73182990",
+        "raw_text": "73182990",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "200",
+        "raw_text": "200",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "3.50",
+        "raw_text": "3.50",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "700.00",
+        "raw_text": "700.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "32",
+        "raw_text": "32",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-CR-25",
+        "raw_text": "SM-CR-25",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Circlip, external, 25 mm",
+        "raw_text": "Circlip, external, 25 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "73182990",
+        "raw_text": "73182990",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "200",
+        "raw_text": "200",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "4.25",
+        "raw_text": "4.25",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "850.00",
+        "raw_text": "850.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "33",
+        "raw_text": "33",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-CR-30",
+        "raw_text": "SM-CR-30",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Circlip, external, 30 mm",
+        "raw_text": "Circlip, external, 30 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "73182990",
+        "raw_text": "73182990",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "150",
+        "raw_text": "150",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "5.75",
+        "raw_text": "5.75",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "862.50",
+        "raw_text": "862.50",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "34",
+        "raw_text": "34",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-KY-06",
+        "raw_text": "SM-KY-06",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Parallel key steel 6 mm, 300 mm",
+        "raw_text": "Parallel key steel 6 mm, 300 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "73182990",
+        "raw_text": "73182990",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "12",
+        "raw_text": "12",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "95.00",
+        "raw_text": "95.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "1140.00",
+        "raw_text": "1,140.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "35",
+        "raw_text": "35",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-KY-08",
+        "raw_text": "SM-KY-08",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Parallel key steel 8 mm, 300 mm",
+        "raw_text": "Parallel key steel 8 mm, 300 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "73182990",
+        "raw_text": "73182990",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "12",
+        "raw_text": "12",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "128.00",
+        "raw_text": "128.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "1536.00",
+        "raw_text": "1,536.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "36",
+        "raw_text": "36",
+        "page": 2,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "SM-KY-10",
+        "raw_text": "SM-KY-10",
+        "page": 2,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Parallel key steel 10 mm, 300 mm",
+        "raw_text": "Parallel key steel 10 mm, 300 mm",
+        "page": 2,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "73182990",
+        "raw_text": "73182990",
+        "page": 2,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "10",
+        "raw_text": "10",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 2,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "164.00",
+        "raw_text": "164.00",
+        "page": 2,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 2,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "1640.00",
+        "raw_text": "1,640.00",
+        "page": 2,
+        "null_reason": null
+      }
+    }
+  ]
+}

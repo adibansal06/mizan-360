@@ -1,0 +1,257 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Chitrakatha Abrasives Pvt. Ltd.",
+    "raw_text": "Chitrakatha Abrasives Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "06ZQECC0000E1Z2",
+    "raw_text": "06ZQECC0000E1Z2",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "CA/G/2077",
+    "raw_text": "CA/G/2077",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-10-20",
+    "raw_text": "20.10.2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2026-11-19",
+    "raw_text": "19.11.2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-2369",
+    "raw_text": "NIS-PO-2369",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "₹",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "15100.00",
+    "raw_text": "15,100.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "2718.00",
+    "raw_text": "₹ 2,718.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "17818.00",
+    "raw_text": "₹ 17,818.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "cgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst_rate": {
+    "value": "18",
+    "raw_text": "18%",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst": {
+    "value": "2718.00",
+    "raw_text": "2,718.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "EL-TP-19",
+        "raw_text": "EL-TP-19",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "PVC insulation tape 19 mm",
+        "raw_text": "PVC insulation tape 19 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "39191000",
+        "raw_text": "39191000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "400",
+        "raw_text": "400",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "ROL",
+        "raw_text": "ROL",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "14.50",
+        "raw_text": "14.50",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "5800.00",
+        "raw_text": "5,800.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "EL-CT-200",
+        "raw_text": "EL-CT-200",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Nylon cable tie 200 mm",
+        "raw_text": "Nylon cable tie 200 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "39269099",
+        "raw_text": "39269099",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "150",
+        "raw_text": "150",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "PKT",
+        "raw_text": "PKT",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "62.00",
+        "raw_text": "62.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "9300.00",
+        "raw_text": "9,300.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

@@ -24,6 +24,9 @@ WIDTH = A4[0] - 2 * MARGIN
 Align = Literal["left", "center", "right"]
 ALIGN: dict[Align, Literal[0, 1, 2]] = {"left": 0, "center": 1, "right": 2}
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+LONG_MONTHS = (
+    "January February March April May June July August September October November December"
+).split()
 
 
 def register_fonts() -> None:
@@ -49,10 +52,18 @@ def date_with_month(value: date, separator: str = "-") -> str:
     return f"{value.day:02d}{separator}{MONTHS[value.month - 1]}{separator}{value.year}"
 
 
-def date_with_dots(value: date) -> str:
+def date_in_numbers(value: date, form: str) -> str:
     if value.day <= 12:
         raise ValueError(f"{value} would be ambiguous in this layout; pick a day above 12")
-    return f"{value.day}.{value.month:02d}.{value.year}"
+    return value.strftime(form)
+
+
+def date_with_dots(value: date) -> str:
+    return date_in_numbers(value, "%d.%m.%Y")
+
+
+def long_date(value: date) -> str:
+    return f"{LONG_MONTHS[value.month - 1]} {value.day}, {value.year}"
 
 
 ONES = (
@@ -102,6 +113,7 @@ class Text(Paragraph):
     def __init__(self, parts: Sequence[str | Value], style: ParagraphStyle, log: Recorded) -> None:
         self.recorded_values = [part for part in parts if isinstance(part, Value)]
         self.log = log
+        self.drawn = False
         text = "".join(part.raw if isinstance(part, Value) else part for part in parts)
         super().__init__(escape(text, quote=False), style)
 
@@ -111,10 +123,12 @@ class Text(Paragraph):
         return super().wrap(avail_width, avail_height)
 
     def draw(self) -> None:
-        for value in self.recorded_values:
+        # A table that continues draws its header row again: only the first time counts.
+        for value in [] if self.drawn else self.recorded_values:
             if value.name in self.log:
                 raise ValueError(f"{value.name} is printed twice")
             self.log[value.name] = (value, self.canv.getPageNumber())
+        self.drawn = True
         super().draw()
 
 
