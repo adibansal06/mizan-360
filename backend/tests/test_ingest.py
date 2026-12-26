@@ -160,13 +160,19 @@ def test_words_have_positions_as_the_page_is_shown(rotation: int) -> None:
 def test_a_small_file_that_unpacks_to_something_huge_is_refused() -> None:
     if sys.platform == "win32":
         pytest.skip("Windows has no such limit; the server, which runs Linux, does")
-    import resource
-
     huge = unpacks_to_something_huge()
     assert len(huge) < 1024**2
     assert code_of(lambda: pdf.count_pages(huge)) == "damaged_file"
-    most = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss * 1024
-    assert most <= 512 * 1024**2
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such limit")
+@pytest.mark.parametrize(("megabytes", "fits"), [(300, True), (512, False)])
+def test_the_pdf_process_gets_at_most_512_mb(megabytes: int, fits: bool) -> None:
+    """Tries it. The peak that Linux reports for a child includes the size of its parent."""
+    code = f"from mizan import pdf; pdf._limit_memory(); bytearray({megabytes} * 1024**2)"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)  # noqa: S603
+    assert (done.returncode == 0) is fits
+    assert fits or "MemoryError" in done.stderr
 
 
 def test_running_out_of_memory_is_the_files_fault(monkeypatch: pytest.MonkeyPatch) -> None:
