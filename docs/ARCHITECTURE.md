@@ -444,21 +444,27 @@ class InvoiceExtraction(BaseModel):
 
 - **Model:**
   - `vendors`
-  - `vendor_identifiers(vendor_id, kind ∈ {gstin, pan, vendor_code, email_domain}, value, verified, UNIQUE(org_id, kind, value))`
-  - `vendor_contacts`
+  - `vendor_identifiers(vendor_id, kind ∈ {gstin, pan}, value, UNIQUE(org_id, kind, value))`
+  - `vendor_contacts` (Day 7)
   - `vendor_aliases` (names seen on documents)
 - **The transaction concept [D]:** a *procurement transaction* is **PO-centric**: one PO plus its GRNs and invoices. An invoice without a PO is its own "non-PO transaction". The vendor profile aggregates transactions, and **is not an accounting ledger** (no payments or balances).
 - **Entity resolution (deterministic, in priority order):**
-  1. Verified GSTIN exact match → link (auto).
+  1. Verified GSTIN exact match → link (auto). It counts as confirmed only if the vendor is.
   2. PAN (characters 3–12 of the GSTIN) matches a known vendor, but the GSTIN differs → same legal entity in another state. Suggest linking with a "new GST registration" note; human confirms.
-  3. Vendor code on a PO → link (auto, POs are internal documents).
-  4. No identifier → `pg_trgm` similarity on normalised names (legal suffixes like "Pvt Ltd" stripped) → **suggestion only**, queued for human confirmation. Never auto-linked.
-  5. New vendor → created as `unverified` until a human confirms.
+  3. No usable GSTIN → `pg_trgm` similarity on normalised names (legal suffixes like "Pvt Ltd" stripped) → **suggestion only**, queued for human confirmation. Never auto-linked.
+  4. Unknown company with a usable GSTIN → created as `unverified` until a human confirms. Without a usable GSTIN no vendor is created.
+  - A vendor code on an order isn't used, because the extraction doesn't read one.
 - **Document linking:**
   - Invoice → PO by exact PO number within the same client (`org_id`), not only within the resolved vendor. While the vendor is unconfirmed the link is provisional: one PO found counts as having a PO; more than one → never pick one, `NEEDS_REVIEW` and a person chooses; none → the no-valid-PO rules. Confirming the vendor re-runs reconciliation (policy §3).
   - **Vendor confirmed, but the PO found belongs to a different vendor → `VENDOR_PO_MISMATCH` exception.** This is a classic fraud/error signal and must not be silently corrected.
   - GRN → PO by PO number; GRN lines → PO lines by line number or item code.
-  - Each `document_links` row stores `method` (exact_id / human / suggested) and confidence.
+  - The link to the vendor, and how it was made (GSTIN, or which person), is stored on `documents`. Suggestions are worked out when they are shown, so they are never out of date.
+- **As built (Day 4, `mizan/vendors.py`, `mizan/vendor_links.py`; ADR-032):**
+  - The `reconcile` job first links every unlinked document of the order, then checks its invoices.
+  - Locks, always in this order: the client's vendors, then the order. The job and the routes use the same order, so they can't block each other.
+  - A link to an existing vendor is refused if the document's usable GSTIN has another PAN.
+  - A confirmation sends back exactly the name, GSTINs and PAN that were shown. If one has changed, the answer is 409 and nothing is saved.
+  - Confirming queues a check for every document of the vendor, each with a new job key.
 - **Metric definitions registry [D]** (missing until now): a single `metrics.py` defines e.g. `purchase_value = Σ grand_total of invoices in decided-approved state, by invoice date, in INR`; `committed_value = Σ PO totals`; `transaction_count = count of POs + non-PO invoices`. The dashboard, vendor profile and Ask Mizan all import these definitions, so the same question can never give two different numbers. **[O]** You choose the default meaning of "purchase value" (approved invoices vs PO commitments).
 - **Tests:** a GSTIN match links; name similarity never auto-links; a cross-vendor PO raises the exception; PAN-only match suggests; metric functions tested on fixtures.
 - **Explain:** why names aren't identifiers; the PAN-inside-GSTIN insight; why one metric registry.
@@ -492,8 +498,8 @@ class InvoiceExtraction(BaseModel):
 - **Config:** `rule_configs` rows are immutable; activating a new version only affects new runs. The engine code contains no limit; it uses only the `config` it receives (from Day 3, policy §5). Precedence: org default → (stretch) supplier override → never per-run overrides in the MVP.
 - **Re-evaluation triggers [D]** (missed so far): a new GRN linked, a PO changed, an invoice corrected, the vendor confirmed, an invoice marked as goods or service, a document withdrawn or restored (ADR-031), or a rule config activated → enqueue reconcile for affected invoices. New runs supersede old ones; **if a case was already decided on a superseded run, it's flagged `decision_on_stale_run` for review**, never silently changed.
 - **As built (Day 3, `mizan/reconciliation/`):**
-  - Rules so far: `PRICE_VARIANCE`, `QTY_VS_RECEIVED`, `QTY_VS_ORDERED`, `TRUST_GATE`, `awaiting_receipt`, `vendor_unconfirmed`, `awaiting_classification`. Every run stores the rules that did not run (`not_checked`).
-  - Vendors are linked on Day 4, so until then every invoice is at best `NEEDS_REVIEW (vendor_unconfirmed)`.
+  - Rules so far: `PRICE_VARIANCE`, `QTY_VS_RECEIVED`, `QTY_VS_ORDERED`, `TRUST_GATE`, `VENDOR_CONSISTENCY`, `awaiting_receipt`, `vendor_unconfirmed`, `awaiting_classification`. Every run stores the rules that did not run (`not_checked`).
+  - Engine version 2 (Day 4) adds `VENDOR_CONSISTENCY` and `checks_not_built`. The snapshot holds the vendors and the rules that aren't built; both have defaults, so version 1 snapshots replay to the same answer.
   - Every order, receipt or invoice that is read starts its own `reconcile` job, which checks all undecided invoices with that order number. A check that changes nothing adds no run.
   - "Earlier" invoices are ordered by date, then number, then upload, so the upload order doesn't matter. One without a date comes last.
   - The lock is on the client and the order **number**, because the order itself may not be uploaded yet. A decision takes the same lock.

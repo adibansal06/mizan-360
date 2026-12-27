@@ -2,7 +2,7 @@
 
 > Hand-off note for the next work session. Update at the end of every session.
 
-**Updated:** 2026-12-27 · **Live:** https://mizan.abansal.dev · **Day:** 4 started: the five policy documents are on branch `day-4-policy-documents`, reviewed by the owner and ready to merge; Day 3 is merged, with three items still open (below); Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`; Day 3 in PR #7, `0254936`) · **Deadline:** 2 Jan 2027
+**Updated:** 2026-12-27 · **Live:** https://mizan.abansal.dev · **Day:** 4 in progress: the policy documents are merged (PR #8, `1659fc4`); part 2, vendor linking, is on branch `day-4-vendor-linking`, waiting for the owner's review; part 3 is corrections; Day 3 is merged, with three items still open (below); Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`; Day 3 in PR #7, `0254936`) · **Deadline:** 2 Jan 2027
 **Design baseline:** Technical Design v0.4.1 plus the v0.6 addendum (API-first, 24 Dec; the addendum wins), `docs/ARCHITECTURE.md`
 **Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
@@ -65,6 +65,13 @@
 
 - **Day 4, policy documents (27 Dec; documents only, no indexing, no AI):** five PDFs, `manifest.json` and 15 search questions (8 dev, 7 eval) in `eval/datasets/policies/`, drawn by `data/generators/policies.py`. The active policy prints the default limits, and `backend/tests/test_policy_documents.py` fails if they differ from `DEFAULT_POLICY`. Policy version 1 is replaced and must never be cited (SEC-02). Only cite the supply agreement for V04. For the indexer: headings are 12 pt bold and numbered, a section never continues on the next page, and the line at the foot of each page is not content. **The embedding size is now 1024, not 768** (ADR-003); no provider is chosen.
 
+- **Day 4, part 2 (vendors; no AI call, no new dependency):** migration 0009, `mizan/vendors.py`, `mizan/vendor_links.py`, engine version 2, and the vendor card on the pages of a document and a result (ADR-032, policy §3 and §6). A usable GSTIN links by itself, the same PAN or a similar name only suggests, another PAN is refused. A Finance Manager confirms a new vendor or a new GSTIN. `VENDOR_CONSISTENCY` runs, and no result is better than `NEEDS_REVIEW (checks_not_built)` until Day 5. The first failing test showed a perfect invoice as `MATCHED`. Clicked through in Chrome on an upgraded copy of the local database, also at phone size. Run `alembic upgrade head` with the worker stopped, then start the new worker: it links the documents that were already read.
+- **Local data** now has 24 documents: also D20 (an order of another vendor), X01 (a new GSTIN of a known company) and X02 (no GSTIN). X01 and X02 are drawn by `backend/tests/extra_cases.py` and aren't part of the dataset.
+
+## Known limits
+- **A supplier without a GSTIN can't become a vendor yet,** so its invoices stay in `NEEDS_REVIEW`.
+- The document list shows the name as printed. The search also finds the linked vendor's name, so a row can be found by a name that it doesn't show.
+
 ## Found in the scores, not fixed (owner, 27 Dec: leave the rupee sign alone)
 - **The baseline flags too many right values** (535; 60 of 138 documents need a person) **and marks wrong line descriptions as verified** (37). Look for the causes on D01–D20 only, or on new dev documents: never in E01–E50. D01–D20 shows only 9 such flags and no wrong value, so it may be too easy to show the causes.
 - **`₹` on the orders of D05 and D16:** Gemini quotes the sign as another character (`†` or `•`), so the totals aren't found on the page and a person must check three right values. That is safe.
@@ -88,14 +95,24 @@ The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
    - **Vendor communication SOP:** the tone; when to ask for a clarification, a revised invoice or a credit note; writing to the vendor about unclear values or a possible duplicate; and that procurement changes the purchase order when a price was agreed later (section 3).
    - **Payment terms:** the printed due date counts if it agrees with the order or the agreement; a hold doesn't change the due date; each partial or revised invoice has its own due date.
 
+   And about vendors (Day 4, policy §3 and §6):
+   - Only a Finance Manager accepts a new vendor, or a new GSTIN for a known one.
+   - A vendor's order or receipt that can't be determined needs a person (`NEEDS_REVIEW`).
+   - An order whose vendor isn't confirmed and has another PAN counts as another vendor (`MISMATCH`).
+   - Names are similar from 0.5 (`SIMILAR_NAMES_FROM`), with at most three suggestions, only from confirmed vendors. D01–D20 only show that no two different vendors reach it; they have one name variant (D11), which is identical once the endings are removed.
+   - A supplier's GSTIN that equals the buyer's on the same document isn't usable.
+   - Confirming a known but unconfirmed company from a document with a new GSTIN also accepts that GSTIN.
+
    A role-played session doesn't count, so they would stay assumptions.
 3. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
-4. Owner: merge the pull request of `day-4-policy-documents`. Try D01 and D04 with real readings. Then the rest of "Still open in Day 3".
-   - **Day 4:** `vendor_confirmed()` in `mizan/reconciliation/runs.py` always says no. Vendor linking replaces it.
+4. Owner: review `day-4-vendor-linking`. Try D01 and D04 with real readings. Then the rest of "Still open in Day 3".
+   - **Day 4, part 3 (corrections):** correcting a GSTIN must look for the vendor again, also when a person made the link.
+   - **Day 5:** when a new check gives `MATCHED`, a case that is open only because of `vendor_unconfirmed` or `checks_not_built` must close by itself. Today nothing closes it.
    - **Day 5:** the outcome scorer must compare **reasons and flags** as well as outcomes, because some cases have two problems with the same outcome. Also add the other triggers for a new check, including **after a reject**: today other invoices on the order are only checked again when the next document arrives.
+   - **Day 6:** decide whether the person who confirmed a new vendor may also approve that vendor's invoices.
    - **Day 6, before any clear or approve exists: a trap that can pay twice.** `_earlier()` in `mizan/reconciliation/runs.py` chooses "earlier" invoices by invoice date. An invoice dated 10 September is approved; then one dated 5 September arrives for the same goods. The new one doesn't count the approved one, because its date is later, and the approved one is already decided. **From Day 6, a cleared or approved invoice always counts, whatever its date.** The first Day 6 test is exactly this case.
 5. Claude Code, Day 5, written first, with the duplicate rule: unit tests for a **similar number and different POs** (REL-17), including the year-end case (REL-18: same number, 31 March and 1 April, different POs) and the leading-zero case (`INV-0045` and `INV-45`). Also, while the vendor is unconfirmed (policy §3):
-   - **PO lookup:** one PO found (no `HOLD`, at best `NEEDS_REVIEW (vendor_unconfirmed)`, other rules still run), none found (no-valid-PO rules), another client's PO never found, and confirming the vendor re-runs reconciliation and gives `MISMATCH (vendor_po_mismatch)` for another vendor's PO.
+   - **PO lookup:** one PO found (no `HOLD`, at best `NEEDS_REVIEW (vendor_unconfirmed)`, other rules still run), none found (no-valid-PO rules) and another client's PO never found. (Confirming the vendor re-runs reconciliation: done on Day 4.)
    - **Duplicates:** an exact match against the suggested vendor is `NEEDS_REVIEW (possible_duplicate)`, then `HOLD (duplicate)` after confirmation; with no suggested vendor, the check runs after confirmation.
 6. Check free disk space before Day 2–3 (local Docker); not urgent.
 

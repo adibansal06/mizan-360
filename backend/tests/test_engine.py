@@ -414,7 +414,7 @@ def vendors(po: UUID | None, grn: UUID | None, **more: Any) -> dict[str, Any]:
         (OURS, OURS, "MATCHED", None),
         (THEIRS, OURS, "MISMATCH", "Order PO-1 "),  # REL-01
         (OURS, THEIRS, "MISMATCH", "Receipt GRN-1 "),  # REL-13
-        (THEIRS, THEIRS, "MISMATCH", "Order PO-1, receipt GRN-1 "),
+        (THEIRS, THEIRS, "MISMATCH", "Order PO-1 and receipt GRN-1 aren't "),
         (None, OURS, "NEEDS_REVIEW", " order PO-1 "),
         (OURS, None, "NEEDS_REVIEW", " receipt GRN-1 "),
     ],

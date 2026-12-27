@@ -53,6 +53,35 @@ export const document_ = (
   ...changes,
 });
 
+export const vendor = (changes: Partial<Schemas["VendorOut"]> = {}): Schemas["VendorOut"] => ({
+  id: "v-1",
+  name: "Udaharan Bearings Pvt. Ltd.",
+  status: "confirmed",
+  gstins: ["06ZQDCU0000D1ZN"],
+  pan: "ZQDCU0000D",
+  confirmed_by: "Ravi Manager",
+  confirmed_at: "2026-12-27T04:31:00Z",
+  ...changes,
+});
+
+/** Linked by its GSTIN to a confirmed vendor. */
+export const linked = (
+  changes: Partial<Schemas["DocumentVendorOut"]> = {},
+): Schemas["DocumentVendorOut"] => ({
+  status: "confirmed",
+  vendor: vendor(),
+  linked_via: "gstin",
+  linked_by: null,
+  linked_at: "2026-12-27T04:31:00Z",
+  printed_name: "Udaharan Bearings",
+  printed_gstin: "06ZQDCU0000D1ZN",
+  usable_gstin: "06ZQDCU0000D1ZN",
+  suggestions: [],
+  to_confirm: null,
+  can_link: false,
+  ...changes,
+});
+
 /** Not read, or not yet: nothing is known about what it says. */
 export const unread = (changes: Partial<Schemas["DocumentDetail"]>) =>
   document_({

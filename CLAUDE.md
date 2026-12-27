@@ -28,7 +28,7 @@ No `make`. Database, from the repo root: `docker compose up -d --wait db` (Postg
 Backend, from `backend/`:
 - Migrate: `uv run alembic upgrade head` · Demo users: `uv run python -m mizan.seed` · Run the API: `uv run uvicorn --factory mizan.main:create_app --reload` · Run the worker: `uv run python -m mizan.worker`
 - Test: `uv run pytest` · Lint and types: `uv run ruff check . ../data/generators ../eval`, `uv run ruff format --check . ../data/generators ../eval`, `uv run mypy`
-- Documents to click through without an AI key: `uv run python -m tests.local_data`, with the worker running. The readings are made up, never an AI result
+- Documents to click through without an AI key: `uv run python -m tests.local_data`, with the worker running. The readings are made up, never an AI result. Two of the cases (X01, X02) aren't in the dataset
 - After changing a route or its models: `uv run python -m mizan.openapi`, then `npm run types` in `frontend/`
 
 Test dataset, from `data/`: `uv run --project ../backend python -m generators` rewrites all of `eval/datasets/ap_cases/`, the PDFs in `eval/datasets/timing/`, and the PDFs and `manifest.json` in `eval/datasets/policies/`. Never edit those files by hand; `eval/datasets/policies/questions.json` is written by hand. The timing answers (`eval/datasets/timing/answers.json`) are written by hand; never tell the owner what is in them, or which timing folder has which problem, before both timing sessions are done. Coverage of the edge cases: `uv run --project ../backend python -m generators.coverage`

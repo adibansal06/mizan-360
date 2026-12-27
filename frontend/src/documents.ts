@@ -21,6 +21,7 @@ const POLL_MS = 2000;
 /** What the server allows too. Here it only decides which buttons to show. */
 export const canWork = (me: Me) => me.role !== "admin"; // upload, retry, choose the type
 export const canDecide = (me: Me) => me.role === "manager";
+export const canConfirmVendor = (me: Me) => me.role === "manager"; // or add a GSTIN to one
 
 const isBeingRead = (document: Schemas["DocumentOut"]) =>
   document.status === "uploaded" || document.status === "processing";
@@ -58,6 +59,26 @@ export function useResult(document: Document) {
     queryFn: ({ signal }) =>
       unwrap(api.GET("/api/v1/documents/{document_id}/result", { ...path(document.id), signal })),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Asked again when the document stops being busy, because its check looks for the vendor. */
+export function useDocumentVendor(document: Document) {
+  return useQuery({
+    queryKey: [...one(document.id), "vendor", isBusy(document)],
+    queryFn: ({ signal }) =>
+      unwrap(api.GET("/api/v1/documents/{document_id}/vendor", { ...path(document.id), signal })),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Confirmed vendors to choose from. Null: nobody has searched yet. */
+export function useFindVendors(q: string | null) {
+  return useQuery({
+    queryKey: ["vendors", q],
+    queryFn: ({ signal }) =>
+      unwrap(api.GET("/api/v1/vendors", { params: { query: { q: q ?? "" } }, signal })),
+    enabled: q !== null,
   });
 }
 
@@ -123,6 +144,16 @@ export const useChooseType = (id: string) =>
 export const useDecide = (id: string) =>
   useChange(id, (body: Schemas["DecisionIn"]) =>
     unwrap(api.POST("/api/v1/documents/{document_id}/decisions", { ...path(id), body })),
+  );
+
+export const useLinkVendor = (id: string) =>
+  useChange(id, (body: Schemas["LinkIn"]) =>
+    unwrap(api.POST("/api/v1/documents/{document_id}/vendor/link", { ...path(id), body })),
+  );
+
+export const useConfirmVendor = (id: string) =>
+  useChange(id, (body: Schemas["ConfirmIn"]) =>
+    unwrap(api.POST("/api/v1/documents/{document_id}/vendor/confirm", { ...path(id), body })),
   );
 
 export function useUpload() {

@@ -399,12 +399,13 @@ def _same_vendor(case: _Case) -> bool:
         ((f"receipt {r.number or 'without a number'}", r.vendor_id) for r in snapshot.receipts),
         key=lambda pair: (pair[0], str(pair[1])),
     )
-    if different := ", ".join(what for what, vendor in others if vendor not in (ours, None)):
+    if different := [what for what, vendor in others if vendor not in (ours, None)]:
+        names, verb = " and ".join(different), "aren't" if different[1:] else "isn't"
         case.add(
-            "MISMATCH", f"{different} isn't from the vendor of this invoice.",
-            rule="VENDOR_CONSISTENCY", code="vendor_po_mismatch", values={"documents": different},
+            "MISMATCH", f"{names} {verb} from the vendor of this invoice.",
+            rule="VENDOR_CONSISTENCY", code="vendor_po_mismatch", values={"documents": names},
         )  # fmt: skip
-    if unknown := ", ".join(what for what, vendor in others if vendor is None):
+    if unknown := " and ".join(what for what, vendor in others if vendor is None):
         case.add(
             "NEEDS_REVIEW", f"The vendor of {unknown} isn't known. A person must link it.",
             rule="VENDOR_CONSISTENCY", code="vendor_unknown", values={"documents": unknown},

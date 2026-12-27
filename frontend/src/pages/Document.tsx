@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import type { components } from "../api/schema";
 import type { Me } from "../auth";
 import { DocumentNotices } from "../components/DocumentNotices";
+import { VendorCard } from "../components/VendorCard";
 import { Empty, ErrorText, Loaded } from "../components/states";
 import { Badge, Button, ButtonLink, Card, LINK, Notice, Page, Table, Td, Th } from "../components/ui";
 import { useDocument, useDownload, usePageImage, type Document } from "../documents";
@@ -89,6 +90,7 @@ function Opened({ document, me }: { document: Document; me: Me }) {
       </div>
       {wasRead && (
         <>
+          <VendorCard document={document} me={me} />
           <Lines title="Items" kind="line" {...{ lines, currency }} onPage={setPage} />
           <Lines title="Other charges" kind="charge" {...{ lines, currency }} onPage={setPage} />
         </>

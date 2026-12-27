@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { afterEach, beforeEach, vi } from "vitest";
 import { App } from "./App";
+import { linked } from "./fixtures";
 import { makeQueryClient } from "./queryClient";
 
 export const CLERK = { id: "1", username: "clerk", display_name: "Asha Clerk", role: "clerk" };
@@ -25,7 +26,8 @@ function json(status: number, body?: unknown) {
   });
 }
 
-/** Queue the server's next reply to a call such as "GET me". With none queued, the network fails. */
+/** Queue the server's next reply to a call such as "GET me". With none queued, the network fails.
+ * Only "GET vendor", which every read document asks for, then answers with a confirmed vendor. */
 export function respond(call: string, response: Reply) {
   (replies[call] ??= []).push(response);
 }
@@ -60,7 +62,7 @@ export function requests(call: string) {
 function pretendFetch(request: Request, init?: RequestInit) {
   const call = `${request.method} ${new URL(request.url).pathname.split("/").pop()}`;
   sent.push({ call, request });
-  const next = replies[call]?.shift();
+  const next = replies[call]?.shift() ?? (call === "GET vendor" ? json(200, linked()) : undefined);
   if (!next) return Promise.reject(new TypeError("Failed to fetch"));
   const signal = init?.signal ?? request.signal;
   return new Promise<Response>((resolve, reject) => {

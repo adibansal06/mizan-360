@@ -4,6 +4,7 @@ import { ApiError } from "../api/client";
 import type { components } from "../api/schema";
 import type { Me } from "../auth";
 import { DocumentNotices } from "../components/DocumentNotices";
+import { VendorCard } from "../components/VendorCard";
 import { Empty, ErrorText, Loaded } from "../components/states";
 import { Badge, Button, ButtonLink, Card, INPUT, LINK, Notice, Page, Table, Td, Th } from "../components/ui";
 import { canDecide, isBusy, useDecide, useDocument, useResult, type Document } from "../documents";
@@ -38,12 +39,14 @@ export function ResultPage({ id, me }: { id: string; me: Me }) {
 
 function Compared({ document, me }: { document: Document; me: Me }) {
   const query = useResult(document);
+  const vendor = document.fields.length > 0 && <VendorCard document={document} me={me} />;
   return (
     <Loaded query={query}>
       {(result) =>
         result.run ? (
           <>
             <Outcome run={result.run} />
+            {vendor}
             <Lines run={result.run} />
             <Checks run={result.run} />
             <Decisions
@@ -56,11 +59,14 @@ function Compared({ document, me }: { document: Document; me: Me }) {
             />
           </>
         ) : (
-          !isBusy(document) && (
-            <Card>
-              <Empty message="This invoice has no result yet." />
-            </Card>
-          )
+          <>
+            {!isBusy(document) && (
+              <Card>
+                <Empty message="This invoice has no result yet." />
+              </Card>
+            )}
+            {vendor}
+          </>
         )
       }
     </Loaded>
@@ -68,7 +74,10 @@ function Compared({ document, me }: { document: Document; me: Me }) {
 }
 
 function Outcome({ run }: { run: Run }) {
-  const waiting = run.reasons.some((reason) => reason.code === "awaiting_receipt");
+  // Not a problem of this invoice, so it never stands in front of one.
+  const unbuilt = run.reasons.find((reason) => reason.code === "checks_not_built");
+  const reasons = run.reasons.filter((reason) => reason !== unbuilt);
+  const waiting = reasons.some((reason) => reason.code === "awaiting_receipt");
   return (
     <Card title="Result">
       <p className="text-lg font-medium">
@@ -83,7 +92,7 @@ function Outcome({ run }: { run: Run }) {
         </div>
       )}
       <ul className="mt-3 divide-y divide-slate-200">
-        {run.reasons.map((reason, n) => (
+        {reasons.map((reason, n) => (
           <li key={n} className="flex flex-col items-start gap-1 py-2 sm:flex-row sm:gap-3">
             <span className="shrink-0">
               <Badge {...LINE_OUTCOME[reason.outcome]} />
@@ -92,7 +101,8 @@ function Outcome({ run }: { run: Run }) {
           </li>
         ))}
       </ul>
-      {run.reasons.length === 0 && <p className="mt-3">Everything that was checked agrees.</p>}
+      {reasons.length === 0 && <p className="mt-3">Everything that was checked agrees.</p>}
+      {unbuilt && <p className="mt-3 text-sm text-slate-600">{unbuilt.sentence}</p>}
     </Card>
   );
 }
@@ -188,7 +198,7 @@ function Checks({ run }: { run: Run }) {
         </p>
       )}
       {run.not_checked.length > 0 && (
-        <p className="mt-2 font-medium">
+        <p className="mt-2">
           Not checked yet: {run.not_checked.map(ruleWords).join(", ")}
         </p>
       )}

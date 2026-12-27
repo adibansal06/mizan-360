@@ -112,16 +112,16 @@
 | REL-01 | Invoice quotes a PO that belongs to another vendor | `VENDOR_CONSISTENCY` | `MISMATCH (vendor_po_mismatch)`; never auto-corrected | DS |
 | REL-02 | Invoice marked as **goods** quotes a PO number that is not found | Linking, matching mode | `HOLD (no_po_goods)` until procurement identifies the PO; `FLAG po_not_found` | DS |
 | REL-03 | New vendor, not in the master | Entity resolution | Vendor created as `unverified` → `NEEDS_REVIEW (vendor_unconfirmed)` until a human confirms | DS |
-| REL-04 | Same PAN, different GSTIN (same company, another state) | PAN-in-GSTIN logic | Link *suggested* with a note → `NEEDS_REVIEW (vendor_unconfirmed)` until a human confirms | DS |
+| REL-04 | Same PAN, different GSTIN (same company, another state) | PAN-in-GSTIN logic | Link *suggested* with a note → `NEEDS_REVIEW (vendor_unconfirmed)` until a Finance Manager links it, which also adds the GSTIN | DS |
 | REL-05 | Same supplier + same normalised invoice number + same financial year, no declared supersession | `DUPLICATE_HARD` | `HOLD (duplicate)`; blocked if confirmed; never auto-approved, never deleted | DS |
 | REL-06 | Different but near-identical invoice number, same supplier, same PO, amount within ±1%, invoice dates within 7 days | `DUPLICATE_SOFT` | `NEEDS_REVIEW (possible_duplicate)`; cleared only with a recorded reason | DS |
 | REL-07 | Same invoice number, different vendors | `DUPLICATE_HARD` key scope | **Not** a duplicate; outcome comes from the other rules | DS |
-| REL-08 | No PO, invoice marked as **service** by a user | Matching mode (non-PO service) | `NEEDS_REVIEW (non_po_service)` → Finance Manager / department head | DS |
+| REL-08 | No PO, invoice marked as **service** by a user | Matching mode (non-PO service) | `NEEDS_REVIEW (non_po_service)` → Finance Manager decides, and can ask the department head | DS |
 | REL-09 | No PO, invoice marked as **goods** by a user | Matching mode (no valid PO) | `HOLD (no_po_goods)` until procurement identifies the PO | DS |
 | REL-10 | Credit note uploaded for an invoice that has a case | Credit notes as evidence (policy §4) | Attached to the related case as supporting evidence, viewable beside the invoice. No reconciliation outcome of its own; invoice, PO and the invoice's outcome unchanged; no credit-note arithmetic | DS |
 | REL-11 | Revised invoice, declared as superseding the original (original invoiced 500, accepted 450; revision invoices 450) | Supersession (policy §4), exemption from both duplicate rules | Original kept with status `superseded`; revision linked with a reason, reconciled from scratch, not flagged as a hard or soft duplicate of the original. The superseded 500 doesn't count toward cumulative invoiced → `MATCHED`; the original's decisions don't carry over | UT |
 | REL-12 | Same supplier and same invoice number, different financial year, invoice dates more than 7 days apart | `DUPLICATE_HARD` key scope | **Not** a hard duplicate; outcome comes from the other rules | UT |
-| REL-13 | GRN vendor differs from the invoice and PO vendor | `VENDOR_CONSISTENCY` | `MISMATCH (vendor_po_mismatch)` | UT |
+| REL-13 | GRN vendor differs from the invoice and PO vendor | `VENDOR_CONSISTENCY` | `MISMATCH (vendor_po_mismatch)`; the sentence names the receipt | UT |
 | REL-14 | Invoice (not a credit note) with negative quantities | Negative line detected (`docs/ARCHITECTURE.md` §5, decision 4) | `NEEDS_REVIEW`. Only the negative line is left out of matching; the other lines are still checked | DS |
 | REL-15 | Same supplier, amount within ±1%, dates within 7 days, but different POs and clearly different invoice numbers | `DUPLICATE_SOFT` needs an extra signal | **Not** a possible duplicate; outcome comes from the other rules | UT |
 | REL-16 | Exact duplicate that also exceeds the accepted quantity | Worst outcome wins | `HOLD (duplicate)`; the quantity mismatch is still recorded | UT |
