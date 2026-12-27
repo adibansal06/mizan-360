@@ -1,9 +1,14 @@
-import { Navigate, Route, Routes, useLocation, type Location } from "react-router";
-import { useSession } from "./auth";
+import type { ReactNode } from "react";
+import { Navigate, Route, Routes, useLocation, useParams, type Location } from "react-router";
+import { useSession, type Me } from "./auth";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ErrorState, Loading } from "./components/states";
+import { DocumentPage } from "./pages/Document";
+import { Documents } from "./pages/Documents";
 import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
+import { ResultPage } from "./pages/Result";
+import { Upload } from "./pages/Upload";
 import { Shell } from "./Shell";
 
 export function App() {
@@ -50,8 +55,19 @@ function Pages() {
     <Shell key={session.id} me={session}>
       <Routes>
         <Route path="/" element={<Home me={session} />} />
+        <Route path="/documents" element={<Documents me={session} />} />
+        <Route path="/documents/:id" element={<ForOne page={DocumentPage} me={session} />} />
+        <Route path="/documents/:id/result" element={<ForOne page={ResultPage} me={session} />} />
+        <Route path="/upload" element={<Upload me={session} />} />
         <Route path="*" element={<h1 className="text-2xl font-semibold">Page not found</h1>} />
       </Routes>
     </Shell>
   );
+}
+
+/** The key starts a fresh page for each document, so nothing typed or shown for one can end up on
+ * another. */
+function ForOne({ page: One, me }: { page: (props: { id: string; me: Me }) => ReactNode; me: Me }) {
+  const { id = "" } = useParams();
+  return <One key={id} id={id} me={me} />;
 }

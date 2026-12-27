@@ -10,5 +10,9 @@ export default defineConfig([
     files: ["**/*.{ts,tsx}"],
     extends: [tseslint.configs.recommendedTypeChecked, reactHooks.configs.flat.recommended],
     languageOptions: { parserOptions: { projectService: true } },
+    rules: {
+      // Amounts arrive as text and stay text: see src/format.ts.
+      "no-restricted-globals": ["error", "Number", "parseFloat", "parseInt"],
+    },
   },
 ]);

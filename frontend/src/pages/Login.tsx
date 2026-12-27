@@ -1,8 +1,7 @@
 import type { FormEvent } from "react";
 import { useLogin } from "../auth";
 import { ErrorText } from "../components/states";
-
-const INPUT = "mt-1 block w-full rounded border border-slate-400 bg-white px-3 py-2";
+import { Button, INPUT } from "../components/ui";
 
 export function Login({ expired }: { expired: boolean }) {
   const login = useLogin();
@@ -42,12 +41,9 @@ export function Login({ expired }: { expired: boolean }) {
             <ErrorText error={login.error} />
           </p>
         )}
-        <button
-          disabled={login.isPending}
-          className="w-full rounded bg-slate-900 px-3 py-2 text-white hover:bg-slate-700 disabled:opacity-60"
-        >
+        <Button type="submit" look="main" disabled={login.isPending}>
           {login.isPending ? "Logging in…" : "Log in"}
-        </button>
+        </Button>
       </form>
     </main>
   );

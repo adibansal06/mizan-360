@@ -1,0 +1,300 @@
+import { useState } from "react";
+import { Link } from "react-router";
+import { ApiError } from "../api/client";
+import type { components } from "../api/schema";
+import type { Me } from "../auth";
+import { DocumentNotices } from "../components/DocumentNotices";
+import { Empty, ErrorText, Loaded } from "../components/states";
+import { Badge, Button, ButtonLink, Card, INPUT, LINK, Notice, Page, Table, Td, Th } from "../components/ui";
+import { canDecide, isBusy, useDecide, useDocument, useResult, type Document } from "../documents";
+import { moment, money, quantity } from "../format";
+import { LINE_OUTCOME, OUTCOME, ruleWords } from "../words";
+
+type Schemas = components["schemas"];
+type Run = Schemas["RunOut"];
+type Line = Schemas["LineResultOut"];
+
+export function ResultPage({ id, me }: { id: string; me: Me }) {
+  return (
+    <Loaded query={useDocument(id)}>
+      {(document) => (
+        <Page
+          title={`Invoice ${document.document_number ?? document.file_name}`}
+          actions={<ButtonLink to={`/documents/${id}`}>See the document</ButtonLink>}
+        >
+          {document.doc_type === "invoice" ? (
+            <>
+              <DocumentNotices document={document} me={me} />
+              <Compared document={document} me={me} />
+            </>
+          ) : (
+            <Empty message="Only an invoice has a result." />
+          )}
+        </Page>
+      )}
+    </Loaded>
+  );
+}
+
+function Compared({ document, me }: { document: Document; me: Me }) {
+  const query = useResult(document);
+  return (
+    <Loaded query={query}>
+      {(result) =>
+        result.run ? (
+          <>
+            <Outcome run={result.run} />
+            <Lines run={result.run} />
+            <Checks run={result.run} />
+            <Decisions
+              document={document}
+              me={me}
+              result={result}
+              run={result.run}
+              // Only the newest result can be decided, so wait while it is loading.
+              loading={query.isFetching}
+            />
+          </>
+        ) : (
+          !isBusy(document) && (
+            <Card>
+              <Empty message="This invoice has no result yet." />
+            </Card>
+          )
+        )
+      }
+    </Loaded>
+  );
+}
+
+function Outcome({ run }: { run: Run }) {
+  const waiting = run.reasons.some((reason) => reason.code === "awaiting_receipt");
+  return (
+    <Card title="Result">
+      <p className="text-lg font-medium">
+        This invoice: <Badge {...OUTCOME[run.outcome]} />
+      </p>
+      {waiting && (
+        <div className="mt-3">
+          <Notice tone="amber">
+            <p className="font-medium">Waiting for goods receipt</p>
+            <p>The invoice is checked again when the receipt arrives.</p>
+          </Notice>
+        </div>
+      )}
+      <ul className="mt-3 divide-y divide-slate-200">
+        {run.reasons.map((reason, n) => (
+          <li key={n} className="flex flex-col items-start gap-1 py-2 sm:flex-row sm:gap-3">
+            <span className="shrink-0">
+              <Badge {...LINE_OUTCOME[reason.outcome]} />
+            </span>
+            <span className="min-w-0 break-words">{reason.sentence}</span>
+          </li>
+        ))}
+      </ul>
+      {run.reasons.length === 0 && <p className="mt-3">Everything that was checked agrees.</p>}
+    </Card>
+  );
+}
+
+const orDash = (text: string | null, show: (text: string) => string) =>
+  text === null ? "—" : show(text);
+
+function acceptedWords({ mode, accepted, ordered, receipts }: Line) {
+  if (mode === "two_way") return "Not needed for a service";
+  if (accepted !== null) {
+    return quantity(accepted) + (ordered === null ? "" : ` of ${quantity(ordered)}`);
+  }
+  if (mode === null) return "—";
+  return receipts.length > 0 ? "Not certain" : "No receipt yet";
+}
+
+function Lines({ run }: { run: Run }) {
+  const price = (text: string) => money(text, run.currency);
+  const head = (
+    <>
+      <Th>Item</Th>
+      <Th number>Ordered</Th>
+      <Th number>Accepted</Th>
+      <Th number>Invoiced</Th>
+      <Th number>Order price</Th>
+      <Th number>Invoice price</Th>
+      <Th>Result</Th>
+    </>
+  );
+  return (
+    <Card title="Line by line">
+      {run.order && (
+        <p className="mb-3">
+          Compared with order{" "}
+          <Link to={`/documents/${run.order.document_id}`} className={LINK}>
+            {run.order.number ?? "without a number"}
+          </Link>
+        </p>
+      )}
+      <Table label="Line by line" head={head}>
+        {run.lines.map((line) => (
+          <tr key={line.line}>
+            <Td>
+              <p className="min-w-40">{line.description ?? line.item_code ?? `Line ${line.line}`}</p>
+              <p className="text-sm text-slate-600">
+                {[line.item_code, line.unit].filter(Boolean).join(" · ")}
+              </p>
+              {line.receipts.map((receipt) => (
+                <p key={receipt.document_id} className="text-sm">
+                  <Link to={`/documents/${receipt.document_id}`} className={LINK}>
+                    Receipt {receipt.number ?? "without a number"}
+                  </Link>
+                </p>
+              ))}
+            </Td>
+            <Td number>{orDash(line.ordered, quantity)}</Td>
+            <Td number>{acceptedWords(line)}</Td>
+            <Td number>
+              <p>{orDash(line.invoiced, quantity)}</p>
+              {line.invoiced_before !== null && /[1-9]/.test(line.invoiced_before) && (
+                <p className="text-sm text-slate-600">
+                  and {quantity(line.invoiced_before)} on earlier invoices
+                </p>
+              )}
+            </Td>
+            <Td number>{orDash(line.order_price, price)}</Td>
+            <Td number>{orDash(line.invoice_price, price)}</Td>
+            <Td>
+              {line.outcome ? (
+                <Badge {...LINE_OUTCOME[line.outcome]} />
+              ) : (
+                "Nothing to compare with"
+              )}
+            </Td>
+          </tr>
+        ))}
+      </Table>
+    </Card>
+  );
+}
+
+function Checks({ run }: { run: Run }) {
+  const { price_pct, price_abs, qty_tol } = run.limits;
+  return (
+    <Card title="How it was checked">
+      <p>
+        Policy version {run.policy_version}, on {moment(run.created_at)}.
+      </p>
+      {price_pct !== undefined && price_abs !== undefined && qty_tol !== undefined && (
+        <p>
+          Allowed difference: price within both {quantity(price_pct)}% and{" "}
+          {money(price_abs, "INR")} a unit, quantity up to {quantity(qty_tol)}.
+        </p>
+      )}
+      {run.not_checked.length > 0 && (
+        <p className="mt-2 font-medium">
+          Not checked yet: {run.not_checked.map(ruleWords).join(", ")}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+const DECIDED: Record<Schemas["Decision"], string> = { hold: "On hold", reject: "Rejected" };
+
+function Decisions({
+  document,
+  me,
+  result,
+  run,
+  loading,
+}: {
+  document: Document;
+  me: Me;
+  result: Schemas["ResultOut"];
+  run: Run;
+  loading: boolean;
+}) {
+  const isOpen = result.case?.status === "open";
+  if (!isOpen && result.decisions.length === 0) return null;
+  return (
+    <Card title="Decision">
+      <ul className="space-y-3">
+        {result.decisions.map((decision) => (
+          <li key={decision.id}>
+            <p className="font-medium">
+              {DECIDED[decision.decision]} · {decision.decided_by} · {moment(decision.created_at)}
+            </p>
+            <p className="break-words whitespace-pre-wrap">{decision.reason}</p>
+          </li>
+        ))}
+      </ul>
+      {isOpen &&
+        (canDecide(me) ? (
+          <Decide
+            id={document.id}
+            run_id={run.id}
+            isHeld={result.decisions.at(-1)?.run_id === run.id}
+            loading={loading}
+          />
+        ) : (
+          <p className="mt-3">Only a Finance Manager can hold or reject this invoice.</p>
+        ))}
+    </Card>
+  );
+}
+
+function Decide(props: { id: string; run_id: string; isHeld: boolean; loading: boolean }) {
+  const decide = useDecide(props.id);
+  const [reason, setReason] = useState("");
+  const [isMissing, setMissing] = useState(false);
+  const disabled = decide.isPending || props.loading;
+  const isNewer = decide.error instanceof ApiError && decide.error.code === "newer_result";
+
+  function send(decision: Schemas["Decision"]) {
+    const text = reason.trim();
+    setMissing(!text);
+    if (!text) return;
+    decide.send({ run_id: props.run_id, decision, reason: text }, () => setReason(""));
+  }
+
+  return (
+    <div className="mt-3 max-w-xl space-y-3">
+      <label className="block">
+        Reason (required)
+        <textarea
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          maxLength={1000}
+          rows={3}
+          className={INPUT}
+        />
+      </label>
+      {isMissing && !reason.trim() && (
+        <p role="alert" className="text-red-800">
+          Write a reason first
+        </p>
+      )}
+      {decide.error && (
+        <Notice tone={isNewer ? "amber" : "red"}>
+          <p role="alert">
+            {isNewer ? (
+              "This invoice was checked again while you were looking at it. Nothing was saved. Read the new result above, then decide."
+            ) : (
+              <ErrorText error={decide.error} />
+            )}
+          </p>
+        </Notice>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {!props.isHeld && (
+          <Button look="main" disabled={disabled} onClick={() => send("hold")}>
+            Hold
+          </Button>
+        )}
+        <Button look="danger" disabled={disabled} onClick={() => send("reject")}>
+          Reject
+        </Button>
+      </div>
+      <p className="text-sm text-slate-600">
+        A hold can be followed by another decision. A reject is final.
+      </p>
+    </div>
+  );
+}
