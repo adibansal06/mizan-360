@@ -260,6 +260,8 @@ export interface paths {
          *     changed it, when and why. The rules still check a person's value, and every undecided invoice
          *     that depends on this document is checked again.
          *
+         *     A corrected GSTIN also looks for the document's vendor again.
+         *
          *     409: `document_changed` (load it again first) · `type_in_question` · `not_read_yet` ·
          *     `already_decided`. 422 `invalid_fields` names each field and its problem. 403
          *     `manager_required`: only a Finance Manager can say that an order's line is a service, because
@@ -424,6 +426,11 @@ export interface components {
             name: string | null;
             /** Gstins */
             gstins: string[];
+            /**
+             * Gstins On No Document
+             * @description Those of `gstins` that no document shows now. One may be left over from a value that was misread and then corrected.
+             */
+            gstins_on_no_document: string[];
             /** Pan */
             pan: string;
         };
@@ -759,9 +766,19 @@ export interface components {
             printed_gstin: string | null;
             /**
              * Usable Gstin
-             * @description Only if it is valid and was found on the page.
+             * @description Only if it is valid, and was found on the page or given by a person.
              */
             usable_gstin: string | null;
+            /**
+             * Gstin On Page
+             * @description False: nobody can see `usable_gstin` in the document's text. Then it can find a vendor, but is never added to one.
+             */
+            gstin_on_page: boolean;
+            /**
+             * Gstin To Add
+             * @description Linking adds this one to the vendor, so only a Finance Manager can link.
+             */
+            gstin_to_add: string | null;
             /**
              * Suggestions
              * @description Best first. Never linked by itself.
@@ -769,6 +786,11 @@ export interface components {
             suggestions: components["schemas"]["SuggestionOut"][];
             /** @description What a Finance Manager accepts by confirming. Send it back unchanged to `POST /documents/{id}/vendor/confirm`. Null: there is nothing to confirm. */
             to_confirm: components["schemas"]["Accepted"] | null;
+            /**
+             * Look Alikes
+             * @description Confirmed vendors with a name like the one in `to_confirm`, but another PAN, so another company. A warning: it blocks nothing.
+             */
+            look_alikes: components["schemas"]["VendorOut"][];
             /**
              * Can Link
              * @description Can a person link it to a confirmed vendor now, or change an earlier choice?
@@ -919,7 +941,7 @@ export interface components {
             current_vendor_id: string | null;
             /**
              * Add Gstin
-             * @description The document's `usable_gstin`, if it has one: it is added to the vendor, so the next invoice links by itself. Only a Finance Manager can do that.
+             * @description The document's `gstin_to_add`, if it has one: it is added to the vendor, so the next invoice links by itself. Only a Finance Manager can do that.
              */
             add_gstin?: string | null;
             /** Reason */

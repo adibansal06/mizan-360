@@ -471,6 +471,8 @@ class InvoiceExtraction(BaseModel):
   - A link to an existing vendor is refused if the document's usable GSTIN has another PAN.
   - A confirmation sends back exactly the name, GSTINs and PAN that were shown. If one has changed, the answer is 409 and nothing is saved.
   - Confirming queues a check for every document of the vendor, each with a new job key.
+  - Correcting the supplier's or the buyer's GSTIN looks for the vendor again in the same transaction (`vendors.after_correction`).
+  - The reason for a link or a confirmation is also in its audit event, masked, because the row keeps only the latest.
 - **Metric definitions registry [D]** (missing until now): a single `metrics.py` defines e.g. `purchase_value = Σ grand_total of invoices in decided-approved state, by invoice date, in INR`; `committed_value = Σ PO totals`; `transaction_count = count of POs + non-PO invoices`. The dashboard, vendor profile and Ask Mizan all import these definitions, so the same question can never give two different numbers. **[O]** You choose the default meaning of "purchase value" (approved invoices vs PO commitments).
 - **Tests:** a GSTIN match links; name similarity never auto-links; a cross-vendor PO raises the exception; PAN-only match suggests; metric functions tested on fixtures.
 - **Explain:** why names aren't identifiers; the PAN-inside-GSTIN insight; why one metric registry.

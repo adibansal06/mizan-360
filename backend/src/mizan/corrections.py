@@ -189,6 +189,8 @@ def correct_fields(
     changed it, when and why. The rules still check a person's value, and every undecided invoice
     that depends on this document is checked again.
 
+    A corrected GSTIN also looks for the document's vendor again.
+
     409: `document_changed` (load it again first) · `type_in_question` · `not_read_yet` ·
     `already_decided`. 422 `invalid_fields` names each field and its problem. 403
     `manager_required`: only a Finance Manager can say that an order's line is a service, because
@@ -230,9 +232,11 @@ def correct_fields(
         )  # fmt: skip
 
     _save(db, document, record, changes, user)
+    corrected = {change.name for change in changes if change.row is None}
+    others = vendors.after_correction(db, document, corrected, user)
     waiting = {invoice.document_id for invoice in runs.undecided_invoices(db, numbers)}
     # Always the document itself too: its order's other documents may be waiting for a vendor.
-    vendors.check_documents(db, document.org_id, {document.id, *waiting})
+    vendors.check_documents(db, document.org_id, {document.id, *waiting, *others})
     db.flush()
     db.refresh(document)
     result = show_document(db, document)

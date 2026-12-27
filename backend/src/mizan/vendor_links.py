@@ -75,6 +75,10 @@ class Accepted(BaseModel):
     vendor_id: UUID
     name: str | None
     gstins: list[str]
+    gstins_on_no_document: list[str] = Field(
+        description="Those of `gstins` that no document shows now. One may be left over from a"
+        " value that was misread and then corrected."
+    )
     pan: str
 
 
@@ -86,11 +90,24 @@ class DocumentVendorOut(BaseModel):
     linked_at: datetime | None
     printed_name: str | None
     printed_gstin: str | None = Field(description="As printed, also if it isn't valid.")
-    usable_gstin: str | None = Field(description="Only if it is valid and was found on the page.")
+    usable_gstin: str | None = Field(
+        description="Only if it is valid, and was found on the page or given by a person."
+    )
+    gstin_on_page: bool = Field(
+        description="False: nobody can see `usable_gstin` in the document's text. Then it can find"
+        " a vendor, but is never added to one."
+    )
+    gstin_to_add: str | None = Field(
+        description="Linking adds this one to the vendor, so only a Finance Manager can link."
+    )
     suggestions: list[SuggestionOut] = Field(description="Best first. Never linked by itself.")
     to_confirm: Accepted | None = Field(
         description="What a Finance Manager accepts by confirming. Send it back unchanged to"
         " `POST /documents/{id}/vendor/confirm`. Null: there is nothing to confirm."
+    )
+    look_alikes: list[VendorOut] = Field(
+        description="Confirmed vendors with a name like the one in `to_confirm`, but another PAN,"
+        " so another company. A warning: it blocks nothing."
     )
     can_link: bool = Field(
         description="Can a person link it to a confirmed vendor now, or change an earlier choice?"
@@ -132,9 +149,13 @@ def _to_confirm(db: Session, printed: Printed, vendor: Vendor | None) -> Accepte
     """`vendor`: the one it is linked to, or the known company that its GSTIN belongs to."""
     if vendor is None or vendor.status == "confirmed" or printed.usable_gstin is None:
         return None
-    gstins = {*vendors.identifiers_of(db, vendor, "gstin"), printed.usable_gstin}
+    known = vendors.identifiers_of(db, vendor, "gstin")
+    if printed.usable_gstin not in known and printed.gstin_to_add is None:
+        return None
+    gstins = sorted({*known, printed.usable_gstin})
     return Accepted(
-        vendor_id=vendor.id, name=vendor.name, gstins=sorted(gstins),
+        vendor_id=vendor.id, name=vendor.name, gstins=gstins,
+        gstins_on_no_document=vendors.on_no_document(db, gstins),
         pan=pan_of(printed.usable_gstin),
     )  # fmt: skip
 
@@ -169,6 +190,12 @@ def _show(db: Session, document: Document) -> DocumentVendorOut:
         can_link = vendor is None and company is not None and company.status == "confirmed"
     else:
         can_link = document.vendor_linked_via != "gstin"
+    to_confirm = _to_confirm(db, printed, company) if printed and is_open else None
+    look_alikes = (
+        vendors.similar_names(db, to_confirm.name, other_than=to_confirm.vendor_id)
+        if to_confirm
+        else []
+    )
     return DocumentVendorOut(
         status=status,
         vendor=_vendor(db, vendor) if vendor else None,
@@ -178,10 +205,13 @@ def _show(db: Session, document: Document) -> DocumentVendorOut:
         printed_name=printed.name if printed else None,
         printed_gstin=printed.gstin if printed else None,
         usable_gstin=printed.usable_gstin if printed else None,
+        gstin_on_page=printed is not None and printed.gstin_on_page,
+        gstin_to_add=printed.gstin_to_add if printed else None,
         suggestions=[
             SuggestionOut(vendor=_vendor(db, v), because=Because(because)) for v, because in found
         ],
-        to_confirm=_to_confirm(db, printed, company) if printed and is_open else None,
+        to_confirm=to_confirm,
+        look_alikes=[_vendor(db, vendor) for vendor in look_alikes],
         can_link=can_link,
     )
 
@@ -245,7 +275,7 @@ def _changed() -> ApiError:
 
 def _saved(
     db: Session, document: Document, user: User, vendor: Vendor, before: UUID | None, action: str,
-    gstin_added: bool,
+    gstin_added: bool, reason: str | None,
 ) -> DocumentVendorOut:  # fmt: skip
     audit.record(
         db,
@@ -255,7 +285,7 @@ def _saved(
         org_id=document.org_id,
         actor=user,
         before={"vendor_id": str(before) if before else None},
-        after={"vendor_id": str(vendor.id), "gstin_added": gstin_added},
+        after={"vendor_id": str(vendor.id), "gstin_added": gstin_added, "reason": reason},
     )
     db.flush()
     db.refresh(document)
@@ -273,7 +303,7 @@ class LinkIn(BaseModel):
     )
     add_gstin: str | None = Field(
         default=None,
-        description="The document's `usable_gstin`, if it has one: it is added to the vendor, so"
+        description="The document's `gstin_to_add`, if it has one: it is added to the vendor, so"
         " the next invoice links by itself. Only a Finance Manager can do that.",
     )
     reason: Reason | None = None
@@ -313,14 +343,14 @@ def link_vendor(
     if vendor.status != "confirmed":
         raise ApiError(409, "vendor_not_confirmed", "This vendor must be confirmed first")
 
-    gstin = printed.usable_gstin
+    if printed.usable_gstin and vendors.by_identifier(db, "gstin", printed.usable_gstin):
+        raise _changed()  # its own job is about to link it
+    gstin = printed.gstin_to_add
     if body.add_gstin != gstin:
         raise _changed()
     if gstin:
         if not is_allowed(Role(user.role), Permission.CONFIRM_VENDOR):
             raise ApiError(403, "forbidden", "Only a Finance Manager can add a GSTIN to a vendor")
-        if vendors.by_identifier(db, "gstin", gstin):  # its own job is about to link it
-            raise _changed()
         vendors.add_identifier(db, vendor, "gstin", gstin)
     before = document.vendor_id
     vendors.set_vendor(document, vendor, user.id, body.reason or None)
@@ -329,7 +359,16 @@ def link_vendor(
         vendors.check_again(db, document, vendor, [gstin])
     else:  # nothing changed for the vendor's other documents
         vendors.check_documents(db, document.org_id, {document.id})
-    return _saved(db, document, user, vendor, before, "document.vendor_linked", gstin is not None)
+    return _saved(
+        db,
+        document,
+        user,
+        vendor,
+        before,
+        "document.vendor_linked",
+        gstin is not None,
+        body.reason or None,
+    )
 
 
 class ConfirmIn(BaseModel):
@@ -357,7 +396,7 @@ def confirm_vendor(
     gstin = printed.usable_gstin
     vendor = _linked(db, document)
     if vendor is None and gstin:
-        vendor = vendors.by_identifier(db, "pan", pan_of(gstin))
+        vendor = vendors.company_of(db, gstin)
     accepted = _to_confirm(db, printed, vendor)
     if vendor is None or gstin is None or accepted is None or accepted != body.accepted:
         raise _changed()
@@ -374,4 +413,6 @@ def confirm_vendor(
         vendors.set_vendor(document, vendor, user.id, body.reason or None)
     db.flush()
     vendors.check_again(db, document, vendor, accepted.gstins)
-    return _saved(db, document, user, vendor, before, "vendor.confirmed", is_new)
+    return _saved(
+        db, document, user, vendor, before, "vendor.confirmed", is_new, body.reason or None
+    )

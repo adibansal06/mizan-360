@@ -56,10 +56,15 @@ A similar number gives `NEEDS_REVIEW (possible_duplicate)`, only together with t
 **Unconfirmed vendor (E2):** an invoice whose vendor is new (`unverified`), or only suggested as a match, is `NEEDS_REVIEW (vendor_unconfirmed)` until a human confirms the vendor. `VENDOR_CONSISTENCY` runs only once the vendor is confirmed, so an unconfirmed vendor is not a mismatch.
 
 **Which vendor a document belongs to (27 Dec).** An invoice, order or receipt finds its vendor in the same way:
-- **GSTIN valid, found on the page and known:** linked by itself. If that vendor isn't confirmed yet, the document still waits for the confirmation.
+- **GSTIN valid, found on the page or given by a person, and known:** linked by itself. If that vendor isn't confirmed yet, the document still waits for the confirmation.
 - **New GSTIN of a known company (same PAN):** only suggested, as "same company, new GST registration".
 - **No usable GSTIN:** confirmed vendors with a similar name are suggested. A name alone never links.
 - **Usable GSTIN of an unknown company:** a new `unverified` vendor. Without a usable GSTIN no vendor is created, and a GSTIN that isn't usable is never saved to one.
+- **A GSTIN that a person typed or confirmed, but that isn't found on the page,** can find an existing vendor. It never creates one and is never added to one. The same goes for a name.
+- **A corrected GSTIN looks for the vendor again.** A link made by the old GSTIN is removed. A link made by a person stays only if the new GSTIN has the same PAN (or none is printed); otherwise it is removed too, and the audit event says why.
+- **An unconfirmed vendor that no document uses any more** is offered nowhere, because its GSTIN may have been a misreading. A new document of the same company takes it over. Before a Finance Manager confirms it, the screen lists every GSTIN that will be accepted and names those that no document shows now.
+- **A new vendor with a name like that of a confirmed vendor with another PAN** gets a warning before it is confirmed. It doesn't block.
+- **Known limit:** a misread name that was already saved beside a vendor's GSTIN can't be deleted. It can only cause a wrong suggestion, never a link.
 - **A GSTIN with another PAN is another company.** Linking such a document to an existing vendor is always refused. A Finance Manager can confirm it as a new vendor.
 
 *Assumptions, to confirm with a real accounts payable person:* the supplier's GSTIN isn't usable if it equals the buyer's on the same document; names are similar from 0.5 (`pg_trgm`), at most three suggestions; confirming a known but unconfirmed company from a document with its new GSTIN also accepts that GSTIN.

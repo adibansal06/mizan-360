@@ -878,7 +878,7 @@
           "corrections"
         ],
         "summary": "Confirm or correct what was read",
-        "description": "Only a logged-in person. All changes are saved, or none. What was read stays, beside who\nchanged it, when and why. The rules still check a person's value, and every undecided invoice\nthat depends on this document is checked again.\n\n409: `document_changed` (load it again first) · `type_in_question` · `not_read_yet` ·\n`already_decided`. 422 `invalid_fields` names each field and its problem. 403\n`manager_required`: only a Finance Manager can say that an order's line is a service, because\nthen no goods receipt is needed.",
+        "description": "Only a logged-in person. All changes are saved, or none. What was read stays, beside who\nchanged it, when and why. The rules still check a person's value, and every undecided invoice\nthat depends on this document is checked again.\n\nA corrected GSTIN also looks for the document's vendor again.\n\n409: `document_changed` (load it again first) · `type_in_question` · `not_read_yet` ·\n`already_decided`. 422 `invalid_fields` names each field and its problem. 403\n`manager_required`: only a Finance Manager can say that an order's line is a service, because\nthen no goods receipt is needed.",
         "operationId": "correct_fields_api_v1_documents__document_id__fields_patch",
         "parameters": [
           {
@@ -1504,6 +1504,14 @@
             "type": "array",
             "title": "Gstins"
           },
+          "gstins_on_no_document": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gstins On No Document",
+            "description": "Those of `gstins` that no document shows now. One may be left over from a value that was misread and then corrected."
+          },
           "pan": {
             "type": "string",
             "title": "Pan"
@@ -1515,6 +1523,7 @@
           "vendor_id",
           "name",
           "gstins",
+          "gstins_on_no_document",
           "pan"
         ],
         "title": "Accepted",
@@ -2323,7 +2332,24 @@
               }
             ],
             "title": "Usable Gstin",
-            "description": "Only if it is valid and was found on the page."
+            "description": "Only if it is valid, and was found on the page or given by a person."
+          },
+          "gstin_on_page": {
+            "type": "boolean",
+            "title": "Gstin On Page",
+            "description": "False: nobody can see `usable_gstin` in the document's text. Then it can find a vendor, but is never added to one."
+          },
+          "gstin_to_add": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gstin To Add",
+            "description": "Linking adds this one to the vendor, so only a Finance Manager can link."
           },
           "suggestions": {
             "items": {
@@ -2344,6 +2370,14 @@
             ],
             "description": "What a Finance Manager accepts by confirming. Send it back unchanged to `POST /documents/{id}/vendor/confirm`. Null: there is nothing to confirm."
           },
+          "look_alikes": {
+            "items": {
+              "$ref": "#/components/schemas/VendorOut"
+            },
+            "type": "array",
+            "title": "Look Alikes",
+            "description": "Confirmed vendors with a name like the one in `to_confirm`, but another PAN, so another company. A warning: it blocks nothing."
+          },
           "can_link": {
             "type": "boolean",
             "title": "Can Link",
@@ -2360,8 +2394,11 @@
           "printed_name",
           "printed_gstin",
           "usable_gstin",
+          "gstin_on_page",
+          "gstin_to_add",
           "suggestions",
           "to_confirm",
+          "look_alikes",
           "can_link"
         ],
         "title": "DocumentVendorOut"
@@ -2793,7 +2830,7 @@
               }
             ],
             "title": "Add Gstin",
-            "description": "The document's `usable_gstin`, if it has one: it is added to the vendor, so the next invoice links by itself. Only a Finance Manager can do that."
+            "description": "The document's `gstin_to_add`, if it has one: it is added to the vendor, so the next invoice links by itself. Only a Finance Manager can do that."
           },
           "reason": {
             "anyOf": [

@@ -112,6 +112,7 @@ ROUTES = {
                 "vendor_id": str(VENDOR_ID),
                 "name": "X",
                 "gstins": [GSTIN],
+                "gstins_on_no_document": [],
                 "pan": GSTIN[2:12],
             }
         },
@@ -195,7 +196,7 @@ def _add_result(db: Session, org_id: UUID, document_id: UUID, gstin: str | None)
                 confidence="verified" if value else "missing", needs_check=False,
             )
         )  # fmt: skip
-    invoice = Invoice(org_id=org_id, document_id=document_id, run_id=read.id)
+    invoice = Invoice(org_id=org_id, document_id=document_id, vendor_gstin=gstin, run_id=read.id)
     db.add(invoice)
     db.flush()
     db.add(

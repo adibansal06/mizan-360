@@ -78,8 +78,11 @@ export const linked = (
   printed_name: "Udaharan Bearings",
   printed_gstin: "06ZQDCU0000D1ZN",
   usable_gstin: "06ZQDCU0000D1ZN",
+  gstin_on_page: true,
+  gstin_to_add: "06ZQDCU0000D1ZN",
   suggestions: [],
   to_confirm: null,
+  look_alikes: [],
   can_link: false,
   ...changes,
 });

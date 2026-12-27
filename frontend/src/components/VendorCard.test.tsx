@@ -7,7 +7,8 @@ import { ADMIN, CLERK, hold, MANAGER, open, refuse, reply, requests } from "../t
 
 const NEW_GSTIN = "03ZQDCU0000D1ZX";
 const TO_CONFIRM = {
-  vendor_id: "v-1", name: "Udaharan Bearings Pvt. Ltd.", gstins: ["06ZQDCU0000D1ZN"], pan: "ZQDCU0000D",
+  vendor_id: "v-1", name: "Udaharan Bearings Pvt. Ltd.", gstins: ["06ZQDCU0000D1ZN"],
+  gstins_on_no_document: [], pan: "ZQDCU0000D",
 };
 const unconfirmed = linked({
   status: "not_confirmed",
@@ -16,11 +17,11 @@ const unconfirmed = linked({
 });
 const newRegistration = linked({
   status: "suggested", vendor: null, linked_via: null, linked_at: null, printed_gstin: NEW_GSTIN,
-  usable_gstin: NEW_GSTIN, suggestions: [{ vendor: vendor(), because: "same_pan" }], can_link: true,
+  usable_gstin: NEW_GSTIN, gstin_to_add: NEW_GSTIN, suggestions: [{ vendor: vendor(), because: "same_pan" }], can_link: true,
 });
 const noGstin = linked({
   status: "suggested", vendor: null, linked_via: null, linked_at: null, printed_name: "Udaharan Bearing",
-  printed_gstin: null, usable_gstin: null, can_link: true,
+  printed_gstin: null, usable_gstin: null, gstin_on_page: false, gstin_to_add: null, can_link: true,
   suggestions: [{ vendor: vendor(), because: "similar_name" }],
 });
 
@@ -101,6 +102,39 @@ test("an AP Executive can't add a GSTIN, but can link a document without one", a
   expect(button("Link to this vendor")).toBeNull();
 });
 
+test("a GSTIN that isn't on the page is never said to be added, so an AP Executive can link", async () => {
+  show({ ...newRegistration, gstin_on_page: false, gstin_to_add: null }, CLERK);
+  await screen.findByText(/wasn't found on the page, so it isn't added to the vendor/);
+  expect(screen.queryByText(/adds the GSTIN/)).toBeNull();
+  expect(screen.queryByLabelText(/Find another vendor/)).toBeNull(); // another PAN is refused
+  saved(linked(), "POST link");
+  await userEvent.click(button("Link to this vendor")!);
+  await waitFor(() => expect(requests("POST link")).toHaveLength(1));
+  expect(await requests("POST link")[0]!.json()).toMatchObject({ add_gstin: null });
+});
+
+test("a GSTIN that is on no document is named before the vendor is confirmed", async () => {
+  const to_confirm = { ...TO_CONFIRM, gstins: [NEW_GSTIN, ...TO_CONFIRM.gstins], gstins_on_no_document: [NEW_GSTIN] };
+  show({ ...unconfirmed, to_confirm });
+  const vendorCard = await card();
+  expect(vendorCard.getByText(new RegExp(`No document shows ${NEW_GSTIN} now`))).toBeTruthy();
+  saved(linked(), "POST confirm");
+  await userEvent.click(button("Confirm this vendor")!);
+  await screen.findByText("Confirmed");
+  expect(await requests("POST confirm")[0]!.json()).toMatchObject({ accepted: to_confirm });
+});
+
+test("a known company with a similar name is a warning, and doesn't block", async () => {
+  const known = vendor({ id: "v-2", name: "Udaharan Bearings LLP", gstins: ["03ZQZCK0000Z1Z8"] });
+  show({ ...unconfirmed, look_alikes: [known] });
+  const vendorCard = await card();
+  const warning = vendorCard.getByText(/different company with a similar name/).parentElement!;
+  for (const words of [TO_CONFIRM.name, TO_CONFIRM.gstins[0]!, known.name!, known.gstins[0]!]) {
+    expect(warning.textContent).toContain(words);
+  }
+  expect((button("Confirm this vendor") as HTMLButtonElement).disabled).toBe(false);
+});
+
 test("a similar name is only a hint, and any confirmed vendor can be found", async () => {
   show(noGstin, CLERK);
   await screen.findByText(/Similar name. A name proves nothing/);
@@ -117,7 +151,7 @@ test("a similar name is only a hint, and any confirmed vendor can be found", asy
 });
 
 test("a person's own choice can be changed", async () => {
-  show(linked({ linked_via: "person", linked_by: "Asha Clerk", usable_gstin: null, can_link: true }), CLERK);
+  show(linked({ linked_via: "person", linked_by: "Asha Clerk", usable_gstin: null, gstin_to_add: null, can_link: true }), CLERK);
   await screen.findByText(/Linked by Asha Clerk/);
   expect(screen.queryByLabelText(/Find another vendor/)).toBeNull();
   await userEvent.click(button("Change the vendor")!);
