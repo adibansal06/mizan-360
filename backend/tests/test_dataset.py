@@ -312,6 +312,18 @@ def test_amounts_use_indian_grouping(case: dict[str, Any]) -> None:
 
 
 @each_case
+def test_an_order_that_prints_the_buyers_name_lists_it(case: dict[str, Any]) -> None:
+    buyer = MANIFEST["buyer"]["name"]
+    for name in pdf_names(case):
+        document = gold(case, name)
+        if document["doc_type"] == "purchase_order":
+            printed = any(buyer in page for page in page_texts(DATASET / case["id"] / name))
+            assert printed  # both order layouts do
+            field = {"value": buyer, "raw_text": buyer, "page": 1, "null_reason": None}
+            assert document["buyer_name"] == field
+
+
+@each_case
 def test_printed_dates_are_unambiguous_except_ext_02(case: dict[str, Any]) -> None:
     for name in pdf_names(case):
         text = " ".join(page_texts(DATASET / case["id"] / name))

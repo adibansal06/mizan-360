@@ -773,7 +773,7 @@ def order_p02(doc: PrintedOrder, log: Recorded) -> list[Flowable]:
                 ],
                 [
                     pen("Issued by", size=6.5),
-                    pen(BUYER.name, bold=True, size=9),
+                    pen(plain("buyer_name", BUYER.name), bold=True, size=9),
                     pen(BUYER.address),
                     pen("GSTIN: ", plain("buyer_gstin", BUYER.gstin)),
                     pen("Order date: ", issued),
