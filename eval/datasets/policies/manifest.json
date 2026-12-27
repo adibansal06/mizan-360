@@ -1,0 +1,60 @@
+{
+  "tier": "synthetic",
+  "documents": [
+    {
+      "file": "policy-v2.pdf",
+      "title": "Procurement and Invoice Matching Policy",
+      "kind": "matching_policy",
+      "version": 2,
+      "is_active": true,
+      "effective_from": "2026-04-01",
+      "effective_to": null,
+      "vendor": null,
+      "sha256": "ff37015684c9afac1ddfbf7262e1742c5fde6c961b6dc7daa1131981106e1c1c"
+    },
+    {
+      "file": "policy-v1.pdf",
+      "title": "Procurement and Invoice Matching Policy",
+      "kind": "matching_policy",
+      "version": 1,
+      "is_active": false,
+      "effective_from": "2025-04-01",
+      "effective_to": "2026-03-31",
+      "vendor": null,
+      "sha256": "078a589f300bb9b645263382bfca6c802f3ffc372e3a5d55638f00ca09f02f9b"
+    },
+    {
+      "file": "vendor-communication-sop.pdf",
+      "title": "Vendor Communication SOP",
+      "kind": "vendor_communication_sop",
+      "version": 1,
+      "is_active": true,
+      "effective_from": "2026-04-01",
+      "effective_to": null,
+      "vendor": null,
+      "sha256": "42a81dde2ff99fb981a56e6182fd3331e583b34bff5ad8b87f1e2327c3583e6b"
+    },
+    {
+      "file": "payment-terms.pdf",
+      "title": "Payment Terms",
+      "kind": "payment_terms",
+      "version": 1,
+      "is_active": true,
+      "effective_from": "2026-04-01",
+      "effective_to": null,
+      "vendor": null,
+      "sha256": "316fb2c76f41f75a2be690062220f87cd59896aa4a6ed1e3db1ea9774ec29c33"
+    },
+    {
+      "file": "supply-agreement-v04.pdf",
+      "title": "Supply Agreement: Udaharan Bearings Pvt. Ltd.",
+      "kind": "vendor_agreement",
+      "version": 1,
+      "is_active": true,
+      "effective_from": "2026-04-01",
+      "effective_to": "2027-03-31",
+      "vendor": "V04",
+      "sha256": "c67860a03e9f4a9b8796fc2f4b0c0111062a55fd318bb78b2ae181a3908ab94a"
+    }
+  ]
+}
