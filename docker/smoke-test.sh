@@ -80,6 +80,7 @@ done
 [[ $(compose exec -T api env) != *ANTHROPIC_API_KEY* ]] || fail "the api can see the AI key"
 compose exec -T worker python -c \
   "from mizan.extraction.read import prompt_version; prompt_version()" || fail "no prompt files"
+! compose exec -T worker python -c "import tests" 2>/dev/null || fail "test code is in the image"
 
 step "The API and the frontend respond"
 curl -fsS "$API/readyz" | grep -q '"status":"ready"' || fail "/readyz"

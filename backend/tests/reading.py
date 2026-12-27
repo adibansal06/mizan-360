@@ -24,29 +24,36 @@ def add_read(
     engine: Engine, name: str, org: UUID, answer: dict[str, Any] | None = None, doc_type: str = ""
 ) -> UUID:
     """A document that was just read. Gives its id. The check of its order is now in the queue."""
-    doc_type = doc_type or gold(name)["doc_type"]
-    text = answered(answer or perfect_answer(name)).text
     with Session(engine) as db, db.begin():
         scope_to_org(db, org)
         document = Document(
-            doc_type=doc_type, status="processing", sha256=uuid4().hex, file_name="x.pdf",
-            byte_size=1, page_count=1,
+            doc_type=doc_type or gold(name)["doc_type"], status="processing", sha256=uuid4().hex,
+            file_name="x.pdf", byte_size=1, page_count=1,
         )  # fmt: skip
-        call = LlmCall(
-            purpose="extraction", provider="made-up", model="made-up", prompt_version="v1",
-            status="ok", cost_usd=0, is_worst_case=False, price_version="v1",
-        )  # fmt: skip
-        db.add_all([document, call])
+        db.add(document)
         db.flush()
-        run = ExtractionRun(
-            document_id=document.id, llm_call_id=call.id, doc_type=doc_type, model="made-up",
-            prompt_version="v1", input_hash="x", stop_reason="end_turn", answer=text,
-        )  # fmt: skip
-        db.add(run)
-        db.flush()
-        reading = check(parse_answer(text, doc_type), pages(name), doc_type)
-        save_reading(db, document, run, reading)
+        save_made_up(db, document, name, answer)
         return document.id
+
+
+def save_made_up(
+    db: Session, document: Document, name: str, answer: dict[str, Any] | None = None
+) -> None:
+    call = LlmCall(
+        purpose="extraction", provider="made-up", model="made-up", prompt_version="made-up",
+        status="ok", cost_usd=0, is_worst_case=False, price_version="made-up",
+    )  # fmt: skip
+    db.add(call)
+    db.flush()
+    text = answered(answer or perfect_answer(name)).text
+    run = ExtractionRun(
+        document_id=document.id, llm_call_id=call.id, doc_type=document.doc_type, model="made-up",
+        prompt_version="made-up", input_hash="made-up", stop_reason="end_turn", answer=text,
+    )  # fmt: skip
+    db.add(run)
+    db.flush()
+    reading = check(parse_answer(text, document.doc_type), pages(name), document.doc_type)
+    save_reading(db, document, run, reading)
 
 
 def check_all(engine: Engine) -> None:
