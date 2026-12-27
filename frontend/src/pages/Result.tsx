@@ -3,18 +3,18 @@ import { Link } from "react-router";
 import { ApiError } from "../api/client";
 import type { components } from "../api/schema";
 import type { Me } from "../auth";
-import { placeWords } from "../components/Correct";
 import { DocumentNotices } from "../components/DocumentNotices";
 import { VendorCard } from "../components/VendorCard";
 import { Empty, ErrorText, Loaded } from "../components/states";
 import { Badge, Button, ButtonLink, Card, INPUT, LINK, Notice, Page, Table, Td, Th } from "../components/ui";
 import { canDecide, isBusy, useDecide, useDocument, useResult, type Document } from "../documents";
-import { moment, money, quantity } from "../format";
-import { LINE_OUTCOME, OUTCOME, ruleWords } from "../words";
+import { moment, money, quantity, shownAs } from "../format";
+import { fieldWords, inSentence, LINE_OUTCOME, MARK, OUTCOME, ruleWords, TYPE } from "../words";
 
 type Schemas = components["schemas"];
 type Run = Schemas["RunOut"];
 type Line = Schemas["LineResultOut"];
+type ByPerson = Schemas["ByPersonOut"];
 
 export function ResultPage({ id, me }: { id: string; me: Me }) {
   return (
@@ -47,7 +47,7 @@ function Compared({ document, me }: { document: Document; me: Me }) {
         result.run ? (
           <>
             <Outcome run={result.run} />
-            <ByPeople items={result.by_people} />
+            <ByPeople items={result.by_people} currency={result.run.currency} />
             {vendor}
             <Lines run={result.run} />
             <Checks run={result.run} />
@@ -109,32 +109,49 @@ function Outcome({ run }: { run: Run }) {
   );
 }
 
-/** It blocks nothing, but whoever decides should know that no page proves these. */
-function ByPeople({ items }: { items: Schemas["ByPersonOut"][] }) {
+/** It blocks nothing, but whoever decides should know that a person gave or changed these. */
+function ByPeople({ items, currency }: { items: ByPerson[]; currency: string | null }) {
   if (items.length === 0) return null;
   return (
     <Card title="Look at these before you decide">
-      <ul className="space-y-2">
+      <ul className="divide-y divide-slate-200">
         {items.map((item) => (
-          <li key={[item.document_id, item.kind, item.line, item.name, item.why].join()}>
-            <Link to={`/documents/${item.document_id}`} className={LINK}>
-              {item.document_number ?? "Document without a number"}
-            </Link>{" "}
-            <span className="break-words">
-              {placeWords(
-                item.name,
-                item.kind && item.line !== null ? { kind: item.kind, position: item.line } : undefined,
-              )}
-              :{" "}
-              {item.why === "not_on_page"
-                ? `given by ${item.by}, and not found on the page`
-                : `${item.by} said that this is a service, so no goods receipt is needed`}
-            </span>
+          <li
+            key={[item.document_id, item.kind, item.line, item.name].join()}
+            className="space-y-1 py-2 break-words"
+          >
+            <p>
+              <Link to={`/documents/${item.document_id}`} className={LINK}>
+                {TYPE[item.document_type]} {item.document_number ?? "without a number"}
+              </Link>
+              {item.line !== null && `, ${item.kind === "charge" ? "charge" : "row"} ${item.line}`},{" "}
+              {inSentence(fieldWords(item.name).label)}: {whatHappened(item, currency)} by {item.by}.
+              {item.reason && ` Reason: ${item.reason}`}
+            </p>
+            <p className="flex flex-wrap gap-2">
+              {item.marks.map((mark) => (
+                <Badge key={mark} {...MARK[mark]} />
+              ))}
+            </p>
           </li>
         ))}
       </ul>
     </Card>
   );
+}
+
+function whatHappened(item: ByPerson, currency: string | null) {
+  const { name, raw_text, read_value, value } = item;
+  const show = (value: string) => shownAs(name, { value, raw_text: null }, currency);
+  const read =
+    read_value !== null
+      ? `read as ${show(read_value)}`
+      : raw_text !== null
+        ? `read as ${raw_text} (not certain)`
+        : "nothing was read";
+  if (value === null) return `${read}, marked as not printed`;
+  if (!item.marks.includes("changed")) return `${read}, confirmed`;
+  return `${read}, ${raw_text === null ? "given as" : "changed to"} ${show(value)}`;
 }
 
 const orDash = (text: string | null, show: (text: string) => string) =>

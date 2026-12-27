@@ -55,6 +55,13 @@ export const CORRECTED: Record<Schemas["CorrectionAction"], Words> = {
   not_printed: { label: "Not printed, says a person", tone: "blue" },
 };
 
+/** Why the result names a value that rests on a person's word. */
+export const MARK: Record<Schemas["Mark"], Words> = {
+  changed: { label: "Changed by a person", tone: "amber" },
+  not_on_page: { label: "Not found on the page", tone: "amber" },
+  made_a_service: { label: "Service, so no goods receipt is needed", tone: "amber" },
+};
+
 type Failure = { words: string; next?: string; retry: boolean };
 const UNREAD: Failure = {
   words: "Couldn't read this automatically. Your file is safe.",
@@ -194,6 +201,10 @@ const FIELD: Record<string, Field> = {
   amount: money("Amount"),
 };
 export const fieldWords = (name: string): Field => FIELD[name] ?? text(name.replaceAll("_", " "));
+
+/** "Order number" becomes "order number", but "GSTIN" stays. */
+export const inSentence = (label: string) =>
+  /^[A-Z][a-z]/.test(label) ? label[0]!.toLowerCase() + label.slice(1) : label;
 
 /** A row's cells arrive in no useful order. */
 const ORDER = Object.keys(FIELD);

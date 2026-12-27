@@ -21,7 +21,7 @@ type Row = Pick<Schemas["LineOut"], "kind" | "position">;
 export type Place = { name: string; row?: Row };
 
 const keyOf = ({ name, row }: Place) => (row ? `${row.kind}.${row.position}.${name}` : name);
-export const placeWords = (name: string, row?: { kind: Row["kind"]; position: number }) => {
+const placeWords = (name: string, row?: { kind: Row["kind"]; position: number }) => {
   const { label } = fieldWords(name);
   return row ? `${label}, ${row.kind === "charge" ? "charge" : "row"} ${row.position}` : label;
 };

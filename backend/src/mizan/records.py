@@ -5,6 +5,7 @@ only place that puts the two together. A document whose type is in doubt gets no
 take part in matching until a person has chosen its type.
 """
 
+from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import date
@@ -87,7 +88,8 @@ class Current:
     needs_check: bool
     page: int | None
     evidence: str | None
-    correction: FieldCorrection | None = None
+    correction: FieldCorrection | None = None  # the latest
+    change: FieldCorrection | None = None  # the one that gave the value; not a later confirmation
 
     @property
     def is_sure(self) -> bool:
@@ -111,6 +113,7 @@ class CurrentRow:
 
 @dataclass(frozen=True)
 class Values:
+    doc_type: str
     header: Mapping[str, Current]
     rows: Sequence[CurrentRow]  # the table rows, then the other charges, in the printed order
 
@@ -120,9 +123,27 @@ class Values:
             yield from row.cells.values()
 
 
-def _now(read: Current, correction: FieldCorrection | None) -> Current:
-    if correction is None:
+def same_value(kind: str, a: str | None, b: str | None) -> bool:
+    """120 and 120.00 are the same quantity."""
+    if a is None or b is None or kind not in NUMERIC:
+        return a == b
+    return Decimal(a) == Decimal(b)
+
+
+def is_changed(kind: str, value: Current) -> bool:
+    """Does another value count now than the one that was read?"""
+    if value.correction is None:
+        return False
+    if value.value is None and value.raw_text is not None:
+        return True  # not printed, says a person, but something was read there
+    return not same_value(kind, value.value, value.read_value)
+
+
+def _now(read: Current, made: Sequence[FieldCorrection]) -> Current:
+    """`made`: the oldest first."""
+    if not made:
         return read
+    correction = made[-1]
     return replace(
         read,
         value=correction.new_value,
@@ -130,19 +151,19 @@ def _now(read: Current, correction: FieldCorrection | None) -> Current:
         problem="not_printed" if correction.new_value is None else None,
         needs_check=False,
         correction=correction,
+        change=next((one for one in reversed(made) if one.action != "confirm"), None),
     )
 
 
 def values_of(db: Session, run_id: UUID) -> Values:
     doc_type = db.scalars(select(ExtractionRun.doc_type).where(ExtractionRun.id == run_id)).one()
-    latest = {
-        (made.extracted_line_id, made.name): made
-        for made in db.scalars(
-            select(FieldCorrection)
-            .where(FieldCorrection.run_id == run_id)
-            .order_by(FieldCorrection.document_version)
-        )
-    }
+    corrections = defaultdict[tuple[UUID | None, str], list[FieldCorrection]](list)
+    for made in db.scalars(
+        select(FieldCorrection)
+        .where(FieldCorrection.run_id == run_id)
+        .order_by(FieldCorrection.document_version)
+    ):
+        corrections[made.extracted_line_id, made.name].append(made)
     fields = {
         field.name: field
         for field in db.scalars(select(ExtractedField).where(ExtractedField.run_id == run_id))
@@ -154,8 +175,8 @@ def values_of(db: Session, run_id: UUID) -> Values:
                 field.raw_text, field.value, field.value, field.confidence, field.problem,
                 field.needs_check, field.page_no, field.evidence,
             )  # fmt: skip
-            header[name] = _now(read, latest.get((None, name)))
-    if any(line is None for line, _ in latest):
+            header[name] = _now(read, corrections.get((None, name), ()))
+    if any(line is None for line, _ in corrections):
         # A correction can make another field critical. It never makes one less critical: a mark
         # goes away only when a person looks at that very field.
         for name in critical_header(doc_type, _printed(header)) & header.keys():
@@ -175,14 +196,14 @@ def values_of(db: Session, run_id: UUID) -> Values:
                         cell["raw_text"], cell["value"], cell["value"], cell["confidence"],
                         cell["problem"], cell["needs_check"], line.page_no, None,
                     ),
-                    latest.get((line.id, name)),
+                    corrections.get((line.id, name), ()),
                 )
                 for name, cell in line.cells.items()
             },
         )
         for line in lines
     ]  # fmt: skip
-    return Values(header, rows)
+    return Values(doc_type, header, rows)
 
 
 def _printed(header: Mapping[str, Current]) -> set[str]:
@@ -193,15 +214,19 @@ def _printed(header: Mapping[str, Current]) -> set[str]:
     }
 
 
+def critical_fields(values: Values) -> frozenset[str]:
+    """The header fields that are critical as the document was read, or as it is now."""
+    as_read = {name for name, field in values.header.items() if field.raw_text is not None}
+    return critical_header(values.doc_type, as_read) | critical_header(
+        values.doc_type, _printed(values.header)
+    )
+
+
 def who_settled_critical_fields(db: Session, invoice: Invoice) -> set[UUID]:
     """Everyone who ever corrected or confirmed a critical field of this invoice. They may not
     clear or approve it (policy, section 6). Its order and receipts don't count: open question."""
     values = values_of(db, invoice.run_id)
-    as_read = {name for name, field in values.header.items() if field.raw_text is not None}
-    # Critical as it was read, or as it is now.
-    header = critical_header("invoice", as_read) | critical_header(
-        "invoice", _printed(values.header)
-    )
+    header = critical_fields(values)
     kinds = {row.id: row.kind for row in values.rows}
     made = db.scalars(select(FieldCorrection).where(FieldCorrection.run_id == invoice.run_id))
     return {

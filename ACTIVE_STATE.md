@@ -72,6 +72,7 @@
   - What was read never changes. `records.values_of()` alone says which value counts; use it for every new reader.
   - Every undecided invoice of the old and the new order is checked again. Hold and reject are refused while a check of the order waits, or after it failed.
   - A corrected GSTIN looks for the vendor again. A value that isn't in the document's text is marked, and never gets into the vendors.
+  - After the owner's review: the result names every changed value that can change it (critical fields, item code, goods or service), with what was read, what counts now, who and why, also when the new value is printed elsewhere on the page.
   - `records.who_settled_critical_fields()` is ready for Day 6: those people may not clear or approve that invoice.
   - Clicked through in Chrome at desktop and phone size, on a separate database. Run `alembic upgrade head` with the worker stopped, then start the new api and worker.
 

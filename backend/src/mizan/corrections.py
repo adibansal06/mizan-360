@@ -7,7 +7,6 @@ value counts.
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
@@ -30,7 +29,7 @@ from mizan.documents import (
 )
 from mizan.errors import ApiError, FieldProblem, error_responses
 from mizan.extraction import parse
-from mizan.extraction.fields import NUMERIC, SPECS
+from mizan.extraction.fields import SPECS
 from mizan.extraction.printed import is_printed
 from mizan.models import Document, DocumentPage, FieldCorrection, User
 from mizan.policy import Permission, Role, is_allowed
@@ -115,12 +114,6 @@ def _typed_value(kind: str, text: str | None) -> str:
         raise _Refused(exc.code) from None
 
 
-def _same(kind: str, a: str | None, b: str | None) -> bool:
-    if a is None or b is None or kind not in NUMERIC:
-        return a == b
-    return Decimal(a) == Decimal(b)
-
-
 def _check(doc_type: str, values: Values, change: ChangeIn) -> _Change:
     spec, row, cells = SPECS[doc_type], None, values.header
     if change.line:
@@ -139,7 +132,7 @@ def _check(doc_type: str, values: Values, change: ChangeIn) -> _Change:
         new = now.value
     elif change.action is CorrectionAction.CORRECT:
         new = _typed_value(kind, change.value)
-        if _same(kind, new, now.value):
+        if records.same_value(kind, new, now.value):
             raise _Refused("same_value")
     else:
         if row or change.name in _ALWAYS_PRINTED:

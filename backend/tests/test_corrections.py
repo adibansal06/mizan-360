@@ -597,9 +597,10 @@ def test_a_value_nobody_can_see_on_the_page_is_marked_on_both_screens(
     assert field(shown, "due_date")["correction"]["found_on_page"] is True
     saved(app, clerk, receipt, change("accepted_qty", "99", row=1))
     marks = result(clerk, invoice)["by_people"]
-    assert [(m["document_id"], m["line"], m["name"], m["why"], m["by"]) for m in marks] == [
-        (invoice, 1, "qty", "not_on_page", "Clerk"),
-        (receipt, 1, "accepted_qty", "not_on_page", "Clerk"),
+    both = ["changed", "not_on_page"]
+    assert [(m["document_id"], m["line"], m["name"], m["marks"], m["by"]) for m in marks] == [
+        (invoice, 1, "qty", both, "Clerk"),
+        (receipt, 1, "accepted_qty", both, "Clerk"),
     ]
     assert result(clerk, invoice)["run"]["outcome"] == "MISMATCH"  # it marks, and blocks nothing
 
@@ -613,7 +614,92 @@ def test_confirming_a_value_that_is_not_on_the_page_gets_the_same_mark(
     shown = saved(app, clerk, invoice, change("grand_total"))
     assert field(shown, "grand_total")["correction"]["found_on_page"] is False
     [mark] = result(clerk, invoice)["by_people"]
-    assert (mark["name"], mark["why"], mark["line"]) == ("grand_total", "not_on_page", None)
+    assert (mark["name"], mark["marks"], mark["line"]) == ("grand_total", ["not_on_page"], None)
+    assert (mark["read_value"], mark["value"], mark["reason"]) == ("56999.00", "56999.00", None)
+
+
+# ---- What the result says about changed values ----
+
+
+def test_a_changed_value_is_on_the_result_even_if_it_is_printed_elsewhere(
+    app: FastAPI, org: UUID, clerk: TestClient, owner_engine: Engine
+) -> None:
+    """60 is printed too, but in row 2. The mismatch goes away, so the result must say why."""
+    invoice = read(app, org, "D04/po", "D04/grn-1", "D04/invoice")
+    saved(app, clerk, invoice, change("qty", "60", row=1, reason="Told by phone"))
+    assert "QTY_VS_RECEIVED" not in why(clerk, invoice)
+    assert result(clerk, invoice)["by_people"] == [
+        {
+            "document_id": invoice, "document_type": "invoice", "document_number": "UB-7724",
+            "kind": "line", "line": 1, "name": "qty", "marks": ["changed"], "raw_text": "120",
+            "read_value": "120", "value": "60", "by": "Clerk", "reason": "Told by phone",
+        }
+    ]  # fmt: skip
+    for event in rows(owner_engine, AuditEvent):
+        assert "Told by phone" not in json.dumps([event.before, event.after])
+
+
+def test_a_read_gstin_that_is_said_not_to_be_printed_is_on_the_result(
+    app: FastAPI, org: UUID, clerk: TestClient
+) -> None:
+    invoice = read(app, org, "D04/po", "D04/grn-1", "D04/invoice")
+    gstin = field(opened(clerk, invoice), "vendor_gstin")["value"]
+    saved(app, clerk, invoice, change("vendor_gstin", action="not_printed", reason="A stamp"))
+    [mark] = result(clerk, invoice)["by_people"]
+    assert (mark["name"], mark["marks"], mark["read_value"], mark["value"], mark["reason"]) == (
+        "vendor_gstin", ["changed"], gstin, None, "A stamp",
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize("action", ["correct", "not_printed"])
+def test_settling_a_text_that_was_not_certain_is_on_the_result(
+    app: FastAPI, org: UUID, clerk: TestClient, action: str
+) -> None:
+    answer = perfect_answer("D04/invoice")
+    right = answer["vendor_gstin"]["raw_text"]
+    misread = right[:-1] + ("A" if right[-1] != "A" else "B")
+    answer["vendor_gstin"] |= {"raw_text": misread, "evidence": misread}
+    invoice = add(app, org, "D04/invoice", answer)
+    value = {"value": right} if action == "correct" else {}
+    saved(app, clerk, invoice, change("vendor_gstin", action=action, reason="Looked", **value))
+    [mark] = result(clerk, invoice)["by_people"]
+    assert (mark["marks"], mark["raw_text"], mark["read_value"], mark["value"]) == (
+        ["changed"], misread, None, value.get("value"),
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize("back", ["120", "120.00"])
+def test_a_value_that_was_put_back_is_not_on_the_result(
+    app: FastAPI, org: UUID, clerk: TestClient, back: str
+) -> None:
+    invoice = read(app, org, "D04/po", "D04/grn-1", "D04/invoice")
+    saved(app, clerk, invoice, change("qty", "60", row=1))
+    saved(app, clerk, invoice, change("qty", back, row=1))
+    assert result(clerk, invoice)["by_people"] == []
+
+
+def test_confirming_a_changed_value_still_names_who_changed_it(
+    app: FastAPI, org: UUID, clerk: TestClient, manager: TestClient
+) -> None:
+    invoice = read(app, org, "D04/po", "D04/grn-1", "D04/invoice")
+    saved(app, clerk, invoice, change("qty", "60", row=1, reason="Told by phone"))
+    saved(app, manager, invoice, change("qty", row=1))
+    [mark] = result(manager, invoice)["by_people"]
+    assert (mark["marks"], mark["by"], mark["reason"]) == (["changed"], "Clerk", "Told by phone")
+
+
+def test_only_changes_that_can_change_the_result_are_on_it(
+    app: FastAPI, org: UUID, clerk: TestClient
+) -> None:
+    order = read(app, org, "D04/po")
+    invoice = read(app, org, "D04/grn-1", "D04/invoice")
+    # Both are printed on the page. The due date isn't compared with anything.
+    saved(app, clerk, invoice, change("due_date", "2026-08-26"))
+    saved(app, clerk, order, change("item_code", "BR-6206-2RS", row=1))
+    [mark] = result(clerk, invoice)["by_people"]
+    assert (mark["document_type"], mark["name"], mark["marks"]) == (
+        "purchase_order", "item_code", ["changed"],
+    )  # fmt: skip
 
 
 PAGE = [
@@ -658,10 +744,10 @@ def test_only_a_finance_manager_can_make_an_order_line_a_service(
     saved(app, manager, order, wanted, change("goods_or_service", "services", row=2))
     assert "awaiting_receipt" not in why(clerk, invoice)
     marks = result(clerk, invoice)["by_people"]
-    assert {(m["document_id"], m["line"], m["why"], m["by"]) for m in marks} == {
-        (order, 1, "made_a_service", "Manager"), (order, 2, "made_a_service", "Manager"),
-        (order, 1, "not_on_page", "Manager"), (order, 2, "not_on_page", "Manager"),
-    }  # fmt: skip
+    every = ["changed", "not_on_page", "made_a_service"]
+    assert [(m["document_id"], m["line"], m["marks"], m["by"]) for m in marks] == [
+        (order, 1, every, "Manager"), (order, 2, every, "Manager"),
+    ]  # fmt: skip
     saved(app, clerk, order, change("goods_or_service", "goods", row=1))  # the safe direction
     assert "awaiting_receipt" in why(clerk, invoice)
 

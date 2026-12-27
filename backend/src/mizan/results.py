@@ -15,8 +15,9 @@ from sqlalchemy.orm import Session
 from mizan import audit, records
 from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
-from mizan.documents import UPLOAD_PATH, LineKind, can_read, find_document, names_of
+from mizan.documents import UPLOAD_PATH, DocumentType, LineKind, can_read, find_document, names_of
 from mizan.errors import ApiError, error_responses
+from mizan.extraction.fields import SPECS, critical_cells
 from mizan.models import (
     Approval,
     Case,
@@ -125,7 +126,8 @@ class DecisionOut(BaseModel):
     created_at: datetime
 
 
-class Why(StrEnum):
+class Mark(StrEnum):
+    CHANGED = "changed"
     NOT_ON_PAGE = "not_on_page"
     MADE_A_SERVICE = "made_a_service"
 
@@ -135,16 +137,24 @@ class ByPersonOut(BaseModel):
     at it before deciding."""
 
     document_id: UUID
+    document_type: DocumentType
     document_number: str | None
-    line: int | None = Field(description="The row on that document. Null: not in a table.")
     kind: LineKind | None
+    line: int | None = Field(description="The row on that document. Null: not in a table.")
     name: str
-    why: Why = Field(
-        description="`not_on_page`: given or confirmed by a person, and not found in the text of"
-        " the document. `made_a_service`: a person said that this line of the order is a service,"
-        " so no goods receipt is needed."
+    marks: list[Mark] = Field(
+        description="All that are true. `changed`: another value counts than the one that was read."
+        " `not_on_page`: given or confirmed by a person, and not found in the text of the document."
+        " `made_a_service`: a person said that this line of the order is a service, so no goods"
+        " receipt is needed."
     )
-    by: str
+    raw_text: str | None = Field(description="Exactly as read from the page. Null: nothing.")
+    read_value: str | None = Field(
+        description="What was understood from it. Null: nothing certain."
+    )
+    value: str | None = Field(description="What counts now. Null: not printed, says a person.")
+    by: str = Field(description="Who gave the value, or confirmed it if nobody changed it.")
+    reason: str | None
 
 
 class ResultOut(BaseModel):
@@ -196,35 +206,55 @@ def get_result(db: Db, document_id: UUID) -> ResultOut:
     )
 
 
+# Not critical, but a wrong one compares the wrong lines or skips the receipt.
+_CHANGES_THE_RESULT = frozenset({"item_code", "goods_or_service"})
+
+
+def _marks(kind: str, name: str, value: records.Current, matters: bool) -> list[Mark]:
+    """None: it doesn't rest on a person, or it can't change the result."""
+    if value.correction is None:
+        return []
+    is_changed = records.is_changed(kind, value)
+    marks = []
+    if value.correction.found_on_page is False:
+        marks.append(Mark.NOT_ON_PAGE)
+    if name == "goods_or_service" and value.value == "service":
+        marks.append(Mark.MADE_A_SERVICE)
+    return [Mark.CHANGED, *marks] if is_changed and (marks or matters) else marks
+
+
 def _by_people(db: Session, invoice: Invoice) -> list[ByPersonOut]:
-    found: list[tuple[records.Record, LineKind | None, int | None, str, Why, UUID]] = []
+    """On the invoice, its order, its receipts and earlier invoices. One entry for each value."""
+    found: list[tuple[ByPersonOut, UUID]] = []
 
     def look(
-        record: records.Record, kind: str | None, line: int | None,
-        values: Mapping[str, records.Current],
+        record: records.Record, doc_type: str, row: records.CurrentRow | None,
+        values: Mapping[str, records.Current], kinds: Mapping[str, str], matter: frozenset[str],
     ) -> None:  # fmt: skip
         for name, value in values.items():
-            if value.correction is None:
+            marks = _marks(kinds[name], name, value, name in matter)
+            made = value.change or value.correction
+            if not marks or made is None:
                 continue
-            row = (record, LineKind(kind) if kind else None, line, name)
-            if name == "goods_or_service" and value.value == "service":
-                found.append((*row, Why.MADE_A_SERVICE, value.correction.corrected_by))
-            if value.correction.found_on_page is False:
-                found.append((*row, Why.NOT_ON_PAGE, value.correction.corrected_by))
+            entry = ByPersonOut(
+                document_id=record.document_id, document_type=DocumentType(doc_type),
+                document_number=record.document_number, kind=LineKind(row.kind) if row else None,
+                line=row.position if row else None, name=name, marks=marks,
+                raw_text=value.raw_text, read_value=value.read_value, value=value.value,
+                by="", reason=made.reason,
+            )  # fmt: skip
+            found.append((entry, made.corrected_by))
 
     for record in runs.used_by(db, invoice):
         values = records.values_of(db, record.run_id)
-        look(record, None, None, values.header)
-        for each in values.rows:
-            look(record, each.kind, each.position, each.cells)
-    people = names_of(db, [row[-1] for row in found])
-    return [
-        ByPersonOut(
-            document_id=record.document_id, document_number=record.document_number, kind=kind,
-            line=line, name=name, why=why, by=people[person],
-        )
-        for record, kind, line, name, why, person in found
-    ]  # fmt: skip
+        doc_type, spec = values.doc_type, SPECS[values.doc_type]
+        critical = records.critical_fields(values)
+        look(record, doc_type, None, values.header, spec.header, critical)
+        for row in values.rows:
+            matter = critical_cells(doc_type, row.kind) | _CHANGES_THE_RESULT
+            look(record, doc_type, row, row.cells, spec.line, matter)
+    people = names_of(db, [person for _, person in found])
+    return [entry.model_copy(update={"by": people[person]}) for entry, person in found]
 
 
 def _run(db: Session, run: ReconciliationRun) -> RunOut:

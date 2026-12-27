@@ -1565,6 +1565,9 @@
             "format": "uuid",
             "title": "Document Id"
           },
+          "document_type": {
+            "$ref": "#/components/schemas/DocumentType"
+          },
           "document_number": {
             "anyOf": [
               {
@@ -1575,6 +1578,16 @@
               }
             ],
             "title": "Document Number"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LineKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "line": {
             "anyOf": [
@@ -1588,38 +1601,85 @@
             "title": "Line",
             "description": "The row on that document. Null: not in a table."
           },
-          "kind": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LineKind"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "name": {
             "type": "string",
             "title": "Name"
           },
-          "why": {
-            "$ref": "#/components/schemas/Why",
-            "description": "`not_on_page`: given or confirmed by a person, and not found in the text of the document. `made_a_service`: a person said that this line of the order is a service, so no goods receipt is needed."
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/Mark"
+            },
+            "type": "array",
+            "title": "Marks",
+            "description": "All that are true. `changed`: another value counts than the one that was read. `not_on_page`: given or confirmed by a person, and not found in the text of the document. `made_a_service`: a person said that this line of the order is a service, so no goods receipt is needed."
+          },
+          "raw_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Text",
+            "description": "Exactly as read from the page. Null: nothing."
+          },
+          "read_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Value",
+            "description": "What was understood from it. Null: nothing certain."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "What counts now. Null: not printed, says a person."
           },
           "by": {
             "type": "string",
-            "title": "By"
+            "title": "By",
+            "description": "Who gave the value, or confirmed it if nobody changed it."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           }
         },
         "type": "object",
         "required": [
           "document_id",
+          "document_type",
           "document_number",
-          "line",
           "kind",
+          "line",
           "name",
-          "why",
-          "by"
+          "marks",
+          "raw_text",
+          "read_value",
+          "value",
+          "by",
+          "reason"
         ],
         "title": "ByPersonOut",
         "description": "A value that this result uses and that rests on a person's word. It blocks nothing, but look\nat it before deciding."
@@ -2872,6 +2932,15 @@
         ],
         "title": "LinkedVia"
       },
+      "Mark": {
+        "type": "string",
+        "enum": [
+          "changed",
+          "not_on_page",
+          "made_a_service"
+        ],
+        "title": "Mark"
+      },
       "Me": {
         "properties": {
           "id": {
@@ -3454,14 +3523,6 @@
           "confirmed"
         ],
         "title": "VendorStatus"
-      },
-      "Why": {
-        "type": "string",
-        "enum": [
-          "not_on_page",
-          "made_a_service"
-        ],
-        "title": "Why"
       }
     }
   }

@@ -271,19 +271,54 @@ test("G8: a page that can't be read is said in plain words", async () => {
   expect(screen.getByText(/stays in review/)).toBeTruthy();
 });
 
-test("the result names each value that rests on a person's word", async () => {
+const person = (
+  changes: Partial<components["schemas"]["ByPersonOut"]> = {},
+): components["schemas"]["ByPersonOut"] => ({
+  document_id: "inv-1", document_type: "invoice", document_number: "UB-7724", kind: "line", line: 1,
+  name: "qty", marks: ["changed"], raw_text: "120", read_value: "120", value: "60",
+  by: "Demo AP Executive", reason: "Told by phone", ...changes,
+});
+async function listed(...by_people: components["schemas"]["ByPersonOut"][]) {
   reply("GET me", 200, MANAGER);
   reply("GET inv-1", 200, document_());
-  reply("GET result", 200, result({
-    by_people: [
-      { document_id: "inv-1", document_number: "UB-7724", kind: "line", line: 1, name: "qty", why: "not_on_page", by: "Asha Clerk" },
-      { document_id: "po-1", document_number: "PO-1", kind: "line", line: 2, name: "goods_or_service", why: "made_a_service", by: "Ravi Manager" },
-    ],
-  }));
+  reply("GET result", 200, result({ by_people }));
   open("/documents/inv-1/result");
-  const typed = await screen.findByText(/Quantity, row 1: given by Asha Clerk, and not found on the page/);
-  expect(typed.closest("li")!.querySelector("a")!.getAttribute("href")).toBe("/documents/inv-1");
-  expect(screen.getByText(/row 2: Ravi Manager said that this is a service, so no goods receipt is needed/)).toBeTruthy();
+  const title = await screen.findByRole("heading", { name: "Look at these before you decide" });
+  return within(title.closest("section")!).getAllByRole("listitem");
+}
+
+test("the result says what was read, what counts now, who changed it and why", async () => {
+  const [item] = await listed(person());
+  expect(item!.textContent).toContain(
+    "Invoice UB-7724, row 1, quantity: read as 120, changed to 60 by Demo AP Executive. Reason: Told by phone",
+  );
+  expect(item!.querySelector("a")!.getAttribute("href")).toBe("/documents/inv-1");
+  expect((button("Reject") as HTMLButtonElement).disabled).toBe(false); // it blocks nothing
+});
+
+test("every kind of change has its own words, and one entry with its marks", async () => {
+  const header = { kind: null, line: null, reason: null };
+  const items = await listed(
+    person({ ...header, name: "vendor_gstin", raw_text: "06ZQ", read_value: "06ZQ", value: null }),
+    person({ ...header, name: "document_date", raw_text: "05/09/2026", read_value: null, value: "2026-09-05" }),
+    person({ ...header, name: "po_reference", raw_text: null, read_value: null, value: "PO-1" }),
+    person({ ...header, name: "grand_total", raw_text: "₹56,999.00", read_value: "56999.00", value: "56999.00", marks: ["not_on_page"] }),
+    person({
+      document_id: "po-1", document_type: "purchase_order", document_number: "PO-1", name: "goods_or_service",
+      raw_text: "goods", read_value: "goods", value: "service", marks: ["changed", "not_on_page", "made_a_service"],
+    }),
+  );
+  const words = items.map((item) => item.textContent);
+  expect(words).toHaveLength(5);
+  expect(words[0]).toContain("Invoice UB-7724, supplier GSTIN: read as 06ZQ, marked as not printed by Demo AP Executive.");
+  expect(words[0]).not.toContain("Reason");
+  expect(words[1]).toContain("date: read as 05/09/2026 (not certain), changed to 5 Sep 2026 by");
+  expect(words[2]).toContain("order number: nothing was read, given as PO-1 by");
+  expect(words[3]).toContain("grand total: read as ₹56,999.00, confirmed by");
+  expect(words[3]).toContain("Not found on the page");
+  expect(words[4]).toContain("Purchase order PO-1, row 1, goods or service: read as goods, changed to service by");
+  expect(words[4]).toContain("Not found on the page");
+  expect(words[4]).toContain("Service, so no goods receipt is needed");
 });
 
 test("while a check waits or has failed, the invoice can't be decided", async () => {

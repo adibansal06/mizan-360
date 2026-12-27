@@ -461,20 +461,44 @@ export interface components {
              * Format: uuid
              */
             document_id: string;
+            document_type: components["schemas"]["DocumentType"];
             /** Document Number */
             document_number: string | null;
+            kind: components["schemas"]["LineKind"] | null;
             /**
              * Line
              * @description The row on that document. Null: not in a table.
              */
             line: number | null;
-            kind: components["schemas"]["LineKind"] | null;
             /** Name */
             name: string;
-            /** @description `not_on_page`: given or confirmed by a person, and not found in the text of the document. `made_a_service`: a person said that this line of the order is a service, so no goods receipt is needed. */
-            why: components["schemas"]["Why"];
-            /** By */
+            /**
+             * Marks
+             * @description All that are true. `changed`: another value counts than the one that was read. `not_on_page`: given or confirmed by a person, and not found in the text of the document. `made_a_service`: a person said that this line of the order is a service, so no goods receipt is needed.
+             */
+            marks: components["schemas"]["Mark"][];
+            /**
+             * Raw Text
+             * @description Exactly as read from the page. Null: nothing.
+             */
+            raw_text: string | null;
+            /**
+             * Read Value
+             * @description What was understood from it. Null: nothing certain.
+             */
+            read_value: string | null;
+            /**
+             * Value
+             * @description What counts now. Null: not printed, says a person.
+             */
+            value: string | null;
+            /**
+             * By
+             * @description Who gave the value, or confirmed it if nobody changed it.
+             */
             by: string;
+            /** Reason */
+            reason: string | null;
         };
         /** CaseOut */
         CaseOut: {
@@ -957,6 +981,11 @@ export interface components {
          * @enum {string}
          */
         LinkedVia: "gstin" | "person";
+        /**
+         * Mark
+         * @enum {string}
+         */
+        Mark: "changed" | "not_on_page" | "made_a_service";
         /** Me */
         Me: {
             /**
@@ -1192,11 +1221,6 @@ export interface components {
          * @enum {string}
          */
         VendorStatus: "unverified" | "confirmed";
-        /**
-         * Why
-         * @enum {string}
-         */
-        Why: "not_on_page" | "made_a_service";
     };
     responses: never;
     parameters: never;
