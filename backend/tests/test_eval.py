@@ -91,6 +91,54 @@ def test_failures_and_the_limit_on_cost() -> None:
     assert {document.status for document in result.documents} == {"budget_exceeded"}
 
 
+def test_a_daily_limit_stops_the_run_and_it_continues_without_asking_again(tmp_path: Any) -> None:
+    uploads = list(uploads_of(D04))
+    first, provider = make_ai(perfect(uploads[0].where), down("daily_limit"))
+    stopped = run(uploads, replace(first, provider=Recording(provider, tmp_path)))
+    assert stopped.stopped == f"daily_limit at {uploads[1].where}"
+    assert len(stopped.documents) == 1
+
+    second, provider = make_ai(*[perfect(upload.where) for upload in uploads[1:]])
+    ai = replace(second, provider=Recording(provider, tmp_path))
+    result = run(uploads, ai)
+    assert result.stopped is None and len(result.documents) == len(uploads)
+    assert len(provider.requests) == len(uploads) - 1
+    found = extraction.report(result, ai, D04, "test")
+    assert (found["calls"], found["new_calls"]) == (len(uploads), len(uploads) - 1)
+
+
+def test_a_limit_that_does_not_pass_stops_the_run_too() -> None:
+    waits: list[float] = []
+    ai, provider = make_ai(*[down("rate_limited")] * 5)
+    result = extraction.run(invoice() * 2, ai, Decimal(1), pages_of=pages_of, sleep=waits.append)
+    assert result.stopped == "rate_limited at D04/invoice"
+    assert waits == [60, 60, 60, 60]  # the limit is per minute
+    assert len(provider.requests) == 5
+
+
+def test_the_pause_comes_between_real_calls_only(tmp_path: Any) -> None:
+    def waits(*steps: Any) -> list[float]:
+        found: list[float] = []
+        ai, provider = make_ai(*steps)
+        extraction.run(
+            invoice() * 2, replace(ai, provider=Recording(provider, tmp_path)), Decimal(1),
+            pages_of=pages_of, sleep=found.append, pause=5,
+        )  # fmt: skip
+        return found
+
+    answers = [down(), perfect("D04/invoice")]  # the second document is the same question
+    first = waits(*answers)
+    assert first[1] == pytest.approx(5, abs=0.5)  # after the queue's own wait
+    assert waits() == []
+
+
+def test_failures_say_which_wrong_values_were_marked_verified() -> None:
+    answer: dict[str, Any] = perfect_answer("D04/invoice")
+    answer["grand_total"] |= {"raw_text": "₹48,150.00", "evidence": "₹48,150.00"}
+    score = run(invoice(), make_ai(answered(answer))[0]).score
+    assert "D04/invoice grand_total: wrong, but VERIFIED" in score.failures
+
+
 def test_the_scoring_half_reports_only_totals() -> None:
     cases = [{**D04[0], "split": "eval"}]
     ai, _ = make_ai(perfect("D04/invoice"))

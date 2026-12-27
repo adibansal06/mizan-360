@@ -8,10 +8,10 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from mizan.prices import PRICES
+from mizan.prices import PRICES, Provider
 
 
 def find_repo_root(this_file: Path) -> Path | None:
@@ -65,9 +65,10 @@ class AiSettings(BaseSettings):
 
     model_config = _CONFIG
 
-    llm_provider: Literal["anthropic"] = "anthropic"
-    llm_model: str | None = None  # until the two models are compared (ADR-006a)
+    llm_provider: Provider = "anthropic"
+    llm_model: str | None = None  # must belong to llm_provider
     anthropic_api_key: SecretStr | None = None
+    gemini_api_key: SecretStr | None = None
     llm_daily_budget_usd: Decimal = Field(default=Decimal("2.00"), ge=0)  # per client
     llm_per_document_budget_usd: Decimal = Field(default=Decimal("0.10"), ge=0)
 
@@ -76,12 +77,20 @@ class AiSettings(BaseSettings):
     def _placeholders_mean_unset(cls, values: dict[str, object]) -> dict[str, object]:
         return {name: value for name, value in values.items() if value != NOT_CHOSEN}
 
-    @field_validator("llm_model")
-    @classmethod
-    def _model_has_a_price(cls, model: str | None) -> str | None:
-        if model is not None and model not in PRICES:
-            raise ValueError("LLM_MODEL must be one of: " + ", ".join(sorted(PRICES)))
-        return model
+    @model_validator(mode="after")
+    def _model_belongs_to_the_provider(self) -> "AiSettings":
+        ours = [name for name, price in PRICES.items() if price.provider == self.llm_provider]
+        if self.llm_model is not None and self.llm_model not in ours:
+            raise ValueError(
+                f"With LLM_PROVIDER={self.llm_provider}, LLM_MODEL must be one of: "
+                + ", ".join(sorted(ours))
+            )
+        return self
+
+    @property
+    def api_key(self) -> SecretStr | None:
+        """The chosen provider's own key. Never the other one."""
+        return self.gemini_api_key if self.llm_provider == "gemini" else self.anthropic_api_key
 
 
 class MigrationSettings(BaseSettings):

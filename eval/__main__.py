@@ -34,6 +34,7 @@ def _arguments() -> argparse.Namespace:
     run.add_argument("--effort", choices=["low", "medium", "high"], default="low")
     run.add_argument("--tag", required=True, help="names the result and the stored answers")
     run.add_argument("--max-cost", type=Decimal, default=Decimal("1.00"), help="US dollars")
+    run.add_argument("--pause", type=float, default=5, help="seconds between real calls")
     run.add_argument("--replay", action="store_true", help="use the stored answers; no calls")
     run.add_argument("--estimate", action="store_true", help="print the highest cost and stop")
     return parser.parse_args()
@@ -45,11 +46,16 @@ def main() -> int:
         sys.exit("The scoring half is always run whole")
     result_file = RESULTS / f"{args.tag}.json"
     if not args.replay and not args.estimate and result_file.exists():
-        sys.exit(f"{result_file.name} exists. Use another --tag")
-    ai = replace(ai_from(AiSettings()), effort=args.effort)
+        if not json.loads(result_file.read_text("utf-8"))["stopped"]:
+            sys.exit(f"{result_file.name} exists. Use another --tag")
+        print("Continuing a run that stopped early. Stored answers aren't asked for again")
+    settings = AiSettings()
+    ai = replace(ai_from(settings), effort=args.effort)
     ai = replace(ai, model=args.model or ai.model)
     if ai.model is None:
         sys.exit("Choose a model with --model or LLM_MODEL")
+    if not args.replay and not args.estimate and PRICES[ai.model].provider != settings.llm_provider:
+        sys.exit(f"{ai.model} isn't a model of LLM_PROVIDER={settings.llm_provider}")
     cases = extraction.cases_of(args.split, args.cases)
     uploads = list(extraction.uploads_of(cases))
     if args.estimate:
@@ -59,12 +65,12 @@ def main() -> int:
     if args.replay:
         ai = replace(ai, provider=ReplayProvider(ANSWERS / args.tag))
     elif ai.provider is None:
-        sys.exit("No ANTHROPIC_API_KEY. Use --replay for stored answers")
+        sys.exit(f"No {settings.llm_provider.upper()}_API_KEY. Use --replay for stored answers")
     else:
         ai = replace(ai, provider=RecordingProvider(ai.provider, ANSWERS / args.tag))
 
     result = extraction.run(
-        uploads, ai, args.max_cost,
+        uploads, ai, args.max_cost, pause=args.pause,
         progress=lambda d: print(f"{d.where} {d.status} ${d.cost_usd:.5f} {d.seconds:.1f}s"),
     )  # fmt: skip
     found = extraction.report(result, ai, cases, args.tag)

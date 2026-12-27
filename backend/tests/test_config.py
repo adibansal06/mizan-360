@@ -92,11 +92,12 @@ def test_empty_and_placeholder_values_mean_unset(monkeypatch: pytest.MonkeyPatch
 
 
 def test_only_the_worker_ever_holds_the_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-secret")
-    assert "anthropic_api_key" not in Settings.model_fields
-    settings = make_ai_settings()
-    assert "sk-secret" not in repr(settings)
-    assert settings.anthropic_api_key is not None
+    for name in ("anthropic_api_key", "gemini_api_key"):
+        monkeypatch.setenv(name.upper(), "sk-secret")
+        assert name not in Settings.model_fields
+        settings = make_ai_settings()
+        assert "sk-secret" not in repr(settings)
+        assert getattr(settings, name) is not None
 
 
 @pytest.mark.parametrize("fault", ["llm:timeout", "llm:429", "llm:500", "llm:bad_output"])
@@ -118,6 +119,21 @@ def test_planned_faults(
 def test_wrong_ai_settings_are_refused(wrong: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
         make_ai_settings(**wrong)
+
+
+@pytest.mark.parametrize(
+    ("provider", "model"),
+    [("gemini", "claude-haiku-5-5"), ("anthropic", "gemini-3.5-flash-lite")],
+)
+def test_a_model_of_the_other_provider_is_refused(provider: str, model: str) -> None:
+    with pytest.raises(ValidationError, match="LLM_MODEL") as error:
+        make_ai_settings(llm_provider=provider, llm_model=model, gemini_api_key="sk-secret")
+    assert "sk-secret" not in str(error.value)
+
+
+def test_a_model_of_the_chosen_provider_is_accepted() -> None:
+    settings = make_ai_settings(llm_provider="gemini", llm_model="gemini-3.5-flash-lite")
+    assert settings.llm_model == "gemini-3.5-flash-lite"
 
 
 def test_an_unknown_fault_is_refused(make_settings: MakeSettings) -> None:

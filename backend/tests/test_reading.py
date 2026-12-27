@@ -210,6 +210,15 @@ def test_a_refused_key(queue: Engine) -> None:
     assert job_of(queue, document).attempts == 1
 
 
+def test_a_daily_limit_fails_at_once_because_waiting_seconds_cannot_help(queue: Engine) -> None:
+    document = add(queue)
+    ai, provider = make_ai(down("daily_limit"))
+    work(queue, ai)
+    assert state(queue, document) == ("failed", "ai_unavailable")
+    assert len(provider.requests) == 1
+    assert get_errors(queue) == []
+
+
 # ---- G3: the provider is down ----
 
 

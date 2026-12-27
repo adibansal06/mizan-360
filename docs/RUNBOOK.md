@@ -60,13 +60,16 @@ Then run `chmod 600 .env` in `/opt/mizan`, and save the values in the password m
 
 Optional, for reading documents with AI. Only the worker gets these:
 ```
+LLM_PROVIDER=<anthropic or gemini>
+LLM_MODEL=<a model of that provider, see .env.example>
 ANTHROPIC_API_KEY=<key with a spending limit set in Anthropic's console>
-LLM_MODEL=<the model chosen in ADR-006a>
+GEMINI_API_KEY=<only for gemini>
 LLM_DAILY_BUDGET_USD=2.00
 LLM_PER_DOCUMENT_BUDGET_USD=0.10
 ```
 - Without a key or a model, the site still works, and each document says "AI reading isn't set up yet". After adding them, press **Retry** on those documents.
 - The daily budget is per client and Indian calendar day. At 0, no call is made. The limit in Anthropic's console is what covers all clients together.
+- On Gemini's free tier nothing is paid, and the budgets count what the paid tier would cost. Google may use what is sent, so upload made-up documents only.
 - After changing any of them, run `docker compose up -d --wait worker`.
 - Never set `MIZAN_FAULT` here. The app refuses to start with it on the public site.
 

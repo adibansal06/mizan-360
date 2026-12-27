@@ -94,6 +94,8 @@ def _read(db: Session, job: ClaimedJob, document_id: UUID, ai: Ai) -> None:
     except CallFailed as exc:
         if exc.kind == "not_authorised":
             raise JobFailed(FailureReason.AI_NOT_CONFIGURED) from None
+        if exc.kind == "daily_limit":  # the queue would give up long before it ends
+            raise JobFailed(FailureReason.AI_UNAVAILABLE) from None
         raise
     reading = check(answer, pages, doc_type)
 

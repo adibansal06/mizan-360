@@ -676,6 +676,13 @@ class EmbeddingProvider(Protocol):
 ```
 
 - **v0.4: one production implementation of each [D].** Exactly one `LLMProvider` and one `EmbeddingProvider` are implemented, for whichever providers win the selection spike. The protocols stay, so adding a second provider later means one new class plus its adapter tests, with no changes elsewhere. Test doubles (`ReplayProvider`, `FakeEmbeddingProvider`) are not providers; they exist so CI runs offline.
+- **Added 27 Dec (owner): a second `LLMProvider`, Google Gemini** (`mizan/gemini.py`), because the Anthropic API can't be paid for now. `LLM_PROVIDER` chooses; a model of the other provider is refused at startup. The Anthropic adapter is unchanged. What differs is handled inside the adapter:
+  - `$ref` in our schema is replaced by what it points to, because Google describes it only for schemas that contain themselves.
+  - Thinking tokens are reported apart, and counted as output.
+  - The SDK's retries are off, and the key, address and API version are set explicitly, so other Google settings on the computer have no effect.
+  - A used-up daily limit is `daily_limit`: the job fails at once (`ai_unavailable`) and a person can press Retry. It is recognised by "PerDay" in Google's quota name, which Google doesn't document. Unrecognised, it is `rate_limited` and is retried first.
+  - **Cost is an estimate on the free tier:** the paid price is used so that the budgets keep working, but nothing is paid.
+  - **Free tier: Google may use what is sent, and people may read it.** Synthetic documents only.
 - **How we choose without building three adapters:** a **throwaway spike** in `eval/spikes/` (not production code, deleted or archived after the ADR) calls each candidate's official SDK directly:
   - **LLM candidates:** two Anthropic models, `claude-haiku-5-5` and `claude-sonnet-5-6`, on dev cases D01–D10 → field accuracy, schema-valid rate, cost per document from the usage fields, p95 latency.
   - **Embedding candidates:** 2–3 models on the ~15 dev retrieval queries → Recall@5, MRR, cost.
@@ -717,7 +724,8 @@ class EmbeddingProvider(Protocol):
   - **Incorrectly-accepted count (target 0, actual reported)**.
   - `email_draft`: each draft from the eval cases is scored against the checklist in `docs/PRODUCT_REQUIREMENTS.md` §4 (discrepancy type/line, amounts and quantities, references, correct request, correct vendor), plus "every number in the body exists in the case data". Reported per version alongside the other suites.
   - Cost/doc, p50/p95 latency, schema-valid rate, and the retrieval/answer metrics from F7–F9.
-- **Runner:** `python -m eval run --suite extraction --split dev --tag v1 [--model …] [--cases D01-D10] [--max-cost …] [--estimate] [--replay]` → `eval/results/<suite>/<tag>.json` with git sha, dataset hash, config versions, cost. `python -m eval report` → `eval/REPORT.md` diff table across versions.
+- **Runner:** `python -m eval run --suite extraction --split dev --tag v1 [--model …] [--cases D01-D10] [--max-cost …] [--pause SECONDS] [--estimate] [--replay]` → `eval/results/<suite>/<tag>.json` with git sha, dataset hash, config versions, cost. `python -m eval report` → `eval/REPORT.md` diff table across versions.
+- **Limits of the provider:** the runner pauses between real calls (5 s unless `--pause` says otherwise). At a daily limit, or a limit per minute that doesn't pass, it stops and keeps its answers. The same command then continues, and stored answers aren't asked for again.
 - **Honesty mechanics:** small n → show counts alongside %; LLM nondeterminism → rerun a 10-case subset 3× and report the spread; failures are listed with examples.
 - **CI:** a replay smoke run on 5 cases must pass and must reproduce the scores in the stored cassette results.
 - **Explain:** dev/eval split and leakage; why per-field metrics instead of one blended number; why "incorrectly accepted" is the safety metric.

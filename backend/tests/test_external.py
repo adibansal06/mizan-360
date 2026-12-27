@@ -52,7 +52,7 @@ def test_failures_that_may_pass_are_retried_by_the_queue(kind: str) -> None:
     assert (outcome.status, outcome.billed) == (kind, kind == "timeout")
 
 
-@pytest.mark.parametrize("kind", ["not_authorised", "bad_request"])
+@pytest.mark.parametrize("kind", ["not_authorised", "bad_request", "daily_limit"])
 def test_other_failures_are_final(kind: str) -> None:
     error, [outcome] = attempt(failing(kind))
     assert isinstance(error, CallFailed) and error.kind == kind

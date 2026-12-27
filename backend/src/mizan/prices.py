@@ -1,17 +1,25 @@
 """What each AI model costs, in US dollars per million tokens.
 
-From https://platform.claude.com/docs/en/about-claude/pricing on 26 Dec 2026. When a price
-changes, change the version too: it is saved with every call.
+Claude: https://platform.claude.com/docs/en/about-claude/pricing on 26 Dec 2026.
+Gemini: https://ai.google.dev/gemini-api/docs/pricing on 27 Dec 2026, the paid standard price.
+When a price changes, change the version too: it is saved with every call.
+
+**On Gemini's free tier we pay nothing.** The cost is then an estimate: what the same call would
+cost on the paid tier. It is still counted, so that the budgets keep working.
 """
 
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Literal
 
-PRICES_VERSION = "2026-12-26"
+PRICES_VERSION = "2026-12-27"
+
+Provider = Literal["anthropic", "gemini"]
 
 
 @dataclass(frozen=True)
 class Price:
+    provider: Provider
     input: Decimal
     output: Decimal
     long_from: int | None = None  # above this many input tokens, the whole call costs more
@@ -21,9 +29,10 @@ class Price:
 
 PRICES = {
     "claude-haiku-5-5": Price(
-        Decimal("0.10"), Decimal("0.50"), 100_000, Decimal("0.50"), Decimal("2.50")
+        "anthropic", Decimal("0.10"), Decimal("0.50"), 100_000, Decimal("0.50"), Decimal("2.50")
     ),
-    "claude-sonnet-5-6": Price(Decimal("2"), Decimal("10")),
+    "claude-sonnet-5-6": Price("anthropic", Decimal("2"), Decimal("10")),
+    "gemini-3.5-flash-lite": Price("gemini", Decimal("0.30"), Decimal("2.50")),  # with thinking
 }
 
 

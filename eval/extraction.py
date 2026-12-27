@@ -93,7 +93,15 @@ def _gold(folder: Path, name: str) -> dict[str, Any]:
 class MemoryLedger:
     """The worker's budget rules without a database. The day's limit is the run's --max-cost."""
 
-    def __init__(self, document_budget: Decimal, max_cost: Decimal) -> None:
+    def __init__(
+        self,
+        document_budget: Decimal,
+        max_cost: Decimal,
+        pause: float = 0,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self._pause, self._sleep = pause, sleep
+        self._next_call = time.monotonic()
         self._document_budget, self._max_cost = document_budget, max_cost
         self.spent = Decimal(0)
         self.calls: list[dict[str, Any]] = []
@@ -107,6 +115,8 @@ class MemoryLedger:
             raise MaxCostReached
         if self._document + worst > self._document_budget:
             raise BudgetExceeded
+        if (wait := self._next_call - time.monotonic()) > 0:
+            self._sleep(wait)
         return worst
 
     def finish(self, call: Decimal, request: LLMRequest, outcome: Outcome[LLMResult]) -> None:
@@ -117,12 +127,15 @@ class MemoryLedger:
             paid = cost(request.model, *tokens)
         elif outcome.billed:
             paid = call
+        stored = outcome.result is not None and outcome.result.stored
+        if not stored:
+            self._next_call = time.monotonic() + self._pause
         self.spent += paid
         self._document += paid
         self.calls.append(
             {"status": outcome.status, "latency_ms": outcome.latency_ms, "cost_usd": paid,
              "input_tokens": tokens[0], "output_tokens": tokens[1],
-             "max_tokens": request.max_tokens}
+             "max_tokens": request.max_tokens, "stored": stored}
         )  # fmt: skip
 
     def answers(self, key: str) -> Sequence[SavedAnswer]:
@@ -130,6 +143,10 @@ class MemoryLedger:
 
     def save(self, call: Decimal, key: str, answer: SavedAnswer) -> None:
         return None
+
+
+class LimitReached(Exception):
+    """The provider's limit didn't pass in a few minutes, so the next document would meet it too."""
 
 
 class MaxCostReached(Exception):
@@ -173,9 +190,11 @@ def run(
     *,
     pages_of: Pages = pages_of,
     sleep: Callable[[float], None] = time.sleep,
+    pause: float = 0,
     progress: Callable[[DocumentResult], None] = lambda _: None,
 ) -> Run:
-    ledger = MemoryLedger(ai.document_budget, max_cost)
+    """`pause`: seconds between real calls, to stay under a limit per minute."""
+    ledger = MemoryLedger(ai.document_budget, max_cost, pause, sleep)
     result = Run()
     for upload in uploads:
         ledger.next_document()
@@ -184,6 +203,9 @@ def run(
             status, mismatch = _one(upload, ai, ledger, pages_of(upload), result, sleep)
         except MaxCostReached:
             result.stopped = f"--max-cost reached at {upload.where}"
+            break
+        except LimitReached:
+            result.stopped = f"rate_limited at {upload.where}"
             break
         except CallFailed as exc:  # a wrong key or request would fail for every document
             result.stopped = f"{exc.kind} at {upload.where}"
@@ -212,9 +234,12 @@ def _one(
             answer = Reader(ai, ledger).read(upload.doc_type, inputs)
             break
         except TransientError as exc:
+            limited = ledger.calls[-1]["status"] == "rate_limited"
             if attempt == MAX_ATTEMPTS:
+                if limited:
+                    raise LimitReached from None
                 return exc.reason, None
-            sleep(backoff(attempt).total_seconds())
+            sleep(60 if limited else backoff(attempt).total_seconds())
         except SchemaFailed:
             return "schema", None
         except BudgetExceeded:
@@ -260,6 +285,7 @@ def report(result: Run, ai: Ai, cases: list[dict[str, Any]], tag: str) -> dict[s
     score, documents = result.score, result.documents
     spent = sum((d.cost_usd for d in documents), Decimal(0))
     calls = [call for d in documents for call in d.calls]
+    new = [d for d in documents if not any(call["stored"] for call in d.calls)]
     is_dev = all(case["split"] == "dev" for case in cases)
     return {
         "suite": "extraction",
@@ -280,9 +306,10 @@ def report(result: Run, ai: Ai, cases: list[dict[str, Any]], tag: str) -> dict[s
         "statuses": dict(Counter(d.status for d in documents)),
         "cost_usd": str(spent),
         "cost_per_document_usd": str(spent / len(documents)) if documents else None,
-        "seconds_p50": _percentile([d.seconds for d in documents], 0.5),
-        "seconds_p95": _percentile([d.seconds for d in documents], 0.95),
+        "seconds_p50": _percentile([d.seconds for d in new], 0.5),
+        "seconds_p95": _percentile([d.seconds for d in new], 0.95),
         "calls": len(calls),
+        "new_calls": sum(not call["stored"] for call in calls),  # the others were stored
         "input_tokens": sum(call["input_tokens"] for call in calls),
         "output_tokens": sum(call["output_tokens"] for call in calls),
         "values": {name: score.total(name) for name in (*RESULTS, "printed")},
@@ -308,7 +335,8 @@ def as_text(found: dict[str, Any]) -> str:
         f" {rows.get('extra', 0)}",
         f"flags {flags.get('flagged', 0)}, of which on right values"
         f" {flags.get('flagged_but_right', 0)} · verified but wrong"
-        f" {flags.get('verified_but_wrong', 0)}",
+        f" {flags.get('verified_but_wrong', 0)}, in rows that aren't printed"
+        f" {flags.get('verified_in_extra_rows', 0)}",
         f"types {found['types']}",
         f"cost ${found['cost_usd']} · seconds p50 {found['seconds_p50']:.1f}, p95"
         f" {found['seconds_p95']:.1f} · tokens in {found['input_tokens']}, out"

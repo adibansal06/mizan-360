@@ -1,11 +1,11 @@
-"""The AI provider (docs/ARCHITECTURE.md F12). One real implementation; ReplayProvider plays back
-stored answers, so tests and CI need no key and no network."""
+"""The AI provider (docs/ARCHITECTURE.md F12). Anthropic is here, Gemini in mizan.gemini.
+ReplayProvider plays back stored answers, so tests and CI need no key and no network."""
 
 import base64
 import hashlib
 import json
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -14,10 +14,11 @@ import anthropic
 import httpx2
 
 from mizan.external import CallFailed
-from mizan.prices import cost
+from mizan.prices import PRICES, cost
 
 TIMEOUT_SECONDS = 60  # for the answer, after at most 5 to connect
-MAX_IMAGE_TOKENS = 4784  # the provider makes larger pictures smaller
+MAX_IMAGE_TOKENS = 4784  # Anthropic makes larger pictures smaller
+GEMINI_IMAGE_TOKENS = 1120  # whatever its size
 
 Effort = Literal["low", "medium", "high"]
 
@@ -48,6 +49,7 @@ class LLMResult:
     stop_reason: str  # only "end_turn" means a complete answer
     input_tokens: int
     output_tokens: int
+    stored: bool = False  # an earlier answer, not a new call
 
 
 class LLMProvider(Protocol):
@@ -63,12 +65,33 @@ def _image_tokens(png: bytes) -> int:
     return min(-(-width // 28) * -(-height // 28), MAX_IMAGE_TOKENS)
 
 
+def without_references(schema: dict[str, Any]) -> dict[str, Any]:
+    """The same JSON schema with each `$ref` replaced by what it points to in `$defs`."""
+    shared = schema.get("$defs", {})
+
+    def resolved(node: Any) -> Any:
+        if isinstance(node, list):
+            return [resolved(item) for item in node]
+        if not isinstance(node, dict):
+            return node
+        if "$ref" in node:
+            return resolved(shared[node["$ref"].removeprefix("#/$defs/")])
+        return {name: resolved(value) for name, value in node.items() if name != "$defs"}
+
+    result: dict[str, Any] = resolved(schema)
+    return result
+
+
 def worst_cost(request: LLMRequest) -> Decimal:
     """More than the call can cost: two bytes per token, and the whole output used."""
-    written = [request.system, json.dumps(request.schema)]
+    gemini = PRICES[request.model].provider == "gemini"
+    schema = without_references(request.schema) if gemini else request.schema
+    written = [request.system, json.dumps(schema)]
     written += [part.text for part in request.content if isinstance(part, Text)]
     tokens = 500 + sum(len(text.encode()) // 2 + 1 for text in written)
-    tokens += sum(_image_tokens(part.png) for part in request.content if isinstance(part, Image))
+    smallest = GEMINI_IMAGE_TOKENS if gemini else 0
+    images = [part.png for part in request.content if isinstance(part, Image)]
+    tokens += sum(max(_image_tokens(png), smallest) for png in images)
     return cost(request.model, tokens, request.max_tokens)
 
 
@@ -158,17 +181,22 @@ class ReplayProvider:
         path = self._folder / f"{request_key(request)}.json"
         if not path.is_file():
             raise NotRecorded(path.name)
-        return LLMResult(**json.loads(path.read_text("utf-8")))
+        return replace(LLMResult(**json.loads(path.read_text("utf-8"))), stored=True)
 
 
 class RecordingProvider:
-    """Asks the real provider and stores the answer, for ReplayProvider."""
+    """Asks the real provider and stores the answer, for ReplayProvider. A question that already
+    has a stored answer isn't asked again, so a run that stopped can continue."""
 
     def __init__(self, provider: LLMProvider, folder: Path) -> None:
         self.name = provider.name
         self._provider, self._folder = provider, folder
 
     def generate_structured(self, request: LLMRequest) -> LLMResult:
+        try:
+            return ReplayProvider(self._folder).generate_structured(request)
+        except NotRecorded:
+            pass
         result = self._provider.generate_structured(request)
         self._folder.mkdir(parents=True, exist_ok=True)
         path = self._folder / f"{request_key(request)}.json"

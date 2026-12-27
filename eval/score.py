@@ -50,7 +50,10 @@ class Score:
             counts["printed"] += 1
         if result != "right":
             problem = f" ({checked.problem})" if checked.problem else ""
-            self.failures.append(f"{where} {name}: {result}{problem}")
+            dangerous = checked.confidence == "verified" and result in ("wrong", "invented")
+            self.failures.append(
+                f"{where} {name}: {result}" + (", but VERIFIED" if dangerous else problem)
+            )
         if checked.needs_check:
             self.flagged["flagged"] += 1
             if result == "right" and truth["value"] is not None:
@@ -100,4 +103,8 @@ def _score_rows(
         else:
             score.failures.append(f"{where} {kind} {t + 1}: not found")
     for r in set(range(len(rows))) - set(read_as.values()):
-        score.failures.append(f"{where} {kind} {r + 1} of ours isn't printed")
+        verified = sum(cell.confidence == "verified" for cell in rows[r].cells.values())
+        score.flagged["verified_in_extra_rows"] += verified
+        score.failures.append(
+            f"{where} {kind} {r + 1} of ours isn't printed ({verified} values VERIFIED)"
+        )

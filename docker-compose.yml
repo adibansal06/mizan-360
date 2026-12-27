@@ -19,6 +19,7 @@ x-app-environment: &app-environment
 # Only the worker calls the AI, so only the worker gets the key. Without one, uploads still work.
 x-ai-environment: &ai-environment
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
   LLM_PROVIDER: ${LLM_PROVIDER:-}
   LLM_MODEL: ${LLM_MODEL:-}
   LLM_DAILY_BUDGET_USD: ${LLM_DAILY_BUDGET_USD:-}

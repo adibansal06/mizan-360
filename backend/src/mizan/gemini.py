@@ -1,0 +1,110 @@
+"""Google Gemini as the AI provider (docs/ARCHITECTURE.md F12). Imported only when it is chosen.
+
+On the free tier Google may use what is sent, and people may read it: made-up documents only.
+"""
+
+import json
+from typing import Any
+
+import httpx2
+from google import genai
+from google.genai import errors, types
+
+from mizan.external import CallFailed
+from mizan.llm import TIMEOUT_SECONDS, LLMRequest, LLMResult, Text, without_references
+
+_LEVELS = {
+    "low": types.ThinkingLevel.LOW,
+    "medium": types.ThinkingLevel.MEDIUM,
+    "high": types.ThinkingLevel.HIGH,
+}
+
+
+class GeminiProvider:
+    name = "gemini"
+
+    def __init__(self, api_key: str, http_client: httpx2.Client | None = None) -> None:
+        http = http_client or httpx2.Client()
+        http.event_hooks = {"request": [_connect_quickly]}
+        # The SDK also reads Google's own environment variables. Everything they could change is
+        # set here: the key, the address, the API version, and Google's paid platform.
+        self._client = genai.Client(
+            api_key=api_key,
+            enterprise=False,
+            vertexai=False,
+            http_options=types.HttpOptions(
+                base_url="https://generativelanguage.googleapis.com/",
+                api_version="v1",
+                timeout=TIMEOUT_SECONDS * 1000,
+                retry_options=types.HttpRetryOptions(attempts=1),  # the queue retries
+                httpx_client=http,
+            ),
+        )
+
+    def generate_structured(self, request: LLMRequest) -> LLMResult:
+        # No temperature: this model ignores it.
+        try:
+            response = self._client.models.generate_content(
+                model=request.model,
+                contents=types.Content(
+                    role="user", parts=[_part(part) for part in request.content]
+                ),
+                config=types.GenerateContentConfig(
+                    system_instruction=request.system,
+                    max_output_tokens=request.max_tokens,
+                    thinking_config=types.ThinkingConfig(thinking_level=_LEVELS[request.effort]),
+                    response_mime_type="application/json",
+                    response_json_schema=without_references(request.schema),
+                ),
+            )
+        except errors.APIError as exc:
+            raise _failure(exc) from None
+        except httpx2.TransportError as exc:
+            never_sent = isinstance(exc, httpx2.ConnectError | httpx2.ConnectTimeout)
+            kind = "timeout" if isinstance(exc, httpx2.TimeoutException) else "connection"
+            raise CallFailed(kind, billed=not never_sent) from None
+        except ValueError:  # an answer that isn't even the API's own JSON
+            raise CallFailed("server_error", billed=True) from None
+        return _result(response)
+
+
+def _connect_quickly(request: httpx2.Request) -> None:
+    """The SDK has one time limit for everything. Connecting gets a shorter one."""
+    request.extensions["timeout"]["connect"] = 5
+
+
+def _part(part: Any) -> types.Part:
+    if isinstance(part, Text):
+        return types.Part(text=part.text)
+    return types.Part(inline_data=types.Blob(data=part.png, mime_type="image/png"))
+
+
+def _result(response: types.GenerateContentResponse) -> LLMResult:
+    used = response.usage_metadata or types.GenerateContentResponseUsageMetadata()
+    text, stop_reason = "", "blocked"  # no candidate: the question itself was refused
+    if response.candidates:
+        [candidate, *_] = response.candidates
+        parts = (candidate.content.parts if candidate.content else None) or []
+        text = "".join(part.text or "" for part in parts if not part.thought)
+        reason = candidate.finish_reason
+        stop_reason = "end_turn" if reason == "STOP" else str(reason.value if reason else "unknown")
+    return LLMResult(
+        text=text,
+        stop_reason=stop_reason.lower(),
+        input_tokens=used.prompt_token_count or 0,
+        # Thinking is reported apart, but costs the same as the answer.
+        output_tokens=(used.candidates_token_count or 0) + (used.thoughts_token_count or 0),
+    )
+
+
+def _failure(error: errors.APIError) -> CallFailed:
+    """Google's details choose our word for it, and go no further: they can quote us."""
+    details = json.dumps(error.details, default=str)
+    if error.code in (408, 504):
+        return CallFailed("timeout", billed=True)
+    if error.code in (401, 403, 404) or "API_KEY_INVALID" in details:
+        return CallFailed("not_authorised", billed=False)
+    if error.code == 429:
+        # Seen in practice, not in Google's documentation. Unrecognised, it is "rate_limited".
+        return CallFailed("daily_limit" if "PerDay" in details else "rate_limited", billed=False)
+    return CallFailed("server_error" if error.code >= 500 else "bad_request", billed=False)
