@@ -35,3 +35,8 @@ def test_the_codes_were_found() -> None:
 )  # fmt: skip
 def test_the_screens_have_words_for(code: str) -> None:
     assert re.search(rf"^  {code}: ", WORDS, re.MULTILINE)
+
+
+@pytest.mark.parametrize("rule", engine.NOT_BUILT)
+def test_the_engine_uses_the_same_words(rule: str) -> None:
+    assert f'  {rule}: "{engine._IN_WORDS[rule]}"' in WORDS

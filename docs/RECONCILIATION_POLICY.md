@@ -55,6 +55,19 @@ A similar number gives `NEEDS_REVIEW (possible_duplicate)`, only together with t
 
 **Unconfirmed vendor (E2):** an invoice whose vendor is new (`unverified`), or only suggested as a match, is `NEEDS_REVIEW (vendor_unconfirmed)` until a human confirms the vendor. `VENDOR_CONSISTENCY` runs only once the vendor is confirmed, so an unconfirmed vendor is not a mismatch.
 
+**Which vendor a document belongs to (27 Dec).** An invoice, order or receipt finds its vendor in the same way:
+- **GSTIN valid, found on the page and known:** linked by itself. If that vendor isn't confirmed yet, the document still waits for the confirmation.
+- **New GSTIN of a known company (same PAN):** only suggested, as "same company, new GST registration".
+- **No usable GSTIN:** confirmed vendors with a similar name are suggested. A name alone never links.
+- **Usable GSTIN of an unknown company:** a new `unverified` vendor. Without a usable GSTIN no vendor is created, and a GSTIN that isn't usable is never saved to one.
+- **A GSTIN with another PAN is another company.** Linking such a document to an existing vendor is always refused. A Finance Manager can confirm it as a new vendor.
+
+*Assumptions, to confirm with a real accounts payable person:* the supplier's GSTIN isn't usable if it equals the buyer's on the same document; names are similar from 0.5 (`pg_trgm`), at most three suggestions; confirming a known but unconfirmed company from a document with its new GSTIN also accepts that GSTIN.
+
+**`VENDOR_CONSISTENCY` in detail** *(assumption, to confirm with a real accounts payable person)*: an order or receipt of a vendor with another PAN is a `MISMATCH`, also if that vendor isn't confirmed. Another GSTIN of the same vendor isn't one. If the vendor of the order or receipt isn't known, the result is `NEEDS_REVIEW (vendor_unknown)` and names the document. A person can link it.
+
+**Checks that don't exist yet:** while a rule of this table isn't built, no result is better than `NEEDS_REVIEW (checks_not_built)`, with the missing checks in plain words. A worse outcome still wins. The reason disappears by itself when the last rule is built (Day 5).
+
 **PO lookup while the vendor is unconfirmed:** the PO is looked up by its number within the same client (`org_id`), not only within the resolved vendor, and the link is provisional.
 - **One PO found:** it counts as having a PO, so there is no `HOLD` for a missing PO. The outcome is at best `NEEDS_REVIEW (vendor_unconfirmed)`, and the other rules still run.
 - **More than one PO found:** Mizan never picks one. `NEEDS_REVIEW`, and a person chooses. This is a safety net only: PO numbers are unique within a client, because the client issues its own POs *(assumption, to confirm with a real accounts payable person)*.
@@ -103,6 +116,8 @@ For a wrong upload: an invoice, PO, GRN or credit note that should not be in Miz
 | Investigate, correct extracted fields, assign/follow up, recommend | ✓ | ✓ | — |
 | Mark an invoice with no valid PO as goods or service *(R3, assumption)*: same roles that correct extracted fields, never client apps | ✓ | ✓ | — |
 | **Clear a fully matched invoice** (`MATCHED` / within tolerance, no open duplicate review) | ✓ (not if they corrected a critical field) | ✓ (not if they corrected a critical field) | — |
+| Link a document to a vendor that is **already confirmed**, or change that choice until an invoice that uses it is finally decided | ✓ | ✓ | — |
+| **Confirm a new vendor**, or add a new GSTIN to a known one *(assumption, to confirm with a real accounts payable person: a fake vendor is a common fraud, so the person who enters invoices shouldn't accept it)* | — | ✓ | — |
 | Clear a **suspected** duplicate (with reason) | ✓ | ✓ | — |
 | Withdraw or restore a document (with reason) *(assumption, §4a)* | ✓ | ✓ | — |
 | Approve / hold / reject **any held invoice, regardless of amount** (no threshold, Q5); authorise exceptions | — | ✓ (not if they corrected a critical field) | — |

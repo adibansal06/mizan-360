@@ -2,7 +2,8 @@
 
 From backend/, after the seed: uv run python -m tests.local_data
 
-The readings are MADE UP from the gold files of four dev cases. They are not a result of any AI,
+The readings are MADE UP from the gold files of five dev cases, and of two extra ones about vendors
+(tests/extra_cases.py). They are not a result of any AI,
 and each row says so. Matching is real: the worker does it. This file is outside `src`, so it
 isn't in the image.
 """
@@ -18,10 +19,11 @@ from mizan.db import make_engine, scope_to_org
 from mizan.models import Document, DocumentPage, Org
 from mizan.seed import CLIENTS
 from mizan.storage import blobs
+from tests.extra_cases import DEMO_FILES
 from tests.gold import DEV_FILES, gold, pdf_bytes
 from tests.reading import save_made_up
 
-CASES = ("D01", "D04", "D05", "D13")
+CASES = ("D01", "D04", "D05", "D13", "D20")
 CLIENT = next(iter(CLIENTS))
 
 
@@ -36,12 +38,11 @@ def fill(settings: Settings) -> list[str]:
             org = db.scalar(select(Org.id).where(Org.name == CLIENT))
         if org is None:
             raise SystemExit("Create the demo users first: uv run python -m mizan.seed")
-        for name in DEV_FILES:
-            if name.startswith(CASES):
-                with Session(engine) as db, db.begin():  # all of one document, or nothing
-                    scope_to_org(db, org)
-                    if _add(db, name):
-                        added.append(name)
+        for name in [*(name for name in DEV_FILES if name.startswith(CASES)), *DEMO_FILES]:
+            with Session(engine) as db, db.begin():  # all of one document, or nothing
+                scope_to_org(db, org)
+                if _add(db, name):
+                    added.append(name)
     finally:
         engine.dispose()
     return added

@@ -37,6 +37,18 @@ export const STATUS: Record<Schemas["DocumentStatus"], Words> = {
   failed: { label: "Not read", tone: "red" },
 };
 
+export const VENDOR_STATUS: Record<Schemas["LinkStatus"], Words> = {
+  confirmed: { label: "Confirmed", tone: "green" },
+  not_confirmed: { label: "Not confirmed", tone: "amber" },
+  suggested: { label: "Suggested", tone: "amber" },
+  none: { label: "No vendor", tone: "grey" },
+};
+
+export const BECAUSE: Record<Schemas["Because"], string> = {
+  same_pan: "Same company, new GST registration: the PAN inside the GSTIN is the same.",
+  similar_name: "Similar name. A name proves nothing, so compare the details.",
+};
+
 type Failure = { words: string; next?: string; retry: boolean };
 const UNREAD: Failure = {
   words: "Couldn't read this automatically. Your file is safe.",

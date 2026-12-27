@@ -9,6 +9,7 @@ from dataclasses import asdict
 from datetime import date
 from decimal import Decimal
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -34,6 +35,17 @@ _TABLES: Mapping[str, tuple[type[Any], type[Any], str]] = {
     "goods_receipt": (GoodsReceipt, GrnLine, "goods_receipt_id"),
     "invoice": (Invoice, InvoiceLine, "invoice_id"),
 }
+
+
+def record_of(db: Session, document: Document) -> PurchaseOrder | GoodsReceipt | Invoice | None:
+    """Null until it was read, and while its type is in question."""
+    if document.doc_type not in _TABLES:
+        return None
+    table = _TABLES[document.doc_type][0]
+    record: PurchaseOrder | GoodsReceipt | Invoice | None = db.scalar(
+        select(table).where(table.document_id == document.id)
+    )
+    return record
 
 
 def current_run(db: Session, document: Document) -> ExtractionRun | None:
@@ -102,9 +114,10 @@ def save_reading(db: Session, document: Document, run: ExtractionRun, reading: R
         fill_record(db, document, run)
 
 
-def check_key(document: Document, run: ExtractionRun) -> str:
-    """Each reading starts its own check. With one key for all, `enqueue` would drop the second."""
-    return f"reconcile:{document.id}:{run.id}"
+def check_prefix(document_id: UUID) -> str:
+    """The start of the key of every check of this document. What follows is new for each reading
+    and each change of its vendor: `enqueue` would drop a second job with the same key."""
+    return f"reconcile:{document_id}:"
 
 
 def _typed(kinds: Mapping[str, str], values: Mapping[str, str | None]) -> dict[str, Any]:
@@ -144,5 +157,5 @@ def fill_record(db: Session, document: Document, run: ExtractionRun) -> None:
     db.flush()
     # Files are read in any order, so each one starts a check of its order's invoices.
     payload = {"document_id": str(document.id)}  # not the order's number, which is document text
-    key = check_key(document, run)
+    key = f"{check_prefix(document.id)}{run.id}"
     jobs.enqueue(db, "reconcile", payload, org_id=document.org_id, key=key)

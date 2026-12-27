@@ -347,11 +347,11 @@
               "type": "string",
               "maxLength": 100,
               "pattern": "^[^\\x00]*$",
-              "description": "Part of the document number or of the vendor name, in any case",
+              "description": "Part of the document number, of the vendor name as printed, or of the linked vendor's name, in any case",
               "default": "",
               "title": "Q"
             },
-            "description": "Part of the document number or of the vendor name, in any case"
+            "description": "Part of the document number, of the vendor name as printed, or of the linked vendor's name, in any case"
           },
           {
             "name": "doc_type",
@@ -1039,10 +1039,401 @@
           }
         }
       }
+    },
+    "/api/v1/documents/{document_id}/vendor": {
+      "get": {
+        "tags": [
+          "vendors"
+        ],
+        "summary": "Get the vendor of a document",
+        "description": "The vendor it is linked to, or suggestions, beside what the document prints.",
+        "operationId": "get_document_vendor_api_v1_documents__document_id__vendor_get",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentVendorOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/vendors": {
+      "get": {
+        "tags": [
+          "vendors"
+        ],
+        "summary": "Find a confirmed vendor",
+        "description": "To choose the vendor of a document. By name. Vendors that nobody has confirmed are left\nout.",
+        "operationId": "find_vendors_api_v1_vendors_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[^\\x00]*$",
+              "description": "Part of a name or of a GSTIN, in any case",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Part of a name or of a GSTIN, in any case"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorList"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/vendor/link": {
+      "post": {
+        "tags": [
+          "vendors"
+        ],
+        "summary": "Link a document to a confirmed vendor",
+        "description": "Only a logged-in person. An earlier choice of a person can be changed until an invoice\nwith this document is finally decided. The affected invoices are checked again.\n\n409: `vendor_changed` (look again first) · `different_company` (the document's GSTIN has\nanother PAN) · `linked_by_gstin` · `already_linked` · `vendor_not_confirmed` ·\n`already_decided` · `not_read_yet`. 404: no such vendor or document.",
+        "operationId": "link_vendor_api_v1_documents__document_id__vendor_link_post",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentVendorOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/vendor/confirm": {
+      "post": {
+        "tags": [
+          "vendors"
+        ],
+        "summary": "Confirm the new vendor of a document",
+        "description": "Only a logged-in Finance Manager. Saves exactly the name, GSTINs and PAN in `accepted`, and\nchecks every waiting invoice of this vendor again.\n\n409: `vendor_changed` (someone else confirmed it, or a value is different now) ·\n`already_decided` · `not_read_yet`.",
+        "operationId": "confirm_vendor_api_v1_documents__document_id__vendor_confirm_post",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentVendorOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Accepted": {
+        "properties": {
+          "vendor_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Vendor Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "gstins": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gstins"
+          },
+          "pan": {
+            "type": "string",
+            "title": "Pan"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "vendor_id",
+          "name",
+          "gstins",
+          "pan"
+        ],
+        "title": "Accepted",
+        "description": "Everything that a confirmation accepts, and nothing else is saved."
+      },
+      "Because": {
+        "type": "string",
+        "enum": [
+          "same_pan",
+          "similar_name"
+        ],
+        "title": "Because"
+      },
       "Body_upload_document_api_v1_documents_post": {
         "properties": {
           "file": {
@@ -1108,6 +1499,33 @@
           "missing"
         ],
         "title": "Confidence"
+      },
+      "ConfirmIn": {
+        "properties": {
+          "accepted": {
+            "$ref": "#/components/schemas/Accepted",
+            "description": "`to_confirm`, exactly as you saw it."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "pattern": "^[^\\x00]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "accepted"
+        ],
+        "title": "ConfirmIn"
       },
       "Credentials": {
         "properties": {
@@ -1500,6 +1918,132 @@
         ],
         "title": "DocumentType"
       },
+      "DocumentVendorOut": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/LinkStatus"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VendorOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vendor it is linked to."
+          },
+          "linked_via": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinkedVia"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "linked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked By",
+            "description": "Only if a person linked it."
+          },
+          "linked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked At"
+          },
+          "printed_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printed Name"
+          },
+          "printed_gstin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printed Gstin",
+            "description": "As printed, also if it isn't valid."
+          },
+          "usable_gstin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usable Gstin",
+            "description": "Only if it is valid and was found on the page."
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionOut"
+            },
+            "type": "array",
+            "title": "Suggestions",
+            "description": "Best first. Never linked by itself."
+          },
+          "to_confirm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Accepted"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a Finance Manager accepts by confirming. Send it back unchanged to `POST /documents/{id}/vendor/confirm`. Null: there is nothing to confirm."
+          },
+          "can_link": {
+            "type": "boolean",
+            "title": "Can Link",
+            "description": "Can a person link it to a confirmed vendor now, or change an earlier choice?"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "vendor",
+          "linked_via",
+          "linked_by",
+          "linked_at",
+          "printed_name",
+          "printed_gstin",
+          "usable_gstin",
+          "suggestions",
+          "to_confirm",
+          "can_link"
+        ],
+        "title": "DocumentVendorOut"
+      },
       "ErrorDetail": {
         "properties": {
           "code": {
@@ -1884,6 +2428,79 @@
         ],
         "title": "LineResultOut"
       },
+      "LinkIn": {
+        "properties": {
+          "vendor_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Vendor Id",
+            "description": "A confirmed vendor."
+          },
+          "current_vendor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Vendor Id",
+            "description": "The vendor you see on the document now. Null: none."
+          },
+          "add_gstin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Add Gstin",
+            "description": "The document's `usable_gstin`, if it has one: it is added to the vendor, so the next invoice links by itself. Only a Finance Manager can do that."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "pattern": "^[^\\x00]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "vendor_id",
+          "current_vendor_id"
+        ],
+        "title": "LinkIn"
+      },
+      "LinkStatus": {
+        "type": "string",
+        "enum": [
+          "confirmed",
+          "not_confirmed",
+          "suggested",
+          "none"
+        ],
+        "title": "LinkStatus"
+      },
+      "LinkedVia": {
+        "type": "string",
+        "enum": [
+          "gstin",
+          "person"
+        ],
+        "title": "LinkedVia"
+      },
       "Me": {
         "properties": {
           "id": {
@@ -2180,6 +2797,23 @@
         ],
         "title": "SourceOut"
       },
+      "SuggestionOut": {
+        "properties": {
+          "vendor": {
+            "$ref": "#/components/schemas/VendorOut"
+          },
+          "because": {
+            "$ref": "#/components/schemas/Because",
+            "description": "`same_pan`: the same company with a new GST registration. `similar_name`: only a hint."
+          }
+        },
+        "type": "object",
+        "required": [
+          "vendor",
+          "because"
+        ],
+        "title": "SuggestionOut"
+      },
       "TypeChoice": {
         "properties": {
           "doc_type": {
@@ -2310,6 +2944,106 @@
           "needs_check"
         ],
         "title": "ValueOut"
+      },
+      "VendorList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VendorOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "VendorList"
+      },
+      "VendorOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Null if no document printed a readable name."
+          },
+          "status": {
+            "$ref": "#/components/schemas/VendorStatus"
+          },
+          "gstins": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gstins"
+          },
+          "pan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pan"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "status",
+          "gstins",
+          "pan",
+          "confirmed_by",
+          "confirmed_at"
+        ],
+        "title": "VendorOut"
+      },
+      "VendorStatus": {
+        "type": "string",
+        "enum": [
+          "unverified",
+          "confirmed"
+        ],
+        "title": "VendorStatus"
       }
     }
   }

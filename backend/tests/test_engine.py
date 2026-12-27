@@ -75,6 +75,7 @@ def case(**changes: Any) -> ReconInput:
         "order": OrderIn(document_id=uid("po"), number="PO-1", lines=[ordered("A", 100, "100.00")]),
         "receipts": [receipt("GRN-1", ("A", 100))],
         "earlier": [],
+        "not_built": [],
         **changes,
     }
     if values["order"] is None and "orders_found" not in changes:
@@ -142,7 +143,10 @@ def test_a_price_reason_says_both_values_the_difference_and_the_limits() -> None
         " The difference of ₹425.00 is over the limit. It must be within both ₹50.00 and 1% of the"
         " order price (₹85.00)."
     )
-    assert (reason.limits, reason.version) == ({"price_pct": "1", "price_abs": "50.00"}, "1")
+    assert (reason.limits, reason.version) == (
+        {"price_pct": "1", "price_abs": "50.00"},
+        engine.VERSION,
+    )
 
 
 # ---- Quantity ----
@@ -362,8 +366,94 @@ def test_the_worst_outcome_wins_and_every_reason_is_kept() -> None:
     assert [line.outcome for line in result.lines] == ["MISMATCH", "INCOMPLETE", "NEEDS_REVIEW"]
 
 
-def test_the_checks_that_do_not_exist_yet_are_listed() -> None:
-    assert set(run().not_checked) == {
+# ---- Checks that don't exist yet ----
+
+
+def test_a_missing_check_stops_a_match_and_is_named_in_plain_words() -> None:
+    result = run(not_built=["TOTALS", "DUPLICATE_HARD"])
+    assert result.outcome == "NEEDS_REVIEW"
+    [reason] = result.reasons
+    assert (reason.code, reason.rule, reason.line) == ("checks_not_built", None, None)
+    assert reason.sentence.endswith("totals, the same invoice sent twice.")
+    assert set(result.not_checked) >= {"TOTALS", "DUPLICATE_HARD"}
+
+
+def test_a_worse_outcome_wins_over_a_missing_check() -> None:
+    result = run(not_built=["TOTALS"], lines=[billed("A", 120, "100.00")])
+    assert result.outcome == "MISMATCH"
+    assert found(result) == [
+        ("MISMATCH", "QTY_VS_RECEIVED", 1), ("NEEDS_REVIEW", "checks_not_built", None),
+    ]  # fmt: skip
+
+
+def test_the_checks_that_do_not_exist_yet_all_have_words() -> None:
+    assert "VENDOR_CONSISTENCY" not in engine.NOT_BUILT
+    assert set(engine.NOT_BUILT) <= set(engine._IN_WORDS)
+    assert run(not_built=list(engine.NOT_BUILT)).not_checked[: len(engine.NOT_BUILT)] == list(
+        engine.NOT_BUILT
+    )
+
+
+# ---- VENDOR_CONSISTENCY ----
+
+OURS, THEIRS = uid("our vendor"), uid("another vendor")
+
+
+def vendors(po: UUID | None, grn: UUID | None, **more: Any) -> dict[str, Any]:
+    return {
+        "vendor_id": OURS,
+        "order": order(ordered("A", 100, "100.00"), vendor_id=po),
+        "receipts": [receipt("GRN-1", ("A", 100), vendor_id=grn)],
+        **more,
+    }
+
+
+@pytest.mark.parametrize(
+    ("po", "grn", "outcome", "named"),
+    [
+        (OURS, OURS, "MATCHED", None),
+        (THEIRS, OURS, "MISMATCH", "Order PO-1 "),  # REL-01
+        (OURS, THEIRS, "MISMATCH", "Receipt GRN-1 "),  # REL-13
+        (THEIRS, THEIRS, "MISMATCH", "Order PO-1 and receipt GRN-1 aren't "),
+        (None, OURS, "NEEDS_REVIEW", " order PO-1 "),
+        (OURS, None, "NEEDS_REVIEW", " receipt GRN-1 "),
+    ],
+)
+def test_every_document_must_be_from_the_same_vendor(
+    po: UUID | None, grn: UUID | None, outcome: str, named: str | None
+) -> None:
+    result = run(**vendors(po, grn))
+    assert result.outcome == outcome
+    if named is None:
+        assert result.reasons == []
+        return
+    [reason] = result.reasons
+    assert reason.rule == "VENDOR_CONSISTENCY"
+    assert reason.code == ("vendor_po_mismatch" if outcome == "MISMATCH" else "vendor_unknown")
+    assert named in reason.sentence
+
+
+def test_vendors_are_compared_only_when_the_invoices_vendor_is_confirmed() -> None:
+    result = run(**vendors(THEIRS, THEIRS, vendor_confirmed=False))
+    assert found(result) == [("NEEDS_REVIEW", "vendor_unconfirmed", None)]
+    assert "VENDOR_CONSISTENCY" in result.not_checked
+    assert "VENDOR_CONSISTENCY" not in run(**vendors(OURS, OURS)).not_checked
+    assert "VENDOR_CONSISTENCY" in run(vendor_id=OURS, order=None, receipts=[]).not_checked
+
+
+# ---- Results stored before vendors existed ----
+
+
+def test_a_snapshot_of_version_1_gives_the_same_answer() -> None:
+    old = case(vendor_confirmed=False, lines=[billed("A", 120, "100.00")]).model_dump(mode="json")
+    for row in (old, old["order"], *old["receipts"]):
+        del row["vendor_id"]  # as it was stored then
+    del old["not_built"]
+    result = reconcile(ReconInput.model_validate(old), CONFIG)
+    assert found(result) == [
+        ("MISMATCH", "QTY_VS_RECEIVED", 1), ("NEEDS_REVIEW", "vendor_unconfirmed", None),
+    ]  # fmt: skip
+    assert set(result.not_checked) == {
         "LINE_ARITHMETIC", "TOTALS", "EXTRA_CHARGE", "GST_RATE", "GST_HEAD", "GSTIN_VALID",
         "VENDOR_CONSISTENCY", "CURRENCY", "UNIT", "DUPLICATE_HARD", "DUPLICATE_SOFT",
     }  # fmt: skip

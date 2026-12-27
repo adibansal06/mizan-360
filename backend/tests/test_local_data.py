@@ -39,13 +39,15 @@ def test_one_client_gets_documents_that_open_and_are_matched(
     settings: Settings, client: TestClient, queue_engine: Engine, owner_engine: Engine
 ) -> None:
     seed(settings)
-    assert len(fill(settings)) == 14
+    assert len(fill(settings)) == 24
     assert fill(settings) == []  # safe to run again
 
     log_in(client, "clerk", PASSWORD)
     items = client.get(URL).json()["items"]
-    assert len(items) == 14
-    assert all(item["file_name"].startswith("made-up reading, D") for item in items)
+    assert len(items) == 24
+    assert all(
+        item["file_name"].startswith(("made-up reading, D", "made-up reading, X")) for item in items
+    )
     first = f"{URL}/{items[0]['id']}"
     assert client.get(first).json()["check_status"] == "waiting"  # left to the real queue
     assert client.get(f"{first}/file").content.startswith(b"%PDF-")
@@ -65,6 +67,9 @@ def test_one_client_gets_documents_that_open_and_are_matched(
         "D05 invoice.pdf": "NEEDS_REVIEW",
         "D13 invoice-1.pdf": "NEEDS_REVIEW",
         "D13 invoice-2.pdf": "MISMATCH",
+        "D20 invoice.pdf": "NEEDS_REVIEW",  # MISMATCH once its vendor is confirmed
+        "X01 invoice.pdf": "NEEDS_REVIEW",
+        "X02 invoice.pdf": "NEEDS_REVIEW",
     }
 
     with owner_engine.connect() as conn:  # nobody can take these for answers of an AI

@@ -112,6 +112,8 @@ docker compose up -d --wait caddy
 ```
 The first also runs the migrations. Until the second has finished, the old api runs on the new database, so run them directly after each other. This order hasn't been tried on the server yet.
 
+**For the Day 4 version (vendors), stop the worker first:** `docker compose stop worker`, then the `up` line above. The migration queues every document that was already read, to find its vendor. An old worker would use up those jobs without linking anything.
+
 Old images fill the disk: check with `df -h`, and clean up with `docker image prune`.
 
 ## Backup

@@ -22,6 +22,7 @@ class Permission(StrEnum):
     CLEAR_DUPLICATE = "clear_duplicate"
     SEND_EMAIL = "send_email"
     DECIDE_HELD = "decide_held"  # approve, hold or reject a held invoice
+    CONFIRM_VENDOR = "confirm_vendor"  # accept a new vendor, or a new GSTIN for a known one
     EDIT_POLICY = "edit_policy"
     MANAGE_USERS = "manage_users"
     CONNECT_GOOGLE = "connect_google"
@@ -42,6 +43,7 @@ _ALLOWED: dict[Permission, frozenset[Role]] = {
     Permission.CLEAR_DUPLICATE: frozenset({Role.CLERK, Role.MANAGER}),
     Permission.SEND_EMAIL: frozenset({Role.CLERK, Role.MANAGER}),
     Permission.DECIDE_HELD: frozenset({Role.MANAGER}),
+    Permission.CONFIRM_VENDOR: frozenset({Role.MANAGER}),
     Permission.EDIT_POLICY: frozenset({Role.MANAGER, Role.ADMIN}),
     Permission.MANAGE_USERS: frozenset({Role.ADMIN}),
     Permission.CONNECT_GOOGLE: frozenset({Role.ADMIN}),

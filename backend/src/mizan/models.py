@@ -194,9 +194,21 @@ class Document(Base):
             name="detected_type",
         ),
         CheckConstraint("(type_chosen_by IS NULL) = (type_chosen_at IS NULL)", name="type_chosen"),
+        CheckConstraint("vendor_linked_via IN ('gstin', 'person')", name="vendor_linked_via"),
+        CheckConstraint(
+            "num_nonnulls(vendor_id, vendor_linked_via, vendor_linked_at) IN (0, 3)",
+            name="vendor_link_complete",
+        ),
+        CheckConstraint(
+            "(vendor_linked_by IS NOT NULL) = (vendor_linked_via IS NOT DISTINCT FROM 'person')",
+            name="vendor_linked_by_a_person",
+        ),
         ForeignKeyConstraint(["org_id", "type_chosen_by"], ["users.org_id", "users.id"]),
+        ForeignKeyConstraint(["org_id", "vendor_linked_by"], ["users.org_id", "users.id"]),
+        ForeignKeyConstraint(["org_id", "vendor_id"], ["vendors.org_id", "vendors.id"]),
         UniqueConstraint("org_id", "id"),
         UniqueConstraint("org_id", "sha256"),
+        Index(None, "org_id", "vendor_id"),
         Index(None, "org_id", "created_at", "id"),
     )
 
@@ -214,6 +226,11 @@ class Document(Base):
     detected_type: Mapped[str | None] = mapped_column(Text)  # what the AI thinks it is
     type_chosen_by: Mapped[UUID | None]  # the person who settled a difference
     type_chosen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    vendor_id: Mapped[UUID | None]  # the vendor it is linked to (mizan.vendors)
+    vendor_linked_via: Mapped[str | None] = mapped_column(Text)
+    vendor_linked_by: Mapped[UUID | None]  # only if a person did it
+    vendor_linked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    vendor_link_reason: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = _now()
 
@@ -512,6 +529,72 @@ class InvoiceLine(_Line, _Priced, Base):
 
     invoice_id: Mapped[UUID]
     line_kind: Mapped[str] = mapped_column(Text)
+
+
+# ---- Vendors (mizan.vendors) ----
+
+
+class Vendor(Base):
+    """A company that sends invoices. Unverified until a Finance Manager confirms it."""
+
+    __tablename__ = "vendors"
+    __table_args__ = (
+        _link("confirmed_by", "users"),
+        CheckConstraint("status IN ('unverified', 'confirmed')", name="status"),
+        CheckConstraint(
+            "num_nonnulls(confirmed_by, confirmed_at) ="
+            " CASE status WHEN 'confirmed' THEN 2 ELSE 0 END",
+            name="confirmed_by_a_person",
+        ),
+        UniqueConstraint("org_id", "id"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    name: Mapped[str | None] = _text()  # as first printed; null if it couldn't be read
+    status: Mapped[str] = mapped_column(Text, server_default="unverified")
+    confirmed_by: Mapped[UUID | None]
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    confirm_reason: Mapped[str | None] = _text()
+    created_at: Mapped[datetime] = _now()
+
+
+class VendorIdentifier(Base):
+    """What proves who a vendor is. One GSTIN or PAN never belongs to two vendors of a client."""
+
+    __tablename__ = "vendor_identifiers"
+    __table_args__ = (
+        _link("vendor_id", "vendors"),
+        CheckConstraint("kind IN ('gstin', 'pan')", name="kind"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "kind", "value"),
+        Index(None, "org_id", "vendor_id"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    vendor_id: Mapped[UUID]
+    kind: Mapped[str] = mapped_column(Text)
+    value: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = _now()
+
+
+class VendorAlias(Base):
+    """A name printed on a document that carries the vendor's GSTIN. Only a hint, never proof."""
+
+    __tablename__ = "vendor_aliases"
+    __table_args__ = (
+        _link("vendor_id", "vendors"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "vendor_id", "name_key"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    vendor_id: Mapped[UUID]
+    name: Mapped[str] = mapped_column(Text)
+    name_key: Mapped[str] = mapped_column(Text)  # mizan.vendors.name_key()
+    created_at: Mapped[datetime] = _now()
 
 
 # ---- Matching (mizan.reconciliation) ----
