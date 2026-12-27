@@ -50,12 +50,20 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
   - All 2373 printed values were right: none wrong, missed or invented, so none was wrong but marked verified. All 203 table rows were found.
   - Half of the documents took 5.3 s or less; the average was 5.4 s. All 56 calls worked the first time. Paid-tier estimate: $0.26. Actually paid: nothing.
 - **First run, D01–D10** (29 documents; `gemini-flash-lite-d01-d10.json`, kept as it was): 27 read, 2 failed. D02's order and invoice (34 rows each) were longer than the room Mizan gave the answer, which was then raised. It also counted 9 right buyer names on orders as invented, because the answer files didn't list them; that is corrected. 7 of 38 calls failed with a server error, and trying again solved all of them.
+- **Baseline v1, E01–E50** (27 Dec 2026; 138 documents, same model, prompt v1 (`extraction/v1-2bd693bf`), effort low; `eval/results/extraction/v1.json`). **One run on synthetic digital PDFs with no scans**, so it says nothing about real customers' documents. Only totals are kept, and nothing was changed because of them:
+  - All 138 documents were read; none failed. 78 needed no check and **60 (43%) need a person**, against 5 of 56 on D01–D20. The totals don't say how many of the 60 rightly need one.
+  - Of 5810 printed values, 5747 were right (98.9%), 37 wrong and 26 missed; none was invented. All 498 table rows were found, none extra.
+  - **All 37 wrong values were marked verified.** All 37 are line descriptions, which aren't critical fields and which matching doesn't use. No amount, quantity, price, date or document number was wrong. The 26 missed values are 14 line numbers, 8 item codes and 4 supplier GSTINs.
+  - **535 right values were flagged without need**, of 551 flagged. This is the main weakness: a person is asked far too often.
+  - The one document uploaded under the wrong type was noticed, and no right type was questioned.
+  - Half of the documents took 4.9 s or less; 95% took 9.0 s or less. 139 calls for 138 documents: one had to be asked twice. Paid-tier estimate: $0.63. Actually paid: nothing.
+  - Improvements are looked for on D01–D20 only. E01–E50 stay unopened.
 - **Answers vary between runs:** D03's invoice needed no check in the first run and was flagged in the second. The values were right both times.
 - **Privacy limit:** on the free tier Google may use what is sent to improve its products, and people may read it. **Synthetic documents only.** A real customer's documents need a paid tier or another provider first. The upload page asks for made-up documents only.
 - **Other limits:** 15 requests and 250,000 input tokens per minute, 500 requests per day (from the owner's Google page, 27 Dec), for the whole project and not per client. At the daily limit, documents fail with "couldn't read this automatically" until it resets at midnight Pacific time.
 - **Switching back:** set `LLM_PROVIDER=anthropic`, `LLM_MODEL` to a Claude model and `ANTHROPIC_API_KEY`, then restart the worker. Run the extraction eval again before trusting the result.
   - **On Sonnet 5.6 the longest documents don't fit the $0.10 budget per document.** The room for an answer was raised on 27 Dec (18 tokens per word instead of 6). At Sonnet's price, one try on D02's order, invoice or receipt could cost $0.13 to $0.17, so they would end as `budget_exceeded` without a call. Look at the budget and the room again before switching to it. Haiku 5.5 fits.
-- **Not known yet:** the score on E01–E50 (other layouts), scans, and how much answers vary over several runs.
+- **Not known yet:** scans, real documents, why the baseline flags so many right values, and how much answers vary over several runs.
 
 ### ADR-007 · Google OAuth with `drive.file` + `gmail.send`, Testing mode — Accepted (pending Day 0 verification)
 - **Context:** need an authenticated integration with systems the customer uses.

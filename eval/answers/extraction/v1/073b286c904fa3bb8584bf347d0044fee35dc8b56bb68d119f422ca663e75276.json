@@ -1,0 +1,7 @@
+{
+ "text": "{\n  \"detected_type\": \"goods_receipt\",\n  \"vendor_name\": {\n    \"raw_text\": \"Roopkatha Hose and Seals LLP\",\n    \"page\": 1,\n    \"evidence\": \"Delivered by: Roopkatha Hose and Seals LLP, GSTIN 24ZQZFR0000Z1ZR\",\n    \"null_reason\": \"none\"\n  },\n  \"vendor_gstin\": {\n    \"raw_text\": \"24ZQZFR0000Z1ZR\",\n    \"page\": 1,\n    \"evidence\": \"Delivered by: Roopkatha Hose and Seals LLP, GSTIN 24ZQZFR0000Z1ZR\",\n    \"null_reason\": \"none\"\n  },\n  \"document_number\": {\n    \"raw_text\": \"GRN-5225\",\n    \"page\": 1,\n    \"evidence\": \"GRN-5225\",\n    \"null_reason\": \"none\"\n  },\n  \"document_date\": {\n    \"raw_text\": \"October 26, 2026\",\n    \"page\": 1,\n    \"evidence\": \"Received on October 26, 2026\",\n    \"null_reason\": \"none\"\n  },\n  \"po_reference\": {\n    \"raw_text\": \"NIS-PO-2423\",\n    \"page\": 1,\n    \"evidence\": \"Purchase order: NIS-PO-2423\",\n    \"null_reason\": \"none\"\n  },\n  \"lines\": [\n    {\n      \"page\": 1,\n      \"line_no\": \"1\",\n      \"item_code\": \"RH-CY-63\",\n      \"description\": \"Hydraulic cylinder 63 mm\",\n      \"unit\": \"NOS\",\n      \"received_qty\": \"2\",\n      \"rejected_qty\": \"0\",\n      \"accepted_qty\": \"2\",\n      \"evidence\": \"RH-CY-63    Hydraulic cylinder 63 mm    NOS   2    2     0   1\",\n      \"illegible\": []\n    }\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2269,
+ "output_tokens": 509,
+ "stored": false
+}

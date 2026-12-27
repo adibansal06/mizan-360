@@ -2,7 +2,7 @@
 
 > Hand-off note for the next work session. Update at the end of every session.
 
-**Updated:** 2026-12-27 · **Live:** https://mizan.abansal.dev · **Day:** 3 in progress, parts 1 to 4 approved; D01–D20 read with Gemini and waiting for review before the baseline; on branch `day-3-first-flow`; Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`) · **Deadline:** 2 Jan 2027
+**Updated:** 2026-12-27 · **Live:** https://mizan.abansal.dev · **Day:** 3 in progress, parts 1 to 4 approved; the baseline on E01–E50 is done and recorded; on branch `day-3-first-flow`, ready for a pull request; Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`) · **Deadline:** 2 Jan 2027
 **Design baseline:** Technical Design v0.4.1 plus the v0.6 addendum (API-first, 24 Dec; the addendum wins), `docs/ARCHITECTURE.md`
 **Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
@@ -61,8 +61,10 @@
 - **Day 3, first real AI readings (27 Dec), with Google Gemini's free tier:** `mizan/gemini.py`, chosen with `LLM_PROVIDER=gemini`; the Anthropic adapter is unchanged. The eval runner pauses between calls, stops at a daily limit and continues without asking again. The upload page asks for made-up documents only. **Free tier: send only synthetic documents.** Results are under "Latest eval results".
 
 - **Day 3, after the owner's review of the first score (27 Dec):** ADR-006a **accepted**. More room for long answers (`TOKENS_PER_WORD` is 18), so D02 is read now. The generator lists the buyer's name on purchase orders in all 66 answer files; every PDF is byte-identical. The eval report has a `gold_hash` over the answer files only; `dataset_hash` covers documents and answers together. D01–D20 were read again.
+- **Day 3, baseline v1 (27 Dec):** the owner had the D01–D20 score reviewed and passed. Then E01–E50 was run once, with the prompt, code and answer files frozen at `ed56a4d`. Totals are under "Latest eval results". The stored answers are in `eval/answers/extraction/v1/`: don't open them.
 
 ## Found in the scores, not fixed (owner, 27 Dec: leave the rupee sign alone)
+- **The baseline flags too many right values** (535; 60 of 138 documents need a person) **and marks wrong line descriptions as verified** (37). Look for the causes on D01–D20 only, or on new dev documents: never in E01–E50. D01–D20 shows only 9 such flags and no wrong value, so it may be too easy to show the causes.
 - **`₹` on the orders of D05 and D16:** Gemini quotes the sign as another character (`†` or `•`), so the totals aren't found on the page and a person must check three right values. That is safe.
 - **D03's invoice, row 2:** Gemini put the second line of a wrapped description at the end of its quote, joined to the amount (`5,200.00pressure gauge`), so three right values were flagged. Safe too. It didn't happen in the first run.
 
@@ -73,14 +75,16 @@
 
 ## Still open in Day 3
 The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
-- **Part 2:** the owner has the D01–D20 score reviewed. The prompt is unchanged (v1).
-- **Part 3:** the baseline: commit and freeze the prompt, then run E01–E50 once → `eval/results/extraction/v1.json`, plus 5 dev documents replayed in CI from stored answers. Don't open E01–E50 before or after.
+- 5 dev documents replayed in CI from stored answers.
+- An end-to-end demo with real readings, by the owner on their computer.
+- The pull request, then the update of the live server (`docs/RUNBOOK.md`, "Update": new worker before the new api).
+- Don't open E01–E50 or their answers.
 
 ## Next (in order)
 1. Owner, 27 Dec: check that the first disk snapshot exists (EC2 → Snapshots).
 2. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A, `eval/datasets/timing/set-a`) with synthetic documents. If a real accounts payable person takes part, also confirm who may withdraw a document and the refusal after a decision (ADR-031), R3 (goods or service without a PO) and R4 (soft-duplicate signals, including "similar number"), that PO numbers are unique within a client, and that a price **below** the order price counts the same as one above it. A role-played session doesn't count, so they would stay assumptions.
 3. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
-4. Owner: have the D01–D20 score reviewed before the one-time run on E01–E50. Then Claude Code: the open work of parts 2 and 3 (see "Still open in Day 3"), and the pull request.
+4. Owner: try D01 and D04 with real readings, then open and merge the Day 3 pull request. Then the rest of "Still open in Day 3".
    - **Day 4:** `vendor_confirmed()` in `mizan/reconciliation/runs.py` always says no. Vendor linking replaces it.
    - **Day 5:** the outcome scorer must compare **reasons and flags** as well as outcomes, because some cases have two problems with the same outcome. Also add the other triggers for a new check, including **after a reject**: today other invoices on the order are only checked again when the next document arrives.
    - **Day 6, before any clear or approve exists: a trap that can pay twice.** `_earlier()` in `mizan/reconciliation/runs.py` chooses "earlier" invoices by invoice date. An invoice dated 10 September is approved; then one dated 5 September arrives for the same goods. The new one doesn't count the approved one, because its date is later, and the approved one is already decided. **From Day 6, a cleared or approved invoice always counts, whatever its date.** The first Day 6 test is exactly this case.
@@ -105,4 +109,14 @@ The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
 | — | Policies | **Confirmed (simulated)** in Session 2A, except R3 and R4 (assumptions, ADR-030) → `docs/RECONCILIATION_POLICY.md` |
 
 ## Latest eval results
-**Practice sets only, not Mizan's accuracy.** Extraction, D01–D20, `gemini-3.5-flash-lite`, prompt v1, 27 Dec: `eval/results/extraction/gemini-flash-lite-d01-d20.json`. 56 documents: all read, 5 need review (2 rightly, 3 without need), 0 failed. All 2373 printed values right and all 203 rows found; 0 wrong, missed or invented, so none wrong but marked verified. The first run (D01–D10, before the fixes) is in `gemini-flash-lite-d01-d10.json`. Baseline v1 on E01–E50 hasn't been run.
+**Practice sets only, not Mizan's accuracy.** Extraction, D01–D20, `gemini-3.5-flash-lite`, prompt v1, 27 Dec: `eval/results/extraction/gemini-flash-lite-d01-d20.json`. 56 documents: all read, 5 need review (2 rightly, 3 without need), 0 failed. All 2373 printed values right and all 203 rows found; 0 wrong, missed or invented, so none wrong but marked verified. The first run (D01–D10, before the fixes) is in `gemini-flash-lite-d01-d10.json`.
+
+**Baseline v1, extraction, E01–E50**, `gemini-3.5-flash-lite`, prompt v1, 27 Dec: `eval/results/extraction/v1.json`. **One run on synthetic digital PDFs with no scans; not real-world accuracy.**
+
+| | |
+|---|---|
+| Documents | 138: 0 failed, 78 read without a check, 60 need review |
+| Printed values | 5810: 5747 right (98.9%), 37 wrong, 26 missed, 0 invented |
+| Table rows | 498 of 498 found, 0 extra |
+| Right values flagged without need | 535 |
+| Wrong values marked verified | 37, all line descriptions (not a critical field, not used in matching) |
