@@ -53,6 +53,8 @@ POLICY_V2: tuple[Section, ...] = (
         (
             "This policy explains how Northline checks a supplier invoice before it is paid, and "
             "who decides when something is wrong.",
+            "This version applies to every invoice checked from 1 April 2026, whatever the date "
+            "printed on the invoice.",
             "The limits set in Mizan are the ones in force. This document explains them.",
             "A Finance Manager or an Admin can change a limit in the settings, with a reason. A "
             "new limit applies only to checks made after the change. Every result shows the limit "
@@ -107,9 +109,9 @@ POLICY_V2: tuple[Section, ...] = (
             "goods receipts for the order are added together, and so are all earlier invoices for "
             "it, so that the same goods are never billed twice. Rejected, replaced and withdrawn "
             "invoices are not counted.",
-            "If the quantity received is less than quantity ordered or billed, only the accepted "
-            "quantity may be billed for now. Anything billed above it is a mismatch. The rest can "
-            "be billed once the remaining goods have been received and accepted.",
+            "If the quantity received is less than the quantity ordered or billed, only the "
+            "accepted quantity may be billed for now. Anything billed above it is a mismatch. The "
+            "rest can be billed once the remaining goods have been received and accepted.",
             "A service is compared with the quantity on the purchase order in the same way.",
         ),
     ),

@@ -169,11 +169,21 @@ def test_the_active_policy_says_which_limits_are_in_force() -> None:
     assert sentence in whole_text(ACTIVE_POLICY)
 
 
+def test_the_active_policy_says_which_invoices_it_covers() -> None:
+    sentence = (
+        "This version applies to every invoice checked from 1 April 2026, whatever the date "
+        "printed on the invoice."
+    )
+    first = sections(ACTIVE_POLICY)[1, "1. Purpose and scope"]
+    assert sentence in first
+
+
 def test_the_words_of_rag_02_are_not_used() -> None:
     """The search must find this rule by its meaning, so the usual name appears nowhere."""
     for document in documents():
         assert not re.search(r"short[\s-]*ship", whole_text(document["file"]), re.I)
-    assert "quantity received is less than quantity ordered or billed" in whole_text(ACTIVE_POLICY)
+    rule = "quantity received is less than the quantity ordered or billed"
+    assert rule in whole_text(ACTIVE_POLICY)
 
 
 # ---- The questions ----

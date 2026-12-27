@@ -611,7 +611,7 @@ Chunk metadata: `document_id, sha256, doc_type, page_start, page_end, section_pa
 - **Provider [D/M]:** Gmail API `users.messages.send` with OAuth scope `gmail.send` (verified **sensitive**, send-only, no mailbox read access), sharing the Google connection with Sheets. Testing-mode limits from F11 apply (test users only, 7-day refresh tokens).
   - *Alternatives:* SMTP with an app password (weaker auth story, credentials-like secret); Resend/Postmark/SendGrid (API key, needs a verified sender domain **[V]**).
   - Gmail gives a real OAuth integration with a system the user already uses.
-- **Draft generation:** the LLM receives **only the structured discrepancy payload** (vendor name, document numbers, compared values, rule explanation), not raw document text. This contains prompt injection. Output schema `{subject, body}`. Then a numeric check: every number in the body must exist in the payload.
+- **Draft generation:** the LLM receives the structured discrepancy payload (vendor name, document numbers, compared values, rule explanation), plus the active vendor communication SOP, for wording and content rules only. It never receives raw text from a supplier's document; the SOP is text we wrote. This contains prompt injection. Output schema `{subject, body}`. Then a numeric check: every number in the body must exist in the payload (the case data); a number that is only in the SOP doesn't count.
 - **Review → confirm → send:**
   - The user edits recipient (default = vendor's verified contact), subject and body.
   - `POST /emails/{id}/confirm` stores `body_sha256`.
