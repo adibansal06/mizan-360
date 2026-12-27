@@ -58,6 +58,7 @@ export const CORRECTED: Record<Schemas["CorrectionAction"], Words> = {
 /** Why the result names a value that rests on a person's word. */
 export const MARK: Record<Schemas["Mark"], Words> = {
   changed: { label: "Changed by a person", tone: "amber" },
+  not_printed: { label: "Not printed, says a person", tone: "amber" },
   not_on_page: { label: "Not found on the page", tone: "amber" },
   made_a_service: { label: "Service, so no goods receipt is needed", tone: "amber" },
 };

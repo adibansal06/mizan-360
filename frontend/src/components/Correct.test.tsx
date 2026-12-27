@@ -302,6 +302,7 @@ test("every kind of change has its own words, and one entry with its marks", asy
     person({ ...header, name: "vendor_gstin", raw_text: "06ZQ", read_value: "06ZQ", value: null }),
     person({ ...header, name: "document_date", raw_text: "05/09/2026", read_value: null, value: "2026-09-05" }),
     person({ ...header, name: "po_reference", raw_text: null, read_value: null, value: "PO-1" }),
+    person({ ...header, name: "po_reference", document_id: "inv-2", raw_text: null, read_value: null, value: null, marks: ["not_printed"] }),
     person({ ...header, name: "grand_total", raw_text: "₹56,999.00", read_value: "56999.00", value: "56999.00", marks: ["not_on_page"] }),
     person({
       document_id: "po-1", document_type: "purchase_order", document_number: "PO-1", name: "goods_or_service",
@@ -309,16 +310,18 @@ test("every kind of change has its own words, and one entry with its marks", asy
     }),
   );
   const words = items.map((item) => item.textContent);
-  expect(words).toHaveLength(5);
+  expect(words).toHaveLength(6);
   expect(words[0]).toContain("Invoice UB-7724, supplier GSTIN: read as 06ZQ, marked as not printed by Demo AP Executive.");
   expect(words[0]).not.toContain("Reason");
   expect(words[1]).toContain("date: read as 05/09/2026 (not certain), changed to 5 Sep 2026 by");
   expect(words[2]).toContain("order number: nothing was read, given as PO-1 by");
-  expect(words[3]).toContain("grand total: read as ₹56,999.00, confirmed by");
-  expect(words[3]).toContain("Not found on the page");
-  expect(words[4]).toContain("Purchase order PO-1, row 1, goods or service: read as goods, changed to service by");
+  expect(words[4]).toContain("grand total: read as ₹56,999.00, confirmed by");
+  expect(words[3]).toContain("order number: nothing was read, marked as not printed by Demo AP Executive.");
+  expect(words[3]).toContain("Not printed, says a person");
   expect(words[4]).toContain("Not found on the page");
-  expect(words[4]).toContain("Service, so no goods receipt is needed");
+  expect(words[5]).toContain("Purchase order PO-1, row 1, goods or service: read as goods, changed to service by");
+  expect(words[5]).toContain("Not found on the page");
+  expect(words[5]).toContain("Service, so no goods receipt is needed");
 });
 
 test("while a check waits or has failed, the invoice can't be decided", async () => {

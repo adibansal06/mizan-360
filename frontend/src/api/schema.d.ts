@@ -474,7 +474,7 @@ export interface components {
             name: string;
             /**
              * Marks
-             * @description All that are true. `changed`: another value counts than the one that was read. `not_on_page`: given or confirmed by a person, and not found in the text of the document. `made_a_service`: a person said that this line of the order is a service, so no goods receipt is needed.
+             * @description All that are true. `changed`: another value counts than the one that was read. `not_printed`: a person said that it isn't on the document. `not_on_page`: given or confirmed by a person, and not found in the text of the document. `made_a_service`: a person said that this line of the order is a service, so no goods receipt is needed.
              */
             marks: components["schemas"]["Mark"][];
             /**
@@ -985,7 +985,7 @@ export interface components {
          * Mark
          * @enum {string}
          */
-        Mark: "changed" | "not_on_page" | "made_a_service";
+        Mark: "changed" | "not_printed" | "not_on_page" | "made_a_service";
         /** Me */
         Me: {
             /**

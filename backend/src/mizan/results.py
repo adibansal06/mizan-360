@@ -128,6 +128,7 @@ class DecisionOut(BaseModel):
 
 class Mark(StrEnum):
     CHANGED = "changed"
+    NOT_PRINTED = "not_printed"
     NOT_ON_PAGE = "not_on_page"
     MADE_A_SERVICE = "made_a_service"
 
@@ -144,6 +145,7 @@ class ByPersonOut(BaseModel):
     name: str
     marks: list[Mark] = Field(
         description="All that are true. `changed`: another value counts than the one that was read."
+        " `not_printed`: a person said that it isn't on the document."
         " `not_on_page`: given or confirmed by a person, and not found in the text of the document."
         " `made_a_service`: a person said that this line of the order is a service, so no goods"
         " receipt is needed."
@@ -206,21 +208,27 @@ def get_result(db: Db, document_id: UUID) -> ResultOut:
     )
 
 
-# Not critical, but a wrong one compares the wrong lines or skips the receipt.
-_CHANGES_THE_RESULT = frozenset({"item_code", "goods_or_service"})
+# Not critical, but a wrong one compares the wrong lines, skips the receipt, or decides whether the
+# supplier's GSTIN can be used (mizan.vendors.printed_on).
+_CHANGES_THE_RESULT = frozenset({"item_code", "goods_or_service", "buyer_gstin"})
 
 
-def _marks(kind: str, name: str, value: records.Current, matters: bool) -> list[Mark]:
+def _marks(kind: str, name: str, value: records.Current, is_critical: bool) -> list[Mark]:
     """None: it doesn't rest on a person, or it can't change the result."""
     if value.correction is None:
         return []
     is_changed = records.is_changed(kind, value)
+    is_absent = value.value is None  # says a person, and that is enough for the trust gate
     marks = []
     if value.correction.found_on_page is False:
         marks.append(Mark.NOT_ON_PAGE)
     if name == "goods_or_service" and value.value == "service":
         marks.append(Mark.MADE_A_SERVICE)
-    return [Mark.CHANGED, *marks] if is_changed and (marks or matters) else marks
+    matters = is_critical or name in _CHANGES_THE_RESULT
+    if not (marks or (is_changed and matters) or (is_absent and is_critical)):
+        return []
+    first = [Mark.CHANGED] if is_changed else []
+    return [*first, *([Mark.NOT_PRINTED] if is_absent else []), *marks]
 
 
 def _by_people(db: Session, invoice: Invoice) -> list[ByPersonOut]:
@@ -229,10 +237,10 @@ def _by_people(db: Session, invoice: Invoice) -> list[ByPersonOut]:
 
     def look(
         record: records.Record, doc_type: str, row: records.CurrentRow | None,
-        values: Mapping[str, records.Current], kinds: Mapping[str, str], matter: frozenset[str],
+        values: Mapping[str, records.Current], kinds: Mapping[str, str], critical: frozenset[str],
     ) -> None:  # fmt: skip
         for name, value in values.items():
-            marks = _marks(kinds[name], name, value, name in matter)
+            marks = _marks(kinds[name], name, value, name in critical)
             made = value.change or value.correction
             if not marks or made is None:
                 continue
@@ -251,8 +259,8 @@ def _by_people(db: Session, invoice: Invoice) -> list[ByPersonOut]:
         critical = records.critical_fields(values)
         look(record, doc_type, None, values.header, spec.header, critical)
         for row in values.rows:
-            matter = critical_cells(doc_type, row.kind) | _CHANGES_THE_RESULT
-            look(record, doc_type, row, row.cells, spec.line, matter)
+            cells = critical_cells(doc_type, row.kind)
+            look(record, doc_type, row, row.cells, spec.line, cells)
     people = names_of(db, [person for _, person in found])
     return [entry.model_copy(update={"by": people[person]}) for entry, person in found]
 

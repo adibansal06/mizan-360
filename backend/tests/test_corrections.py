@@ -647,7 +647,7 @@ def test_a_read_gstin_that_is_said_not_to_be_printed_is_on_the_result(
     saved(app, clerk, invoice, change("vendor_gstin", action="not_printed", reason="A stamp"))
     [mark] = result(clerk, invoice)["by_people"]
     assert (mark["name"], mark["marks"], mark["read_value"], mark["value"], mark["reason"]) == (
-        "vendor_gstin", ["changed"], gstin, None, "A stamp",
+        "vendor_gstin", ["changed", "not_printed"], gstin, None, "A stamp",
     )  # fmt: skip
 
 
@@ -664,7 +664,7 @@ def test_settling_a_text_that_was_not_certain_is_on_the_result(
     saved(app, clerk, invoice, change("vendor_gstin", action=action, reason="Looked", **value))
     [mark] = result(clerk, invoice)["by_people"]
     assert (mark["marks"], mark["raw_text"], mark["read_value"], mark["value"]) == (
-        ["changed"], misread, None, value.get("value"),
+        ["changed"] if value else ["changed", "not_printed"], misread, None, value.get("value"),
     )  # fmt: skip
 
 
@@ -686,6 +686,33 @@ def test_confirming_a_changed_value_still_names_who_changed_it(
     saved(app, manager, invoice, change("qty", row=1))
     [mark] = result(manager, invoice)["by_people"]
     assert (mark["marks"], mark["by"], mark["reason"]) == (["changed"], "Clerk", "Told by phone")
+
+
+def test_a_changed_buyer_gstin_is_on_the_result(app: FastAPI, org: UUID, clerk: TestClient) -> None:
+    """It isn't critical, but a supplier's GSTIN that equals it isn't used to find the vendor."""
+    invoice = read(app, org, "D04/po", "D04/grn-1", "D04/invoice")
+    shown = opened(clerk, invoice)
+    buyer, supplier = (field(shown, name)["value"] for name in ("buyer_gstin", "vendor_gstin"))
+    saved(app, clerk, invoice, change("buyer_gstin"))  # confirmed, and nothing changed
+    assert result(clerk, invoice)["by_people"] == []
+    saved(app, clerk, invoice, change("buyer_gstin", supplier))  # printed on this page too
+    [mark] = result(clerk, invoice)["by_people"]
+    assert (mark["name"], mark["marks"], mark["read_value"], mark["value"]) == (
+        "buyer_gstin", ["changed"], buyer, supplier,
+    )  # fmt: skip
+
+
+def test_a_missing_critical_field_said_not_to_be_printed_is_on_the_result(
+    app: FastAPI, org: UUID, clerk: TestClient
+) -> None:
+    missing = {name: NOTHING for name in ("po_reference", "buyer_gstin", "due_date")}
+    invoice = add(app, org, "D04/invoice", {**perfect_answer("D04/invoice"), **missing})
+    assert "TRUST_GATE" in why(clerk, invoice)
+    saved(app, clerk, invoice, *(change(name, action="not_printed") for name in missing))
+    assert "TRUST_GATE" not in why(clerk, invoice)
+    [mark] = result(clerk, invoice)["by_people"]  # the other two aren't critical
+    assert (mark["name"], mark["marks"], mark["by"]) == ("po_reference", ["not_printed"], "Clerk")
+    assert (mark["raw_text"], mark["read_value"], mark["value"]) == (None, None, None)
 
 
 def test_only_changes_that_can_change_the_result_are_on_it(
