@@ -45,18 +45,17 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 ### ADR-006a · Read documents with Google Gemini's free tier for now — Accepted (27 Dec 2026)
 - **Context:** the owner can't make the international payment that the Anthropic API needs, so no document had been read by a real AI. Gemini has a free tier that needs no payment.
 - **Decision:** `gemini-3.5-flash-lite` with `LLM_PROVIDER=gemini`, through a second adapter (`mizan/gemini.py`). The Anthropic adapter stays as it is. The planned comparison of two Anthropic models didn't happen.
-- **Measured** on D01–D10 (29 synthetic documents, prompt v1, effort low, one run; `eval/results/extraction/gemini-flash-lite-d01-d10.json`). These are practice sets, **not Mizan's accuracy**:
-  - 27 documents were read. 2 failed visibly: the order and invoice of D02, with 34 rows each. The answer was longer than the output limit that Mizan sets, twice. Their values aren't in the numbers below.
-  - All 974 printed values that the answer files list were right; none wrong, none missed. All 88 table rows were found.
-  - 10 values were counted as invented. 9 are the buyer's name on purchase orders: it is printed there, but the answer files don't list it. The other is a due date read as "Net 30 days", which our checks refused.
-  - No value that is really wrong was marked as verified.
-  - Half of the documents took 4.9 s or less; the average was 7.2 s. 7 of 38 calls failed with a server error, and all were solved by trying again.
-  - Paid-tier estimate: $0.19 for the run. Actually paid: nothing.
+- **Measured** on D01–D20 (56 synthetic documents, prompt v1, effort low, one run; `eval/results/extraction/gemini-flash-lite-d01-d20.json`). These are practice sets, **not Mizan's accuracy**. All are digital PDFs from three invoice layouts, one order layout and one receipt layout:
+  - All 56 documents were read; none failed. 51 needed no check, and 5 need a person: 2 rightly (D07's date can be read two ways, D19 has no order number) and 3 without need (D03's invoice, and the orders of D05 and D16).
+  - All 2373 printed values were right: none wrong, missed or invented, so none was wrong but marked verified. All 203 table rows were found.
+  - Half of the documents took 5.3 s or less; the average was 5.4 s. All 56 calls worked the first time. Paid-tier estimate: $0.26. Actually paid: nothing.
+- **First run, D01–D10** (29 documents; `gemini-flash-lite-d01-d10.json`, kept as it was): 27 read, 2 failed. D02's order and invoice (34 rows each) were longer than the room Mizan gave the answer, which was then raised. It also counted 9 right buyer names on orders as invented, because the answer files didn't list them; that is corrected. 7 of 38 calls failed with a server error, and trying again solved all of them.
+- **Answers vary between runs:** D03's invoice needed no check in the first run and was flagged in the second. The values were right both times.
 - **Privacy limit:** on the free tier Google may use what is sent to improve its products, and people may read it. **Synthetic documents only.** A real customer's documents need a paid tier or another provider first. The upload page asks for made-up documents only.
 - **Other limits:** 15 requests and 250,000 input tokens per minute, 500 requests per day (from the owner's Google page, 27 Dec), for the whole project and not per client. At the daily limit, documents fail with "couldn't read this automatically" until it resets at midnight Pacific time.
 - **Switching back:** set `LLM_PROVIDER=anthropic`, `LLM_MODEL` to a Claude model and `ANTHROPIC_API_KEY`, then restart the worker. Run the extraction eval again before trusting the result.
   - **On Sonnet 5.6 the longest documents don't fit the $0.10 budget per document.** The room for an answer was raised on 27 Dec (18 tokens per word instead of 6). At Sonnet's price, one try on D02's order, invoice or receipt could cost $0.13 to $0.17, so they would end as `budget_exceeded` without a call. Look at the budget and the room again before switching to it. Haiku 5.5 fits.
-- **Not known yet:** the score on E01–E50, scans, and how much answers vary between runs.
+- **Not known yet:** the score on E01–E50 (other layouts), scans, and how much answers vary over several runs.
 
 ### ADR-007 · Google OAuth with `drive.file` + `gmail.send`, Testing mode — Accepted (pending Day 0 verification)
 - **Context:** need an authenticated integration with systems the customer uses.

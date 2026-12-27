@@ -1,0 +1,7 @@
+{
+ "text": "{\n  \"detected_type\": \"goods_receipt\",\n  \"vendor_name\": {\n    \"raw_text\": \"Udaharan Bearings Pvt. Ltd.\",\n    \"page\": 1,\n    \"evidence\": \"Supplier: Udaharan Bearings Pvt. Ltd.\",\n    \"null_reason\": \"none\"\n  },\n  \"vendor_gstin\": {\n    \"raw_text\": \"06ZQDCU0000D1ZN\",\n    \"page\": 1,\n    \"evidence\": \"Supplier GSTIN: 06ZQDCU0000D1ZN\",\n    \"null_reason\": \"none\"\n  },\n  \"document_number\": {\n    \"raw_text\": \"GRN-5178\",\n    \"page\": 1,\n    \"evidence\": \"GRN No.: GRN-5178\",\n    \"null_reason\": \"none\"\n  },\n  \"document_date\": {\n    \"raw_text\": \"12-Oct-2026\",\n    \"page\": 1,\n    \"evidence\": \"GRN Date: 12-Oct-2026\",\n    \"null_reason\": \"none\"\n  },\n  \"po_reference\": {\n    \"raw_text\": \"NIS-PO-2367\",\n    \"page\": 1,\n    \"evidence\": \"Against PO: NIS-PO-2367\",\n    \"null_reason\": \"none\"\n  },\n  \"lines\": [\n    {\n      \"page\": 1,\n      \"line_no\": \"1\",\n      \"item_code\": \"BR-6305-ZZ\",\n      \"description\": \"Ball bearing 6305-ZZ\",\n      \"unit\": \"NOS\",\n      \"received_qty\": \"80\",\n      \"rejected_qty\": \"0\",\n      \"accepted_qty\": \"80\",\n      \"evidence\": \"1     BR-6305-ZZ   Ball bearing 6305-ZZ   NOS     80    0   80\",\n      \"illegible\": []\n    }\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2306,
+ "output_tokens": 500,
+ "stored": false
+}

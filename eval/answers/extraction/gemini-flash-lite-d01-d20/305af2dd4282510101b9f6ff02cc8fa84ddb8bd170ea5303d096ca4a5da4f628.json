@@ -1,0 +1,7 @@
+{
+ "text": "{\n  \"detected_type\": \"goods_receipt\",\n  \"vendor_name\": {\n    \"raw_text\": \"Kalpanik Fasteners Pvt. Ltd.\",\n    \"page\": 1,\n    \"evidence\": \"Supplier: Kalpanik Fasteners Pvt. Ltd.\",\n    \"null_reason\": \"none\"\n  },\n  \"vendor_gstin\": {\n    \"raw_text\": \"03ZQACK0000A1ZC\",\n    \"page\": 1,\n    \"evidence\": \"Supplier GSTIN: 03ZQACK0000A1ZC\",\n    \"null_reason\": \"none\"\n  },\n  \"document_number\": {\n    \"raw_text\": \"GRN-5172\",\n    \"page\": 1,\n    \"evidence\": \"GRN No.: GRN-5172\",\n    \"null_reason\": \"none\"\n  },\n  \"document_date\": {\n    \"raw_text\": \"09-Oct-2026\",\n    \"page\": 1,\n    \"evidence\": \"GRN Date: 09-Oct-2026\",\n    \"null_reason\": \"none\"\n  },\n  \"po_reference\": {\n    \"raw_text\": \"NIS-PO-2362\",\n    \"page\": 1,\n    \"evidence\": \"Against PO: NIS-PO-2362\",\n    \"null_reason\": \"none\"\n  },\n  \"lines\": [\n    {\n      \"page\": 1,\n      \"line_no\": \"1\",\n      \"item_code\": \"FB-M12-060\",\n      \"description\": \"Hex bolt M12 x 60 mm, zinc\",\n      \"unit\": \"NOS\",\n      \"received_qty\": \"200\",\n      \"rejected_qty\": \"0\",\n      \"accepted_qty\": \"200\",\n      \"evidence\": \"1     FB-M12-060   Hex bolt M12 x 60 mm, zinc    NOS    200    0     200\",\n      \"illegible\": []\n    }\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2311,
+ "output_tokens": 509,
+ "stored": false
+}

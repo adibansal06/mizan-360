@@ -1,0 +1,1297 @@
+{
+ "suite": "extraction",
+ "tag": "gemini-flash-lite-d01-d20",
+ "tier": [
+  "synthetic"
+ ],
+ "cases": [
+  "D01",
+  "D02",
+  "D03",
+  "D04",
+  "D05",
+  "D06",
+  "D07",
+  "D08",
+  "D09",
+  "D10",
+  "D11",
+  "D12",
+  "D13",
+  "D14",
+  "D15",
+  "D16",
+  "D17",
+  "D18",
+  "D19",
+  "D20"
+ ],
+ "git_sha": "52a24860075f48d441be43006038d52080db37c4",
+ "uncommitted_changes": false,
+ "dataset_hash": "ef1f99316b6529e13b10e4038772a1ea387941d7128c24e31e8cf55f85e1e9c1",
+ "gold_hash": "df88e5edb7b7ad5eede87de449efba6925529ee0c20c5b7eb787bd561976376d",
+ "model": "gemini-3.5-flash-lite",
+ "effort": "low",
+ "prompt_version": "extraction/v1-2bd693bf",
+ "price_version": "2026-12-27",
+ "stopped": null,
+ "documents": 56,
+ "statuses": {
+  "extracted": 51,
+  "needs_review": 5
+ },
+ "cost_usd": "0.2554487",
+ "cost_per_document_usd": "0.004561583928571428571428571429",
+ "seconds_p50": 5.281,
+ "seconds_p95": 10.312,
+ "calls": 56,
+ "new_calls": 56,
+ "input_tokens": 145504,
+ "output_tokens": 84719,
+ "values": {
+  "right": 2657,
+  "wrong": 0,
+  "missed": 0,
+  "invented": 0,
+  "printed": 2373
+ },
+ "rows": {
+  "printed": 203,
+  "found": 203,
+  "missed": 0,
+  "extra": 0
+ },
+ "flags": {
+  "flagged": 11,
+  "flagged_but_right": 9
+ },
+ "types": {
+  "right_type": 56,
+  "wrongly_questioned": 0
+ },
+ "fields": {
+  "buyer_gstin": {
+   "right": 41,
+   "printed": 41
+  },
+  "buyer_name": {
+   "right": 41,
+   "printed": 41
+  },
+  "cgst": {
+   "right": 22,
+   "printed": 10
+  },
+  "cgst_rate": {
+   "right": 22,
+   "printed": 10
+  },
+  "charge.amount": {
+   "right": 1,
+   "printed": 1
+  },
+  "charge.description": {
+   "right": 1,
+   "printed": 1
+  },
+  "currency": {
+   "right": 41,
+   "printed": 41
+  },
+  "discount": {
+   "right": 41
+  },
+  "document_date": {
+   "right": 56,
+   "printed": 56
+  },
+  "document_number": {
+   "right": 56,
+   "printed": 56
+  },
+  "due_date": {
+   "right": 22,
+   "printed": 21
+  },
+  "grand_total": {
+   "right": 41,
+   "printed": 41
+  },
+  "igst": {
+   "right": 22,
+   "printed": 12
+  },
+  "igst_rate": {
+   "right": 22,
+   "printed": 12
+  },
+  "line.accepted_qty": {
+   "right": 60,
+   "printed": 60
+  },
+  "line.amount": {
+   "right": 142,
+   "printed": 142
+  },
+  "line.description": {
+   "right": 202,
+   "printed": 202
+  },
+  "line.discount": {
+   "right": 142
+  },
+  "line.goods_or_service": {
+   "right": 69,
+   "printed": 69
+  },
+  "line.hsn_sac": {
+   "right": 142,
+   "printed": 142
+  },
+  "line.item_code": {
+   "right": 202,
+   "printed": 202
+  },
+  "line.line_no": {
+   "right": 202,
+   "printed": 199
+  },
+  "line.qty": {
+   "right": 142,
+   "printed": 142
+  },
+  "line.received_qty": {
+   "right": 60,
+   "printed": 60
+  },
+  "line.rejected_qty": {
+   "right": 60,
+   "printed": 60
+  },
+  "line.tax_rate": {
+   "right": 142,
+   "printed": 142
+  },
+  "line.unit": {
+   "right": 202,
+   "printed": 202
+  },
+  "line.unit_price": {
+   "right": 142,
+   "printed": 142
+  },
+  "place_of_supply": {
+   "right": 22,
+   "printed": 22
+  },
+  "po_reference": {
+   "right": 37,
+   "printed": 36
+  },
+  "round_off": {
+   "right": 22,
+   "printed": 1
+  },
+  "sgst": {
+   "right": 22,
+   "printed": 10
+  },
+  "sgst_rate": {
+   "right": 22,
+   "printed": 10
+  },
+  "subtotal": {
+   "right": 41,
+   "printed": 41
+  },
+  "tax_total": {
+   "right": 41,
+   "printed": 34
+  },
+  "vendor_gstin": {
+   "right": 56,
+   "printed": 56
+  },
+  "vendor_name": {
+   "right": 56,
+   "printed": 56
+  }
+ },
+ "failures": [
+  "D03/invoice row 2 line.qty: right, but flagged (evidence_not_found)",
+  "D03/invoice row 2 line.unit_price: right, but flagged (evidence_not_found)",
+  "D03/invoice row 2 line.amount: right, but flagged (evidence_not_found)",
+  "D05/po subtotal: right, but flagged (evidence_not_found)",
+  "D05/po tax_total: right, but flagged (evidence_not_found)",
+  "D05/po grand_total: right, but flagged (evidence_not_found)",
+  "D16/po subtotal: right, but flagged (evidence_not_found)",
+  "D16/po tax_total: right, but flagged (evidence_not_found)",
+  "D16/po grand_total: right, but flagged (evidence_not_found)"
+ ],
+ "per_document": [
+  {
+   "where": "D01/po",
+   "uploaded_as": "purchase_order",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0041379",
+   "seconds": 3.828,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 3828,
+     "cost_usd": "0.0041379",
+     "input_tokens": 2518,
+     "output_tokens": 1353,
+     "max_tokens": 6020,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D01/grn-1",
+   "uploaded_as": "goods_receipt",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0026632",
+   "seconds": 3.469,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 3469,
+     "cost_usd": "0.0026632",
+     "input_tokens": 2369,
+     "output_tokens": 781,
+     "max_tokens": 5228,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D01/invoice",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0054956",
+   "seconds": 7.422,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 7422,
+     "cost_usd": "0.0054956",
+     "input_tokens": 2702,
+     "output_tokens": 1874,
+     "max_tokens": 7010,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D02/po",
+   "uploaded_as": "purchase_order",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0218379",
+   "seconds": 14.703,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 14703,
+     "cost_usd": "0.0218379",
+     "input_tokens": 5368,
+     "output_tokens": 8091,
+     "max_tokens": 14300,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D02/grn-1",
+   "uploaded_as": "goods_receipt",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0133965",
+   "seconds": 10.312,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 10312,
+     "cost_usd": "0.0133965",
+     "input_tokens": 3230,
+     "output_tokens": 4971,
+     "max_tokens": 11456,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D02/invoice",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0220159",
+   "seconds": 12.844,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 12844,
+     "cost_usd": "0.0220159",
+     "input_tokens": 5428,
+     "output_tokens": 8155,
+     "max_tokens": 13832,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D03/po",
+   "uploaded_as": "purchase_order",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0035186",
+   "seconds": 3.344,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 3344,
+     "cost_usd": "0.0035186",
+     "input_tokens": 2462,
+     "output_tokens": 1112,
+     "max_tokens": 5804,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D03/invoice",
+   "uploaded_as": "invoice",
+   "status": "needs_review",
+   "type_mismatch": false,
+   "cost_usd": "0.0049816",
+   "seconds": 4.469,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 4469,
+     "cost_usd": "0.0049816",
+     "input_tokens": 2572,
+     "output_tokens": 1684,
+     "max_tokens": 6182,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D04/po",
+   "uploaded_as": "purchase_order",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0036606",
+   "seconds": 3.797,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 3797,
+     "cost_usd": "0.0036606",
+     "input_tokens": 2477,
+     "output_tokens": 1167,
+     "max_tokens": 5696,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D04/grn-1",
+   "uploaded_as": "goods_receipt",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0023357",
+   "seconds": 3.156,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 3156,
+     "cost_usd": "0.0023357",
+     "input_tokens": 2344,
+     "output_tokens": 653,
+     "max_tokens": 4976,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D04/invoice",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0049190",
+   "seconds": 5.328,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 5328,
+     "cost_usd": "0.004919",
+     "input_tokens": 2555,
+     "output_tokens": 1661,
+     "max_tokens": 5750,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D05/po",
+   "uploaded_as": "purchase_order",
+   "status": "needs_review",
+   "type_mismatch": false,
+   "cost_usd": "0.0030988",
+   "seconds": 5.781,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 5781,
+     "cost_usd": "0.0030988",
+     "input_tokens": 2421,
+     "output_tokens": 949,
+     "max_tokens": 5552,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D05/grn-1",
+   "uploaded_as": "goods_receipt",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0019683",
+   "seconds": 4.672,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 4672,
+     "cost_usd": "0.0019683",
+     "input_tokens": 2311,
+     "output_tokens": 510,
+     "max_tokens": 4868,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D05/grn-2",
+   "uploaded_as": "goods_receipt",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0019683",
+   "seconds": 5.453,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 5453,
+     "cost_usd": "0.0019683",
+     "input_tokens": 2311,
+     "output_tokens": 510,
+     "max_tokens": 4868,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D05/invoice",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0044045",
+   "seconds": 5.594,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 5594,
+     "cost_usd": "0.0044045",
+     "input_tokens": 2590,
+     "output_tokens": 1451,
+     "max_tokens": 6434,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D06/po",
+   "uploaded_as": "purchase_order",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0036182",
+   "seconds": 4.656,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 4656,
+     "cost_usd": "0.0036182",
+     "input_tokens": 2469,
+     "output_tokens": 1151,
+     "max_tokens": 5840,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D06/grn-1",
+   "uploaded_as": "goods_receipt",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0022833",
+   "seconds": 3.906,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 3906,
+     "cost_usd": "0.0022833",
+     "input_tokens": 2336,
+     "output_tokens": 633,
+     "max_tokens": 5084,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D06/invoice",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0050147",
+   "seconds": 5.329,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 5329,
+     "cost_usd": "0.0050147",
+     "input_tokens": 2574,
+     "output_tokens": 1697,
+     "max_tokens": 6164,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D07/po",
+   "uploaded_as": "purchase_order",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0041865",
+   "seconds": 3.766,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 3766,
+     "cost_usd": "0.0041865",
+     "input_tokens": 2530,
+     "output_tokens": 1371,
+     "max_tokens": 6056,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D07/grn-1",
+   "uploaded_as": "goods_receipt",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0026551",
+   "seconds": 8.344,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 8344,
+     "cost_usd": "0.0026551",
+     "input_tokens": 2367,
+     "output_tokens": 778,
+     "max_tokens": 5282,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D07/invoice",
+   "uploaded_as": "invoice",
+   "status": "needs_review",
+   "type_mismatch": false,
+   "cost_usd": "0.0053129",
+   "seconds": 7.875,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 7875,
+     "cost_usd": "0.0053129",
+     "input_tokens": 2593,
+     "output_tokens": 1814,
+     "max_tokens": 6056,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D08/po",
+   "uploaded_as": "purchase_order",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0035125",
+   "seconds": 5.766,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 5766,
+     "cost_usd": "0.0035125",
+     "input_tokens": 2450,
+     "output_tokens": 1111,
+     "max_tokens": 5732,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D08/invoice",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0049264",
+   "seconds": 6.672,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 6672,
+     "cost_usd": "0.0049264",
+     "input_tokens": 2613,
+     "output_tokens": 1657,
+     "max_tokens": 6668,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D09/po",
+   "uploaded_as": "purchase_order",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0036524",
+   "seconds": 6.657,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 6657,
+     "cost_usd": "0.0036524",
+     "input_tokens": 2483,
+     "output_tokens": 1163,
+     "max_tokens": 5840,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D09/grn-1",
+   "uploaded_as": "goods_receipt",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0023276",
+   "seconds": 5.531,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 5531,
+     "cost_usd": "0.0023276",
+     "input_tokens": 2342,
+     "output_tokens": 650,
+     "max_tokens": 5102,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D09/invoice",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0051477",
+   "seconds": 6.781,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 6781,
+     "cost_usd": "0.0051477",
+     "input_tokens": 2609,
+     "output_tokens": 1746,
+     "max_tokens": 6236,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D10/po",
+   "uploaded_as": "purchase_order",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0036749",
+   "seconds": 5.281,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 5281,
+     "cost_usd": "0.0036749",
+     "input_tokens": 2483,
+     "output_tokens": 1172,
+     "max_tokens": 5858,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D10/grn-1",
+   "uploaded_as": "goods_receipt",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0023410",
+   "seconds": 2.844,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 2844,
+     "cost_usd": "0.002341",
+     "input_tokens": 2345,
+     "output_tokens": 655,
+     "max_tokens": 5138,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D10/invoice",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0049650",
+   "seconds": 4.391,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 4391,
+     "cost_usd": "0.004965",
+     "input_tokens": 2675,
+     "output_tokens": 1665,
+     "max_tokens": 7154,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D11/po",
+   "uploaded_as": "purchase_order",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0037083",
+   "seconds": 4.297,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 4297,
+     "cost_usd": "0.0037083",
+     "input_tokens": 2486,
+     "output_tokens": 1185,
+     "max_tokens": 5912,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D11/grn-1",
+   "uploaded_as": "goods_receipt",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0023569",
+   "seconds": 3.328,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 3328,
+     "cost_usd": "0.0023569",
+     "input_tokens": 2348,
+     "output_tokens": 661,
+     "max_tokens": 5192,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D11/invoice",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0050629",
+   "seconds": 4.953,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 4953,
+     "cost_usd": "0.0050629",
+     "input_tokens": 2593,
+     "output_tokens": 1714,
+     "max_tokens": 6290,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D12/po",
+   "uploaded_as": "purchase_order",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0036098",
+   "seconds": 3.937,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 3937,
+     "cost_usd": "0.0036098",
+     "input_tokens": 2466,
+     "output_tokens": 1148,
+     "max_tokens": 5786,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D12/invoice",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0048216",
+   "seconds": 5.86,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 5860,
+     "cost_usd": "0.0048216",
+     "input_tokens": 2547,
+     "output_tokens": 1623,
+     "max_tokens": 5840,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D13/po",
+   "uploaded_as": "purchase_order",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0030467",
+   "seconds": 3.422,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 3422,
+     "cost_usd": "0.0030467",
+     "input_tokens": 2414,
+     "output_tokens": 929,
+     "max_tokens": 5570,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D13/grn-1",
+   "uploaded_as": "goods_receipt",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0019658",
+   "seconds": 3.5,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 3500,
+     "cost_usd": "0.0019658",
+     "input_tokens": 2311,
+     "output_tokens": 509,
+     "max_tokens": 4886,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D13/invoice-1",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0044284",
+   "seconds": 4.625,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 4625,
+     "cost_usd": "0.0044284",
+     "input_tokens": 2603,
+     "output_tokens": 1459,
+     "max_tokens": 6614,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D13/invoice-2",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0044631",
+   "seconds": 4.765,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 4765,
+     "cost_usd": "0.0044631",
+     "input_tokens": 2602,
+     "output_tokens": 1473,
+     "max_tokens": 6614,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D14/po",
+   "uploaded_as": "purchase_order",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0035325",
+   "seconds": 3.938,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 3938,
+     "cost_usd": "0.0035325",
+     "input_tokens": 2450,
+     "output_tokens": 1119,
+     "max_tokens": 5768,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D14/invoice",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0049053",
+   "seconds": 5.312,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 5312,
+     "cost_usd": "0.0049053",
+     "input_tokens": 2626,
+     "output_tokens": 1647,
+     "max_tokens": 6866,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D15/po",
+   "uploaded_as": "purchase_order",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0035446",
+   "seconds": 4.078,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 4078,
+     "cost_usd": "0.0035446",
+     "input_tokens": 2457,
+     "output_tokens": 1123,
+     "max_tokens": 5750,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D15/invoice",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0050971",
+   "seconds": 5.516,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 5516,
+     "cost_usd": "0.0050971",
+     "input_tokens": 2582,
+     "output_tokens": 1729,
+     "max_tokens": 6272,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D16/po",
+   "uploaded_as": "purchase_order",
+   "status": "needs_review",
+   "type_mismatch": false,
+   "cost_usd": "0.0036326",
+   "seconds": 5.75,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 5750,
+     "cost_usd": "0.0036326",
+     "input_tokens": 2467,
+     "output_tokens": 1157,
+     "max_tokens": 5786,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D16/grn-1",
+   "uploaded_as": "goods_receipt",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0022615",
+   "seconds": 2.891,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 2891,
+     "cost_usd": "0.0022615",
+     "input_tokens": 2330,
+     "output_tokens": 625,
+     "max_tokens": 5066,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D16/invoice",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0048100",
+   "seconds": 5.281,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 5281,
+     "cost_usd": "0.00481",
+     "input_tokens": 2550,
+     "output_tokens": 1618,
+     "max_tokens": 5858,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D17/po",
+   "uploaded_as": "purchase_order",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0035919",
+   "seconds": 4.672,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 4672,
+     "cost_usd": "0.0035919",
+     "input_tokens": 2473,
+     "output_tokens": 1140,
+     "max_tokens": 5822,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D17/grn-1",
+   "uploaded_as": "goods_receipt",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0022827",
+   "seconds": 4.562,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 4562,
+     "cost_usd": "0.0022827",
+     "input_tokens": 2334,
+     "output_tokens": 633,
+     "max_tokens": 5084,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D17/invoice",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0049435",
+   "seconds": 7.485,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 7485,
+     "cost_usd": "0.0049435",
+     "input_tokens": 2645,
+     "output_tokens": 1660,
+     "max_tokens": 6776,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D18/po",
+   "uploaded_as": "purchase_order",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0030567",
+   "seconds": 5.765,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 5765,
+     "cost_usd": "0.0030567",
+     "input_tokens": 2414,
+     "output_tokens": 933,
+     "max_tokens": 5480,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D18/grn-1",
+   "uploaded_as": "goods_receipt",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0019418",
+   "seconds": 6.016,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 6016,
+     "cost_usd": "0.0019418",
+     "input_tokens": 2306,
+     "output_tokens": 500,
+     "max_tokens": 4814,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D18/invoice-1",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0043279",
+   "seconds": 4.859,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 4859,
+     "cost_usd": "0.0043279",
+     "input_tokens": 2493,
+     "output_tokens": 1432,
+     "max_tokens": 5552,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D18/invoice-2",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0043276",
+   "seconds": 7.516,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 7516,
+     "cost_usd": "0.0043276",
+     "input_tokens": 2492,
+     "output_tokens": 1432,
+     "max_tokens": 5588,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D19/invoice",
+   "uploaded_as": "invoice",
+   "status": "needs_review",
+   "type_mismatch": false,
+   "cost_usd": "0.0048276",
+   "seconds": 6.937,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 6937,
+     "cost_usd": "0.0048276",
+     "input_tokens": 2592,
+     "output_tokens": 1620,
+     "max_tokens": 6632,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D20/po",
+   "uploaded_as": "purchase_order",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0035854",
+   "seconds": 4.36,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 4360,
+     "cost_usd": "0.0035854",
+     "input_tokens": 2468,
+     "output_tokens": 1138,
+     "max_tokens": 5768,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D20/grn-1",
+   "uploaded_as": "goods_receipt",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0022836",
+   "seconds": 3.906,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 3906,
+     "cost_usd": "0.0022836",
+     "input_tokens": 2337,
+     "output_tokens": 633,
+     "max_tokens": 5048,
+     "stored": false
+    }
+   ]
+  },
+  {
+   "where": "D20/invoice",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0050123",
+   "seconds": 5.328,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 5328,
+     "cost_usd": "0.0050123",
+     "input_tokens": 2591,
+     "output_tokens": 1694,
+     "max_tokens": 6092,
+     "stored": false
+    }
+   ]
+  }
+ ]
+}
