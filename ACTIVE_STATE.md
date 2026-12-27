@@ -58,10 +58,9 @@
 - **Local data without a key:** `uv run python -m tests.local_data` fills the first demo client from D01, D04, D05 and D13. **These readings are made up from the gold files, never an AI result.** `provider` and `model` say `made-up`, and so do the file names. It refuses `APP_ENV=demo` and isn't in the image.
 
 ## Found while checking the screens, not fixed
-- **A second failure after Retry can take minutes to show.** The queue's waiting time grows with a job's total attempts, and Retry never resets them. If the AI is still down, the waits after the first Retry are about 32, 64, 128 and 256 seconds, and the document says "Being read" all that time. Suggested fix: count the waiting time from the last Retry (`jobs.record_failure`).
-- **A file uploaded under the wrong type can't be changed by uploading it again.** The API lets a person choose the type only when the AI saw a different type. Otherwise the screen says how it was saved and links to it. Withdraw (Day 5) would solve this only together with a new upload under the right type.
-- **`docs/edge-cases.md` EXT-09** still expects a suggested GSTIN repair. The code never repairs, and ARCHITECTURE F3 now says so.
-- **ARCHITECTURE F2 and §5 no. 19** still split documents over 6 pages into batches. The code sends up to 20 pages in one call. The owner decides.
+- **A file uploaded under the wrong type can't be changed by uploading it again.** The API lets a person choose the type only when the AI saw a different type. Otherwise the screen says how it was saved and links to it. **Owner, 27 Dec: leave it. Withdraw (Day 5) must allow the same file to be uploaded again under another type.**
+- **The document list shows "Read" for an invoice with a mismatch,** so nobody can see from the list which invoices need work. **Day 5,** together with the "my open cases" list.
+- **EXT-09 (owner, 27 Dec): a GSTIN is never repaired.** The catalogue says so now, but the dataset's hand-written expected flags for two scoring cases still say `repaired`. Change them to `invalid_gstin` before the outcome scorer (Day 5).
 
 ## Waiting for the API key
 The owner couldn't add `ANTHROPIC_API_KEY` on 27 Dec. No real AI call was ever made, so there is **no extraction score yet**.

@@ -243,7 +243,7 @@ CREATE TABLE jobs (
   RETURNING *;
   ```
   The lease is fixed per job type (e.g. extraction 5 min). **It must exceed the handler's total worst-case time** (every call, retry and wait added up), not only one outbound timeout. If a worker crashes, its job becomes claimable again once the lease expires. A stuck lock needs no separate process to clean it up.
-- **Finish:** success → `done`. Transient error (timeout, 429, 5xx) → `queued` with `run_after = now() + min(2^(attempts-1), 300)s + jitter` (1, 2, 4… s). Permanent error or `attempts = max_attempts` → `failed` with `last_error`; it shows on the Ops page with a "retry" button that puts it back to `queued` (rule below).
+- **Finish:** success → `done`. Transient error (timeout, 429, 5xx) → `queued` with `run_after = now() + min(2^(tries-1), 300)s + jitter` (1, 2, 4… s). `tries` counts from the last manual Retry, so its waits are the same as the first time. Permanent error or `attempts = max_attempts` → `failed` with `last_error`; it shows on the Ops page with a "retry" button that puts it back to `queued` (rule below).
 - **Late workers:** a worker may finish, retry or fail a job only while the job is still `running` on that worker's own attempt number. Otherwise its uncommitted database work is rolled back.
 - **What is retried:** only `TransientError`, lost database connections, deadlocks and serialization failures. Every other error fails immediately, because retrying doesn't fix a bug. **So `call_external()` (§2.6, not built yet) must turn timeouts, 429 and 5xx into `TransientError`.**
 - **Manual retry (`jobs.retry()`):** puts a `failed` job back to `queued` with `max_attempts = attempts + the normal limit`. It never resets `attempts`, because the late-worker check relies on attempt numbers never repeating. Two quick clicks give one retry.
@@ -378,7 +378,7 @@ Each feature covers: **Purpose · Architecture & flow · Technologies · Alterna
   2. RAG must index text that wasn't written by the LLM. If the LLM transcribes a page and hallucinates, the hallucination ends up in the index.
   - *Cost:* about 30 MB in the image and CPU time per scanned page.
   - **[C]** Tesseract struggles on very poor scans; such fields fall to "plausible/low" confidence and go to human review.
-- **LLM call:** one call per document (≤ 6 pages; longer documents are batched by page and line items merged with continuation handling). Input: page images plus the page text layer, each marked with its page number. Output: a Pydantic schema:
+- **LLM call:** one call per document, up to the limit of 20 pages (owner, 27 Dec; no batches). If the answer to a long document is cut off, it is asked once more; if that is cut off too, the document fails visibly (`schema`). A part of an answer is never saved as the document's values. Input: page images plus the page text layer, each marked with its page number. Output: a Pydantic schema:
 
 ```python
 class Field(BaseModel, Generic[T]):
@@ -414,7 +414,7 @@ class InvoiceExtraction(BaseModel):
   - A page without text can't be verified, so its document needs review.
   - Each answer is saved as it came (`extraction_runs`), so a retry never pays for it again.
 - **Security:** document text is untrusted. The extraction call has no tools; its output is validated; injected instructions can at worst corrupt fields, which the validators and human review catch.
-- **Testing:** schema round-trip tests; replayed provider responses; evidence-matching unit tests (OCR noise, line breaks); multi-page line continuation test; eval suite (F13).
+- **Testing:** schema round-trip tests; replayed provider responses; evidence-matching unit tests (OCR noise, line breaks); a cut-off answer is never saved as values; eval suite (F13).
 - **Explain:** why LLM self-reported confidence isn't used; what "provenance" means concretely; why amounts are strings at the boundary.
 
 ### F3. Normalisation, validation, confidence and human correction
@@ -806,7 +806,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | 16 | Secrets rotation | Runbook steps for LLM keys, Fernet key (re-encrypt), session secret |
 | 17 | Accessibility | Tailwind and standard HTML controls, focus states, colour + text status. shadcn/Radix only if a page needs it, and only after asking the owner |
 | 18 | One metric definition | Metrics registry shared by dashboard, profile and Ask Mizan |
-| 19 | Long documents | Page-batched extraction with line continuation merge; cap 20 pages |
+| 19 | Long documents | One AI call for the whole document; cap 20 pages. A cut-off answer fails visibly and is never half saved (F2) |
 | 20 | Language scope | English-language documents only **[C]**; Tesseract `eng` |
 
 ---

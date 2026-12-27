@@ -46,7 +46,7 @@
 | EXT-06 | PO reference missing, invoice not yet marked as goods or service | Linking, matching mode | `HOLD (awaiting_classification)` until a user marks it; then services → REL-08, goods → REL-09. Never guessed from the text | DS |
 | EXT-07 | PO reference only in footer / notes ("Against your order PO-2231") | Extraction recall | Extracted with evidence from the footer | DS |
 | EXT-08 | Supplier GSTIN missing | `GSTIN_VALID`, `TRUST_GATE` | `FLAG missing_gstin` → `NEEDS_REVIEW`; vendor linking falls back to suggestion, so also `vendor_unconfirmed` | DS |
-| EXT-09 | GSTIN with OCR confusion (`O`↔`0`, `I`↔`1`) that a single swap fixes | Checksum repair, `TRUST_GATE` | Repair suggested + `FLAG repaired`; confidence `low` → `NEEDS_REVIEW` until a human confirms it; the vendor is only suggested, so also `vendor_unconfirmed` | DS |
+| EXT-09 | GSTIN with OCR confusion (`O`↔`0`, `I`↔`1`) that a single swap would fix | `GSTIN_VALID`, `TRUST_GATE` | Never repaired: no value, `FLAG invalid_gstin` → `NEEDS_REVIEW` until a person checks it; not trusted, so also `vendor_unconfirmed` | DS |
 | EXT-10 | GSTIN with an invalid checksum, not repairable | `GSTIN_VALID` | `FLAG invalid_gstin` → `NEEDS_REVIEW`; not trusted, so also `vendor_unconfirmed` | DS |
 | EXT-11 | Vendor name variants ("Pvt Ltd" / "Private Limited" / abbreviations) | Entity resolution | Same vendor via GSTIN; name alone only suggests | DS |
 | EXT-12 | Line description wraps onto two lines | Line alignment | One line item, not two | DS |
