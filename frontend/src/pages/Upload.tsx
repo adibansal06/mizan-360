@@ -4,7 +4,7 @@ import type { components } from "../api/schema";
 import type { Me } from "../auth";
 import { TypeQuestion } from "../components/DocumentNotices";
 import { Empty, ErrorText } from "../components/states";
-import { Badge, Button, Card, INPUT, LINK, Page } from "../components/ui";
+import { Badge, Button, Card, INPUT, LINK, Notice, Page } from "../components/ui";
 import { canWork, useDocument, useUpload, type DocumentType } from "../documents";
 import { A_TYPE, FAILURE, READABLE, STATUS, TYPE } from "../words";
 
@@ -50,6 +50,7 @@ export function Upload({ me }: { me: Me }) {
   if (!canWork(me)) return <Empty message="Your role can't upload documents." />;
   return (
     <Page title="Upload documents">
+      <Notice tone="amber">Demo: use only made-up documents.</Notice>
       <Card>
         <form onSubmit={(event) => void send(event)} className="max-w-md space-y-4">
           <label className="block">

@@ -182,3 +182,9 @@ test("an admin can read documents but isn't offered an upload", async () => {
   await screen.findByText(/No documents yet/);
   expect(screen.queryByRole("link", { name: /upload/i })).toBeNull();
 });
+
+test("the upload page asks for made-up documents only", async () => {
+  reply("GET me", 200, CLERK);
+  open("/upload");
+  await screen.findByText("Demo: use only made-up documents.");
+});
