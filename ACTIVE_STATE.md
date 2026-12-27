@@ -2,7 +2,7 @@
 
 > Hand-off note for the next work session. Update at the end of every session.
 
-**Updated:** 2026-12-26 · **Live:** https://mizan.abansal.dev · **Day:** 2 in progress (the dataset is complete; Discovery 2B is open), on branch `day-2-dataset` (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; dataset stage 2, `1e97a94`, is only on this branch) · **Deadline:** 2 Jan 2027
+**Updated:** 2026-12-27 · **Live:** https://mizan.abansal.dev · **Day:** 3 in progress, parts 1 to 4 approved; the baseline on E01–E50 is done and recorded; on branch `day-3-first-flow`, ready for a pull request; Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`) · **Deadline:** 2 Jan 2027
 **Design baseline:** Technical Design v0.4.1 plus the v0.6 addendum (API-first, 24 Dec; the addendum wins), `docs/ARCHITECTURE.md`
 **Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
@@ -48,12 +48,46 @@
 - **Day 2, test dataset, stage 2 of 3 (`1e97a94`, reviewed and approved by the owner):** all 70 case sets, 20 dev (`D01`–`D20`) and 50 eval (`E01`–`E50`), digital PDFs only. D01–D10 are unchanged. The expected outcomes are written by hand in `data/generators/cases_dev.py` and `cases_eval.py`; `backend/tests/test_dataset.py` checks the printed numbers against them, each set alone and all 70 together. `python -m generators.coverage` reports the coverage and fails if a rule isn't met. 13 flag and reason names aren't in the policy yet; `manifest.json` lists them as provisional.
 - **Day 2, test dataset, stage 3 of 3:** timing sets A and B, five case sets each, in `eval/datasets/timing/`. They are outside the 70 and don't count in coverage or accuracy scores. **Spoilers:** the owner is the person being timed and shouldn't open `answers.json`, `data/generators/cases_timing.py` or the diff that adds them before both sessions are done. `backend/tests/test_timing_sets.py` checks them without saying what is wrong. **The dataset is complete** for digital documents; scans come on Day 4. One PR covers stages 2 and 3 and the plan update.
 - **Plan updated by the owner (26 Dec, docs only):** find documents (Day 3) and withdraw a wrong upload (Day 5, ADR-031) added; new frontend style (PRD §3c); `rule_configs` moved from Day 5 to Day 3, so no limit is ever in the code; stage 2 questions settled in the catalogue, policy and ARCHITECTURE. The mentor saw samples of our own layouts and replied "these are good" (COMPLIANCE R2).
+- **Day 3, part 1 of 4 (upload, store, find; no AI):** migration 0005, `/api/v1/documents` (upload, list with search, one document, original file, page image, retry), the `ingest` job, and `on_failed` and `retry()` in the queue. Tests: `test_documents.py`, `test_ingest.py`, `test_document_jobs.py`; `docker/smoke-test.sh` uploads a PDF in the real image. After `ingest` a document stays `processing`, because the AI step comes in part 2: **don't deploy before that**. Run `alembic upgrade head` before using it locally.
+- **Day 3, part 1 follow-up:** the owner reviewed and approved part 1 (`963570f`). Migration 0006 saves each page's words with their positions. Pages saved before it are removed and read again by the worker. Opening a PDF may use at most 512 MB, one at a time in the API.
+
+- **Day 3, part 2 of 4 (read documents with AI), everything that works without a key:** migration 0007; `call_external()`, `MIZAN_FAULT`, the Anthropic provider and `ReplayProvider`; budgets and `llm_calls`; the extraction prompt, checks and saved readings; orders, receipts and invoices filled from them; `POST /documents/{id}/type`; G3, G4 and G5; the extraction eval (`eval/`). Run `alembic upgrade head` before using it locally: it also queues documents that were left `processing`. **Not done:** no real call was ever made, so the model isn't chosen (ADR-006a), and the prompt, the 60 s limit and the output limit are untested on a real model.
+- **Day 3, part 3 of 4 (matching), everything that works without a key:** migration 0008; `rule_configs` with a default version per client; the pure `reconcile()`; stored runs, reasons and cases; the `reconcile` job; `GET /documents/{id}/result` and `POST /documents/{id}/decisions` (hold, reject). Tests: `test_engine.py`, `test_runs.py`, `test_decisions.py`. They use made-up answers from the dev gold files, never a real AI. Run `alembic upgrade head` before using it locally.
+- **Day 3, parts 2 and 3:** reviewed and approved by the owner (27 Dec), with all eight assumptions of part 3 accepted for now.
+- **Day 3, part 4 of 4 (the screens):** Documents, Upload, one document, and the result of an invoice with Hold and Reject. Shared parts are in `frontend/src/components/ui.tsx`, the API calls in `documents.ts`, all wording in `words.ts`, and amounts in `format.ts` (text only, never a JavaScript number; ESLint refuses `Number` and `parseFloat`). G3, G4, G5, G6, G7, G9, a missing key and a failed check are visible in plain words. Checked in Chrome at desktop and phone size and with a 6 times slower CPU, as a clerk and as a Finance Manager.
+- **Local data without a key:** `uv run python -m tests.local_data` fills the first demo client from D01, D04, D05 and D13. **These readings are made up from the gold files, never an AI result.** `provider` and `model` say `made-up`, and so do the file names. It refuses `APP_ENV=demo` and isn't in the image.
+
+- **Day 3, part 4:** reviewed and approved by the owner (27 Dec), with its three new assumptions. After a Retry, the waits are now as short as the first time.
+- **Day 3, first real AI readings (27 Dec), with Google Gemini's free tier:** `mizan/gemini.py`, chosen with `LLM_PROVIDER=gemini`; the Anthropic adapter is unchanged. The eval runner pauses between calls, stops at a daily limit and continues without asking again. The upload page asks for made-up documents only. **Free tier: send only synthetic documents.** Results are under "Latest eval results".
+
+- **Day 3, after the owner's review of the first score (27 Dec):** ADR-006a **accepted**. More room for long answers (`TOKENS_PER_WORD` is 18), so D02 is read now. The generator lists the buyer's name on purchase orders in all 66 answer files; every PDF is byte-identical. The eval report has a `gold_hash` over the answer files only; `dataset_hash` covers documents and answers together. D01–D20 were read again.
+- **Day 3, baseline v1 (27 Dec):** the owner had the D01–D20 score reviewed and passed. Then E01–E50 was run once, with the prompt, code and answer files frozen at `ed56a4d`. Totals are under "Latest eval results". The stored answers are in `eval/answers/extraction/v1/`: don't open them.
+
+## Found in the scores, not fixed (owner, 27 Dec: leave the rupee sign alone)
+- **The baseline flags too many right values** (535; 60 of 138 documents need a person) **and marks wrong line descriptions as verified** (37). Look for the causes on D01–D20 only, or on new dev documents: never in E01–E50. D01–D20 shows only 9 such flags and no wrong value, so it may be too easy to show the causes.
+- **`₹` on the orders of D05 and D16:** Gemini quotes the sign as another character (`†` or `•`), so the totals aren't found on the page and a person must check three right values. That is safe.
+- **D03's invoice, row 2:** Gemini put the second line of a wrapped description at the end of its quote, joined to the amount (`5,200.00pressure gauge`), so three right values were flagged. Safe too. It didn't happen in the first run.
+
+## Found while checking the screens, not fixed
+- **A file uploaded under the wrong type can't be changed by uploading it again.** The API lets a person choose the type only when the AI saw a different type. Otherwise the screen says how it was saved and links to it. **Owner, 27 Dec: leave it. Withdraw (Day 5) must allow the same file to be uploaded again under another type.**
+- **The document list shows "Read" for an invoice with a mismatch,** so nobody can see from the list which invoices need work. **Day 5,** together with the "my open cases" list.
+- **EXT-09 (owner, 27 Dec): a GSTIN is never repaired.** The catalogue says so now, but the dataset's hand-written expected flags for two scoring cases still say `repaired`. Change them to `invalid_gstin` before the outcome scorer (Day 5).
+
+## Still open in Day 3
+The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
+- 5 dev documents replayed in CI from stored answers.
+- An end-to-end demo with real readings, by the owner on their computer.
+- The pull request, then the update of the live server (`docs/RUNBOOK.md`, "Update": new worker before the new api).
+- Don't open E01–E50 or their answers.
 
 ## Next (in order)
 1. Owner, 27 Dec: check that the first disk snapshot exists (EC2 → Snapshots).
-2. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A, `eval/datasets/timing/set-a`) with synthetic documents. If a real accounts payable person takes part, also confirm who may withdraw a document and the refusal after a decision (ADR-031), R3 (goods or service without a PO) and R4 (soft-duplicate signals, including "similar number"), and that PO numbers are unique within a client. A role-played session doesn't count, so they would stay assumptions.
+2. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A, `eval/datasets/timing/set-a`) with synthetic documents. If a real accounts payable person takes part, also confirm who may withdraw a document and the refusal after a decision (ADR-031), R3 (goods or service without a PO) and R4 (soft-duplicate signals, including "similar number"), that PO numbers are unique within a client, and that a price **below** the order price counts the same as one above it. A role-played session doesn't count, so they would stay assumptions.
 3. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
-4. Claude Code, Day 3: add `MIZAN_FAULT` and the AI settings to `docker-compose.yml`. It passes only the variables it lists, so they don't reach the containers yet. Also on Day 3: the document list with search, `rule_configs` with a default version per client, and the shared menu, table, badge and card components (`MILESTONES.md`).
+4. Owner: try D01 and D04 with real readings, then open and merge the Day 3 pull request. Then the rest of "Still open in Day 3".
+   - **Day 4:** `vendor_confirmed()` in `mizan/reconciliation/runs.py` always says no. Vendor linking replaces it.
+   - **Day 5:** the outcome scorer must compare **reasons and flags** as well as outcomes, because some cases have two problems with the same outcome. Also add the other triggers for a new check, including **after a reject**: today other invoices on the order are only checked again when the next document arrives.
+   - **Day 6, before any clear or approve exists: a trap that can pay twice.** `_earlier()` in `mizan/reconciliation/runs.py` chooses "earlier" invoices by invoice date. An invoice dated 10 September is approved; then one dated 5 September arrives for the same goods. The new one doesn't count the approved one, because its date is later, and the approved one is already decided. **From Day 6, a cleared or approved invoice always counts, whatever its date.** The first Day 6 test is exactly this case.
 5. Claude Code, Day 5, written first, with the duplicate rule: unit tests for a **similar number and different POs** (REL-17), including the year-end case (REL-18: same number, 31 March and 1 April, different POs) and the leading-zero case (`INV-0045` and `INV-45`). Also, while the vendor is unconfirmed (policy §3):
    - **PO lookup:** one PO found (no `HOLD`, at best `NEEDS_REVIEW (vendor_unconfirmed)`, other rules still run), none found (no-valid-PO rules), another client's PO never found, and confirming the vendor re-runs reconciliation and gives `MISMATCH (vendor_po_mismatch)` for another vendor's PO.
    - **Duplicates:** an exact match against the suggested vendor is `NEEDS_REVIEW (possible_duplicate)`, then `HOLD (duplicate)` after confirmation; with no suggested vendor, the check runs after confirmation.
@@ -75,4 +109,14 @@
 | — | Policies | **Confirmed (simulated)** in Session 2A, except R3 and R4 (assumptions, ADR-030) → `docs/RECONCILIATION_POLICY.md` |
 
 ## Latest eval results
-None yet. Baseline v1 is due Day 3.
+**Practice sets only, not Mizan's accuracy.** Extraction, D01–D20, `gemini-3.5-flash-lite`, prompt v1, 27 Dec: `eval/results/extraction/gemini-flash-lite-d01-d20.json`. 56 documents: all read, 5 need review (2 rightly, 3 without need), 0 failed. All 2373 printed values right and all 203 rows found; 0 wrong, missed or invented, so none wrong but marked verified. The first run (D01–D10, before the fixes) is in `gemini-flash-lite-d01-d10.json`.
+
+**Baseline v1, extraction, E01–E50**, `gemini-3.5-flash-lite`, prompt v1, 27 Dec: `eval/results/extraction/v1.json`. **One run on synthetic digital PDFs with no scans; not real-world accuracy.**
+
+| | |
+|---|---|
+| Documents | 138: 0 failed, 78 read without a check, 60 need review |
+| Printed values | 5810: 5747 right (98.9%), 37 wrong, 26 missed, 0 invented |
+| Table rows | 498 of 498 found, 0 extra |
+| Right values flagged without need | 535 |
+| Wrong values marked verified | 37, all line descriptions (not a critical field, not used in matching) |

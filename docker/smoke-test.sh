@@ -12,6 +12,8 @@ CANARY=mizan-smoke-canary
 PASSWORD=smoke-test-password
 export MIZAN_IMAGE=mizan:smoke DB_PORT=15433 API_PORT=18000
 export APP_ENV=ci LOG_LEVEL=INFO SECRET_KEY=$(printf "x%.0s" {1..40}) DEMO_PASSWORD=$PASSWORD
+# No AI key, whatever is set in this shell.
+export ANTHROPIC_API_KEY= GEMINI_API_KEY= LLM_PROVIDER= LLM_MODEL= MIZAN_FAULT=
 API=http://127.0.0.1:$API_PORT
 
 cd "$(dirname "$0")/.."
@@ -74,6 +76,14 @@ for service in api worker; do
     fail "$service has the owner's database URL"
 done
 
+for key in ANTHROPIC_API_KEY GEMINI_API_KEY; do
+  [[ $(compose exec -T worker env) == *$key=* ]] || fail "the worker can't get $key"
+  [[ $(compose exec -T api env) != *$key* ]] || fail "the api can see $key"
+done
+compose exec -T worker python -c \
+  "from mizan.extraction.read import prompt_version; prompt_version()" || fail "no prompt files"
+! compose exec -T worker python -c "import tests" 2>/dev/null || fail "test code is in the image"
+
 step "The API and the frontend respond"
 curl -fsS "$API/readyz" | grep -q '"status":"ready"' || fail "/readyz"
 page=$(curl -fsS -H "Accept: text/html" "$API/login")
@@ -90,6 +100,32 @@ compose run --rm -T seed >/dev/null
 curl -fsS -H "Content-Type: application/json" \
   -d "{\"username\":\"clerk\",\"password\":\"$PASSWORD\"}" "$API/api/v1/auth/login" |
   grep -q '"role":"clerk"' || fail "login"
+
+step "The worker reads an uploaded PDF"
+jar=cookies.txt # relative paths, which curl for Windows understands too
+curl -fsS -c "$jar" -H "Content-Type: application/json" \
+  -d "{\"username\":\"clerk\",\"password\":\"$PASSWORD\"}" "$API/api/v1/auth/login" >/dev/null
+csrf=$(awk '$6 == "mizan_csrf" { print $7 }' "$jar")
+# Prints the status code. Arguments: the file, then its type.
+upload() {
+  curl -s -b "$jar" -H "X-CSRF-Token: $csrf" -F "file=@$1" -F "doc_type=$2" \
+    -o reply.json -w '%{http_code}' "$API/api/v1/documents"
+}
+invoice=eval/datasets/ap_cases/D01/invoice.pdf
+[ "$(upload "$invoice" invoice)" = 202 ] || fail "upload: $(cat reply.json)"
+id=$(grep -o '"id":"[^"]*"' reply.json | head -1 | cut -d'"' -f4)
+page_ready() {
+  curl -s -b "$jar" -o page.png "$API/api/v1/documents/$id/pages/1/image"
+  head -c 4 page.png | grep -q PNG
+}
+wait_for 60 "the page image" page_ready
+not_configured() {
+  curl -s -b "$jar" "$API/api/v1/documents/$id" | grep -q '"failure_reason":"ai_not_configured"'
+}
+wait_for 60 "the plain answer that no AI is set up" not_configured
+[ "$(upload "$invoice" invoice)" = 200 ] || fail "the same file was accepted twice"
+head -c 3000 "$invoice" >cut.pdf
+[ "$(upload cut.pdf invoice)" = 422 ] || fail "a damaged file was accepted"
 
 worker=$(compose ps --quiet worker)
 state() { docker inspect --format "{{.$1}}" "$worker"; }

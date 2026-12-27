@@ -1,17 +1,33 @@
 """Who may do what: docs/RECONCILIATION_POLICY.md section 6 and PRODUCT_REQUIREMENTS section 1."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 from uuid import UUID
 
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
+from sqlalchemy.orm import Session
 
 from mizan.auth import ClientApp, require
+from mizan.models import (
+    Case,
+    Document,
+    DocumentBlob,
+    DocumentPage,
+    ExtractionRun,
+    Invoice,
+    Job,
+    LlmCall,
+    ReconciliationRun,
+    RuleConfigVersion,
+)
 from mizan.policy import CLIENT_APP_PERMISSIONS, Permission, Role, is_allowed
+from mizan.policy_config import DEFAULT_POLICY
 from tests.conftest import as_app, csrf, log_in
+from tests.pdfs import make_pdf
 
 pytestmark = pytest.mark.usefixtures("users")
 
@@ -36,6 +52,13 @@ EXPECTED = {
 class Access:
     roles: frozenset[Role]
     apps: bool  # may a client app with the right scope call it?
+    form: bool = False  # send an upload form
+    body: dict[str, str] | None = field(default=None, hash=False)  # send this as JSON
+
+
+DOCUMENT = "/api/v1/documents/{document_id}"
+UPLOADERS = frozenset({CLERK, MANAGER})
+RUN_ID = UUID("00000000-0000-4000-8000-0000000000aa")
 
 
 CALLERS = ["nobody", *(role.value for role in Role), "app with all scopes", "app with no scopes"]
@@ -47,7 +70,82 @@ ROUTES = {
     ("get", "/api/v1/auth/me"): Access(frozenset(Role), apps=False),
     ("post", "/api/v1/auth/logout"): Access(frozenset(Role), apps=False),
     ("get", "/api/v1/users"): Access(frozenset({ADMIN}), apps=False),
+    ("post", "/api/v1/documents"): Access(UPLOADERS, apps=True, form=True),
+    ("get", "/api/v1/documents"): Access(frozenset(Role), apps=True),
+    ("get", DOCUMENT): Access(frozenset(Role), apps=True),
+    ("get", f"{DOCUMENT}/file"): Access(frozenset(Role), apps=True),
+    ("get", f"{DOCUMENT}/pages/{{page_no}}/image"): Access(frozenset(Role), apps=True),
+    ("post", f"{DOCUMENT}/retry"): Access(UPLOADERS, apps=True),
+    ("post", f"{DOCUMENT}/type"): Access(UPLOADERS, apps=False, body={"doc_type": "invoice"}),
+    ("get", f"{DOCUMENT}/result"): Access(frozenset(Role), apps=True),
+    ("post", f"{DOCUMENT}/decisions"): Access(
+        frozenset({MANAGER}),
+        apps=False,
+        body={"run_id": str(RUN_ID), "decision": "hold", "reason": "x"},
+    ),
 }
+
+
+def add_failed_document(engine: Engine) -> UUID:
+    """With everything the routes above need: a file, a page, a failed job and an open case."""
+    with Session(engine) as db, db.begin():
+        org_id = db.scalars(text("SELECT id FROM orgs")).one()
+        document = Document(
+            org_id=org_id,
+            doc_type="invoice",
+            status="failed",
+            failure_reason="internal_error",
+            detected_type="purchase_order",  # so that its type can be chosen
+            sha256="0" * 64,
+            file_name="x.pdf",
+            byte_size=1,
+            page_count=1,
+        )
+        db.add(document)
+        db.flush()
+        key = {"org_id": org_id, "document_id": document.id}
+        db.add(DocumentBlob(**key, content=b"x"))
+        db.add(DocumentPage(**key, page_no=1, text="", words=[], image=b"x"))
+        db.add(
+            Job(
+                org_id=org_id,
+                type="ingest",
+                payload={},
+                idempotency_key=f"ingest:{document.id}",
+                status="failed",
+            )
+        )
+        _add_result(db, org_id, document.id)
+        return document.id
+
+
+def _add_result(db: Session, org_id: UUID, document_id: UUID) -> None:
+    call = LlmCall(
+        org_id=org_id, purpose="x", provider="x", model="x", prompt_version="x", status="ok",
+        cost_usd=0, is_worst_case=False, price_version="x",
+    )  # fmt: skip
+    policy = RuleConfigVersion(
+        org_id=org_id, version=1, params=DEFAULT_POLICY, is_system_default=True
+    )
+    db.add_all([call, policy])
+    db.flush()
+    read = ExtractionRun(
+        org_id=org_id, document_id=document_id, llm_call_id=call.id, doc_type="invoice", model="x",
+        prompt_version="x", input_hash="x", stop_reason="x", answer="x", problems=["x"],
+    )  # fmt: skip
+    db.add(read)
+    db.flush()
+    invoice = Invoice(org_id=org_id, document_id=document_id, run_id=read.id)
+    db.add(invoice)
+    db.flush()
+    db.add(
+        ReconciliationRun(
+            id=RUN_ID, org_id=org_id, invoice_id=invoice.id, run_no=1, rule_config_id=policy.id,
+            outcome="HOLD", snapshot={"order": None, "currency": None}, snapshot_hash="x",
+            engine_version="1", limits=DEFAULT_POLICY, not_checked=[],
+        )
+    )  # fmt: skip
+    db.add(Case(org_id=org_id, invoice_id=invoice.id))
 
 
 def test_permission_matrix_matches_the_policy_document() -> None:
@@ -93,7 +191,11 @@ def test_every_route_with_every_caller(
         elif not has_scopes:
             expected = (403, "forbidden")
 
-    response = client.request(route[0].upper(), route[1], headers=headers)
+    path = route[1].format(document_id=add_failed_document(owner_engine), page_no=1)
+    form: dict[str, Any] = {"json": access.body} if access.body else {}
+    if access.form:
+        form = {"files": {"file": ("x.pdf", make_pdf())}, "data": {"doc_type": "invoice"}}
+    response = client.request(route[0].upper(), path, headers=headers, **form)
     if expected:
         assert (response.status_code, response.json()["error"]["code"]) == expected
     else:

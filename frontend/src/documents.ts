@@ -1,0 +1,161 @@
+/** Everything the screens ask the API about documents. */
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
+import { useRef } from "react";
+import { api, ApiError, unwrap } from "./api/client";
+import type { Me } from "./auth";
+import type { components, paths } from "./api/schema";
+
+type Schemas = components["schemas"];
+export type Document = Schemas["DocumentDetail"];
+export type DocumentType = Schemas["DocumentType"];
+export type Filters = NonNullable<paths["/api/v1/documents"]["get"]["parameters"]["query"]>;
+
+const POLL_MS = 2000;
+
+/** What the server allows too. Here it only decides which buttons to show. */
+export const canWork = (me: Me) => me.role !== "admin"; // upload, retry, choose the type
+export const canDecide = (me: Me) => me.role === "manager";
+
+const isBeingRead = (document: Schemas["DocumentOut"]) =>
+  document.status === "uploaded" || document.status === "processing";
+
+/** Will it change by itself? Only then does a page keep asking. */
+export const isBusy = (document: Document) =>
+  isBeingRead(document) || document.check_status === "waiting";
+
+const one = (id: string) => ["document", id];
+const path = (document_id: string) => ({ params: { path: { document_id } } });
+
+export function useDocuments(filters: Filters) {
+  return useQuery({
+    queryKey: ["documents", filters],
+    queryFn: ({ signal }) =>
+      unwrap(api.GET("/api/v1/documents", { params: { query: filters }, signal })),
+    placeholderData: keepPreviousData,
+    refetchInterval: ({ state }) => (state.data?.items.some(isBeingRead) ? POLL_MS : false),
+  });
+}
+
+export function useDocument(id: string) {
+  return useQuery({
+    queryKey: one(id),
+    queryFn: ({ signal }) =>
+      unwrap(api.GET("/api/v1/documents/{document_id}", { ...path(id), signal })),
+    refetchInterval: ({ state }) => (state.data && isBusy(state.data) ? POLL_MS : false),
+  });
+}
+
+/** Asked again when the document stops being busy, because its check may have a new result. */
+export function useResult(document: Document) {
+  return useQuery({
+    queryKey: [...one(document.id), "result", isBusy(document)],
+    queryFn: ({ signal }) =>
+      unwrap(api.GET("/api/v1/documents/{document_id}/result", { ...path(document.id), signal })),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Null: there is no picture, or not yet. */
+export function usePageImage(document: Document, page_no: number) {
+  return useQuery({
+    queryKey: ["page-image", document.id, page_no, document.status],
+    queryFn: async ({ signal }) => {
+      const params = { path: { document_id: document.id, page_no } };
+      try {
+        return await unwrap(
+          api.GET("/api/v1/documents/{document_id}/pages/{page_no}/image", {
+            params,
+            parseAs: "blob",
+            signal,
+          }),
+        );
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
+    staleTime: Infinity, // a page's picture never changes
+  });
+}
+
+// ---- Changes. Each is sent once, by a click, and never again by itself. ----
+
+/** The button stays off until the page shows the new state. */
+function reload(client: QueryClient, id: string) {
+  void client.invalidateQueries({ queryKey: ["documents"] });
+  return client.invalidateQueries({ queryKey: one(id) });
+}
+
+/** For a change to one document. A 409 means that it isn't as this page shows it, so load it. */
+function useChange<Input>(id: string, send: (input: Input) => Promise<unknown>) {
+  const client = useQueryClient();
+  const isSending = useRef(false); // on a slow computer, clicks come before the button is off
+  const { mutate, isPending, error } = useMutation({
+    mutationFn: send,
+    onSuccess: () => reload(client, id),
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) void reload(client, id);
+    },
+    onSettled: () => void (isSending.current = false),
+  });
+  function sendOnce(input: Input, onSuccess?: () => void) {
+    if (isSending.current) return;
+    isSending.current = true;
+    mutate(input, { onSuccess });
+  }
+  return { send: sendOnce, isPending, error };
+}
+
+export const useRetry = (id: string) =>
+  useChange<void>(id, () => unwrap(api.POST("/api/v1/documents/{document_id}/retry", path(id))));
+
+export const useChooseType = (id: string) =>
+  useChange(id, (doc_type: DocumentType) =>
+    unwrap(api.POST("/api/v1/documents/{document_id}/type", { ...path(id), body: { doc_type } })),
+  );
+
+export const useDecide = (id: string) =>
+  useChange(id, (body: Schemas["DecisionIn"]) =>
+    unwrap(api.POST("/api/v1/documents/{document_id}/decisions", { ...path(id), body })),
+  );
+
+export function useUpload() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ file, doc_type }: { file: File; doc_type: DocumentType }) =>
+      unwrap(
+        api.POST("/api/v1/documents", {
+          body: { file: "", doc_type }, // the generated type calls a file a string
+          bodySerializer: () => {
+            const form = new FormData();
+            form.append("doc_type", doc_type);
+            form.append("file", file);
+            return form;
+          },
+        }),
+      ),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ["documents"] }),
+  });
+}
+
+export function useDownload(document: Document) {
+  return useMutation({
+    mutationFn: async () => {
+      const file = await unwrap(
+        api.GET("/api/v1/documents/{document_id}/file", { ...path(document.id), parseAs: "blob" }),
+      );
+      const link = window.document.createElement("a");
+      link.href = URL.createObjectURL(file);
+      link.download = document.file_name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60_000); // after the browser has read it
+    },
+    gcTime: 0,
+  });
+}

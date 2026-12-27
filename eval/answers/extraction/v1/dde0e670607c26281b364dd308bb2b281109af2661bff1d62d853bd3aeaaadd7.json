@@ -1,0 +1,7 @@
+{
+ "text": "{\n  \"detected_type\": \"goods_receipt\",\n  \"vendor_name\": {\n    \"raw_text\": \"Khayali Tools Pvt. Ltd.\",\n    \"page\": 1,\n    \"evidence\": \"Delivered by: Khayali Tools Pvt. Ltd., GSTIN 03ZQNCK0000P1Z4\",\n    \"null_reason\": \"none\"\n  },\n  \"vendor_gstin\": {\n    \"raw_text\": \"03ZQNCK0000P1Z4\",\n    \"page\": 1,\n    \"evidence\": \"03ZQNCK0000P1Z4\",\n    \"null_reason\": \"none\"\n  },\n  \"document_number\": {\n    \"raw_text\": \"GRN-5217\",\n    \"page\": 1,\n    \"evidence\": \"GRN-5217\",\n    \"null_reason\": \"none\"\n  },\n  \"document_date\": {\n    \"raw_text\": \"September 11, 2026\",\n    \"page\": 1,\n    \"evidence\": \"Received on September 11, 2026\",\n    \"null_reason\": \"none\"\n  },\n  \"po_reference\": {\n    \"raw_text\": \"NIS-PO-2416\",\n    \"page\": 1,\n    \"evidence\": \"Purchase order: NIS-PO-2416\",\n    \"null_reason\": \"none\"\n  },\n  \"lines\": [\n    {\n      \"page\": 1,\n      \"line_no\": \"1\",\n      \"item_code\": \"KT-HX-09\",\n      \"description\": \"Hex key set, 9 pieces\",\n      \"unit\": \"SET\",\n      \"received_qty\": \"150\",\n      \"rejected_qty\": \"0\",\n      \"accepted_qty\": \"150\",\n      \"evidence\": \"KT-HX-09     Hex key set, 9 pieces   SET     150     150     0   1\",\n      \"illegible\": []\n    }\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2274,
+ "output_tokens": 505,
+ "stored": false
+}

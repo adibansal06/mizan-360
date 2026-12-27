@@ -13,6 +13,8 @@ export MIZAN_IMAGE=mizan:prod-smoke LOG_LEVEL=INFO SITE_ADDRESS=localhost
 export HTTP_PORT=127.0.0.1:18080 HTTPS_PORT=127.0.0.1:18443 EDGE_PREFIX=${EDGE_PREFIX:-10.213.47}
 export OWNER_DB_PASSWORD=smoke-owner-password APP_DB_PASSWORD=smoke-app-password
 export SECRET_KEY=$(printf "x%.0s" {1..40}) DEMO_PASSWORD=smoke-test-password
+# No AI key, whatever is set in this shell.
+export ANTHROPIC_API_KEY= GEMINI_API_KEY= LLM_PROVIDER= LLM_MODEL= MIZAN_FAULT=
 SITE=https://localhost:18443
 
 cd "$(dirname "$0")/.."
@@ -111,6 +113,10 @@ for service in api worker; do
   settings=$(compose exec -T "$service" env)
   [[ $settings == *"//mizan_app:"* ]] || fail "$service doesn't connect as mizan_app"
   [[ $settings != *"$OWNER_DB_PASSWORD"* ]] || fail "$service has the owner's password"
+done
+for key in ANTHROPIC_API_KEY GEMINI_API_KEY; do
+  [[ $(compose exec -T worker env) == *$key=* ]] || fail "the worker can't get $key"
+  [[ $(compose exec -T api env) != *$key* ]] || fail "the api can see $key"
 done
 [ "$(app_sql mizan 'SELECT current_user')" = mizan_app ] || fail "mizan_app can't connect"
 if app_sql mizan 'SELECT 1' mizan_app >/dev/null 2>&1; then fail "the local password works"; fi

@@ -5,10 +5,14 @@ description = "Mizan 360: AP exception platform (backend)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.1",
+    "anthropic>=2.25.0,<3",
     "argon2-cffi>=25.1.0",
     "fastapi>=0.168.4",
+    "google-genai>=3.12.0,<4",
     "psycopg[binary]>=3.3.11",
     "pydantic-settings>=2.16.4",
+    "pymupdf>=1.28.2,<2",
+    "python-multipart>=0.0.37",
     "sqlalchemy>=2.1.10",
     "structlog>=26.1.0",
     "uvicorn>=0.58.0",
@@ -20,7 +24,7 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["../data"] # the test dataset generator, data/generators
+pythonpath = ["../data", ".."] # data/generators and eval
 addopts = "-ra --strict-markers"
 
 [tool.ruff]
@@ -36,15 +40,14 @@ select = ["E", "F", "I", "B", "UP", "S", "DTZ", "RUF"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src", "tests", "../data/generators"]
-mypy_path = "../data"
+files = ["src", "tests", "../data/generators", "../eval"]
+mypy_path = "../data:.."
 plugins = ["pydantic.mypy"]
 
 [dependency-groups]
 dev = [
     "httpx>=0.29.0",
     "mypy>=2.5.0",
-    "pymupdf>=1.28.2,<2",
     "pytest>=9.2.0",
     "reportlab>=5.2.0",
     "ruff>=0.17.8",

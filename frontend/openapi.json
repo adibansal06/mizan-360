@@ -239,10 +239,876 @@
           }
         }
       }
+    },
+    "/api/v1/documents": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Upload a PDF",
+        "description": "Saves the file and starts reading it. Poll `GET /documents/{id}` for the result.\n\nThe same file is never saved twice: sending it again returns the existing document with 200.\n\nRefusals: 413 `too_large` · 415 `not_a_pdf`, `image_not_supported` · 422 `too_many_pages`,\n`password_protected`, `damaged_file`, `credit_note_not_supported`.",
+        "operationId": "upload_document_api_v1_documents_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_document_api_v1_documents_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadOut"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "This file was already uploaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "List and search",
+        "description": "Newest first. Search and filters cover every document, not only the current page.",
+        "operationId": "list_documents_api_v1_documents_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[^\\x00]*$",
+              "description": "Part of the document number or of the vendor name, in any case",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Part of the document number or of the vendor name, in any case"
+          },
+          {
+            "name": "doc_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DocumentType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Doc Type"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DocumentStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentList"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Get one document",
+        "description": "With everything that was read from it. Values are strings, never JSON numbers.",
+        "operationId": "get_document_api_v1_documents__document_id__get",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/file": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Download the original file",
+        "description": "Exactly as it was uploaded. Also available when the document couldn't be read.",
+        "operationId": "get_file_api_v1_documents__document_id__file_get",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/pages/{page_no}/image": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Get a picture of one page",
+        "description": "The first page is 1. 404 until the page has been read.",
+        "operationId": "get_page_image_api_v1_documents__document_id__pages__page_no__image_get",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "page_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Page No"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/retry": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Read a failed document again",
+        "description": "Also for a document whose `check_status` is `failed`: then only the matching runs again, and\nits status stays. 409 `not_failed` if neither failed, so two quick clicks give one retry.",
+        "operationId": "retry_document_api_v1_documents__document_id__retry_post",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/type": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Say what a document is",
+        "description": "For a document with `type_mismatch`. Only a logged-in person can choose. The document is\nthen read as that type. If the uploader's type is kept, the answer we have is used.\n\n409 `type_not_in_question` if there is no mismatch, or someone has already chosen · 422\n`credit_note_not_supported`.",
+        "operationId": "choose_type_api_v1_documents__document_id__type_post",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TypeChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/result": {
+      "get": {
+        "tags": [
+          "results"
+        ],
+        "summary": "Get the result of matching an invoice",
+        "description": "How the invoice compares with its order and receipts, and why. Amounts and quantities are\nstrings, never JSON numbers. 404 `not_an_invoice` for other documents.",
+        "operationId": "get_result_api_v1_documents__document_id__result_get",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/decisions": {
+      "post": {
+        "tags": [
+          "results"
+        ],
+        "summary": "Hold or reject an invoice",
+        "description": "Only a logged-in Finance Manager. After a hold the case stays open, and the invoice is still\nchecked again when a document arrives. A reject is final, and the invoice no longer counts\ntowards its order.\n\n409: `newer_result` (look again first) · `already_rejected` · `already_on_hold` (on this same\nresult) · `no_open_case` (it matched, or wasn't checked yet).",
+        "operationId": "decide_api_v1_documents__document_id__decisions_post",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Body_upload_document_api_v1_documents_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "One PDF, up to 15 MB and 20 pages"
+          },
+          "doc_type": {
+            "$ref": "#/components/schemas/DocumentType",
+            "description": "What the document is. `credit_note` is refused for now."
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "doc_type"
+        ],
+        "title": "Body_upload_document_api_v1_documents_post"
+      },
+      "CaseOut": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/CaseStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "created_at"
+        ],
+        "title": "CaseOut"
+      },
+      "CaseStatus": {
+        "type": "string",
+        "enum": [
+          "open",
+          "decided"
+        ],
+        "title": "CaseStatus"
+      },
+      "CheckStatus": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "done",
+          "failed"
+        ],
+        "title": "CheckStatus"
+      },
+      "Confidence": {
+        "type": "string",
+        "enum": [
+          "verified",
+          "plausible",
+          "low",
+          "missing"
+        ],
+        "title": "Confidence"
+      },
       "Credentials": {
         "properties": {
           "username": {
@@ -264,6 +1130,375 @@
           "password"
         ],
         "title": "Credentials"
+      },
+      "Decision": {
+        "type": "string",
+        "enum": [
+          "hold",
+          "reject"
+        ],
+        "title": "Decision",
+        "description": "Clearing and approving come later, when every check exists."
+      },
+      "DecisionIn": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id",
+            "description": "The result you are looking at: `run.id`."
+          },
+          "decision": {
+            "$ref": "#/components/schemas/Decision"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "decision",
+          "reason"
+        ],
+        "title": "DecisionIn"
+      },
+      "DecisionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/Decision"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id",
+            "description": "The result it was based on."
+          },
+          "decided_by": {
+            "type": "string",
+            "title": "Decided By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "decision",
+          "reason",
+          "run_id",
+          "decided_by",
+          "created_at"
+        ],
+        "title": "DecisionOut"
+      },
+      "DetectedType": {
+        "type": "string",
+        "enum": [
+          "invoice",
+          "purchase_order",
+          "goods_receipt",
+          "credit_note",
+          "other"
+        ],
+        "title": "DetectedType",
+        "description": "What the AI thinks a document is."
+      },
+      "DocumentDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "doc_type": {
+            "$ref": "#/components/schemas/DocumentType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DocumentStatus"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FailureReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set only when the status is `failed`. `no_text_layer`: a scan without text, which can't be read yet. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again."
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name",
+            "description": "The uploader's name for the file. Only a label."
+          },
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count"
+          },
+          "document_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Number",
+            "description": "Empty until the document has been read."
+          },
+          "vendor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Name",
+            "description": "As printed on the document. Empty until read."
+          },
+          "detected_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DetectedType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the AI thinks the document is."
+          },
+          "type_mismatch": {
+            "type": "boolean",
+            "title": "Type Mismatch",
+            "description": "`detected_type` differs from `doc_type`. The document isn't matched until a person chooses the type."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldOut"
+            },
+            "type": "array",
+            "title": "Fields",
+            "description": "Empty until the document has been read."
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineOut"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "unreadable_pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unreadable Pages",
+            "description": "Pages without text, such as scans. Nothing on them can be verified yet."
+          },
+          "check_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Matching the invoices of this document's order, after it was read. Null: not started. `failed`: the document is fine, and `POST /documents/{id}/retry` tries again."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "doc_type",
+          "status",
+          "failure_reason",
+          "file_name",
+          "page_count",
+          "document_number",
+          "vendor_name",
+          "detected_type",
+          "type_mismatch",
+          "created_at",
+          "fields",
+          "lines",
+          "unreadable_pages",
+          "check_status"
+        ],
+        "title": "DocumentDetail"
+      },
+      "DocumentList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Send it back as `cursor`. Null on the last page."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "DocumentList"
+      },
+      "DocumentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "doc_type": {
+            "$ref": "#/components/schemas/DocumentType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DocumentStatus"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FailureReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set only when the status is `failed`. `no_text_layer`: a scan without text, which can't be read yet. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again."
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name",
+            "description": "The uploader's name for the file. Only a label."
+          },
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count"
+          },
+          "document_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Number",
+            "description": "Empty until the document has been read."
+          },
+          "vendor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Name",
+            "description": "As printed on the document. Empty until read."
+          },
+          "detected_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DetectedType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the AI thinks the document is."
+          },
+          "type_mismatch": {
+            "type": "boolean",
+            "title": "Type Mismatch",
+            "description": "`detected_type` differs from `doc_type`. The document isn't matched until a person chooses the type."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "doc_type",
+          "status",
+          "failure_reason",
+          "file_name",
+          "page_count",
+          "document_number",
+          "vendor_name",
+          "detected_type",
+          "type_mismatch",
+          "created_at"
+        ],
+        "title": "DocumentOut"
+      },
+      "DocumentStatus": {
+        "type": "string",
+        "enum": [
+          "uploaded",
+          "processing",
+          "extracted",
+          "needs_review",
+          "failed"
+        ],
+        "title": "DocumentStatus",
+        "description": "The states a document can reach so far. Later ones are added when they exist."
+      },
+      "DocumentType": {
+        "type": "string",
+        "enum": [
+          "invoice",
+          "purchase_order",
+          "goods_receipt",
+          "credit_note"
+        ],
+        "title": "DocumentType"
       },
       "ErrorDetail": {
         "properties": {
@@ -316,6 +1551,109 @@
         "title": "ErrorResponse",
         "description": "The body of every error the API returns."
       },
+      "FailureReason": {
+        "type": "string",
+        "enum": [
+          "no_text_layer",
+          "damaged_file",
+          "ai_not_configured",
+          "ai_unavailable",
+          "budget_exceeded",
+          "schema",
+          "worker_crashed",
+          "internal_error"
+        ],
+        "title": "FailureReason",
+        "description": "Why a document is `failed`. Fixed codes, which the screens turn into sentences."
+      },
+      "FieldOut": {
+        "properties": {
+          "raw_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Text",
+            "description": "Exactly as read from the page."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "What it means: an amount without signs and commas, or a date as YYYY-MM-DD. Null if that isn't certain."
+          },
+          "confidence": {
+            "$ref": "#/components/schemas/Confidence",
+            "description": "From our own checks, never from the AI. `verified`: found on the page and valid. `plausible`: valid, but not found where the AI said. `low`: not a valid value, or it can be read in two ways. `missing`: nothing was read."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "A fixed code that says why it isn't `verified`."
+          },
+          "needs_check": {
+            "type": "boolean",
+            "title": "Needs Check",
+            "description": "A person must check this before it can be trusted."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence",
+            "description": "The words on the page that show this value."
+          }
+        },
+        "type": "object",
+        "required": [
+          "raw_text",
+          "value",
+          "confidence",
+          "problem",
+          "needs_check",
+          "name",
+          "page",
+          "evidence"
+        ],
+        "title": "FieldOut"
+      },
       "FieldProblem": {
         "properties": {
           "field": {
@@ -333,6 +1671,218 @@
           "problem"
         ],
         "title": "FieldProblem"
+      },
+      "LineKind": {
+        "type": "string",
+        "enum": [
+          "line",
+          "charge"
+        ],
+        "title": "LineKind"
+      },
+      "LineOut": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/LineKind",
+            "description": "`charge`: a charge outside the table, such as freight."
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "evidence": {
+            "type": "string",
+            "title": "Evidence"
+          },
+          "cells": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ValueOut"
+            },
+            "type": "object",
+            "title": "Cells"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "position",
+          "page",
+          "evidence",
+          "cells"
+        ],
+        "title": "LineOut"
+      },
+      "LineResultOut": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "item_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Code"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "po_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Po Line",
+            "description": "The line of the order it was compared with."
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Outcome"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null if there was no order to compare with."
+          },
+          "ordered": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ordered"
+          },
+          "accepted": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted",
+            "description": "Over all receipts. Null for a service."
+          },
+          "invoiced": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoiced",
+            "description": "On this line of this invoice."
+          },
+          "invoiced_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoiced Before",
+            "description": "On earlier invoices for this order."
+          },
+          "order_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Price"
+          },
+          "invoice_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Price"
+          },
+          "receipts": {
+            "items": {
+              "$ref": "#/components/schemas/SourceOut"
+            },
+            "type": "array",
+            "title": "Receipts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "item_code",
+          "description",
+          "unit",
+          "po_line",
+          "mode",
+          "outcome",
+          "ordered",
+          "accepted",
+          "invoiced",
+          "invoiced_before",
+          "order_price",
+          "invoice_price",
+          "receipts"
+        ],
+        "title": "LineResultOut"
       },
       "Me": {
         "properties": {
@@ -362,6 +1912,145 @@
         ],
         "title": "Me"
       },
+      "Mode": {
+        "type": "string",
+        "enum": [
+          "three_way",
+          "two_way"
+        ],
+        "title": "Mode"
+      },
+      "Outcome": {
+        "type": "string",
+        "enum": [
+          "MATCHED",
+          "MATCHED_WITHIN_TOLERANCE",
+          "NEEDS_REVIEW",
+          "INCOMPLETE",
+          "MISMATCH",
+          "HOLD"
+        ],
+        "title": "Outcome"
+      },
+      "ReasonOut": {
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule",
+            "description": "A rule of the policy, such as `PRICE_VARIANCE`."
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "A situation without a rule of its own, such as `awaiting_receipt`."
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line",
+            "description": "The invoice's line. Null: the whole invoice."
+          },
+          "sentence": {
+            "type": "string",
+            "title": "Sentence",
+            "description": "The reason in words, written by code, never by the AI."
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          },
+          "limits": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Limits",
+            "description": "The limits of the policy that were applied."
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcome",
+          "rule",
+          "code",
+          "line",
+          "sentence",
+          "difference",
+          "limits"
+        ],
+        "title": "ReasonOut"
+      },
+      "ResultOut": {
+        "properties": {
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest result. Null until the first check."
+          },
+          "case": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaseOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opened when an invoice doesn't match."
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionOut"
+            },
+            "type": "array",
+            "title": "Decisions",
+            "description": "Oldest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "run",
+          "case",
+          "decisions"
+        ],
+        "title": "ResultOut"
+      },
       "Role": {
         "type": "string",
         "enum": [
@@ -370,6 +2059,166 @@
           "admin"
         ],
         "title": "Role"
+      },
+      "RunOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Send this with a decision."
+          },
+          "run_no": {
+            "type": "integer",
+            "title": "Run No"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome",
+            "description": "The worst of its reasons. `MATCHED` means ready to clear, never approved."
+          },
+          "policy_version": {
+            "type": "integer",
+            "title": "Policy Version"
+          },
+          "limits": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Limits",
+            "description": "Every limit of that policy version."
+          },
+          "not_checked": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Not Checked",
+            "description": "Rules of the policy that did not run."
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonOut"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "description": "All of them, worst first."
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineResultOut"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "run_no",
+          "outcome",
+          "policy_version",
+          "limits",
+          "not_checked",
+          "currency",
+          "order",
+          "reasons",
+          "lines",
+          "created_at"
+        ],
+        "title": "RunOut"
+      },
+      "SourceOut": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "number"
+        ],
+        "title": "SourceOut"
+      },
+      "TypeChoice": {
+        "properties": {
+          "doc_type": {
+            "$ref": "#/components/schemas/DocumentType"
+          }
+        },
+        "type": "object",
+        "required": [
+          "doc_type"
+        ],
+        "title": "TypeChoice"
+      },
+      "UploadOut": {
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/DocumentOut"
+          },
+          "already_uploaded": {
+            "type": "boolean",
+            "title": "Already Uploaded",
+            "description": "This exact file was already here. Nothing changed."
+          },
+          "type_mismatch": {
+            "type": "boolean",
+            "title": "Type Mismatch",
+            "description": "It was uploaded before as another type: compare `document.doc_type` with `requested_type`. A person must choose."
+          },
+          "requested_type": {
+            "$ref": "#/components/schemas/DocumentType"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document",
+          "already_uploaded",
+          "type_mismatch",
+          "requested_type"
+        ],
+        "title": "UploadOut"
       },
       "UserOut": {
         "properties": {
@@ -403,6 +2252,64 @@
           "is_active"
         ],
         "title": "UserOut"
+      },
+      "ValueOut": {
+        "properties": {
+          "raw_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Text",
+            "description": "Exactly as read from the page."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "What it means: an amount without signs and commas, or a date as YYYY-MM-DD. Null if that isn't certain."
+          },
+          "confidence": {
+            "$ref": "#/components/schemas/Confidence",
+            "description": "From our own checks, never from the AI. `verified`: found on the page and valid. `plausible`: valid, but not found where the AI said. `low`: not a valid value, or it can be read in two ways. `missing`: nothing was read."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "A fixed code that says why it isn't `verified`."
+          },
+          "needs_check": {
+            "type": "boolean",
+            "title": "Needs Check",
+            "description": "A person must check this before it can be trusted."
+          }
+        },
+        "type": "object",
+        "required": [
+          "raw_text",
+          "value",
+          "confidence",
+          "problem",
+          "needs_check"
+        ],
+        "title": "ValueOut"
       }
     }
   }

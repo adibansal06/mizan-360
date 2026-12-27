@@ -58,6 +58,21 @@ DEMO_PASSWORD=<at least 12 characters>
 ```
 Then run `chmod 600 .env` in `/opt/mizan`, and save the values in the password manager.
 
+Optional, for reading documents with AI. Only the worker gets these:
+```
+LLM_PROVIDER=<anthropic or gemini>
+LLM_MODEL=<a model of that provider, see .env.example>
+ANTHROPIC_API_KEY=<key with a spending limit set in Anthropic's console>
+GEMINI_API_KEY=<only for gemini>
+LLM_DAILY_BUDGET_USD=2.00
+LLM_PER_DOCUMENT_BUDGET_USD=0.10
+```
+- Without a key or a model, the site still works, and each document says "AI reading isn't set up yet". After adding them, press **Retry** on those documents.
+- The daily budget is per client and Indian calendar day. At 0, no call is made. The limit in Anthropic's console is what covers all clients together.
+- On Gemini's free tier nothing is paid, and the budgets count what the paid tier would cost. Google may use what is sent, so upload made-up documents only.
+- After changing any of them, run `docker compose up -d --wait worker`.
+- Never set `MIZAN_FAULT` here. The app refuses to start with it on the public site.
+
 `COMPOSE_FILE` makes every plain `docker compose` command on the server use both files. Don't set it on your own computer.
 
 ### 4. Start and check
@@ -89,6 +104,13 @@ docker compose up -d --build --wait caddy worker
 curl -fsS https://<hostname>/readyz
 ```
 Migrations run before the new api starts. The site is down for a short time while the containers are replaced. If `docker/caddy/Caddyfile` changed, also run `docker compose restart caddy`.
+
+**When a version adds a job type, start the new worker before the new api.** The old worker fails jobs that it doesn't know, for good. The Day 3 version adds two (`ingest` and `reconcile`), so for that update replace the `up` line above with these two:
+```
+docker compose up -d --build --wait worker
+docker compose up -d --wait caddy
+```
+The first also runs the migrations. Until the second has finished, the old api runs on the new database, so run them directly after each other. This order hasn't been tried on the server yet.
 
 Old images fill the disk: check with `df -h`, and clean up with `docker image prune`.
 

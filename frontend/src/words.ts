@@ -1,0 +1,173 @@
+/** The API's fixed codes in plain words. A `Record` makes the build fail if a code is missing. */
+import type { components } from "./api/schema";
+import type { Tone } from "./components/ui";
+
+type Schemas = components["schemas"];
+type Words = { label: string; tone: Tone };
+
+export const ROLE: Record<Schemas["Role"], string> = {
+  clerk: "AP Executive",
+  manager: "Finance Manager",
+  admin: "Admin",
+};
+
+export const TYPE: Record<Schemas["DocumentType"], string> = {
+  invoice: "Invoice",
+  purchase_order: "Purchase order",
+  goods_receipt: "Goods receipt",
+  credit_note: "Credit note",
+};
+
+/** The types Mizan can read so far. */
+export const READABLE = ["invoice", "purchase_order", "goods_receipt"] as const;
+
+export const A_TYPE: Record<Schemas["DetectedType"], string> = {
+  invoice: "an invoice",
+  purchase_order: "a purchase order",
+  goods_receipt: "a goods receipt",
+  credit_note: "a credit note",
+  other: "something else",
+};
+
+export const STATUS: Record<Schemas["DocumentStatus"], Words> = {
+  uploaded: { label: "Waiting to be read", tone: "blue" },
+  processing: { label: "Being read", tone: "blue" },
+  extracted: { label: "Read", tone: "grey" },
+  needs_review: { label: "Needs review", tone: "amber" },
+  failed: { label: "Not read", tone: "red" },
+};
+
+type Failure = { words: string; next?: string; retry: boolean };
+const UNREAD: Failure = {
+  words: "Couldn't read this automatically. Your file is safe.",
+  retry: true,
+};
+export const FAILURE: Record<Schemas["FailureReason"], Failure> = {
+  ai_unavailable: { ...UNREAD, next: "The AI service didn't answer." },
+  schema: { ...UNREAD, next: "The AI's answer couldn't be used, so nothing from it was saved." },
+  budget_exceeded: {
+    words: "AI budget reached. Your file is safe.",
+    next: "Matching, decisions and existing results still work.",
+    retry: true,
+  },
+  ai_not_configured: {
+    words: "AI reading isn't set up yet. Your file is safe.",
+    next: "Ask your admin to set it up, then try again.",
+    retry: true,
+  },
+  worker_crashed: { words: "Reading stopped before it was finished. Your file is safe.", retry: true },
+  internal_error: { words: "Something went wrong on our side. Your file is safe.", retry: true },
+  // Trying again wouldn't help with these two.
+  no_text_layer: {
+    words: "This is a scan, and Mizan can't read scans yet. Your file is safe.",
+    retry: false,
+  },
+  damaged_file: { words: "This PDF is damaged. Upload a fresh copy.", retry: false },
+};
+
+export const OUTCOME: Record<Schemas["Outcome"], Words> = {
+  MATCHED: { label: "Matched, ready to clear", tone: "green" },
+  MATCHED_WITHIN_TOLERANCE: { label: "Matched within the limits, ready to clear", tone: "green" },
+  NEEDS_REVIEW: { label: "Needs review", tone: "amber" },
+  INCOMPLETE: { label: "Incomplete", tone: "amber" },
+  MISMATCH: { label: "Mismatch", tone: "red" },
+  HOLD: { label: "Hold", tone: "grey" },
+};
+
+/** One line can agree while its invoice isn't ready to clear, so a line never says "Matched". */
+export const LINE_OUTCOME: Record<Schemas["Outcome"], Words> = {
+  ...OUTCOME,
+  MATCHED: { label: "Agrees", tone: "green" },
+  MATCHED_WITHIN_TOLERANCE: { label: "Agrees within the limits", tone: "green" },
+};
+
+const RULE: Record<string, string> = {
+  PRICE_VARIANCE: "prices against the order",
+  QTY_VS_RECEIVED: "quantities against the goods receipts",
+  QTY_VS_ORDERED: "quantities against the order",
+  LINE_ARITHMETIC: "quantity times price on each line",
+  TOTALS: "totals",
+  EXTRA_CHARGE: "extra charges such as freight",
+  GST_RATE: "GST rates",
+  GST_HEAD: "the right kind of GST (CGST and SGST, or IGST)",
+  GSTIN_VALID: "the supplier's GSTIN",
+  VENDOR_CONSISTENCY: "the same vendor on every document",
+  CURRENCY: "currency",
+  UNIT: "units",
+  DUPLICATE_HARD: "the same invoice sent twice",
+  DUPLICATE_SOFT: "possible duplicates",
+};
+export const ruleWords = (rule: string) => RULE[rule] ?? "another check";
+
+const PROBLEM: Record<string, string> = {
+  not_present: "Not found on the document.",
+  illegible: "Printed, but it couldn't be read.",
+  evidence_not_found: "This couldn't be confirmed on the page.",
+  no_such_page: "It names a page that this document doesn't have.",
+  page_unreadable: "The page couldn't be read, so this isn't verified.",
+  wrong_row: "On the page this belongs to another row.",
+  wrong_column: "On the page this stands in another column.",
+  ambiguous_amount: "This amount could be read in two ways.",
+  invalid_amount: "This isn't a valid amount.",
+  invalid_quantity: "This isn't a valid quantity.",
+  invalid_rate: "This isn't a valid rate.",
+  ambiguous_date: "This date could be read in two ways.",
+  invalid_date: "This isn't a valid date.",
+  invalid_gstin: "This isn't a valid GSTIN.",
+  unknown_currency: "This currency isn't known.",
+  no_state_code: "No state code was found.",
+  unknown_supply: "It isn't clear whether this is goods or a service.",
+};
+export const problemWords = (problem: string | null) =>
+  PROBLEM[problem ?? ""] ?? "This couldn't be verified.";
+
+type Kind = "text" | "printed" | "money" | "quantity" | "rate" | "date";
+type Field = { label: string; kind: Kind };
+const text = (label: string): Field => ({ label, kind: "text" });
+const money = (label: string): Field => ({ label, kind: "money" });
+const rate = (label: string): Field => ({ label, kind: "rate" });
+const quantity = (label: string): Field => ({ label, kind: "quantity" });
+
+const FIELD: Record<string, Field> = {
+  vendor_name: text("Supplier"),
+  vendor_gstin: text("Supplier GSTIN"),
+  buyer_name: text("Buyer"),
+  buyer_gstin: text("Buyer GSTIN"),
+  document_number: text("Number"),
+  document_date: { label: "Date", kind: "date" },
+  due_date: { label: "Due date", kind: "date" },
+  po_reference: text("Order number"),
+  place_of_supply: { label: "Place of supply", kind: "printed" }, // the value is only a state code
+  currency: text("Currency"),
+  subtotal: money("Subtotal"),
+  discount: money("Discount"),
+  tax_total: money("Total tax"),
+  grand_total: money("Grand total"),
+  cgst_rate: rate("CGST rate"),
+  cgst: money("CGST"),
+  sgst_rate: rate("SGST rate"),
+  sgst: money("SGST"),
+  igst_rate: rate("IGST rate"),
+  igst: money("IGST"),
+  round_off: money("Round-off"),
+  // In a table row. The order here is the order of the columns.
+  line_no: text("No."),
+  item_code: text("Item code"),
+  description: text("Description"),
+  goods_or_service: text("Goods or service"),
+  hsn_sac: text("HSN/SAC"),
+  qty: quantity("Quantity"),
+  received_qty: quantity("Received"),
+  rejected_qty: quantity("Rejected"),
+  accepted_qty: quantity("Accepted"),
+  unit: text("Unit"),
+  unit_price: money("Price"),
+  tax_rate: rate("Tax rate"),
+  amount: money("Amount"),
+};
+export const fieldWords = (name: string): Field => FIELD[name] ?? text(name.replaceAll("_", " "));
+
+/** A row's cells arrive in no useful order. */
+const ORDER = Object.keys(FIELD);
+export const inOrder = (names: string[]) =>
+  names.toSorted((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));

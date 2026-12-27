@@ -1,0 +1,7 @@
+{
+ "text": "{\n  \"detected_type\": \"goods_receipt\",\n  \"vendor_name\": {\n    \"raw_text\": \"Kathanak Safety Wear Pvt. Ltd.\",\n    \"page\": 1,\n    \"evidence\": \"Delivered by: Kathanak Safety Wear Pvt. Ltd.\",\n    \"null_reason\": \"none\"\n  },\n  \"vendor_gstin\": {\n    \"raw_text\": \"03ZQYCK0000Y1ZB\",\n    \"page\": 1,\n    \"evidence\": \"GSTIN 03ZQYCK0000Y1ZB\",\n    \"null_reason\": \"none\"\n  },\n  \"document_number\": {\n    \"raw_text\": \"GRN-5243\",\n    \"page\": 1,\n    \"evidence\": \"GRN-5243\",\n    \"null_reason\": \"none\"\n  },\n  \"document_date\": {\n    \"raw_text\": \"November 16, 2026\",\n    \"page\": 1,\n    \"evidence\": \"Received on November 16, 2026\",\n    \"null_reason\": \"none\"\n  },\n  \"po_reference\": {\n    \"raw_text\": \"NIS-PO-2443\",\n    \"page\": 1,\n    \"evidence\": \"Purchase order: NIS-PO-2443\",\n    \"null_reason\": \"none\"\n  },\n  \"lines\": [\n    {\n      \"page\": 1,\n      \"line_no\": \"1\",\n      \"item_code\": \"SW-SH-08\",\n      \"description\": \"Safety shoes, size 8\",\n      \"unit\": \"PRS\",\n      \"received_qty\": \"60\",\n      \"rejected_qty\": \"0\",\n      \"accepted_qty\": \"60\",\n      \"evidence\": \"SW-SH-08   Safety shoes, size 8    PRS     60   60     0   1\",\n      \"illegible\": []\n    }\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2271,
+ "output_tokens": 484,
+ "stored": false
+}

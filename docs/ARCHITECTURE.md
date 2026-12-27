@@ -224,15 +224,15 @@ CREATE TABLE jobs (
 ```
 
 - **Clients:** one queue serves every client, so `jobs` has no row-level security. The worker claims with no client set, then calls `scope_to_org()` with the job's `org_id` before the handler runs. Anywhere that lists jobs must filter by `org_id`.
-- **Claim (also handles crash recovery):** two statements in one transaction, which commits **before the handler starts**. Otherwise a crash would undo `attempts + 1` and the job would be retried forever.
+- **Claim (also handles crash recovery):** jobs that crashed for the last time are failed first; then the next job is taken, in a transaction that commits **before the handler starts**. Otherwise a crash would undo `attempts + 1` and the job would be retried forever.
   ```sql
-  -- 1. The worker died on the last allowed attempt: give up. Also inserts an error_events row for
-  --    the job's client.
+  -- 1. The worker died on the last allowed attempt: give up. One transaction per job, as the
+  --    job's client, together with its document and an error_events row.
   UPDATE jobs SET status='failed', locked_until=NULL, updated_at=now(),
                   last_error='worker crashed or timed out on final attempt'
-  WHERE id IN (SELECT id FROM jobs
-               WHERE status='running' AND locked_until<now() AND attempts>=max_attempts
-               FOR UPDATE SKIP LOCKED);
+  WHERE id = (SELECT id FROM jobs
+              WHERE id=:id AND status='running' AND locked_until<now() AND attempts>=max_attempts
+              FOR UPDATE SKIP LOCKED);
   -- 2. Take the next job. :lease is looked up by job type.
   UPDATE jobs SET status='running', attempts=attempts+1, locked_until=now()+:lease, updated_at=now()
   WHERE id = (SELECT id FROM jobs
@@ -243,14 +243,16 @@ CREATE TABLE jobs (
   RETURNING *;
   ```
   The lease is fixed per job type (e.g. extraction 5 min). **It must exceed the handler's total worst-case time** (every call, retry and wait added up), not only one outbound timeout. If a worker crashes, its job becomes claimable again once the lease expires. A stuck lock needs no separate process to clean it up.
-- **Finish:** success → `done`. Transient error (timeout, 429, 5xx) → `queued` with `run_after = now() + min(2^(attempts-1), 300)s + jitter` (1, 2, 4… s). Permanent error or `attempts = max_attempts` → `failed` with `last_error`; it shows on the Ops page with a "retry" button that puts it back to `queued` (rule below).
+- **Finish:** success → `done`. Transient error (timeout, 429, 5xx) → `queued` with `run_after = now() + min(2^(tries-1), 300)s + jitter` (1, 2, 4… s). `tries` counts from the last manual Retry, so its waits are the same as the first time. Permanent error or `attempts = max_attempts` → `failed` with `last_error`; it shows on the Ops page with a "retry" button that puts it back to `queued` (rule below).
 - **Late workers:** a worker may finish, retry or fail a job only while the job is still `running` on that worker's own attempt number. Otherwise its uncommitted database work is rolled back.
 - **What is retried:** only `TransientError`, lost database connections, deadlocks and serialization failures. Every other error fails immediately, because retrying doesn't fix a bug. **So `call_external()` (§2.6, not built yet) must turn timeouts, 429 and 5xx into `TransientError`.**
-- **Manual retry (not built yet):** must set `max_attempts = attempts + the normal limit` and must never reset `attempts`. The late-worker check relies on attempt numbers never repeating.
+- **Manual retry (`jobs.retry()`):** puts a `failed` job back to `queued` with `max_attempts = attempts + the normal limit`. It never resets `attempts`, because the late-worker check relies on attempt numbers never repeating. Two quick clicks give one retry.
 - **`last_error`** holds only an exception type or a fixed message of ours, never the exception's own text: masking can't remove vendor names or other document text. Worker failure logs follow the same rule.
-- **Handlers that read, then make a slow call (rule for later):** a handler that reads the database before a slow call must end that transaction first, then save its results in a new one. Otherwise the transaction stays open for the whole call.
+- **Handlers that read, then make a slow call:** a handler that reads the database before a slow call must end that transaction first, then save its results in a new one. Otherwise the transaction stays open for the whole call. `ingest` does this while the PDF is read.
 - **Adding a job type (rule for later):** deploy the worker before the API, because an old worker fails unknown types permanently.
-- **Re-running a failed job (rule for later):** `enqueue()` ignores a key that already exists, even if that job failed. It needs the manual retry function, to be built with `ingest`.
+- **Re-running a failed job:** `enqueue()` ignores a key that already exists, even if that job failed, so a retry must use `jobs.retry()`.
+- **When a job fails, so does its document (`JobType.on_failed`):** the hook marks the document `failed` with a fixed reason code, in the same transaction as the job, also when the worker crashed on the last attempt. Because `documents` has row-level security, each failed job is handled in its own session as its own client. With no client set, the UPDATE would change nothing and raise nothing, so the hook raises an error if it finds no document. If one job can't be marked, it is logged and tried again after another 5 minutes, and the rest of the queue carries on.
+- **Expected failures:** a handler raises `JobFailed(reason)` when trying again won't help, such as a scan without text. The job and document fail at once. It isn't a fault in Mizan, so no `error_events` row is written.
 - **Running the worker:** exec-form command, so it gets SIGTERM directly and finishes its current job. The restart policy is `unless-stopped`, because expired jobs are only recovered while a worker is alive. If a job outlasts the 60 s stop grace period, its lease recovers it.
 - **Idempotency, two layers:**
   1. Enqueue uses `INSERT … ON CONFLICT (org_id, idempotency_key) DO NOTHING`, with keys such as `extract:{document_id}:{schema_version}`.
@@ -272,11 +274,11 @@ Every result row stores the versions that produced it:
 |---|---|---|
 | Extraction schema | `schemas/extraction_vN.py` | `extraction_runs.schema_version` |
 | Prompts | `prompts/<task>/vN.md` (file hash) | `llm_calls.prompt_version` |
-| Model | Pinned dated model ID in config | `llm_calls.model` |
+| Model | Model ID in config. The current Anthropic models have no dated ID, so the provider could change what is behind the name; the evals would show it | `llm_calls.model` |
 | Rule config | `rule_configs` table (immutable rows) | `reconciliation_runs.rule_config_id` |
 | Chunker | Code constant | `text_chunks.chunker_version` |
 | Embedding model | `embedding_models` table | `chunk_embeddings.model_id` |
-| Price table | `prices/vN.yaml` | `llm_calls.price_table_version` |
+| Price table | `mizan/prices.py`, with a version | `llm_calls.price_version` |
 | Dataset | `eval/datasets/<suite>/manifest.json` (file hashes) | eval result JSON |
 
 ### 2.4 Audit and provenance
@@ -309,14 +311,14 @@ One `call_external()` wrapper makes a single attempt and handles the timeout, er
 ### 2.7 Observability
 
 - structlog JSON to stdout. A `request_id` middleware creates a correlation ID, which travels into jobs and outbound-call logs.
-- Tables: `llm_calls`, `embedding_calls`, `integration_calls` (provider, op, status, latency, tokens, cost, error_type), and `error_events` (written by the global exception handler and by failed jobs, categorised).
+- Tables: `llm_calls`, `embedding_calls`, `integration_calls` (provider, op, status, latency, tokens, cost, error_type), and `error_events` (written by the global exception handler and by jobs that fail unexpectedly, categorised).
 - `/api/v1/ops/summary` aggregates these tables for the Ops page (F14). This is what the rubric means by "an error count you can show".
 - `/healthz` (process up) and `/readyz` (DB reachable, migrations current).
 - **PII masking:** a structlog processor masks GSTIN/PAN/email/phone patterns and drops document text fields. A unit test feeds it sample PII and asserts the output is masked.
 
 ### 2.8 Concurrency (missed so far — real bugs here)
 
-- **Cumulative quantity race:** two invoices against the same PO line reconciled at the same time could each see "nothing invoiced yet" and both pass. **[D]** Take `pg_advisory_xact_lock(hashtext('po:'||po_id))` inside the reconcile transaction, so reconciliations for the same PO run one at a time.
+- **Cumulative quantity race:** two invoices against the same PO line reconciled at the same time could each see "nothing invoiced yet" and both pass. **[D]** The reconcile transaction takes `pg_advisory_xact_lock` on the client and the order **number**, so reconciliations for the same order run one at a time. Not on the PO's id, because the order may not be uploaded yet. A decision takes the same lock.
 - **Lost updates on corrections and approvals:** an optimistic-locking `version` column. A stale write returns 409, and the UI re-fetches.
 - **Duplicate Sheets sync jobs:** a single-flight advisory lock `'sheets_sync:'||spreadsheet_id`.
 - **Concurrent OAuth refresh:** a row lock on `oauth_credentials` during refresh.
@@ -353,13 +355,18 @@ Each feature covers: **Purpose · Architecture & flow · Technologies · Alterna
 ### F1. Document ingestion and storage
 
 - **Flow:** `POST /documents` (multipart) → validate → store bytes → create `documents` row + `ingest` job in one transaction → 202.
-- **Validation:** check magic bytes (`%PDF-`, JPEG, PNG, TIFF); size ≤ 15 MB; pages ≤ 20; reject encrypted PDFs; set Pillow `MAX_IMAGE_PIXELS`; render at a fixed DPI (150 for display, 300 for OCR); never use the client filename as a path.
+- **Validation:** check magic bytes (`%PDF-`, JPEG, PNG, TIFF); size ≤ 15 MB; pages ≤ 20; reject PDFs that need a password to open; set Pillow `MAX_IMAGE_PIXELS`; render at a fixed DPI (150 for display, 300 for OCR); never use the client filename as a path.
 - **Storage [D]:** original bytes in a `document_blobs` table (bytea, separate from metadata so list queries stay light). Rendered page images are cached in `document_pages.image`.
   - *Alternative:* object storage (S3/R2). Better past ~1 GB and for CDN delivery, but it adds a second consistency boundary.
   - **[C]** Fine for hundreds of documents. Upgrade path: a storage adapter interface (`BlobStore`) from day one, so moving to S3 is a config change.
 - **Duplicates:** an identical file (same sha256) is not processed again and creates no new document; the answer returns the existing one. Same type: "already uploaded". Different type: the existing document with a `type_mismatch` flag, and the person chooses. If the file was withdrawn, the answer offers Restore (ADR-031). Business duplicates (same invoice number, different file) are caught later in validation.
 - **Document type:** the user picks it at upload (invoice/PO/GRN/policy). The extractor also classifies the type, and a mismatch is flagged rather than overridden.
-- **Failure:** corrupt file → `failed` with a reason shown in the UI; worker crash mid-ingest → job retried; idempotent by document_id.
+- **Failure:** a damaged or password-protected file is refused at upload with its own error code, and nothing is saved. A PDF without usable text → `failed` (`no_text_layer`). Worker crash mid-ingest → job retried; idempotent by document_id.
+- **Damaged files:** PyMuPDF repairs a cut-off PDF and opens it with content missing. So a file that needed a repair and has no end marker is refused.
+- **Text saved twice:** `document_pages.text` is sorted by position, so a table row stays on one line. That breaks a cell that wraps onto a second line, so `words` keeps each word in the file's own order, with its position. Evidence is checked against `words`; the positions also serve highlighting (Day 4).
+- **Memory:** the process that opens a PDF may use 512 MB, and the API opens one at a time.
+- **Known limitation:** someone who isn't logged in can still send up to 15 MB before the 401 (accepted for now, 26 Dec).
+- **Body limit:** a middleware counts bytes while they arrive (15 MB plus the form, 1 MB on other routes), because FastAPI reads the whole form before the login check.
 - **Tests:** magic-byte spoofing (an `.exe` renamed `.pdf`), oversize, too many pages, encrypted PDF, decompression bomb image, duplicate upload.
 - **Explain:** why validate content rather than extension; why sha256; why bytes live in the DB at this scale.
 
@@ -371,7 +378,7 @@ Each feature covers: **Purpose · Architecture & flow · Technologies · Alterna
   2. RAG must index text that wasn't written by the LLM. If the LLM transcribes a page and hallucinates, the hallucination ends up in the index.
   - *Cost:* about 30 MB in the image and CPU time per scanned page.
   - **[C]** Tesseract struggles on very poor scans; such fields fall to "plausible/low" confidence and go to human review.
-- **LLM call:** one call per document (≤ 6 pages; longer documents are batched by page and line items merged with continuation handling). Input: page images plus the page text layer, each marked with its page number. Output: a Pydantic schema:
+- **LLM call:** one call per document, up to the limit of 20 pages (owner, 27 Dec; no batches). If the answer to a long document is cut off, it is asked once more; if that is cut off too, the document fails visibly (`schema`). A part of an answer is never saved as the document's values. Input: page images plus the page text layer, each marked with its page number. Output: a Pydantic schema:
 
 ```python
 class Field(BaseModel, Generic[T]):
@@ -392,15 +399,22 @@ class InvoiceExtraction(BaseModel):
 
   - Amounts are strings in the schema, so Decimal parsing is ours and no float ever enters the system.
   - The prompt forbids arithmetic and filling in missing values ("if absent, null with null_reason").
-  - Temperature 0, a pinned model.
+  - No temperature is sent: the current Anthropic models refuse one (26 Dec). So answers can vary between runs; F13 measures by how much. Effort is set to `low`.
 - **Schema handling:** provider-native structured output where available (see F12). If parsing fails, retry once with the validation errors; then `failed:schema`.
-- **Provenance verification:** normalise whitespace and case, then fuzzy-search the `evidence` string in that page's text layer (exact, then token-set ratio ≥ 0.9). On a hit, store the bbox from PyMuPDF words or Tesseract boxes, so the UI can highlight it on the page image.
+- **Provenance verification:** normalise whitespace and case, then search for the `evidence` string in that page's text layer. Digits must match exactly; a word may differ a little (at least 0.9 alike), in the same order. On a hit, store the bbox from PyMuPDF words or Tesseract boxes, so the UI can highlight it on the page image.
 - **Alternatives:**
   - Template/regex extraction: brittle across layouts. This is the answer to the interview question "why AI?"
   - Textract AnalyzeExpense / Azure invoice model: strong, but another vendor, less control over the schema, and its own cost. **[C]** It can become an eval comparison later.
   - OCR → text-only LLM: loses layout cues. We give the model both image and text.
+- **As built (Day 3, `mizan/extraction/`):**
+  - The AI returns only `raw_text`, page, evidence and a reason for an empty value. Our code turns `raw_text` into the value and decides the confidence.
+  - Digits must match the page exactly; only words may differ a little. A table row has one quote, and its quantity, price and amount must stand on that row's own printed line, beside its item code or description, in the same column as in the other rows.
+  - **What these checks can't see:** a correct number under the wrong name, such as the subtotal given as the grand total; or a quantity and price swapped in every row, or in a table with one row.
+  - If the taxes are printed but no total tax, the separate taxes count as the critical value.
+  - A page without text can't be verified, so its document needs review.
+  - Each answer is saved as it came (`extraction_runs`), so a retry never pays for it again.
 - **Security:** document text is untrusted. The extraction call has no tools; its output is validated; injected instructions can at worst corrupt fields, which the validators and human review catch.
-- **Testing:** schema round-trip tests; replayed provider responses; evidence-matching unit tests (OCR noise, line breaks); multi-page line continuation test; eval suite (F13).
+- **Testing:** schema round-trip tests; replayed provider responses; evidence-matching unit tests (OCR noise, line breaks); a cut-off answer is never saved as values; eval suite (F13).
 - **Explain:** why LLM self-reported confidence isn't used; what "provenance" means concretely; why amounts are strings at the boundary.
 
 ### F3. Normalisation, validation, confidence and human correction
@@ -408,7 +422,7 @@ class InvoiceExtraction(BaseModel):
 - **Normalisers (pure functions, each property-tested):**
   - **Amounts:** strip ₹/Rs/INR, handle Indian grouping `1,23,456.50`, reject ambiguous separators (`1.234,50`), convert to `Decimal` (quantised to 2 places for money, 4 for quantity).
   - **Dates:** day-first default for India. If both parts ≤ 12 and no other date on the document settles the order → `ambiguous` flag, never a guess. Keep invoice date and due date separate.
-  - **GSTIN:** uppercase, check structure, verify the mod-36 checksum. If a single O→0 or I→1 swap makes the checksum valid, accept it as a suggested repair (flagged).
+  - **GSTIN:** uppercase, check structure, verify the mod-36 checksum. An invalid one is never repaired or guessed: it has no value (`invalid_gstin`), so a person must check it.
   - **Units:** map to a canonical code (`NOS`, `KG`, `MTR`, …). An unknown unit is flagged, not converted.
 - **Document-level validators:** required fields present; line amount = qty × price (within tolerance); Σ lines = subtotal; subtotal + tax = total; tax-head consistency (CGST+SGST vs IGST by state code); dates in a plausible range; currency present.
 - **Confidence classes [D]** (derived, not self-reported):
@@ -417,7 +431,7 @@ class InvoiceExtraction(BaseModel):
 |---|---|
 | `verified` | Evidence found in the page text layer **and** the field's validators pass |
 | `plausible` | Validators pass, evidence not located (typically a poor scan) |
-| `low` | A validator failed, normalisation was ambiguous, or a repair was applied |
+| `low` | A validator failed, or normalisation was ambiguous. Nothing is repaired |
 | `missing` | null with a reason |
 | `human_confirmed` | A reviewer confirmed or corrected it (always wins) |
 
@@ -455,7 +469,7 @@ class InvoiceExtraction(BaseModel):
   - A loader builds the snapshot: invoice lines, matched PO lines, cumulative accepted GRN quantities, quantities on earlier non-rejected invoices per PO line, trust flags.
   - The snapshot is stored as JSONB with its hash on the run. Any historical result can be **replayed** exactly.
 - **Mode selection (per PO line):**
-  - `po_line.receipt_required` → three-way, else two-way.
+  - `po_line.receipt_required` true → three-way, false → two-way, not known → no mode, and the line is `NEEDS_REVIEW` (`goods_or_service_unknown`).
   - No PO reference → `invoice_only` checks + `NO_PO` exception, unless config allows non-PO invoices below a threshold.
   - Three-way required, no accepted GRN → `INCOMPLETE(awaiting_receipt)`. Never a fallback to two-way.
 - **Line pairing:** by PO line number, only when the document explicitly refers to a PO line → by item code → a description-similarity *suggestion* that gives `NEEDS_REVIEW` (never auto-pairs). An invoice's own serial number is never a PO line number. Many-to-one splits are flagged (**[C]** no split-line matching in the MVP).
@@ -477,6 +491,14 @@ class InvoiceExtraction(BaseModel):
 - **Explanations:** each `discrepancy` stores the documents and fields compared, the values found, the rule id and version, the computed difference, the tolerance applied and a reason string **built by code**: "Invoiced 120 NOS vs accepted received 100 NOS on PO-2231 line 2 (GRN-778, GRN-791). Excess 20 exceeds tolerance 0."
 - **Config:** `rule_configs` rows are immutable; activating a new version only affects new runs. The engine code contains no limit; it uses only the `config` it receives (from Day 3, policy §5). Precedence: org default → (stretch) supplier override → never per-run overrides in the MVP.
 - **Re-evaluation triggers [D]** (missed so far): a new GRN linked, a PO changed, an invoice corrected, the vendor confirmed, an invoice marked as goods or service, a document withdrawn or restored (ADR-031), or a rule config activated → enqueue reconcile for affected invoices. New runs supersede old ones; **if a case was already decided on a superseded run, it's flagged `decision_on_stale_run` for review**, never silently changed.
+- **As built (Day 3, `mizan/reconciliation/`):**
+  - Rules so far: `PRICE_VARIANCE`, `QTY_VS_RECEIVED`, `QTY_VS_ORDERED`, `TRUST_GATE`, `awaiting_receipt`, `vendor_unconfirmed`, `awaiting_classification`. Every run stores the rules that did not run (`not_checked`).
+  - Vendors are linked on Day 4, so until then every invoice is at best `NEEDS_REVIEW (vendor_unconfirmed)`.
+  - Every order, receipt or invoice that is read starts its own `reconcile` job, which checks all undecided invoices with that order number. A check that changes nothing adds no run.
+  - "Earlier" invoices are ordered by date, then number, then upload, so the upload order doesn't matter. One without a date comes last.
+  - The lock is on the client and the order **number**, because the order itself may not be uploaded yet. A decision takes the same lock.
+  - An item code, or goods or service, that wasn't found on the page isn't used. The line then needs review.
+  - **Gap:** some receipts print the order's line number in a "PO line" column. The extraction only returns `line_no`, which can't be told from a serial number, so real documents are paired by item code only.
 - **Rounding [D/M]:** `ROUND_HALF_UP` at 2 places for money, applied once at line level. Totals are summed from rounded lines (the common invoicing convention); confirm with the mentor.
 - **Concurrency:** per-PO advisory lock (§2.8).
 - **Tests (test-first):**
@@ -487,7 +509,7 @@ class InvoiceExtraction(BaseModel):
 
 ### F6. Exceptions, case workflow and approvals
 
-- **Case** = one exception per (invoice, current run). Holds the discrepancies, investigation runs, emails, comments and decision.
+- **Case** = one per invoice, opened by its first result that isn't a match. It stays the same when the invoice is checked again; the newest run holds the current discrepancies. It also holds the investigation runs, emails, comments and decisions.
 - **Decision options:**
   - `approve_as_invoiced`: an override when there were discrepancies; reason required.
   - `approve_with_adjustment`: see below.
@@ -654,13 +676,20 @@ class EmbeddingProvider(Protocol):
 ```
 
 - **v0.4: one production implementation of each [D].** Exactly one `LLMProvider` and one `EmbeddingProvider` are implemented, for whichever providers win the selection spike. The protocols stay, so adding a second provider later means one new class plus its adapter tests, with no changes elsewhere. Test doubles (`ReplayProvider`, `FakeEmbeddingProvider`) are not providers; they exist so CI runs offline.
+- **Added 27 Dec (owner): a second `LLMProvider`, Google Gemini** (`mizan/gemini.py`), because the Anthropic API can't be paid for now. `LLM_PROVIDER` chooses; a model of the other provider is refused at startup. The Anthropic adapter is unchanged. What differs is handled inside the adapter:
+  - `$ref` in our schema is replaced by what it points to, because Google describes it only for schemas that contain themselves.
+  - Thinking tokens are reported apart, and counted as output.
+  - The SDK's retries are off, and the key, address and API version are set explicitly, so other Google settings on the computer have no effect.
+  - A used-up daily limit is `daily_limit`: the job fails at once (`ai_unavailable`) and a person can press Retry. It is recognised by "PerDay" in Google's quota name, which Google doesn't document. Unrecognised, it is `rate_limited` and is retried first.
+  - **Cost is an estimate on the free tier:** the paid price is used so that the budgets keep working, but nothing is paid.
+  - **Free tier: Google may use what is sent, and people may read it.** Synthetic documents only.
 - **How we choose without building three adapters:** a **throwaway spike** in `eval/spikes/` (not production code, deleted or archived after the ADR) calls each candidate's official SDK directly:
-  - **LLM candidates:** Claude, Gemini, OpenAI (one cheap structured-output-capable model each) on 10 dev-split documents → field accuracy, schema-valid rate, cost per document from the usage fields, p95 latency.
+  - **LLM candidates:** two Anthropic models, `claude-haiku-5-5` and `claude-sonnet-5-6`, on dev cases D01–D10 → field accuracy, schema-valid rate, cost per document from the usage fields, p95 latency.
   - **Embedding candidates:** 2–3 models on the ~15 dev retrieval queries → Recall@5, MRR, cost.
   - Spend cap about $5 per provider. Result: ADR-00x with the numbers, then the chosen adapter is built properly with tests.
   - **[V]** Prices and model names are checked on the providers' pages that day, not taken from memory.
 - **Schema portability:** schemas use a common JSON-Schema subset (no `oneOf`, explicit nullables, enums). Each adapter maps to its provider's structured-output or tool-use mechanism. Validation is always ours (Pydantic) regardless of provider guarantees.
-- **Cross-cutting wrapper:** timeouts/retries (§2.6), cost from the price table, `llm_calls` row, **budget guard** (daily and per-document cost caps; when exceeded, the job fails clean with `budget_exceeded` instead of running up a bill), model pinning, temperature 0.
+- **Cross-cutting wrapper:** timeouts/retries (§2.6), cost from the price table, `llm_calls` row, **budget guard** (daily and per-document cost caps; when exceeded, the job fails clean with `budget_exceeded` instead of running up a bill). The daily cap is **per client**, by Indian calendar day, because `llm_calls` has row-level security; the spending limit in the provider's console covers the total. Before each call its highest possible cost is counted, and it stays counted if no answer comes back.
 - **Record/replay:** requests are hashed (model + prompt version + inputs) → stored responses ("cassettes"). CI and eval reruns are reproducible and free; fresh v1/v2 runs record new cassettes.
 - **Selection timing:** LLM spike on Day 3, embedding spike on Day 4 (it needs chunks from the indexer).
 - **Explain:** the adapter pattern (a universal travel plug); why validation is still ours; how cost is computed from logged usage, not estimated.
@@ -695,7 +724,8 @@ class EmbeddingProvider(Protocol):
   - **Incorrectly-accepted count (target 0, actual reported)**.
   - `email_draft`: each draft from the eval cases is scored against the checklist in `docs/PRODUCT_REQUIREMENTS.md` §4 (discrepancy type/line, amounts and quantities, references, correct request, correct vendor), plus "every number in the body exists in the case data". Reported per version alongside the other suites.
   - Cost/doc, p50/p95 latency, schema-valid rate, and the retrieval/answer metrics from F7–F9.
-- **Runner:** `python -m eval run --suite extraction --tag v1 [--provider …] [--replay]` → `eval/results/<suite>/<tag>.json` with git sha, dataset hash, config versions, cost. `python -m eval report` → `eval/REPORT.md` diff table across versions.
+- **Runner:** `python -m eval run --suite extraction --split dev --tag v1 [--model …] [--cases D01-D10] [--max-cost …] [--pause SECONDS] [--estimate] [--replay]` → `eval/results/<suite>/<tag>.json` with git sha, dataset hash (documents and answers), gold hash (answers only, since 27 Dec), config versions, cost. `python -m eval report` → `eval/REPORT.md` diff table across versions.
+- **Limits of the provider:** the runner pauses between real calls (5 s unless `--pause` says otherwise). At a daily limit, or a limit per minute that doesn't pass, it stops and keeps its answers. The same command then continues, and stored answers aren't asked for again.
 - **Honesty mechanics:** small n → show counts alongside %; LLM nondeterminism → rerun a 10-case subset 3× and report the spread; failures are listed with examples.
 - **CI:** a replay smoke run on 5 cases must pass and must reproduce the scores in the stored cassette results.
 - **Explain:** dev/eval split and leakage; why per-field metrics instead of one blended number; why "incorrectly accepted" is the safety metric.
@@ -776,7 +806,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | 8 | Fiscal year and time zone | Asia/Kolkata for business dates; Indian FY Apr–Mar for duplicate keys and period filters |
 | 9 | LLM spend runaway | Budget guard with daily cap and kill switch (F12) |
 | 10 | Model deprecation | Pinned model IDs; config change + eval rerun required to switch |
-| 11 | Nondeterminism | Temperature 0, cassettes, spread reported |
+| 11 | Nondeterminism | Stored answers for replay; spread between runs reported (no temperature: the models refuse one) |
 | 12 | API retries/double-clicks | Idempotency-Key on all side-effecting POSTs |
 | 13 | Upload abuse / DoS | Size/page caps, per-user upload rate limit, job priority (interactive > bulk) |
 | 14 | Data reset and synthetic banner | `make reset-demo`; banner on every page |
@@ -784,7 +814,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | 16 | Secrets rotation | Runbook steps for LLM keys, Fernet key (re-encrypt), session secret |
 | 17 | Accessibility | Tailwind and standard HTML controls, focus states, colour + text status. shadcn/Radix only if a page needs it, and only after asking the owner |
 | 18 | One metric definition | Metrics registry shared by dashboard, profile and Ask Mizan |
-| 19 | Long documents | Page-batched extraction with line continuation merge; cap 20 pages |
+| 19 | Long documents | One AI call for the whole document; cap 20 pages. A cut-off answer fails visibly and is never half saved (F2) |
 | 20 | Language scope | English-language documents only **[C]**; Tesseract `eng` |
 
 ---
@@ -876,7 +906,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | O2 | Default meaning of "purchase value" | Approved invoice totals vs PO commitments | Approved invoice totals | Day 4 |
 | O3 | Sheets vendor-master import tab | Yes / no | Yes if Day 6 is on time | Day 6 |
 | O4 | Roles | clerk / manager / admin | Accept | Day 1 |
-| O5 | Candidate providers for the spikes | LLM: Claude, Gemini, OpenAI; embeddings: 2–3 models | Accept; decide from spike data | Day 3 / 4 |
+| O5 | Candidates for the spikes | LLM: two Anthropic models (F12); embeddings: 2–3 models | Accept; decide from spike data | Day 3 / 4 |
 
 ### 9.2 Requirements that depend on the mentor
 
@@ -899,7 +929,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | ≥ 17 GB free disk on your PC | Local Docker; lets me work in D:\Mizan360 directly | You | Day 0 |
 | GitHub public repo (+ Actions, secret scanning / push protection on) | Repo, CI, GHCR | You | Day 1 |
 | Google Cloud project + OAuth consent (Testing, External) + personal test Gmail | Sheets, Gmail | You (I'll guide) | Day 0 spike; Day 6 build |
-| LLM API keys (Anthropic, Gemini, OpenAI), each spend-capped ~$5 | Selection spike, then one provider | You | Day 3 |
+| LLM API key (Anthropic), spend-capped ~$5 | Comparing the two models, then the app | You | Day 3 |
 | Embedding API key(s) for the candidates | Embedding spike, then one provider | You | Day 4 |
 | AWS account with budgets/alerts set | Deployment | You | Day 2 |
 | Domain or IP-based hostname | HTTPS via Caddy | You | Day 2 |

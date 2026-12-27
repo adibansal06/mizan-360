@@ -25,7 +25,7 @@
 
 | Rule ID | Check | Default | Configurable? | Fails as |
 |---|---|---|---|---|
-| `PRICE_VARIANCE` | Invoice unit price vs PO unit price | Pass only if variance ≤ **1%** of PO price **and** ≤ **₹50**/unit | Yes (% and ₹) | `MISMATCH` |
+| `PRICE_VARIANCE` | Invoice unit price vs PO unit price | Pass only if variance ≤ **1%** of PO price **and** ≤ **₹50**/unit. A price below the PO price counts the same as one above it *(assumption, to confirm with a real accounts payable person)* | Yes (% and ₹) | `MISMATCH` |
 | `QTY_VS_RECEIVED` | Cumulative invoiced (this + earlier invoices that are not rejected, superseded or withdrawn, R1 and §4a) ≤ cumulative accepted received | Tolerance **0** units | Yes, **guarded** (see §5) | `MISMATCH` |
 | `QTY_VS_ORDERED` | Cumulative invoiced (same count as `QTY_VS_RECEIVED`, R1) ≤ ordered (two-way) | Tolerance 0 | Yes, guarded | `MISMATCH` |
 | `LINE_ARITHMETIC` | qty × price − discount = line amount | ≤ ₹1.00 | Yes (₹) | `MISMATCH` |

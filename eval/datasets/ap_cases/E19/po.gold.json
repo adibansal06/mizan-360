@@ -14,10 +14,10 @@
     "null_reason": null
   },
   "buyer_name": {
-    "value": null,
-    "raw_text": null,
-    "page": null,
-    "null_reason": "not_present"
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
   },
   "buyer_gstin": {
     "value": "03ZQXCN0000K1Z1",

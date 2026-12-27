@@ -612,7 +612,7 @@ def order_p01(doc: PrintedOrder, log: Recorded) -> list[Flowable]:
         [
             [
                 [
-                    pen(BUYER.name, bold=True, size=12, color=green),
+                    pen(plain("buyer_name", BUYER.name), bold=True, size=12, color=green),
                     pen(BUYER.address),
                     pen("GSTIN ", plain("buyer_gstin", BUYER.gstin)),
                 ],

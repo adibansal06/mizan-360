@@ -1,0 +1,7 @@
+{
+ "text": "{\n  \"detected_type\": \"goods_receipt\",\n  \"vendor_name\": {\n    \"raw_text\": \"Chitrakatha Abrasives Pvt. Ltd.\",\n    \"page\": 1,\n    \"evidence\": \"Supplier: Chitrakatha Abrasives Pvt. Ltd.\",\n    \"null_reason\": \"none\"\n  },\n  \"vendor_gstin\": {\n    \"raw_text\": \"06ZQECC0000E1Z2\",\n    \"page\": 1,\n    \"evidence\": \"Supplier GSTIN: 06ZQECC0000E1Z2\",\n    \"null_reason\": \"none\"\n  },\n  \"document_number\": {\n    \"raw_text\": \"GRN-5127\",\n    \"page\": 1,\n    \"evidence\": \"GRN No.: GRN-5127\",\n    \"null_reason\": \"none\"\n  },\n  \"document_date\": {\n    \"raw_text\": \"11-Sep-2026\",\n    \"page\": 1,\n    \"evidence\": \"GRN Date: 11-Sep-2026\",\n    \"null_reason\": \"none\"\n  },\n  \"po_reference\": {\n    \"raw_text\": \"NIS-PO-2325\",\n    \"page\": 1,\n    \"evidence\": \"Against PO: NIS-PO-2325\",\n    \"null_reason\": \"none\"\n  },\n  \"lines\": [\n    {\n      \"page\": 1,\n      \"line_no\": \"1\",\n      \"item_code\": \"AB-FD-100\",\n      \"description\": \"Flap disc 100 mm, grit 60\",\n      \"unit\": \"NOS\",\n      \"received_qty\": \"60\",\n      \"rejected_qty\": \"0\",\n      \"accepted_qty\": \"60\",\n      \"evidence\": \"1     AB-FD-100   Flap disc 100 mm, grit 60   NOS     60    0   60\",\n      \"illegible\": []\n    }\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2311,
+ "output_tokens": 510,
+ "stored": false
+}
