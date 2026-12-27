@@ -207,6 +207,14 @@ def test_everything_rejected_on_arrival_is_a_mismatch_not_a_wait() -> None:
     assert found(run(receipts=[receipt("GRN-1", ("A", 0))])) == [("MISMATCH", "QTY_VS_RECEIVED", 1)]
 
 
+def test_one_receipt_without_an_accepted_quantity_leaves_the_quantity_unchecked() -> None:
+    receipts = [receipt("GRN-1", ("A", 40)), receipt("GRN-2", ("A", None))]
+    result = run(receipts=receipts)  # 100 invoiced: 40 isn't all that was accepted
+    assert found(result) == [("NEEDS_REVIEW", "TRUST_GATE", 1)]
+    assert "accepted qty on receipt GRN-2" in result.reasons[0].sentence
+    assert result.lines[0].accepted is None
+
+
 def test_the_order_does_not_say_goods_or_service() -> None:
     result = run(order=order(ordered("A", 100, "100.00", receipt_required=None)))
     assert found(result) == [("NEEDS_REVIEW", "goods_or_service_unknown", 1)]

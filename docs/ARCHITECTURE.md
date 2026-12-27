@@ -318,7 +318,7 @@ One `call_external()` wrapper makes a single attempt and handles the timeout, er
 
 ### 2.8 Concurrency (missed so far — real bugs here)
 
-- **Cumulative quantity race:** two invoices against the same PO line reconciled at the same time could each see "nothing invoiced yet" and both pass. **[D]** Take `pg_advisory_xact_lock(hashtext('po:'||po_id))` inside the reconcile transaction, so reconciliations for the same PO run one at a time.
+- **Cumulative quantity race:** two invoices against the same PO line reconciled at the same time could each see "nothing invoiced yet" and both pass. **[D]** The reconcile transaction takes `pg_advisory_xact_lock` on the client and the order **number**, so reconciliations for the same order run one at a time. Not on the PO's id, because the order may not be uploaded yet. A decision takes the same lock.
 - **Lost updates on corrections and approvals:** an optimistic-locking `version` column. A stale write returns 409, and the UI re-fetches.
 - **Duplicate Sheets sync jobs:** a single-flight advisory lock `'sheets_sync:'||spreadsheet_id`.
 - **Concurrent OAuth refresh:** a row lock on `oauth_credentials` during refresh.
@@ -401,7 +401,7 @@ class InvoiceExtraction(BaseModel):
   - The prompt forbids arithmetic and filling in missing values ("if absent, null with null_reason").
   - No temperature is sent: the current Anthropic models refuse one (26 Dec). So answers can vary between runs; F13 measures by how much. Effort is set to `low`.
 - **Schema handling:** provider-native structured output where available (see F12). If parsing fails, retry once with the validation errors; then `failed:schema`.
-- **Provenance verification:** normalise whitespace and case, then fuzzy-search the `evidence` string in that page's text layer (exact, then token-set ratio ≥ 0.9). On a hit, store the bbox from PyMuPDF words or Tesseract boxes, so the UI can highlight it on the page image.
+- **Provenance verification:** normalise whitespace and case, then search for the `evidence` string in that page's text layer. Digits must match exactly; a word may differ a little (at least 0.9 alike), in the same order. On a hit, store the bbox from PyMuPDF words or Tesseract boxes, so the UI can highlight it on the page image.
 - **Alternatives:**
   - Template/regex extraction: brittle across layouts. This is the answer to the interview question "why AI?"
   - Textract AnalyzeExpense / Azure invoice model: strong, but another vendor, less control over the schema, and its own cost. **[C]** It can become an eval comparison later.
@@ -422,7 +422,7 @@ class InvoiceExtraction(BaseModel):
 - **Normalisers (pure functions, each property-tested):**
   - **Amounts:** strip ₹/Rs/INR, handle Indian grouping `1,23,456.50`, reject ambiguous separators (`1.234,50`), convert to `Decimal` (quantised to 2 places for money, 4 for quantity).
   - **Dates:** day-first default for India. If both parts ≤ 12 and no other date on the document settles the order → `ambiguous` flag, never a guess. Keep invoice date and due date separate.
-  - **GSTIN:** uppercase, check structure, verify the mod-36 checksum. If a single O→0 or I→1 swap makes the checksum valid, accept it as a suggested repair (flagged).
+  - **GSTIN:** uppercase, check structure, verify the mod-36 checksum. An invalid one is never repaired or guessed: it has no value (`invalid_gstin`), so a person must check it.
   - **Units:** map to a canonical code (`NOS`, `KG`, `MTR`, …). An unknown unit is flagged, not converted.
 - **Document-level validators:** required fields present; line amount = qty × price (within tolerance); Σ lines = subtotal; subtotal + tax = total; tax-head consistency (CGST+SGST vs IGST by state code); dates in a plausible range; currency present.
 - **Confidence classes [D]** (derived, not self-reported):
@@ -431,7 +431,7 @@ class InvoiceExtraction(BaseModel):
 |---|---|
 | `verified` | Evidence found in the page text layer **and** the field's validators pass |
 | `plausible` | Validators pass, evidence not located (typically a poor scan) |
-| `low` | A validator failed, normalisation was ambiguous, or a repair was applied |
+| `low` | A validator failed, or normalisation was ambiguous. Nothing is repaired |
 | `missing` | null with a reason |
 | `human_confirmed` | A reviewer confirmed or corrected it (always wins) |
 
@@ -469,7 +469,7 @@ class InvoiceExtraction(BaseModel):
   - A loader builds the snapshot: invoice lines, matched PO lines, cumulative accepted GRN quantities, quantities on earlier non-rejected invoices per PO line, trust flags.
   - The snapshot is stored as JSONB with its hash on the run. Any historical result can be **replayed** exactly.
 - **Mode selection (per PO line):**
-  - `po_line.receipt_required` → three-way, else two-way.
+  - `po_line.receipt_required` true → three-way, false → two-way, not known → no mode, and the line is `NEEDS_REVIEW` (`goods_or_service_unknown`).
   - No PO reference → `invoice_only` checks + `NO_PO` exception, unless config allows non-PO invoices below a threshold.
   - Three-way required, no accepted GRN → `INCOMPLETE(awaiting_receipt)`. Never a fallback to two-way.
 - **Line pairing:** by PO line number, only when the document explicitly refers to a PO line → by item code → a description-similarity *suggestion* that gives `NEEDS_REVIEW` (never auto-pairs). An invoice's own serial number is never a PO line number. Many-to-one splits are flagged (**[C]** no split-line matching in the MVP).
@@ -509,7 +509,7 @@ class InvoiceExtraction(BaseModel):
 
 ### F6. Exceptions, case workflow and approvals
 
-- **Case** = one exception per (invoice, current run). Holds the discrepancies, investigation runs, emails, comments and decision.
+- **Case** = one per invoice, opened by its first result that isn't a match. It stays the same when the invoice is checked again; the newest run holds the current discrepancies. It also holds the investigation runs, emails, comments and decisions.
 - **Decision options:**
   - `approve_as_invoiced`: an override when there were discrepancies; reason required.
   - `approve_with_adjustment`: see below.
@@ -677,7 +677,7 @@ class EmbeddingProvider(Protocol):
 
 - **v0.4: one production implementation of each [D].** Exactly one `LLMProvider` and one `EmbeddingProvider` are implemented, for whichever providers win the selection spike. The protocols stay, so adding a second provider later means one new class plus its adapter tests, with no changes elsewhere. Test doubles (`ReplayProvider`, `FakeEmbeddingProvider`) are not providers; they exist so CI runs offline.
 - **How we choose without building three adapters:** a **throwaway spike** in `eval/spikes/` (not production code, deleted or archived after the ADR) calls each candidate's official SDK directly:
-  - **LLM candidates:** Claude, Gemini, OpenAI (one cheap structured-output-capable model each) on 10 dev-split documents → field accuracy, schema-valid rate, cost per document from the usage fields, p95 latency.
+  - **LLM candidates:** two Anthropic models, `claude-haiku-5-5` and `claude-sonnet-5-6`, on dev cases D01–D10 → field accuracy, schema-valid rate, cost per document from the usage fields, p95 latency.
   - **Embedding candidates:** 2–3 models on the ~15 dev retrieval queries → Recall@5, MRR, cost.
   - Spend cap about $5 per provider. Result: ADR-00x with the numbers, then the chosen adapter is built properly with tests.
   - **[V]** Prices and model names are checked on the providers' pages that day, not taken from memory.
@@ -898,7 +898,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | O2 | Default meaning of "purchase value" | Approved invoice totals vs PO commitments | Approved invoice totals | Day 4 |
 | O3 | Sheets vendor-master import tab | Yes / no | Yes if Day 6 is on time | Day 6 |
 | O4 | Roles | clerk / manager / admin | Accept | Day 1 |
-| O5 | Candidate providers for the spikes | LLM: Claude, Gemini, OpenAI; embeddings: 2–3 models | Accept; decide from spike data | Day 3 / 4 |
+| O5 | Candidates for the spikes | LLM: two Anthropic models (F12); embeddings: 2–3 models | Accept; decide from spike data | Day 3 / 4 |
 
 ### 9.2 Requirements that depend on the mentor
 
@@ -921,7 +921,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | ≥ 17 GB free disk on your PC | Local Docker; lets me work in D:\Mizan360 directly | You | Day 0 |
 | GitHub public repo (+ Actions, secret scanning / push protection on) | Repo, CI, GHCR | You | Day 1 |
 | Google Cloud project + OAuth consent (Testing, External) + personal test Gmail | Sheets, Gmail | You (I'll guide) | Day 0 spike; Day 6 build |
-| LLM API keys (Anthropic, Gemini, OpenAI), each spend-capped ~$5 | Selection spike, then one provider | You | Day 3 |
+| LLM API key (Anthropic), spend-capped ~$5 | Comparing the two models, then the app | You | Day 3 |
 | Embedding API key(s) for the candidates | Embedding spike, then one provider | You | Day 4 |
 | AWS account with budgets/alerts set | Deployment | You | Day 2 |
 | Domain or IP-based hostname | HTTPS via Caddy | You | Day 2 |
