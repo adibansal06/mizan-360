@@ -13,7 +13,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
-VERSION = "1"
+VERSION = "2"
 
 Outcome = Literal[
     "MATCHED", "MATCHED_WITHIN_TOLERANCE", "NEEDS_REVIEW", "INCOMPLETE", "MISMATCH", "HOLD"
@@ -24,11 +24,30 @@ WORST_FIRST: tuple[Outcome, ...] = (
     "HOLD", "MISMATCH", "INCOMPLETE", "NEEDS_REVIEW", "MATCHED_WITHIN_TOLERANCE", "MATCHED",
 )  # fmt: skip
 
-# Checks of the policy that don't exist yet (Day 4 and Day 5). Every result lists them.
+# Checks of the policy that don't exist yet (Day 5). They go into every snapshot, and while there is
+# one, nothing can be MATCHED: a duplicate, for example, would look ready to clear.
 NOT_BUILT = (
+    "LINE_ARITHMETIC", "TOTALS", "EXTRA_CHARGE", "GST_RATE", "GST_HEAD", "GSTIN_VALID",
+    "CURRENCY", "UNIT", "DUPLICATE_HARD", "DUPLICATE_SOFT",
+)  # fmt: skip
+# The same list in version 1, whose snapshots don't hold it. Never change it.
+_NOT_BUILT_IN_1 = (
     "LINE_ARITHMETIC", "TOTALS", "EXTRA_CHARGE", "GST_RATE", "GST_HEAD", "GSTIN_VALID",
     "VENDOR_CONSISTENCY", "CURRENCY", "UNIT", "DUPLICATE_HARD", "DUPLICATE_SOFT",
 )  # fmt: skip
+# As in frontend/src/words.ts (a test compares them).
+_IN_WORDS = {
+    "LINE_ARITHMETIC": "quantity times price on each line",
+    "TOTALS": "totals",
+    "EXTRA_CHARGE": "extra charges such as freight",
+    "GST_RATE": "GST rates",
+    "GST_HEAD": "the right kind of GST (CGST and SGST, or IGST)",
+    "GSTIN_VALID": "the supplier's GSTIN",
+    "CURRENCY": "currency",
+    "UNIT": "units",
+    "DUPLICATE_HARD": "the same invoice sent twice",
+    "DUPLICATE_SOFT": "possible duplicates",
+}
 _NEED_AN_ORDER = ("PRICE_VARIANCE", "QTY_VS_RECEIVED", "QTY_VS_ORDERED")
 
 
@@ -105,11 +124,13 @@ class _Document(_Input):
 
 class OrderIn(_Document):
     document_id: UUID
+    vendor_id: UUID | None = None  # null: nobody knows whose it is
     lines: list[OrderLineIn]
 
 
 class ReceiptIn(_Document):
     document_id: UUID
+    vendor_id: UUID | None = None
     lines: list[ReceiptLineIn]
 
 
@@ -126,11 +147,13 @@ class ReconInput(_Document):
     po_reference: str | None
     currency: str | None
     lines: list[InvoiceLineIn]
+    vendor_id: UUID | None = None
     vendor_confirmed: bool
     orders_found: int
     order: OrderIn | None  # only if exactly one was found
     receipts: list[ReceiptIn]
     earlier: list[EarlierInvoice]
+    not_built: list[str] | None = None  # null: stored by version 1
 
 
 # ---- The result ----
@@ -331,7 +354,16 @@ def reconcile(snapshot: ReconInput, config: RuleConfig) -> Result:
         case.add("NEEDS_REVIEW", "No line was read from the invoice.", code="no_lines")
 
     lines = sorted(snapshot.lines, key=lambda line: line.position)
-    not_checked = list(NOT_BUILT)
+    not_checked = list(_NOT_BUILT_IN_1 if snapshot.not_built is None else snapshot.not_built)
+    if snapshot.not_built:
+        names = ", ".join(_IN_WORDS.get(rule, rule) for rule in snapshot.not_built)
+        case.add(
+            "NEEDS_REVIEW",
+            f"Mizan can't check everything yet, so a person must look at: {names}.",
+            code="checks_not_built",
+        )
+    if not _same_vendor(case) and "VENDOR_CONSISTENCY" not in not_checked:
+        not_checked.append("VENDOR_CONSISTENCY")
     if snapshot.order is None:
         _no_order(case)
         not_checked += _NEED_AN_ORDER
@@ -354,6 +386,30 @@ def reconcile(snapshot: ReconInput, config: RuleConfig) -> Result:
     )  # fmt: skip
     outcome = reasons[0].outcome if reasons else "MATCHED"
     return Result(outcome=outcome, reasons=reasons, lines=results, not_checked=not_checked)
+
+
+def _same_vendor(case: _Case) -> bool:
+    """VENDOR_CONSISTENCY. False: it didn't run, because there was nothing sure to compare."""
+    snapshot = case.snapshot
+    ours, order = snapshot.vendor_id, snapshot.order
+    if not snapshot.vendor_confirmed or ours is None or order is None:
+        return False
+    others = [(f"order {order.number}", order.vendor_id)]
+    others += sorted(
+        ((f"receipt {r.number or 'without a number'}", r.vendor_id) for r in snapshot.receipts),
+        key=lambda pair: (pair[0], str(pair[1])),
+    )
+    if different := ", ".join(what for what, vendor in others if vendor not in (ours, None)):
+        case.add(
+            "MISMATCH", f"{different} isn't from the vendor of this invoice.",
+            rule="VENDOR_CONSISTENCY", code="vendor_po_mismatch", values={"documents": different},
+        )  # fmt: skip
+    if unknown := ", ".join(what for what, vendor in others if vendor is None):
+        case.add(
+            "NEEDS_REVIEW", f"The vendor of {unknown} isn't known. A person must link it.",
+            rule="VENDOR_CONSISTENCY", code="vendor_unknown", values={"documents": unknown},
+        )  # fmt: skip
+    return True
 
 
 def _no_order(case: _Case) -> None:

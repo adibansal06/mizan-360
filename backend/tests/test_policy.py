@@ -8,7 +8,7 @@ from uuid import UUID
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, func, text
 from sqlalchemy.orm import Session
 
 from mizan.auth import ClientApp, require
@@ -17,12 +17,15 @@ from mizan.models import (
     Document,
     DocumentBlob,
     DocumentPage,
+    ExtractedField,
     ExtractionRun,
     Invoice,
     Job,
     LlmCall,
     ReconciliationRun,
     RuleConfigVersion,
+    Vendor,
+    VendorIdentifier,
 )
 from mizan.policy import CLIENT_APP_PERMISSIONS, Permission, Role, is_allowed
 from mizan.policy_config import DEFAULT_POLICY
@@ -42,6 +45,7 @@ EXPECTED = {
     Permission.CLEAR_DUPLICATE: {CLERK, MANAGER},
     Permission.SEND_EMAIL: {CLERK, MANAGER},
     Permission.DECIDE_HELD: {MANAGER},
+    Permission.CONFIRM_VENDOR: {MANAGER},
     Permission.EDIT_POLICY: {MANAGER, ADMIN},
     Permission.MANAGE_USERS: {ADMIN},
     Permission.CONNECT_GOOGLE: {ADMIN},
@@ -53,12 +57,15 @@ class Access:
     roles: frozenset[Role]
     apps: bool  # may a client app with the right scope call it?
     form: bool = False  # send an upload form
-    body: dict[str, str] | None = field(default=None, hash=False)  # send this as JSON
+    body: dict[str, Any] | None = field(default=None, hash=False)  # send this as JSON
+    new_vendor: bool = False  # the document is linked to a vendor that nobody has confirmed
 
 
 DOCUMENT = "/api/v1/documents/{document_id}"
 UPLOADERS = frozenset({CLERK, MANAGER})
 RUN_ID = UUID("00000000-0000-4000-8000-0000000000aa")
+VENDOR_ID = UUID("00000000-0000-4000-8000-0000000000bb")
+GSTIN = "03ZQACK0000A1ZC"
 
 
 CALLERS = ["nobody", *(role.value for role in Role), "app with all scopes", "app with no scopes"]
@@ -83,10 +90,28 @@ ROUTES = {
         apps=False,
         body={"run_id": str(RUN_ID), "decision": "hold", "reason": "x"},
     ),
+    ("get", "/api/v1/vendors"): Access(frozenset(Role), apps=True),
+    ("get", f"{DOCUMENT}/vendor"): Access(frozenset(Role), apps=True),
+    ("post", f"{DOCUMENT}/vendor/link"): Access(
+        UPLOADERS, apps=False, body={"vendor_id": str(VENDOR_ID), "current_vendor_id": None}
+    ),
+    ("post", f"{DOCUMENT}/vendor/confirm"): Access(
+        frozenset({MANAGER}),
+        apps=False,
+        new_vendor=True,
+        body={
+            "accepted": {
+                "vendor_id": str(VENDOR_ID),
+                "name": "X",
+                "gstins": [GSTIN],
+                "pan": GSTIN[2:12],
+            }
+        },
+    ),
 }
 
 
-def add_failed_document(engine: Engine) -> UUID:
+def add_failed_document(engine: Engine, new_vendor: bool = False) -> UUID:
     """With everything the routes above need: a file, a page, a failed job and an open case."""
     with Session(engine) as db, db.begin():
         org_id = db.scalars(text("SELECT id FROM orgs")).one()
@@ -115,11 +140,30 @@ def add_failed_document(engine: Engine) -> UUID:
                 status="failed",
             )
         )
-        _add_result(db, org_id, document.id)
+        _add_result(db, org_id, document.id, GSTIN if new_vendor else None)
+        _add_vendor(db, document, new_vendor)
         return document.id
 
 
-def _add_result(db: Session, org_id: UUID, document_id: UUID) -> None:
+def _add_vendor(db: Session, document: Document, is_new: bool) -> None:
+    manager = db.scalar(text("SELECT id FROM users WHERE role = 'manager'"))
+    vendor = Vendor(id=VENDOR_ID, org_id=document.org_id, name="X")
+    if not is_new:
+        vendor.status, vendor.confirmed_by, vendor.confirmed_at = "confirmed", manager, func.now()
+    db.add(vendor)
+    db.flush()
+    if is_new:
+        for kind, value in (("gstin", GSTIN), ("pan", GSTIN[2:12])):
+            db.add(
+                VendorIdentifier(
+                    org_id=document.org_id, vendor_id=vendor.id, kind=kind, value=value
+                )
+            )
+        document.vendor_id, document.vendor_linked_via = vendor.id, "gstin"
+        document.vendor_linked_at = func.now()
+
+
+def _add_result(db: Session, org_id: UUID, document_id: UUID, gstin: str | None) -> None:
     call = LlmCall(
         org_id=org_id, purpose="x", provider="x", model="x", prompt_version="x", status="ok",
         cost_usd=0, is_worst_case=False, price_version="x",
@@ -135,6 +179,13 @@ def _add_result(db: Session, org_id: UUID, document_id: UUID) -> None:
     )  # fmt: skip
     db.add(read)
     db.flush()
+    for name, value in (("vendor_name", "X"), ("vendor_gstin", gstin)):
+        db.add(
+            ExtractedField(
+                org_id=org_id, run_id=read.id, name=name, value=value,
+                confidence="verified" if value else "missing", needs_check=False,
+            )
+        )  # fmt: skip
     invoice = Invoice(org_id=org_id, document_id=document_id, run_id=read.id)
     db.add(invoice)
     db.flush()
@@ -191,7 +242,9 @@ def test_every_route_with_every_caller(
         elif not has_scopes:
             expected = (403, "forbidden")
 
-    path = route[1].format(document_id=add_failed_document(owner_engine), page_no=1)
+    path = route[1].format(
+        document_id=add_failed_document(owner_engine, access.new_vendor), page_no=1
+    )
     form: dict[str, Any] = {"json": access.body} if access.body else {}
     if access.form:
         form = {"files": {"file": ("x.pdf", make_pdf())}, "data": {"doc_type": "invoice"}}

@@ -23,7 +23,7 @@ from mizan.db import Db
 from mizan.errors import ApiError, error_responses
 from mizan.extraction.fields import SPECS
 from mizan.jobs import ClaimedJob
-from mizan.models import Document, DocumentPage, ExtractedField, ExtractionRun, Job, User
+from mizan.models import Document, DocumentPage, ExtractedField, Job, User, Vendor
 from mizan.pdf import UnreadablePdf
 from mizan.policy import Permission
 from mizan.storage import blobs
@@ -183,19 +183,24 @@ def ingest_key(document: Document) -> str:
     return f"ingest:{document.id}{chosen}"
 
 
-def _check_status(db: Session, document: Document, run: ExtractionRun | None) -> CheckStatus | None:
-    """`jobs` has no row-level security, so this names the client itself."""
-    if run is None:
-        return None
-    status = db.scalar(
-        select(Job.status).where(
+def _last_check(db: Session, document: Document) -> Job | None:
+    """The newest matching job. `jobs` has no row-level security, so this names the client."""
+    return db.scalar(
+        select(Job)
+        .where(
             Job.org_id == document.org_id,
-            Job.idempotency_key == records.check_key(document, run),
+            Job.idempotency_key.startswith(records.check_prefix(document.id)),
         )
+        .order_by(Job.created_at.desc(), Job.id)
+        .limit(1)
     )
-    if status is None:
+
+
+def _check_status(db: Session, document: Document) -> CheckStatus | None:
+    job = _last_check(db, document)
+    if job is None:
         return None
-    return CheckStatus(status) if status in ("done", "failed") else CheckStatus.WAITING
+    return CheckStatus(job.status) if job.status in ("done", "failed") else CheckStatus.WAITING
 
 
 def fail_document(db: Session, job: ClaimedJob, reason: str) -> None:
@@ -370,7 +375,10 @@ def list_documents(
     q: Annotated[
         str,
         StringConstraints(strip_whitespace=True, max_length=100, pattern=r"^[^\x00]*$"),
-        Query(description="Part of the document number or of the vendor name, in any case"),
+        Query(
+            description="Part of the document number, of the vendor name as printed, or of the"
+            " linked vendor's name, in any case"
+        ),
     ] = "",
     doc_type: DocumentType | None = None,
     status: DocumentStatus | None = None,
@@ -384,6 +392,9 @@ def list_documents(
             or_(
                 Document.document_number.icontains(q, autoescape=True),
                 Document.vendor_name.icontains(q, autoescape=True),
+                Document.vendor_id.in_(
+                    select(Vendor.id).where(Vendor.name.icontains(q, autoescape=True))
+                ),
             )
         )
     if doc_type:
@@ -460,7 +471,7 @@ def get_document(db: Db, document_id: UUID) -> DocumentDetail:
             for line in (records.lines_of(db, run) if run else ())
         ],
         unreadable_pages=unreadable,
-        check_status=_check_status(db, document, run),
+        check_status=_check_status(db, document),
     )  # fmt: skip
 
 
@@ -517,8 +528,8 @@ def retry_document(db: Db, principal: Uploader, document_id: UUID) -> DocumentOu
     """Also for a document whose `check_status` is `failed`: then only the matching runs again, and
     its status stays. 409 `not_failed` if neither failed, so two quick clicks give one retry."""
     document = find_document(db, document_id)
-    run = records.current_run(db, document)
-    if run and jobs.retry(db, org_id=principal.org_id, key=records.check_key(document, run)):
+    check = _last_check(db, document)
+    if check and jobs.retry(db, org_id=principal.org_id, key=check.idempotency_key):
         _audit(db, principal, "document.check_retried", document)
         db.commit()
         return DocumentOut.model_validate(find_document(db, document_id))

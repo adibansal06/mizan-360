@@ -10,15 +10,17 @@ from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import exists, select, text
+from sqlalchemy import ColumnElement, Select, exists, false, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from mizan import vendors
 from mizan.jobs import ClaimedJob
 from mizan.models import (
     Approval,
     Case,
     Discrepancy,
+    Document,
     DocumentPage,
     ExtractedField,
     ExtractedLine,
@@ -30,10 +32,12 @@ from mizan.models import (
     PoLine,
     PurchaseOrder,
     ReconciliationRun,
+    Vendor,
 )
 from mizan.pdf import has_usable_text
 from mizan.policy_config import active_policy
 from mizan.reconciliation.engine import (
+    NOT_BUILT,
     VERSION,
     Billed,
     EarlierInvoice,
@@ -87,6 +91,12 @@ def lock(db: Session, invoice: Invoice) -> None:
     _lock(db, invoice.org_id, invoice.po_reference or str(invoice.id))
 
 
+def lock_order_of(db: Session, document: Document) -> None:
+    """The same lock, starting from any document. Take `vendors.lock` before it, never after."""
+    invoice = db.scalar(select(Invoice.id).where(Invoice.document_id == document.id))
+    _lock(db, document.org_id, _order_number(db, document.id) or str(invoice or document.id))
+
+
 def _lock(db: Session, org_id: UUID, order: str) -> None:
     key = f"order:{org_id}:{order}"
     db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": key})
@@ -96,11 +106,21 @@ def _lock(db: Session, org_id: UUID, order: str) -> None:
 
 
 def check_invoices(db: Session, job: ClaimedJob) -> None:
-    """The `reconcile` job. Safe to run twice: a check that changes nothing adds no run."""
+    """The `reconcile` job: finds the vendor of every document of the order, then checks its
+    invoices. Safe to run twice: a check that changes nothing adds no run."""
     document_id = UUID(job.payload["document_id"])
+    document = db.scalars(select(Document).where(Document.id == document_id)).one()
+    unlinked = _unlinked(db, document)
+    if is_waiting := db.scalar(unlinked.limit(1)) is not None:
+        vendors.lock(db, job.org_id)
+    lock_order_of(db, document)
+    # Without the vendor lock nothing may be linked. A document that has just appeared has a job.
+    again = unlinked.execution_options(populate_existing=True)
+    for each in db.scalars(again).all() if is_waiting else ():
+        if each.doc_type != "invoice" or not db.scalar(decided_invoices(db, each)):
+            vendors.link_by_gstin(db, each)
     number = _order_number(db, document_id)
     if number is not None:
-        _lock(db, job.org_id, number)
         concerned = Invoice.po_reference == number
     else:
         concerned = Invoice.document_id == document_id
@@ -108,14 +128,48 @@ def check_invoices(db: Session, job: ClaimedJob) -> None:
     config = RuleConfig.model_validate(policy.params)
     undecided = select(Invoice).where(concerned, ~_rejected()).order_by(Invoice.id)
     for invoice in db.scalars(undecided).all():
-        if number is None:
-            lock(db, invoice)
         snapshot = load(db, invoice)
         _store(db, invoice, policy.id, snapshot, config)
 
 
 def _rejected() -> Any:
     return exists().where(Approval.invoice_id == Invoice.id, Approval.decision == "reject")
+
+
+def _unlinked(db: Session, document: Document) -> Select[Document]:
+    """This document and all others of its order that have no vendor yet."""
+    unlinked = (
+        select(Document)
+        .where(Document.vendor_id.is_(None))
+        .order_by(Document.created_at, Document.id)
+    )
+    number = _order_number(db, document.id)
+    if number is None:
+        return unlinked.where(Document.id == document.id)
+    same_order = or_(
+        Document.id.in_(select(Invoice.document_id).where(Invoice.po_reference == number)),
+        Document.id.in_(
+            select(PurchaseOrder.document_id).where(PurchaseOrder.document_number == number)
+        ),
+        Document.id.in_(
+            select(GoodsReceipt.document_id).where(GoodsReceipt.po_reference == number)
+        ),
+    )
+    return unlinked.where(or_(Document.id == document.id, same_order))
+
+
+def decided_invoices(db: Session, document: Document) -> Select[UUID]:
+    """Invoices with a final decision that is based on this document."""
+    number = _order_number(db, document.id)
+    concerned: ColumnElement[bool]
+    if document.doc_type == "invoice":
+        concerned = Invoice.document_id == document.id
+    elif number is not None:
+        concerned = Invoice.po_reference == number
+    else:  # nothing can use it
+        concerned = false()
+    final = exists().where(Approval.invoice_id == Invoice.id, Approval.decision != "hold")
+    return select(Invoice.id).where(concerned, final).limit(1)
 
 
 def _order_number(db: Session, document_id: UUID) -> str | None:
@@ -182,13 +236,13 @@ def _store_details(db: Session, run_id: UUID, result: Result) -> None:
 # ---- The snapshot ----
 
 
-def vendor_confirmed(db: Session, invoice: Invoice) -> bool:
-    """Vendors are linked on Day 4. Until then nobody has confirmed one (policy, E2)."""
-    return False
+def _vendor_of(db: Session, document_id: UUID) -> UUID | None:
+    return db.scalar(select(Document.vendor_id).where(Document.id == document_id))
 
 
 def load(db: Session, invoice: Invoice) -> ReconInput:
     number = invoice.po_reference
+    vendor_id = _vendor_of(db, invoice.document_id)
     orders = (
         db.scalars(select(PurchaseOrder).where(PurchaseOrder.document_number == number)).all()
         if number is not None
@@ -210,7 +264,9 @@ def load(db: Session, invoice: Invoice) -> ReconInput:
                           **_billed(row, read))
             for row, read in _invoice_lines(db, invoice)
         ],
-        vendor_confirmed=vendor_confirmed(db, invoice),
+        vendor_id=vendor_id,
+        vendor_confirmed=db.scalar(select(Vendor.status).where(Vendor.id == vendor_id))
+        == "confirmed",
         orders_found=len(orders),
         order=_order(db, order) if order else None,
         receipts=[_receipt(db, receipt) for receipt in sorted(receipts, key=_sort_key)],
@@ -221,6 +277,7 @@ def load(db: Session, invoice: Invoice) -> ReconInput:
             )
             for other in earlier
         ],
+        not_built=list(NOT_BUILT),
         **_document(db, invoice),
     )  # fmt: skip
 
@@ -311,6 +368,7 @@ def _order(db: Session, order: PurchaseOrder) -> OrderIn:
     )
     return OrderIn(
         document_id=order.document_id,
+        vendor_id=_vendor_of(db, order.document_id),
         lines=[
             OrderLineIn(
                 id=row.id, position=row.position, line_no=row.line_no, unit_price=row.unit_price,
@@ -334,6 +392,7 @@ def _receipt(db: Session, receipt: GoodsReceipt) -> ReceiptIn:
     )
     return ReceiptIn(
         document_id=receipt.document_id,
+        vendor_id=_vendor_of(db, receipt.document_id),
         lines=[
             ReceiptLineIn(
                 position=row.position, accepted_qty=row.accepted_qty, unchecked=_unchecked(read),

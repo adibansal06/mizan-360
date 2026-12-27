@@ -16,7 +16,6 @@ from mizan import worker
 from mizan.ai import Ai
 from mizan.models import Approval, AuditEvent, Case, ReconciliationRun
 from mizan.policy import Role
-from mizan.reconciliation import runs
 from tests.ai import make_ai
 from tests.conftest import as_app, csrf, log_in
 from tests.gold import pdf_bytes
@@ -29,7 +28,7 @@ from tests.test_documents import (  # noqa: F401 - fixtures
     stranger,
     upload,
 )
-from tests.test_runs import add_policy
+from tests.test_runs import add_policy, can_match  # noqa: F401 - a fixture
 
 pytestmark = pytest.mark.usefixtures("users")
 
@@ -87,6 +86,7 @@ def test_the_result_explains_itself(invoice: str, manager: TestClient) -> None:
     assert "DUPLICATE_HARD" in run["not_checked"]
     assert [(r["outcome"], r["rule"], r["code"], r["line"]) for r in run["reasons"]] == [
         ("MISMATCH", "QTY_VS_RECEIVED", None, 1),
+        ("NEEDS_REVIEW", None, "checks_not_built", None),
         ("NEEDS_REVIEW", None, "vendor_unconfirmed", None),
     ]
     first = run["reasons"][0]
@@ -193,7 +193,9 @@ def test_a_rejected_invoice_is_not_checked_again_and_no_longer_counts(
     first = read(app, org, "D13/po", "D13/grn-1", "D13/invoice-1")
     assert decide(manager, first).status_code == 201
     second = read(app, org, "D13/invoice-2")
-    assert {r["code"] for r in result(manager, second)["run"]["reasons"]} == {"vendor_unconfirmed"}
+    assert {r["code"] for r in result(manager, second)["run"]["reasons"]} == {
+        "vendor_unconfirmed", "checks_not_built",
+    }  # fmt: skip
     assert result(manager, first)["run"]["run_no"] == 1
 
 
@@ -208,9 +210,11 @@ def test_a_held_invoice_is_still_checked_again(
 
 
 def test_a_matched_invoice_has_nothing_to_hold_or_reject(
-    app: FastAPI, org: UUID, manager: TestClient, monkeypatch: pytest.MonkeyPatch
+    app: FastAPI,
+    org: UUID,
+    manager: TestClient,
+    can_match: None,  # noqa: F811
 ) -> None:
-    monkeypatch.setattr(runs, "vendor_confirmed", lambda db, invoice: True)
     matched = read(app, org, "D01/po", "D01/grn-1", "D01/invoice")
     found = result(manager, matched)
     assert (found["run"]["outcome"], found["case"]) == ("MATCHED", None)

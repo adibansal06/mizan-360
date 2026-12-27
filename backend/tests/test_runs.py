@@ -34,15 +34,13 @@ from mizan.models import (
 )
 from mizan.policy_config import DEFAULT_POLICY, active_policy, add_default_policy
 from mizan.reconciliation import runs
-from mizan.reconciliation.engine import NOT_BUILT, ReconInput, RuleConfig, reconcile
+from mizan.reconciliation.engine import NOT_BUILT, VERSION, ReconInput, RuleConfig, reconcile
 from tests.ai import make_ai, perfect
 from tests.conftest import TEST_ORG
 from tests.gold import pdf_bytes, perfect_answer
 from tests.reading import add_read, check_all
 from tests.test_isolation import add_org, add_user
 from tests.test_jobs import get_errors
-
-CONFIRMED = "vendor_confirmed"
 
 
 def add_policy(engine: Engine, org: UUID, **changes: str) -> None:
@@ -70,8 +68,21 @@ def org(queue: Engine, owner_engine: Engine) -> UUID:
 
 @pytest.fixture
 def vendor_confirmed(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Vendors are linked on Day 4. Until then only tests can see a match."""
-    monkeypatch.setattr(runs, "vendor_confirmed", lambda db, invoice: True)
+    """Every vendor counts as confirmed. The real way is in test_vendors.py."""
+    _change_snapshots(monkeypatch, vendor_confirmed=True)
+
+
+@pytest.fixture
+def can_match(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Also as if every check existed. Until Day 5 only tests can see a match."""
+    _change_snapshots(monkeypatch, vendor_confirmed=True, not_built=[])
+
+
+def _change_snapshots(monkeypatch: pytest.MonkeyPatch, **changes: Any) -> None:
+    real = runs.load
+    monkeypatch.setattr(
+        runs, "load", lambda db, invoice: real(db, invoice).model_copy(update=changes)
+    )
 
 
 def all_rows(engine: Engine, table: Any, org: UUID = TEST_ORG) -> list[Any]:
@@ -143,13 +154,13 @@ STEPS = [
 ]
 
 
-@pytest.mark.usefixtures("org", "vendor_confirmed")
+@pytest.mark.usefixtures("org", "can_match")
 @pytest.mark.parametrize(("case", "step"), STEPS)
 def test_dev_sets_give_the_expected_outcome_lines_and_reasons(
     queue: Engine, case: str, step: dict[str, Any]
 ) -> None:
     """All dev sets. Where the only expected reason is a rule of Day 5, today's rules find
-    nothing (D09, D15 to D18 and D20)."""
+    nothing (D09 and D15 to D18)."""
     documents = {
         name: add_read(queue, f"{case}/{name.removesuffix('.pdf')}", TEST_ORG)
         for name in step["documents"]
@@ -166,14 +177,14 @@ def test_without_a_confirmed_vendor_no_invoice_can_match(queue: Engine) -> None:
     check_all(queue)
     found = result(queue, documents[-1])
     assert found["outcome"] == "NEEDS_REVIEW"
-    assert [r[2] for r in found["reasons"]] == ["vendor_unconfirmed"]
+    assert [r[2] for r in found["reasons"]] == ["checks_not_built", "vendor_unconfirmed"]
     assert len(all_rows(queue, Case)) == 1
 
 
 # ---- What a run stores ----
 
 
-@pytest.mark.usefixtures("org", "vendor_confirmed")
+@pytest.mark.usefixtures("org", "can_match")
 def test_a_run_stores_everything_it_used(queue: Engine) -> None:
     for name in ("po", "grn-1"):
         add_read(queue, f"D04/{name}", TEST_ORG)
@@ -181,10 +192,14 @@ def test_a_run_stores_everything_it_used(queue: Engine) -> None:
     [policy] = all_rows(queue, RuleConfigVersion)
     assert run.rule_config_id == policy.id
     assert run.limits == policy.params == DEFAULT_POLICY
-    assert set(run.not_checked) == set(NOT_BUILT)
+    assert run.not_checked == []  # `can_match` says that every check exists
     assert len(run.snapshot_hash) == 64
     [reason] = all_rows(queue, Discrepancy)
-    assert (reason.rule_id, reason.rule_version, reason.difference) == ("QTY_VS_RECEIVED", "1", 20)
+    assert (reason.rule_id, reason.rule_version, reason.difference) == (
+        "QTY_VS_RECEIVED",
+        VERSION,
+        20,
+    )
     assert reason.limits == {"qty_tol": "0"}
     assert "120 invoiced, but only 100 accepted" in reason.sentence
     first = next(row for row in all_rows(queue, LineResultRow) if row.line == 1)
@@ -198,7 +213,7 @@ def latest_after(engine: Engine, document: UUID) -> ReconciliationRun:
     return latest(engine, document)
 
 
-@pytest.mark.usefixtures("org", "vendor_confirmed")
+@pytest.mark.usefixtures("org", "can_match")
 def test_replaying_a_stored_snapshot_gives_the_stored_result(queue: Engine) -> None:
     documents = [add_read(queue, f"D04/{n}", TEST_ORG) for n in ("po", "grn-1", "invoice")]
     check_all(queue)
@@ -219,7 +234,7 @@ def test_replaying_a_stored_snapshot_gives_the_stored_result(queue: Engine) -> N
     assert runs.hash_of(run.snapshot) == run.snapshot_hash
 
 
-@pytest.mark.usefixtures("org", "vendor_confirmed")
+@pytest.mark.usefixtures("org", "can_match")
 def test_the_same_documents_under_two_policy_versions(queue: Engine) -> None:
     """D08: the price is 425.00 (5%) above the order."""
     add_read(queue, "D08/po", TEST_ORG)
@@ -245,7 +260,7 @@ def check_again(engine: Engine, document: UUID) -> None:
     check_all(engine)
 
 
-@pytest.mark.usefixtures("org", "vendor_confirmed")
+@pytest.mark.usefixtures("org", "can_match")
 def test_two_clients_can_have_different_limits(queue: Engine, owner_engine: Engine) -> None:
     other = add_org(owner_engine, "Other")
     add_user(owner_engine, other, "other")
@@ -259,7 +274,7 @@ def test_two_clients_can_have_different_limits(queue: Engine, owner_engine: Engi
     assert outcomes == {TEST_ORG: "MISMATCH", other: "MATCHED_WITHIN_TOLERANCE"}
 
 
-@pytest.mark.usefixtures("vendor_confirmed")
+@pytest.mark.usefixtures("can_match")
 def test_a_client_without_a_policy_gets_an_error_not_a_guess(queue: Engine) -> None:
     add_read(queue, "D08/invoice", TEST_ORG)
     check_all(queue)
@@ -270,7 +285,7 @@ def test_a_client_without_a_policy_gets_an_error_not_a_guess(queue: Engine) -> N
 # ---- When to check, and in which order files arrive ----
 
 
-@pytest.mark.usefixtures("org", "vendor_confirmed")
+@pytest.mark.usefixtures("org", "can_match")
 @pytest.mark.parametrize("check_between", [True, False])
 def test_every_upload_order_ends_the_same(
     queue: Engine, owner_engine: Engine, check_between: bool
@@ -292,7 +307,7 @@ def test_every_upload_order_ends_the_same(
     assert end.index("'MATCHED'") < end.index("'MISMATCH'")
 
 
-@pytest.mark.usefixtures("org", "vendor_confirmed")
+@pytest.mark.usefixtures("org", "can_match")
 def test_a_receipt_that_arrives_later_starts_a_new_check_and_keeps_the_old_result(
     queue: Engine,
 ) -> None:
@@ -308,7 +323,7 @@ def test_a_receipt_that_arrives_later_starts_a_new_check_and_keeps_the_old_resul
     assert case.status == "open"
 
 
-@pytest.mark.usefixtures("org", "vendor_confirmed")
+@pytest.mark.usefixtures("org", "can_match")
 def test_a_matched_invoice_opens_no_case(queue: Engine) -> None:
     for name in ("po", "grn-1", "invoice"):
         add_read(queue, f"D01/{name}", TEST_ORG)
@@ -350,7 +365,7 @@ def test_a_document_whose_type_is_in_question_takes_no_part(queue: Engine) -> No
     assert run.outcome == "HOLD"
 
 
-@pytest.mark.usefixtures("org", "vendor_confirmed")
+@pytest.mark.usefixtures("org", "can_match")
 def test_the_whole_way_through_the_queue(queue: Engine, monkeypatch: pytest.MonkeyPatch) -> None:
     from mizan import pdf
     from tests.test_reading import add
@@ -367,7 +382,7 @@ def test_the_whole_way_through_the_queue(queue: Engine, monkeypatch: pytest.Monk
 # ---- Trust ----
 
 
-@pytest.mark.usefixtures("org", "vendor_confirmed")
+@pytest.mark.usefixtures("org", "can_match")
 @pytest.mark.parametrize(
     ("file", "where", "name"),
     [
@@ -397,7 +412,7 @@ def test_an_unverified_critical_field_never_matches(
     assert {r[1] for r in found["reasons"]} == {"TRUST_GATE"}
 
 
-@pytest.mark.usefixtures("org", "vendor_confirmed")
+@pytest.mark.usefixtures("org", "can_match")
 @pytest.mark.parametrize(
     ("name", "code"),
     [("item_code", "line_unpaired"), ("goods_or_service", "goods_or_service_unknown")],
@@ -419,7 +434,7 @@ def test_a_guessed_item_code_or_goods_or_service_is_not_used(
 # ---- Two at the same time ----
 
 
-@pytest.mark.usefixtures("org", "vendor_confirmed")
+@pytest.mark.usefixtures("org", "can_match")
 def test_checks_of_one_order_wait_for_each_other(
     queue: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:

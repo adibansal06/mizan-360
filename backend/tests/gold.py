@@ -11,6 +11,7 @@ from mizan.extraction.answer import CHARGE_CELLS
 from mizan.extraction.evidence import Page
 from mizan.extraction.fields import SPECS
 from mizan.pdf import PageText
+from tests import extra_cases
 
 assert REPO_ROOT is not None
 CASES = REPO_ROOT / "eval" / "datasets" / "ap_cases"
@@ -21,13 +22,17 @@ DEV_FILES = [
 ]
 
 
+def _folder(name: str) -> Path:
+    return extra_cases.folder() if name.startswith("X") else CASES
+
+
 def gold(name: str) -> dict[str, Any]:
-    result: dict[str, Any] = json.loads(Path(CASES / f"{name}.gold.json").read_text("utf-8"))
+    result: dict[str, Any] = json.loads((_folder(name) / f"{name}.gold.json").read_text("utf-8"))
     return result
 
 
 def pdf_bytes(name: str) -> bytes:
-    return (CASES / f"{name}.pdf").read_bytes()
+    return (_folder(name) / f"{name}.pdf").read_bytes()
 
 
 @lru_cache

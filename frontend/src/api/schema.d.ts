@@ -286,10 +286,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/vendor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the vendor of a document
+         * @description The vendor it is linked to, or suggestions, beside what the document prints.
+         */
+        get: operations["get_document_vendor_api_v1_documents__document_id__vendor_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vendors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a confirmed vendor
+         * @description To choose the vendor of a document. By name. Vendors that nobody has confirmed are left
+         *     out.
+         */
+        get: operations["find_vendors_api_v1_vendors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/vendor/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a document to a confirmed vendor
+         * @description Only a logged-in person. An earlier choice of a person can be changed until an invoice
+         *     with this document is finally decided. The affected invoices are checked again.
+         *
+         *     409: `vendor_changed` (look again first) · `different_company` (the document's GSTIN has
+         *     another PAN) · `linked_by_gstin` · `already_linked` · `vendor_not_confirmed` ·
+         *     `already_decided` · `not_read_yet`. 404: no such vendor or document.
+         */
+        post: operations["link_vendor_api_v1_documents__document_id__vendor_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/vendor/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the new vendor of a document
+         * @description Only a logged-in Finance Manager. Saves exactly the name, GSTINs and PAN in `accepted`, and
+         *     checks every waiting invoice of this vendor again.
+         *
+         *     409: `vendor_changed` (someone else confirmed it, or a value is different now) ·
+         *     `already_decided` · `not_read_yet`.
+         */
+        post: operations["confirm_vendor_api_v1_documents__document_id__vendor_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Accepted
+         * @description Everything that a confirmation accepts, and nothing else is saved.
+         */
+        Accepted: {
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+            /** Name */
+            name: string | null;
+            /** Gstins */
+            gstins: string[];
+            /** Pan */
+            pan: string;
+        };
+        /**
+         * Because
+         * @enum {string}
+         */
+        Because: "same_pan" | "similar_name";
         /** Body_upload_document_api_v1_documents_post */
         Body_upload_document_api_v1_documents_post: {
             /**
@@ -325,6 +437,13 @@ export interface components {
          * @enum {string}
          */
         Confidence: "verified" | "plausible" | "low" | "missing";
+        /** ConfirmIn */
+        ConfirmIn: {
+            /** @description `to_confirm`, exactly as you saw it. */
+            accepted: components["schemas"]["Accepted"];
+            /** Reason */
+            reason?: string | null;
+        };
         /** Credentials */
         Credentials: {
             /** Username */
@@ -497,6 +616,44 @@ export interface components {
          * @enum {string}
          */
         DocumentType: "invoice" | "purchase_order" | "goods_receipt" | "credit_note";
+        /** DocumentVendorOut */
+        DocumentVendorOut: {
+            status: components["schemas"]["LinkStatus"];
+            /** @description The vendor it is linked to. */
+            vendor: components["schemas"]["VendorOut"] | null;
+            linked_via: components["schemas"]["LinkedVia"] | null;
+            /**
+             * Linked By
+             * @description Only if a person linked it.
+             */
+            linked_by: string | null;
+            /** Linked At */
+            linked_at: string | null;
+            /** Printed Name */
+            printed_name: string | null;
+            /**
+             * Printed Gstin
+             * @description As printed, also if it isn't valid.
+             */
+            printed_gstin: string | null;
+            /**
+             * Usable Gstin
+             * @description Only if it is valid and was found on the page.
+             */
+            usable_gstin: string | null;
+            /**
+             * Suggestions
+             * @description Best first. Never linked by itself.
+             */
+            suggestions: components["schemas"]["SuggestionOut"][];
+            /** @description What a Finance Manager accepts by confirming. Send it back unchanged to `POST /documents/{id}/vendor/confirm`. Null: there is nothing to confirm. */
+            to_confirm: components["schemas"]["Accepted"] | null;
+            /**
+             * Can Link
+             * @description Can a person link it to a confirmed vendor now, or change an earlier choice?
+             */
+            can_link: boolean;
+        };
         /** ErrorDetail */
         ErrorDetail: {
             /** Code */
@@ -624,6 +781,37 @@ export interface components {
             /** Receipts */
             receipts: components["schemas"]["SourceOut"][];
         };
+        /** LinkIn */
+        LinkIn: {
+            /**
+             * Vendor Id
+             * Format: uuid
+             * @description A confirmed vendor.
+             */
+            vendor_id: string;
+            /**
+             * Current Vendor Id
+             * @description The vendor you see on the document now. Null: none.
+             */
+            current_vendor_id: string | null;
+            /**
+             * Add Gstin
+             * @description The document's `usable_gstin`, if it has one: it is added to the vendor, so the next invoice links by itself. Only a Finance Manager can do that.
+             */
+            add_gstin?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
+         * LinkStatus
+         * @enum {string}
+         */
+        LinkStatus: "confirmed" | "not_confirmed" | "suggested" | "none";
+        /**
+         * LinkedVia
+         * @enum {string}
+         */
+        LinkedVia: "gstin" | "person";
         /** Me */
         Me: {
             /**
@@ -749,6 +937,12 @@ export interface components {
             /** Number */
             number: string | null;
         };
+        /** SuggestionOut */
+        SuggestionOut: {
+            vendor: components["schemas"]["VendorOut"];
+            /** @description `same_pan`: the same company with a new GST registration. `similar_name`: only a hint. */
+            because: components["schemas"]["Because"];
+        };
         /** TypeChoice */
         TypeChoice: {
             doc_type: components["schemas"]["DocumentType"];
@@ -808,6 +1002,38 @@ export interface components {
              */
             needs_check: boolean;
         };
+        /** VendorList */
+        VendorList: {
+            /** Items */
+            items: components["schemas"]["VendorOut"][];
+        };
+        /** VendorOut */
+        VendorOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Name
+             * @description Null if no document printed a readable name.
+             */
+            name: string | null;
+            status: components["schemas"]["VendorStatus"];
+            /** Gstins */
+            gstins: string[];
+            /** Pan */
+            pan: string | null;
+            /** Confirmed By */
+            confirmed_by: string | null;
+            /** Confirmed At */
+            confirmed_at: string | null;
+        };
+        /**
+         * VendorStatus
+         * @enum {string}
+         */
+        VendorStatus: "unverified" | "confirmed";
     };
     responses: never;
     parameters: never;
@@ -1034,7 +1260,7 @@ export interface operations {
     list_documents_api_v1_documents_get: {
         parameters: {
             query?: {
-                /** @description Part of the document number or of the vendor name, in any case */
+                /** @description Part of the document number, of the vendor name as printed, or of the linked vendor's name, in any case */
                 q?: string;
                 doc_type?: components["schemas"]["DocumentType"] | null;
                 status?: components["schemas"]["DocumentStatus"] | null;
@@ -1556,6 +1782,257 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DecisionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_document_vendor_api_v1_documents__document_id__vendor_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentVendorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    find_vendors_api_v1_vendors_get: {
+        parameters: {
+            query?: {
+                /** @description Part of a name or of a GSTIN, in any case */
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    link_vendor_api_v1_documents__document_id__vendor_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentVendorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    confirm_vendor_api_v1_documents__document_id__vendor_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentVendorOut"];
                 };
             };
             /** @description Unauthorized */
