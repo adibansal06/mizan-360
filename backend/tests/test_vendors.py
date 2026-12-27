@@ -137,7 +137,7 @@ def test_rel_03_a_new_vendor_is_unverified(app: FastAPI, org: UUID, manager: Tes
     assert (found["vendor"]["status"], found["vendor"]["confirmed_by"]) == ("unverified", None)
     assert found["to_confirm"] == {
         "vendor_id": found["vendor"]["id"], "name": "Kalpanik Fasteners Pvt. Ltd.",
-        "gstins": [V01], "pan": V01[2:12],
+        "gstins": [V01], "gstins_on_no_document": [], "pan": V01[2:12],
     }  # fmt: skip
     assert (outcome(manager, invoice), found["can_link"]) == ("NEEDS_REVIEW", False)
 
@@ -414,7 +414,7 @@ def test_only_a_finance_manager_accepts_a_vendor_or_a_gstin(
     assert count(owner_engine, "vendor_identifiers") == 2
 
 
-def test_the_audit_history_holds_only_ids(
+def test_the_audit_history_holds_only_ids_and_reasons(
     app: FastAPI, org: UUID, manager: TestClient, owner_engine: Engine
 ) -> None:
     invoice = read(app, org, "D05/invoice")
@@ -429,9 +429,12 @@ def test_the_audit_history_holds_only_ids(
         }
         assert db.scalars(select(Vendor.confirm_reason)).one() == "Called them"
         assert "Same letterhead" in db.scalars(select(Document.vendor_link_reason)).all()
-    assert events["vendor.confirmed"][1] == {"vendor_id": vendor_id, "gstin_added": False}
+    assert events["vendor.confirmed"][1] == {
+        "vendor_id": vendor_id, "gstin_added": False, "reason": "Called them",
+    }  # fmt: skip
     assert events["document.vendor_linked"] == (
-        {"vendor_id": None}, {"vendor_id": vendor_id, "gstin_added": False},
+        {"vendor_id": None},
+        {"vendor_id": vendor_id, "gstin_added": False, "reason": "Same letterhead"},
     )  # fmt: skip
     assert "Chitrakatha" not in json.dumps(list(events.values()))
 
@@ -449,7 +452,13 @@ def test_another_clients_vendor_is_never_found_suggested_or_changed(
         other = conn.scalars(text("SELECT org_id FROM users WHERE username = 'stranger'")).one()
     add_policy(app.state.engine, other)
     assert stranger.get(f"{URL}/{invoice}/vendor").status_code == 404
-    accepted: dict[str, Any] = {"vendor_id": known, "name": None, "gstins": [], "pan": ""}
+    accepted: dict[str, Any] = {
+        "vendor_id": known,
+        "name": None,
+        "gstins": [],
+        "gstins_on_no_document": [],
+        "pan": "",
+    }
     assert confirm(stranger, invoice, accepted=accepted).status_code == 404
     assert stranger.get("/api/v1/vendors").json() == {"items": []}
 
@@ -574,7 +583,7 @@ def test_a_wrong_choice_can_be_changed_until_the_invoice_is_decided(
             .order_by(AuditEvent.created_at.desc())
         ).first()
         assert last and (last.before, last.after) == (
-            {"vendor_id": wrong}, {"vendor_id": right, "gstin_added": False},
+            {"vendor_id": wrong}, {"vendor_id": right, "gstin_added": False, "reason": None},
         )  # fmt: skip
 
     runs_before = result(manager, stray)["run"]["run_no"]

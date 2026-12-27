@@ -8,12 +8,13 @@ import { VendorCard } from "../components/VendorCard";
 import { Empty, ErrorText, Loaded } from "../components/states";
 import { Badge, Button, ButtonLink, Card, INPUT, LINK, Notice, Page, Table, Td, Th } from "../components/ui";
 import { canDecide, isBusy, useDecide, useDocument, useResult, type Document } from "../documents";
-import { moment, money, quantity } from "../format";
-import { LINE_OUTCOME, OUTCOME, ruleWords } from "../words";
+import { moment, money, quantity, shownAs } from "../format";
+import { fieldWords, inSentence, LINE_OUTCOME, MARK, OUTCOME, ruleWords, TYPE } from "../words";
 
 type Schemas = components["schemas"];
 type Run = Schemas["RunOut"];
 type Line = Schemas["LineResultOut"];
+type ByPerson = Schemas["ByPersonOut"];
 
 export function ResultPage({ id, me }: { id: string; me: Me }) {
   return (
@@ -46,6 +47,7 @@ function Compared({ document, me }: { document: Document; me: Me }) {
         result.run ? (
           <>
             <Outcome run={result.run} />
+            <ByPeople items={result.by_people} currency={result.run.currency} />
             {vendor}
             <Lines run={result.run} />
             <Checks run={result.run} />
@@ -105,6 +107,51 @@ function Outcome({ run }: { run: Run }) {
       {unbuilt && <p className="mt-3 text-sm text-slate-600">{unbuilt.sentence}</p>}
     </Card>
   );
+}
+
+/** It blocks nothing, but whoever decides should know that a person gave or changed these. */
+function ByPeople({ items, currency }: { items: ByPerson[]; currency: string | null }) {
+  if (items.length === 0) return null;
+  return (
+    <Card title="Look at these before you decide">
+      <ul className="divide-y divide-slate-200">
+        {items.map((item) => (
+          <li
+            key={[item.document_id, item.kind, item.line, item.name].join()}
+            className="space-y-1 py-2 break-words"
+          >
+            <p>
+              <Link to={`/documents/${item.document_id}`} className={LINK}>
+                {TYPE[item.document_type]} {item.document_number ?? "without a number"}
+              </Link>
+              {item.line !== null && `, ${item.kind === "charge" ? "charge" : "row"} ${item.line}`},{" "}
+              {inSentence(fieldWords(item.name).label)}: {whatHappened(item, currency)} by {item.by}.
+              {item.reason && ` Reason: ${item.reason}`}
+            </p>
+            <p className="flex flex-wrap gap-2">
+              {item.marks.map((mark) => (
+                <Badge key={mark} {...MARK[mark]} />
+              ))}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function whatHappened(item: ByPerson, currency: string | null) {
+  const { name, raw_text, read_value, value } = item;
+  const show = (value: string) => shownAs(name, { value, raw_text: null }, currency);
+  const read =
+    read_value !== null
+      ? `read as ${show(read_value)}`
+      : raw_text !== null
+        ? `read as ${raw_text} (not certain)`
+        : "nothing was read";
+  if (value === null) return `${read}, marked as not printed`;
+  if (!item.marks.includes("changed")) return `${read}, confirmed`;
+  return `${read}, ${raw_text === null ? "given as" : "changed to"} ${show(value)}`;
 }
 
 const orDash = (text: string | null, show: (text: string) => string) =>
@@ -242,6 +289,7 @@ function Decisions({
             run_id={run.id}
             isHeld={result.decisions.at(-1)?.run_id === run.id}
             loading={loading}
+            check={document.check_status}
           />
         ) : (
           <p className="mt-3">Only a Finance Manager can hold or reject this invoice.</p>
@@ -250,11 +298,18 @@ function Decisions({
   );
 }
 
-function Decide(props: { id: string; run_id: string; isHeld: boolean; loading: boolean }) {
+function Decide(props: {
+  id: string;
+  run_id: string;
+  isHeld: boolean;
+  loading: boolean;
+  check: Document["check_status"];
+}) {
   const decide = useDecide(props.id);
   const [reason, setReason] = useState("");
   const [isMissing, setMissing] = useState(false);
-  const disabled = decide.isPending || props.loading;
+  const isOutOfDate = props.check === "waiting" || props.check === "failed";
+  const disabled = decide.isPending || props.loading || isOutOfDate;
   const isNewer = decide.error instanceof ApiError && decide.error.code === "newer_result";
 
   function send(decision: Schemas["Decision"]) {
@@ -291,6 +346,13 @@ function Decide(props: { id: string; run_id: string; isHeld: boolean; loading: b
             )}
           </p>
         </Notice>
+      )}
+      {isOutOfDate && (
+        <p>
+          {props.check === "failed"
+            ? "The last check failed, so try it again before you decide."
+            : "Something on this order changed, so it is being checked again. Wait for the new result before you decide."}
+        </p>
       )}
       <div className="flex flex-wrap gap-2">
         {!props.isHeld && (

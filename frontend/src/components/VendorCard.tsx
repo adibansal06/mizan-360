@@ -36,10 +36,10 @@ function Details({ document, link, me }: { document: Document; link: Link; me: M
   const choose = useLinkVendor(document.id);
   const [reason, setReason] = useState("");
   const [isChanging, setChanging] = useState(false);
-  const { vendor, to_confirm, usable_gstin, suggestions } = link;
+  const { vendor, to_confirm, usable_gstin, gstin_to_add, look_alikes, suggestions } = link;
   const isManager = canConfirmVendor(me);
   const disabled = confirm.isPending || choose.isPending;
-  const canChoose = link.can_link && canWork(me) && (usable_gstin === null || isManager);
+  const canChoose = link.can_link && canWork(me) && (gstin_to_add === null || isManager);
 
   function done() {
     setReason("");
@@ -50,7 +50,7 @@ function Details({ document, link, me }: { document: Document; link: Link; me: M
       {
         vendor_id: chosen.id,
         current_vendor_id: vendor?.id ?? null,
-        add_gstin: usable_gstin,
+        add_gstin: gstin_to_add,
         reason: reason.trim() || null,
       },
       done,
@@ -85,13 +85,18 @@ function Details({ document, link, me }: { document: Document; link: Link; me: M
             <Facts title="Printed on this document" names={link.printed_name} gstins={link.printed_gstin} />
             <Facts title="Suggested vendor" names={suggested.name} gstins={suggested.gstins.join(", ")} />
           </div>
-          {link.can_link && usable_gstin && !isManager && (
+          {link.can_link && gstin_to_add && !isManager && (
             <p>A Finance Manager must add this GSTIN to the vendor.</p>
           )}
-          {canChoose && usable_gstin && (
+          {canChoose && gstin_to_add && (
             <p>
-              Linking adds the GSTIN {usable_gstin} to this vendor, so its next invoice links by
+              Linking adds the GSTIN {gstin_to_add} to this vendor, so its next invoice links by
               itself.
+            </p>
+          )}
+          {link.can_link && usable_gstin && !gstin_to_add && (
+            <p>
+              The GSTIN {usable_gstin} wasn't found on the page, so it isn't added to the vendor.
             </p>
           )}
           {canChoose && n === 0 && reasonInput}
@@ -118,6 +123,32 @@ function Details({ document, link, me }: { document: Document; link: Link; me: M
               gstins={to_confirm.gstins.join(", ")}
               pan={to_confirm.pan}
             />
+            {to_confirm.gstins_on_no_document.length > 0 && (
+              <Notice tone="amber">
+                <p>
+                  No document shows {to_confirm.gstins_on_no_document.join(", ")} now. It may be left
+                  over from a misread value. If you confirm, it is accepted too.
+                </p>
+              </Notice>
+            )}
+            {look_alikes.length > 0 && (
+              <Notice tone="amber">
+                <p>
+                  You already know a different company with a similar name. A fake vendor often looks
+                  like a real one, so compare them first.
+                </p>
+                <ul className="mt-2 list-disc pl-5">
+                  <li>
+                    New: {to_confirm.name}, GSTIN {to_confirm.gstins.join(", ")}
+                  </li>
+                  {look_alikes.map((known) => (
+                    <li key={known.id}>
+                      Known: {known.name ?? "Name not readable"}, GSTIN {known.gstins.join(", ")}
+                    </li>
+                  ))}
+                </ul>
+              </Notice>
+            )}
             {reasonInput}
             <Button
               disabled={disabled}

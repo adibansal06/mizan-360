@@ -38,15 +38,19 @@ export function DocumentNotices({ document, me }: { document: Document; me: Me }
         <Notice tone="red">
           <p className="font-medium">Couldn't compare this with its order and receipts.</p>
           <p>What was read is safe, but the result may be missing or out of date.</p>
-          {canWork(me) && <Retry id={document.id} />}
+          {canWork(me) && <Retry id={document.id} words="Try again" />}
         </Notice>
       )}
       {document.type_mismatch && <TypeQuestion document={document} me={me} />}
       {readFailedPages && (
         <Notice tone="amber">
           <p>
-            Page {unreadable_pages.join(", ")} couldn't be read. Nothing on it is verified, so a
-            person must check it.
+            Page {unreadable_pages.join(", ")} couldn't be read. This scan is too unclear to read.
+            Upload a clearer copy or check the fields.
+          </p>
+          <p>
+            A row on that page could be missing, so this stays in review even when every value is
+            checked.
           </p>
         </Notice>
       )}
@@ -54,12 +58,12 @@ export function DocumentNotices({ document, me }: { document: Document; me: Me }
   );
 }
 
-function Retry({ id, look }: { id: string; look?: "main" }) {
+function Retry({ id, look, words = "Retry" }: { id: string; look?: "main"; words?: string }) {
   const retry = useRetry(id);
   return (
     <>
       <Button look={look} disabled={retry.isPending} onClick={() => retry.send()}>
-        Retry
+        {words}
       </Button>
       <Problem error={retry.error} />
     </>

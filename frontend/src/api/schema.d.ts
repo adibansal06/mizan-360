@@ -207,7 +207,8 @@ export interface paths {
         /**
          * Read a failed document again
          * @description Also for a document whose `check_status` is `failed`: then only the matching runs again, and
-         *     its status stays. 409 `not_failed` if neither failed, so two quick clicks give one retry.
+         *     its status stays. The check that failed may belong to another document of the same order. 409
+         *     `not_failed` if neither failed, so two quick clicks give one retry.
          */
         post: operations["retry_document_api_v1_documents__document_id__retry_post"];
         delete?: never;
@@ -238,6 +239,35 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Confirm or correct what was read
+         * @description Only a logged-in person. All changes are saved, or none. What was read stays, beside who
+         *     changed it, when and why. The rules still check a person's value, and every undecided invoice
+         *     that depends on this document is checked again.
+         *
+         *     A corrected GSTIN also looks for the document's vendor again.
+         *
+         *     409: `document_changed` (load it again first) · `type_in_question` · `not_read_yet` ·
+         *     `already_decided`. 422 `invalid_fields` names each field and its problem. 403
+         *     `manager_required`: only a Finance Manager can say that an order's line is a service, because
+         *     then no goods receipt is needed.
+         */
+        patch: operations["correct_fields_api_v1_documents__document_id__fields_patch"];
         trace?: never;
     };
     "/api/v1/documents/{document_id}/result": {
@@ -276,7 +306,9 @@ export interface paths {
          *     checked again when a document arrives. A reject is final, and the invoice no longer counts
          *     towards its order.
          *
-         *     409: `newer_result` (look again first) · `already_rejected` · `already_on_hold` (on this same
+         *     409: `newer_result` (look again first) · `check_waiting` (a document of this order has
+         *     changed, and the new result isn't there yet) · `check_failed` (that check failed: `POST
+         *     /documents/{id}/retry` tries it again) · `already_rejected` · `already_on_hold` (on this same
          *     result) · `no_open_case` (it matched, or wasn't checked yet).
          */
         post: operations["decide_api_v1_documents__document_id__decisions_post"];
@@ -394,6 +426,11 @@ export interface components {
             name: string | null;
             /** Gstins */
             gstins: string[];
+            /**
+             * Gstins On No Document
+             * @description Those of `gstins` that no document shows now. One may be left over from a value that was misread and then corrected.
+             */
+            gstins_on_no_document: string[];
             /** Pan */
             pan: string;
         };
@@ -413,6 +450,56 @@ export interface components {
             /** @description What the document is. `credit_note` is refused for now. */
             doc_type: components["schemas"]["DocumentType"];
         };
+        /**
+         * ByPersonOut
+         * @description A value that this result uses and that rests on a person's word. It blocks nothing, but look
+         *     at it before deciding.
+         */
+        ByPersonOut: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            document_type: components["schemas"]["DocumentType"];
+            /** Document Number */
+            document_number: string | null;
+            kind: components["schemas"]["LineKind"] | null;
+            /**
+             * Line
+             * @description The row on that document. Null: not in a table.
+             */
+            line: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Marks
+             * @description All that are true. `changed`: another value counts than the one that was read. `not_printed`: a person said that it isn't on the document. `not_on_page`: given or confirmed by a person, and not found in the text of the document. `made_a_service`: a person said that this line of the order is a service, so no goods receipt is needed.
+             */
+            marks: components["schemas"]["Mark"][];
+            /**
+             * Raw Text
+             * @description Exactly as read from the page. Null: nothing.
+             */
+            raw_text: string | null;
+            /**
+             * Read Value
+             * @description What was understood from it. Null: nothing certain.
+             */
+            read_value: string | null;
+            /**
+             * Value
+             * @description What counts now. Null: not printed, says a person.
+             */
+            value: string | null;
+            /**
+             * By
+             * @description Who gave the value, or confirmed it if nobody changed it.
+             */
+            by: string;
+            /** Reason */
+            reason: string | null;
+        };
         /** CaseOut */
         CaseOut: {
             status: components["schemas"]["CaseStatus"];
@@ -427,6 +514,28 @@ export interface components {
          * @enum {string}
          */
         CaseStatus: "open" | "decided";
+        /** ChangeIn */
+        ChangeIn: {
+            /**
+             * Name
+             * @description The field, as in `fields` or in `cells`.
+             */
+            name: string;
+            /** @description The row, for a cell. Null: `fields`. */
+            line?: components["schemas"]["RowRef"] | null;
+            /** @description `confirm`: the value is right as it is. `correct`: use `value` instead. `not_printed`: it isn't on the document. That is only for `fields`, and never for the number, the date or the grand total. */
+            action: components["schemas"]["CorrectionAction"];
+            /**
+             * Value
+             * @description Only to correct. Read in the same way as a printed one. A date must be YYYY-MM-DD.
+             */
+            value?: string | null;
+            /**
+             * Reason
+             * @description Required if the value changes. Optional if it is confirmed.
+             */
+            reason?: string | null;
+        };
         /**
          * CheckStatus
          * @enum {string}
@@ -436,13 +545,51 @@ export interface components {
          * Confidence
          * @enum {string}
          */
-        Confidence: "verified" | "plausible" | "low" | "missing";
+        Confidence: "verified" | "plausible" | "low" | "missing" | "human_confirmed";
         /** ConfirmIn */
         ConfirmIn: {
             /** @description `to_confirm`, exactly as you saw it. */
             accepted: components["schemas"]["Accepted"];
             /** Reason */
             reason?: string | null;
+        };
+        /**
+         * CorrectionAction
+         * @enum {string}
+         */
+        CorrectionAction: "confirm" | "correct" | "not_printed";
+        /** CorrectionIn */
+        CorrectionIn: {
+            /**
+             * Version
+             * @description `version` of the document as you see it.
+             */
+            version: number;
+            /** Changes */
+            changes: components["schemas"]["ChangeIn"][];
+        };
+        /** CorrectionOut */
+        CorrectionOut: {
+            action: components["schemas"]["CorrectionAction"];
+            /**
+             * Read Value
+             * @description What was read before any person changed it.
+             */
+            read_value: string | null;
+            /**
+             * Found On Page
+             * @description False: nobody can see this value in the document's text. Null: a person says that it isn't printed.
+             */
+            found_on_page: boolean | null;
+            /** Reason */
+            reason: string | null;
+            /** By */
+            by: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
         };
         /** Credentials */
         Credentials: {
@@ -551,8 +698,13 @@ export interface components {
              * @description Pages without text, such as scans. Nothing on them can be verified yet.
              */
             unreadable_pages: number[];
-            /** @description Matching the invoices of this document's order, after it was read. Null: not started. `failed`: the document is fine, and `POST /documents/{id}/retry` tries again. */
+            /** @description Matching the invoices of this document's order, whichever document caused it. Null: not started. `failed`: the document is fine, and `POST /documents/{id}/retry` tries again. */
             check_status: components["schemas"]["CheckStatus"] | null;
+            /**
+             * Version
+             * @description Send this with a correction. It goes up with every change to the document.
+             */
+            version: number;
         };
         /** DocumentList */
         DocumentList: {
@@ -638,9 +790,19 @@ export interface components {
             printed_gstin: string | null;
             /**
              * Usable Gstin
-             * @description Only if it is valid and was found on the page.
+             * @description Only if it is valid, and was found on the page or given by a person.
              */
             usable_gstin: string | null;
+            /**
+             * Gstin On Page
+             * @description False: nobody can see `usable_gstin` in the document's text. Then it can find a vendor, but is never added to one.
+             */
+            gstin_on_page: boolean;
+            /**
+             * Gstin To Add
+             * @description Linking adds this one to the vendor, so only a Finance Manager can link.
+             */
+            gstin_to_add: string | null;
             /**
              * Suggestions
              * @description Best first. Never linked by itself.
@@ -648,6 +810,11 @@ export interface components {
             suggestions: components["schemas"]["SuggestionOut"][];
             /** @description What a Finance Manager accepts by confirming. Send it back unchanged to `POST /documents/{id}/vendor/confirm`. Null: there is nothing to confirm. */
             to_confirm: components["schemas"]["Accepted"] | null;
+            /**
+             * Look Alikes
+             * @description Confirmed vendors with a name like the one in `to_confirm`, but another PAN, so another company. A warning: it blocks nothing.
+             */
+            look_alikes: components["schemas"]["VendorOut"][];
             /**
              * Can Link
              * @description Can a person link it to a confirmed vendor now, or change an earlier choice?
@@ -682,15 +849,15 @@ export interface components {
         FieldOut: {
             /**
              * Raw Text
-             * @description Exactly as read from the page.
+             * @description Exactly as read from the page. A correction never changes it.
              */
             raw_text: string | null;
             /**
              * Value
-             * @description What it means: an amount without signs and commas, or a date as YYYY-MM-DD. Null if that isn't certain.
+             * @description The value in use: an amount without signs and commas, or a date as YYYY-MM-DD. Null if it isn't certain.
              */
             value: string | null;
-            /** @description From our own checks, never from the AI. `verified`: found on the page and valid. `plausible`: valid, but not found where the AI said. `low`: not a valid value, or it can be read in two ways. `missing`: nothing was read. */
+            /** @description From our own checks, never from the AI. `verified`: found on the page and valid. `plausible`: valid, but not found where the AI said. `low`: not a valid value, or it can be read in two ways. `missing`: nothing was read. `human_confirmed`: a person confirmed or corrected it; see `correction`. */
             confidence: components["schemas"]["Confidence"];
             /**
              * Problem
@@ -702,6 +869,8 @@ export interface components {
              * @description A person must check this before it can be trusted.
              */
             needs_check: boolean;
+            /** @description The latest, by a person. */
+            correction: components["schemas"]["CorrectionOut"] | null;
             /** Name */
             name: string;
             /** Page */
@@ -796,7 +965,7 @@ export interface components {
             current_vendor_id: string | null;
             /**
              * Add Gstin
-             * @description The document's `usable_gstin`, if it has one: it is added to the vendor, so the next invoice links by itself. Only a Finance Manager can do that.
+             * @description The document's `gstin_to_add`, if it has one: it is added to the vendor, so the next invoice links by itself. Only a Finance Manager can do that.
              */
             add_gstin?: string | null;
             /** Reason */
@@ -812,6 +981,11 @@ export interface components {
          * @enum {string}
          */
         LinkedVia: "gstin" | "person";
+        /**
+         * Mark
+         * @enum {string}
+         */
+        Mark: "changed" | "not_printed" | "not_on_page" | "made_a_service";
         /** Me */
         Me: {
             /**
@@ -879,12 +1053,23 @@ export interface components {
              * @description Oldest first.
              */
             decisions: components["schemas"]["DecisionOut"][];
+            /**
+             * By People
+             * @description On the invoice, its order, its receipts and earlier invoices.
+             */
+            by_people: components["schemas"]["ByPersonOut"][];
         };
         /**
          * Role
          * @enum {string}
          */
         Role: "clerk" | "manager" | "admin";
+        /** RowRef */
+        RowRef: {
+            kind: components["schemas"]["LineKind"];
+            /** Position */
+            position: number;
+        };
         /** RunOut */
         RunOut: {
             /**
@@ -981,15 +1166,15 @@ export interface components {
         ValueOut: {
             /**
              * Raw Text
-             * @description Exactly as read from the page.
+             * @description Exactly as read from the page. A correction never changes it.
              */
             raw_text: string | null;
             /**
              * Value
-             * @description What it means: an amount without signs and commas, or a date as YYYY-MM-DD. Null if that isn't certain.
+             * @description The value in use: an amount without signs and commas, or a date as YYYY-MM-DD. Null if it isn't certain.
              */
             value: string | null;
-            /** @description From our own checks, never from the AI. `verified`: found on the page and valid. `plausible`: valid, but not found where the AI said. `low`: not a valid value, or it can be read in two ways. `missing`: nothing was read. */
+            /** @description From our own checks, never from the AI. `verified`: found on the page and valid. `plausible`: valid, but not found where the AI said. `low`: not a valid value, or it can be read in two ways. `missing`: nothing was read. `human_confirmed`: a person confirmed or corrected it; see `correction`. */
             confidence: components["schemas"]["Confidence"];
             /**
              * Problem
@@ -1001,6 +1186,8 @@ export interface components {
              * @description A person must check this before it can be trusted.
              */
             needs_check: boolean;
+            /** @description The latest, by a person. */
+            correction: components["schemas"]["CorrectionOut"] | null;
         };
         /** VendorList */
         VendorList: {
@@ -1653,6 +1840,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    correct_fields_api_v1_documents__document_id__fields_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetail"];
                 };
             };
             /** @description Unauthorized */

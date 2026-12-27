@@ -49,6 +49,20 @@ export const BECAUSE: Record<Schemas["Because"], string> = {
   similar_name: "Similar name. A name proves nothing, so compare the details.",
 };
 
+export const CORRECTED: Record<Schemas["CorrectionAction"], Words> = {
+  confirm: { label: "Confirmed by a person", tone: "green" },
+  correct: { label: "Corrected", tone: "blue" },
+  not_printed: { label: "Not printed, says a person", tone: "blue" },
+};
+
+/** Why the result names a value that rests on a person's word. */
+export const MARK: Record<Schemas["Mark"], Words> = {
+  changed: { label: "Changed by a person", tone: "amber" },
+  not_printed: { label: "Not printed, says a person", tone: "amber" },
+  not_on_page: { label: "Not found on the page", tone: "amber" },
+  made_a_service: { label: "Service, so no goods receipt is needed", tone: "amber" },
+};
+
 type Failure = { words: string; next?: string; retry: boolean };
 const UNREAD: Failure = {
   words: "Couldn't read this automatically. Your file is safe.",
@@ -128,6 +142,16 @@ const PROBLEM: Record<string, string> = {
   invalid_gstin: "This isn't a valid GSTIN.",
   unknown_currency: "This currency isn't known.",
   no_state_code: "No state code was found.",
+  not_printed: "A person says that this isn't printed.",
+  // Why a correction was refused.
+  same_value: "This is already the value. If it is right, confirm it.",
+  value_required: "Write the value first.",
+  value_not_expected: "A value can only be given to correct something.",
+  reason_required: "Write a reason first.",
+  no_such_field: "This document has no such value.",
+  nothing_to_confirm: "There is no certain value to confirm. Correct it.",
+  must_be_printed: "This is always printed, so it can only be corrected.",
+  twice: "This value was changed twice at once.",
   unknown_supply: "It isn't clear whether this is goods or a service.",
 };
 export const problemWords = (problem: string | null) =>
@@ -178,6 +202,10 @@ const FIELD: Record<string, Field> = {
   amount: money("Amount"),
 };
 export const fieldWords = (name: string): Field => FIELD[name] ?? text(name.replaceAll("_", " "));
+
+/** "Order number" becomes "order number", but "GSTIN" stays. */
+export const inSentence = (label: string) =>
+  /^[A-Z][a-z]/.test(label) ? label[0]!.toLowerCase() + label.slice(1) : label;
 
 /** A row's cells arrive in no useful order. */
 const ORDER = Object.keys(FIELD);

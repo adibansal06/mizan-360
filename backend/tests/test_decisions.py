@@ -107,7 +107,9 @@ def test_an_invoice_that_was_not_checked_yet(
     clerk: TestClient,  # noqa: F811
 ) -> None:
     document = str(add_read(app.state.engine, "D04/invoice", org))
-    assert result(clerk, document) == {"run": None, "case": None, "decisions": []}
+    assert result(clerk, document) == {
+        "run": None, "case": None, "decisions": [], "by_people": [],
+    }  # fmt: skip
     assert clerk.get(f"{URL}/{document}").json()["check_status"] == "waiting"
     check_all(app.state.engine)
     assert clerk.get(f"{URL}/{document}").json()["check_status"] == "done"

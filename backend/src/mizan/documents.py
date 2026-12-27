@@ -4,6 +4,7 @@ import base64
 import binascii
 import hashlib
 import re
+from collections.abc import Iterable, Mapping
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Any
@@ -21,11 +22,12 @@ from mizan import audit, jobs, pdf, records
 from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
 from mizan.errors import ApiError, error_responses
-from mizan.extraction.fields import SPECS
 from mizan.jobs import ClaimedJob
-from mizan.models import Document, DocumentPage, ExtractedField, Job, User, Vendor
+from mizan.models import Document, DocumentPage, User, Vendor
 from mizan.pdf import UnreadablePdf
 from mizan.policy import Permission
+from mizan.reconciliation import runs
+from mizan.records import Current
 from mizan.storage import blobs
 
 MAX_FILE_BYTES = 15 * 1024 * 1024
@@ -103,21 +105,44 @@ class Confidence(StrEnum):
     PLAUSIBLE = "plausible"
     LOW = "low"
     MISSING = "missing"
+    HUMAN_CONFIRMED = "human_confirmed"
+
+
+class CorrectionAction(StrEnum):
+    CONFIRM = "confirm"
+    CORRECT = "correct"
+    NOT_PRINTED = "not_printed"
+
+
+class CorrectionOut(BaseModel):
+    action: CorrectionAction
+    read_value: str | None = Field(description="What was read before any person changed it.")
+    found_on_page: bool | None = Field(
+        description="False: nobody can see this value in the document's text. Null: a person says"
+        " that it isn't printed."
+    )
+    reason: str | None
+    by: str
+    at: datetime
 
 
 class ValueOut(BaseModel):
-    raw_text: str | None = Field(description="Exactly as read from the page.")
+    raw_text: str | None = Field(
+        description="Exactly as read from the page. A correction never changes it."
+    )
     value: str | None = Field(
-        description="What it means: an amount without signs and commas, or a date as YYYY-MM-DD."
-        " Null if that isn't certain."
+        description="The value in use: an amount without signs and commas, or a date as YYYY-MM-DD."
+        " Null if it isn't certain."
     )
     confidence: Confidence = Field(
         description="From our own checks, never from the AI. `verified`: found on the page and"
         " valid. `plausible`: valid, but not found where the AI said. `low`: not a valid value, or"
-        " it can be read in two ways. `missing`: nothing was read."
+        " it can be read in two ways. `missing`: nothing was read. `human_confirmed`: a person"
+        " confirmed or corrected it; see `correction`."
     )
     problem: str | None = Field(description="A fixed code that says why it isn't `verified`.")
     needs_check: bool = Field(description="A person must check this before it can be trusted.")
+    correction: CorrectionOut | None = Field(description="The latest, by a person.")
 
 
 class FieldOut(ValueOut):
@@ -152,8 +177,12 @@ class DocumentDetail(DocumentOut):
         description="Pages without text, such as scans. Nothing on them can be verified yet."
     )
     check_status: CheckStatus | None = Field(
-        description="Matching the invoices of this document's order, after it was read. Null: not"
-        " started. `failed`: the document is fine, and `POST /documents/{id}/retry` tries again."
+        description="Matching the invoices of this document's order, whichever document caused it."
+        " Null: not started. `failed`: the document is fine, and `POST /documents/{id}/retry` tries"
+        " again."
+    )
+    version: int = Field(
+        description="Send this with a correction. It goes up with every change to the document."
     )
 
 
@@ -183,21 +212,8 @@ def ingest_key(document: Document) -> str:
     return f"ingest:{document.id}{chosen}"
 
 
-def _last_check(db: Session, document: Document) -> Job | None:
-    """The newest matching job. `jobs` has no row-level security, so this names the client."""
-    return db.scalar(
-        select(Job)
-        .where(
-            Job.org_id == document.org_id,
-            Job.idempotency_key.startswith(records.check_prefix(document.id)),
-        )
-        .order_by(Job.created_at.desc(), Job.id)
-        .limit(1)
-    )
-
-
 def _check_status(db: Session, document: Document) -> CheckStatus | None:
-    job = _last_check(db, document)
+    job = runs.last_check(db, document)
     if job is None:
         return None
     return CheckStatus(job.status) if job.status in ("done", "failed") else CheckStatus.WAITING
@@ -444,39 +460,62 @@ def _file_response(media_type: str) -> dict[int | str, dict[str, Any]]:
 )
 def get_document(db: Db, document_id: UUID) -> DocumentDetail:
     """With everything that was read from it. Values are strings, never JSON numbers."""
-    document = find_document(db, document_id)
-    texts = db.scalars(
-        select(DocumentPage.text)
-        .where(DocumentPage.document_id == document.id)
-        .order_by(DocumentPage.page_no)
+    return show_document(db, find_document(db, document_id))
+
+
+def show_document(db: Session, document: Document) -> DocumentDetail:
+    run = records.run_of(db, document)
+    values = records.values_of(db, run.id) if run else None
+    people = names_of(
+        db,
+        [each.correction.corrected_by for each in values.everything() if each.correction]
+        if values
+        else [],
     )
-    unreadable = [n for n, page in enumerate(texts, start=1) if not pdf.has_usable_text([page])]
-    run = records.current_run(db, document)
-    fields = {field.name: field for field in records.fields_of(db, run)} if run else {}
     return DocumentDetail(
         **DocumentOut.model_validate(document).model_dump(),
         fields=[
             FieldOut(
-                name=name, page=fields[name].page_no, evidence=fields[name].evidence,
-                **_value(fields[name]),
+                name=name, page=field.page, evidence=field.evidence, **_value(field, people)
             )
-            for name in (SPECS[document.doc_type].header if fields else ())
+            for name, field in (values.header.items() if values else ())
         ],
         lines=[
             LineOut(
-                kind=LineKind(line.kind), position=line.position, page=line.page_no,
-                evidence=line.evidence,
-                cells={name: ValueOut(**cell) for name, cell in line.cells.items()},
+                kind=LineKind(row.kind), position=row.position, page=row.page,
+                evidence=row.evidence,
+                cells={
+                    name: ValueOut(**_value(cell, people)) for name, cell in row.cells.items()
+                },
             )
-            for line in (records.lines_of(db, run) if run else ())
+            for row in (values.rows if values else ())
         ],
-        unreadable_pages=unreadable,
+        unreadable_pages=records.unreadable_pages(db, document.id),
         check_status=_check_status(db, document),
+        version=document.version,
     )  # fmt: skip
 
 
-def _value(field: ExtractedField) -> dict[str, Any]:
-    return {name: getattr(field, name) for name in ValueOut.model_fields}
+def names_of(db: Session, people: Iterable[UUID]) -> dict[UUID, str]:
+    found = db.execute(select(User.id, User.display_name).where(User.id.in_(set(people))))
+    return {user_id: name for user_id, name in found}
+
+
+def _value(value: Current, people: Mapping[UUID, str]) -> dict[str, Any]:
+    made = value.correction
+    return {
+        "raw_text": value.raw_text,
+        "value": value.value,
+        "confidence": value.confidence,
+        "problem": value.problem,
+        "needs_check": value.needs_check,
+        "correction": made
+        and CorrectionOut(
+            action=CorrectionAction(made.action), read_value=value.read_value,
+            found_on_page=made.found_on_page, reason=made.reason,
+            by=people[made.corrected_by], at=made.created_at,
+        ),
+    }  # fmt: skip
 
 
 @router.get(
@@ -526,9 +565,10 @@ def get_page_image(
 )
 def retry_document(db: Db, principal: Uploader, document_id: UUID) -> DocumentOut:
     """Also for a document whose `check_status` is `failed`: then only the matching runs again, and
-    its status stays. 409 `not_failed` if neither failed, so two quick clicks give one retry."""
+    its status stays. The check that failed may belong to another document of the same order. 409
+    `not_failed` if neither failed, so two quick clicks give one retry."""
     document = find_document(db, document_id)
-    check = _last_check(db, document)
+    check = runs.last_check(db, document)
     if check and jobs.retry(db, org_id=principal.org_id, key=check.idempotency_key):
         _audit(db, principal, "document.check_retried", document)
         db.commit()
@@ -579,6 +619,7 @@ def choose_type(
     document.type_chosen_by = user.id
     document.type_chosen_at = document.updated_at = func.now()
     document.status, document.failure_reason = "uploaded", None
+    records.new_version(document)
     db.flush()
     db.refresh(document)
     payload = {"document_id": str(document.id)}

@@ -191,7 +191,7 @@ flowchart TD
 
 | Entity | States | Illegal transitions blocked |
 |---|---|---|
-| Document | `uploaded → processing → extracted → needs_review → verified` / `failed` | Cannot be `verified` with an unresolved critical flag |
+| Document | `uploaded → processing → extracted` or `needs_review` / `failed`; `needs_review → extracted` when a person has settled the last doubt (Day 4) | Cannot be `extracted` with an unresolved critical flag, an unreadable page or no rows |
 | Reconciliation run | `pending → completed` (immutable after) ; newest run per invoice = current | Runs are never edited; re-reconcile creates a new run |
 | Exception (case) | `open → investigating → awaiting_vendor → decided` / `superseded` / `withdrawn` (Restore opens it again, ADR-031) | `decided` only via an approval record |
 | Approval decision | `approve_as_invoiced` / `approve_with_adjustment` / `hold` / `reject` | Anyone who corrected a critical field can't approve (separation of duties); an adjustment needs a human-entered amount, reason code and basis (F6) |
@@ -436,7 +436,13 @@ class InvoiceExtraction(BaseModel):
 | `human_confirmed` | A reviewer confirmed or corrected it (always wins) |
 
 - **Trust gate [D]:** critical fields are vendor GSTIN, document number, date, PO reference, line qty/price/amount and totals. Reconciliation treats a document as trusted only if every critical field is `verified` or `human_confirmed`. Otherwise its outcome can't be better than `NEEDS_REVIEW`; a worse outcome still wins and every reason is kept (R2, policy §3).
-- **Correction:** `PATCH /documents/{id}/fields` with version (optimistic lock) and reason. It writes a `field_corrections` row and an audit event; the original extracted value is kept. Correcting a field enqueues re-validation and re-reconciliation of everything that depends on it.
+- **Correction:** `PATCH /documents/{id}/fields` with version (optimistic lock) and reason. It writes a `field_corrections` row and an audit event; the original extracted value is kept. Correcting a field enqueues re-reconciliation of everything that depends on it.
+- **As built (Day 4, `mizan/corrections.py`):**
+  - One request can hold several fields: all are saved, or none. `records.values_of()` is the only code that says which value counts.
+  - Locks: the client's vendors, then the old and the new order in sorted order. The version is checked before and after.
+  - A check that waited for a lock while its order number was corrected stops, because the correction queued new ones. One job is always queued for the document itself.
+  - `check_status`, Retry and the refusal to decide look at every check of the order, because each one covers all its invoices.
+  - The document-level validators above (totals, tax heads) come with the rules of Day 5.
 - **Tests:** Hypothesis properties (parse(format(x)) == x for amounts; normalisation never yields float); boundary tests on tolerances; an unverified critical field can never give `MATCHED`; a correction triggers re-reconciliation.
 - **Explain:** the difference between extracted, normalised, validated and trusted; why ambiguity becomes a flag instead of a guess.
 
@@ -465,6 +471,8 @@ class InvoiceExtraction(BaseModel):
   - A link to an existing vendor is refused if the document's usable GSTIN has another PAN.
   - A confirmation sends back exactly the name, GSTINs and PAN that were shown. If one has changed, the answer is 409 and nothing is saved.
   - Confirming queues a check for every document of the vendor, each with a new job key.
+  - Correcting the supplier's or the buyer's GSTIN looks for the vendor again in the same transaction (`vendors.after_correction`).
+  - The reason for a link or a confirmation is also in its audit event, masked, because the row keeps only the latest.
 - **Metric definitions registry [D]** (missing until now): a single `metrics.py` defines e.g. `purchase_value = Σ grand_total of invoices in decided-approved state, by invoice date, in INR`; `committed_value = Σ PO totals`; `transaction_count = count of POs + non-PO invoices`. The dashboard, vendor profile and Ask Mizan all import these definitions, so the same question can never give two different numbers. **[O]** You choose the default meaning of "purchase value" (approved invoices vs PO commitments).
 - **Tests:** a GSTIN match links; name similarity never auto-links; a cross-vendor PO raises the exception; PAN-only match suggests; metric functions tested on fixtures.
 - **Explain:** why names aren't identifiers; the PAN-inside-GSTIN insight; why one metric registry.

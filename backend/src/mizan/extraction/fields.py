@@ -1,6 +1,6 @@
 """What we ask for on each type of document. The names are those of the gold files."""
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 
 
@@ -100,5 +100,21 @@ SPECS: Mapping[str, Spec] = {
         critical_line=frozenset({"received_qty", "accepted_qty"}),
     ),
 }
+
+
+def critical_header(doc_type: str, printed: Collection[str]) -> frozenset[str]:
+    """`printed`: the fields that are on the document. Many invoices print each tax but no total
+    tax. Then the taxes are what must be verified."""
+    critical = SPECS[doc_type].critical_header
+    heads = {name for name in TAX_HEADS if name in printed}
+    if heads and "tax_total" not in printed:
+        critical = (critical - {"tax_total"}) | heads
+    return critical
+
+
+def critical_cells(doc_type: str, kind: str) -> frozenset[str]:
+    """`kind`: a line of the table, or another charge."""
+    return SPECS[doc_type].critical_line if kind == "line" else frozenset({"amount"})
+
 
 NUMERIC = frozenset({"money", "price", "quantity", "rate"})

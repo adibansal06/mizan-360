@@ -2,7 +2,7 @@
 
 > Hand-off note for the next work session. Update at the end of every session.
 
-**Updated:** 2026-12-27 · **Live:** https://mizan.abansal.dev · **Day:** 4 in progress: the policy documents are merged (PR #8, `1659fc4`); part 2, vendor linking, is on branch `day-4-vendor-linking`, waiting for the owner's review; part 3 is corrections; Day 3 is merged, with three items still open (below); Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`; Day 3 in PR #7, `0254936`) · **Deadline:** 2 Jan 2027
+**Updated:** 2026-12-27 · **Live:** https://mizan.abansal.dev · **Day:** 4 in progress: the policy documents are merged (PR #8, `1659fc4`); part 2, vendor linking, is merged (PR #9, `3ddc886`); part 3, corrections, is on branch `day-4-corrections`, waiting for the owner's review; scans and document indexing are next; Day 3 is merged, with three items still open (below); Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`; Day 3 in PR #7, `0254936`) · **Deadline:** 2 Jan 2027
 **Design baseline:** Technical Design v0.4.1 plus the v0.6 addendum (API-first, 24 Dec; the addendum wins), `docs/ARCHITECTURE.md`
 **Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
@@ -68,7 +68,18 @@
 - **Day 4, part 2 (vendors; no AI call, no new dependency):** migration 0009, `mizan/vendors.py`, `mizan/vendor_links.py`, engine version 2, and the vendor card on the pages of a document and a result (ADR-032, policy §3 and §6). A usable GSTIN links by itself, the same PAN or a similar name only suggests, another PAN is refused. A Finance Manager confirms a new vendor or a new GSTIN. `VENDOR_CONSISTENCY` runs, and no result is better than `NEEDS_REVIEW (checks_not_built)` until Day 5. The first failing test showed a perfect invoice as `MATCHED`. Clicked through in Chrome on an upgraded copy of the local database, also at phone size. Run `alembic upgrade head` with the worker stopped, then start the new worker: it links the documents that were already read.
 - **Local data** now has 24 documents: also D20 (an order of another vendor), X01 (a new GSTIN of a known company) and X02 (no GSTIN). X01 and X02 are drawn by `backend/tests/extra_cases.py` and aren't part of the dataset.
 
+- **Day 4, part 3 (corrections; no AI call, no new dependency):** migration 0010 (`field_corrections`, `documents.version`), `mizan/corrections.py`, `PATCH /documents/{id}/fields`, and the buttons on the document page (`frontend/src/components/Correct.tsx`).
+  - What was read never changes. `records.values_of()` alone says which value counts; use it for every new reader.
+  - Every undecided invoice of the old and the new order is checked again. Hold and reject are refused while a check of the order waits, or after it failed.
+  - A corrected GSTIN looks for the vendor again. A value that isn't in the document's text is marked, and never gets into the vendors.
+  - After the owner's review: the result names every changed value that can change it (critical fields, item code, goods or service), with what was read, what counts now, who and why, also when the new value is printed elsewhere on the page.
+  - `records.who_settled_critical_fields()` is ready for Day 6: those people may not clear or approve that invoice.
+  - Clicked through in Chrome at desktop and phone size, on a separate database. Run `alembic upgrade head` with the worker stopped, then start the new api and worker.
+
 ## Known limits
+- **A row can't be added or deleted.** If one is missing, a Finance Manager must put the invoice on hold. Mizan doesn't notice it by itself until `TOTALS` exists (Day 5).
+- **A misread supplier name already saved beside a GSTIN can't be deleted.** It can cause a wrong suggestion, never a link.
+- **G8 is only for a document where some pages can't be read.** A document without any text still fails as a scan, until scans are built.
 - **A supplier without a GSTIN can't become a vendor yet,** so its invoices stay in `NEEDS_REVIEW`.
 - The document list shows the name as printed. The search also finds the linked vendor's name, so a row can be found by a name that it doesn't show.
 
@@ -103,12 +114,18 @@ The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
    - A supplier's GSTIN that equals the buyer's on the same document isn't usable.
    - Confirming a known but unconfirmed company from a document with a new GSTIN also accepts that GSTIN.
 
+   And about corrections (Day 4, policy §6):
+   - Confirming a critical field counts the same as correcting it: that person may not clear or approve the invoice.
+   - Should that also cover the critical fields of the order and the receipts?
+   - Only a Finance Manager may say that an order's line is a service. Should goods or service, and the item code, be critical fields?
+
    A role-played session doesn't count, so they would stay assumptions.
 3. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
-4. Owner: review `day-4-vendor-linking`. Try D01 and D04 with real readings. Then the rest of "Still open in Day 3".
-   - **Day 4, part 3 (corrections):** correcting a GSTIN must look for the vendor again, also when a person made the link.
+4. Owner: review `day-4-corrections`. Try D01 and D04 with real readings. Then the rest of "Still open in Day 3".
    - **Day 5:** when a new check gives `MATCHED`, a case that is open only because of `vendor_unconfirmed` or `checks_not_built` must close by itself. Today nothing closes it.
    - **Day 5:** the outcome scorer must compare **reasons and flags** as well as outcomes, because some cases have two problems with the same outcome. Also add the other triggers for a new check, including **after a reject**: today other invoices on the order are only checked again when the next document arrives.
+   - **Day 6, test first:** once an invoice is cleared or approved, its order and receipts can't be corrected (409 `already_decided`), under the old or the new order number. A rejected invoice doesn't block it. The rule is written (`runs.keeps_from_correcting`), but has no test for cleared or approved, because neither exists yet.
+   - **Day 6:** use `records.who_settled_critical_fields()` in clear and approve.
    - **Day 6:** decide whether the person who confirmed a new vendor may also approve that vendor's invoices.
    - **Day 6, before any clear or approve exists: a trap that can pay twice.** `_earlier()` in `mizan/reconciliation/runs.py` chooses "earlier" invoices by invoice date. An invoice dated 10 September is approved; then one dated 5 September arrives for the same goods. The new one doesn't count the approved one, because its date is later, and the approved one is already decided. **From Day 6, a cleared or approved invoice always counts, whatever its date.** The first Day 6 test is exactly this case.
 5. Claude Code, Day 5, written first, with the duplicate rule: unit tests for a **similar number and different POs** (REL-17), including the year-end case (REL-18: same number, 31 March and 1 April, different POs) and the leading-zero case (`INV-0045` and `INV-45`). Also, while the vendor is unconfirmed (policy §3):

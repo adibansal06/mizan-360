@@ -6,6 +6,7 @@ const BASE = "inline-block rounded-md px-4 py-2 text-center font-medium disabled
 const LOOKS = {
   main: `${BASE} bg-blue-700 text-white enabled:hover:bg-blue-800`, // at most one per screen
   plain: `${BASE} border border-slate-300 bg-white enabled:hover:bg-slate-100`,
+  small: "rounded-md border border-slate-400 bg-white px-3 py-1.5 text-sm font-medium enabled:hover:bg-slate-100 disabled:opacity-60",
   danger: `${BASE} border border-red-300 bg-white text-red-800 enabled:hover:bg-red-50`,
 };
 type Look = { look?: keyof typeof LOOKS };

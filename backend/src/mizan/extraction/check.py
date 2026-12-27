@@ -11,7 +11,7 @@ from typing import Literal
 from mizan.extraction import parse
 from mizan.extraction.answer import CHARGE_CELLS, Answer, RowAnswer
 from mizan.extraction.evidence import Page, RowQuote, row_problems, value_problem
-from mizan.extraction.fields import SPECS, TAX_HEADS
+from mizan.extraction.fields import SPECS, critical_cells, critical_header
 
 # verified: found on the page, and a valid value. plausible: a valid value that wasn't found where
 # the AI said. low: found or not, it isn't a valid value. missing: nothing was read.
@@ -134,30 +134,23 @@ def check(answer: Answer, pages: Sequence[Page], doc_type: str) -> Reading:
             read.raw_text, value, sure, why_not, False, read.page, read.evidence
         )
 
-    for name in _critical_header(doc_type, header):
+    printed = {name for name, field in header.items() if field.raw_text is not None}
+    for name in critical_header(doc_type, printed):
         if header[name].confidence != "verified":
             header[name] = _flagged(header[name])
     return Reading(
         detected_type=answer.detected_type,
         header=header,
         lines=_rows(
-            answer.lines, pages, spec.line, spec.critical_line, _NUMBERS["lines"], dates
+            answer.lines, pages, spec.line, critical_cells(doc_type, "line"), _NUMBERS["lines"],
+            dates,
         ),
         charges=_rows(
             answer.charges, pages, dict(zip(CHARGE_CELLS, ("text", "money"), strict=True)),
-            frozenset({"amount"}), _NUMBERS["charges"], dates,
+            critical_cells(doc_type, "charge"), _NUMBERS["charges"], dates,
         ),
         unreadable_pages=[n for n, page in enumerate(pages, start=1) if not page.readable],
     )  # fmt: skip
-
-
-def _critical_header(doc_type: str, header: Mapping[str, CheckedField]) -> set[str]:
-    """Many invoices print each tax but no total tax. Then the taxes are what must be verified."""
-    critical = set(SPECS[doc_type].critical_header)
-    heads = {name for name in TAX_HEADS if name in header and header[name].raw_text is not None}
-    if heads and header["tax_total"].raw_text is None:
-        critical = (critical - {"tax_total"}) | heads
-    return critical
 
 
 def _flagged(field: CheckedField) -> CheckedField:

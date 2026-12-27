@@ -1,20 +1,29 @@
 import { useCallback, useState } from "react";
 import type { components } from "../api/schema";
 import type { Me } from "../auth";
+import { Checked, Corrections, ToCheck, useIsEditing } from "../components/Correct";
 import { DocumentNotices } from "../components/DocumentNotices";
 import { VendorCard } from "../components/VendorCard";
 import { Empty, ErrorText, Loaded } from "../components/states";
 import { Badge, Button, ButtonLink, Card, LINK, Notice, Page, Table, Td, Th } from "../components/ui";
-import { useDocument, useDownload, usePageImage, type Document } from "../documents";
-import { day, money, quantity } from "../format";
-import { fieldWords, inOrder, problemWords, STATUS, TYPE } from "../words";
+import { canWork, useDocument, useDownload, usePageImage, type Document } from "../documents";
+import { shownAs } from "../format";
+import { fieldWords, inOrder, STATUS, TYPE } from "../words";
 
 type Schemas = components["schemas"];
 type Value = Schemas["ValueOut"];
 type ShowPage = (page: number) => void;
 
 export function DocumentPage({ id, me }: { id: string; me: Me }) {
-  return <Loaded query={useDocument(id)}>{(document) => <Opened document={document} me={me} />}</Loaded>;
+  return (
+    <Loaded query={useDocument(id)}>
+      {(document) => (
+        <Corrections document={document} me={me}>
+          <Opened document={document} me={me} />
+        </Corrections>
+      )}
+    </Loaded>
+  );
 }
 
 function Opened({ document, me }: { document: Document; me: Me }) {
@@ -23,11 +32,9 @@ function Opened({ document, me }: { document: Document; me: Me }) {
   const { fields, lines } = document;
   const wasRead = fields.length > 0;
   const currency = fields.find((field) => field.name === "currency")?.value ?? null;
-  const toCheck = [...fields, ...lines.flatMap((line) => Object.values(line.cells))].some(
-    (value) => value.needs_check,
-  );
-  const absent = fields.filter((field) => field.problem === "not_present" && !field.needs_check);
-  const shown = fields.filter((field) => !absent.includes(field));
+  const isAbsent = (field: Schemas["FieldOut"]) =>
+    field.problem === "not_present" && !field.needs_check;
+  const canCorrect = canWork(me) && !document.type_mismatch;
   const actions = (
     <>
       <Button disabled={download.isPending} onClick={() => download.mutate()}>
@@ -54,14 +61,7 @@ function Opened({ document, me }: { document: Document; me: Me }) {
         </Notice>
       )}
       <DocumentNotices document={document} me={me} />
-      {toCheck && (
-        <Notice tone="amber">
-          <p>
-            A person must check the marked values against the page. Until then this can't count as
-            matched. Values can't be corrected here yet.
-          </p>
-        </Notice>
-      )}
+      <ToCheck />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="min-w-0 lg:sticky lg:top-4">
           <Card title="Page">
@@ -70,19 +70,7 @@ function Opened({ document, me }: { document: Document; me: Me }) {
         </div>
         <Card title="What was read">
           {wasRead ? (
-            <>
-              <dl className="divide-y divide-slate-200">
-                {shown.map((field) => (
-                  <Field key={field.name} field={field} currency={currency} onPage={setPage} />
-                ))}
-              </dl>
-              {absent.length > 0 && (
-                <p className="mt-3 text-sm text-slate-600">
-                  Not on the document:{" "}
-                  {absent.map(({ name }) => fieldWords(name).label).join(", ")}
-                </p>
-              )}
-            </>
+            <Fields {...{ fields, currency, isAbsent, canCorrect }} onPage={setPage} />
           ) : (
             <Empty message="Nothing has been read from this document." />
           )}
@@ -91,11 +79,50 @@ function Opened({ document, me }: { document: Document; me: Me }) {
       {wasRead && (
         <>
           <VendorCard document={document} me={me} />
-          <Lines title="Items" kind="line" {...{ lines, currency }} onPage={setPage} />
-          <Lines title="Other charges" kind="charge" {...{ lines, currency }} onPage={setPage} />
+          <Lines title="Items" kind="line" {...{ lines, currency, canCorrect }} onPage={setPage} />
+          <Lines title="Other charges" kind="charge" {...{ lines, currency, canCorrect }} onPage={setPage} />
         </>
       )}
     </Page>
+  );
+}
+
+function Fields({
+  fields,
+  currency,
+  isAbsent,
+  canCorrect,
+  onPage,
+}: {
+  fields: Schemas["FieldOut"][];
+  currency: string | null;
+  isAbsent: (field: Schemas["FieldOut"]) => boolean;
+  canCorrect: boolean;
+  onPage: ShowPage;
+}) {
+  const [isAdding, setAdding] = useState(false);
+  const absent = fields.filter(isAbsent);
+  // A reload can move a field here while someone is typing in it.
+  const showsAll = useIsEditing(absent.map(({ name }) => name)) || isAdding;
+  const shown = showsAll ? fields : fields.filter((field) => !isAbsent(field));
+  return (
+    <>
+      <dl className="divide-y divide-slate-200">
+        {shown.map((field) => (
+          <Field key={field.name} field={field} currency={currency} onPage={onPage} />
+        ))}
+      </dl>
+      {absent.length > 0 && !showsAll && (
+        <div className="mt-3 space-y-2 text-sm text-slate-600">
+          <p>Not on the document: {absent.map(({ name }) => fieldWords(name).label).join(", ")}</p>
+          {canCorrect && (
+            <Button look="small" onClick={() => setAdding(true)}>
+              Add a value that was missed
+            </Button>
+          )}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -150,25 +177,6 @@ function Picture({ image, label }: { image: Blob; label: string }) {
   return <img ref={show} alt={label} className="w-full border border-slate-200" />;
 }
 
-/** Our reading of it, or else exactly what is printed. */
-function shownAs(name: string, { value, raw_text }: Value, currency: string | null) {
-  if (value === null) return raw_text ?? "—";
-  switch (fieldWords(name).kind) {
-    case "money":
-      return money(value, currency);
-    case "quantity":
-      return quantity(value);
-    case "rate":
-      return `${value}%`;
-    case "date":
-      return day(value);
-    case "printed":
-      return raw_text ?? value;
-    default:
-      return value;
-  }
-}
-
 function Where({ page, evidence, onPage }: { page: number; evidence: string | null; onPage: ShowPage }) {
   return (
     <p className="text-sm break-words text-slate-600">
@@ -180,8 +188,6 @@ function Where({ page, evidence, onPage }: { page: number; evidence: string | nu
   );
 }
 
-const WARNING = "mt-1 rounded bg-amber-100 px-2 py-1 text-sm text-amber-950";
-
 function Field({
   field,
   currency,
@@ -192,21 +198,16 @@ function Field({
   onPage: ShowPage;
 }) {
   return (
-    <div data-field={field.name} className="py-2">
-      <dt className="text-sm text-slate-600">{fieldWords(field.name).label}</dt>
-      <dd>
-        <p className="font-medium break-words">{shownAs(field.name, field, currency)}</p>
-        {field.page !== null && (
-          <Where page={field.page} evidence={field.evidence} onPage={onPage} />
-        )}
-        {field.needs_check ? (
-          <p className={WARNING}>Check this: {problemWords(field.problem)}</p>
-        ) : (
-          field.confidence !== "verified" && (
-            <p className="text-sm text-slate-600">{problemWords(field.problem)}</p>
-          )
-        )}
-      </dd>
+    <div className="py-2">
+      <Checked place={{ name: field.name }} value={field} currency={currency}>
+        <dt className="text-sm text-slate-600">{fieldWords(field.name).label}</dt>
+        <dd>
+          <p className="font-medium break-words">{shownAs(field.name, field, currency)}</p>
+          {field.page !== null && (
+            <Where page={field.page} evidence={field.evidence} onPage={onPage} />
+          )}
+        </dd>
+      </Checked>
     </div>
   );
 }
@@ -216,12 +217,14 @@ function Lines({
   kind,
   lines,
   currency,
+  canCorrect,
   onPage,
 }: {
   title: string;
   kind: Schemas["LineKind"];
   lines: Schemas["LineOut"][];
   currency: string | null;
+  canCorrect: boolean;
   onPage: ShowPage;
 }) {
   const rows = lines.filter((line) => line.kind === kind);
@@ -233,7 +236,8 @@ function Lines({
     ) : null;
   }
   // A column that is empty in every row isn't printed on this document.
-  const matters = (cell: Value) => cell.raw_text !== null || cell.needs_check;
+  const matters = (cell: Value) =>
+    cell.raw_text !== null || cell.needs_check || cell.correction !== null;
   const names = inOrder(
     Object.keys(rows[0]!.cells).filter((name) => rows.some((row) => matters(row.cells[name]!))),
   );
@@ -256,18 +260,51 @@ function Lines({
           </tr>,
           <tr key={`${row.position}-evidence`}>
             <td colSpan={names.length} className="px-4 pb-3">
-              <Where page={row.page} evidence={row.evidence} onPage={onPage} />
-              {names
-                .filter((name) => row.cells[name]!.needs_check)
-                .map((name) => (
-                  <p key={name} className={WARNING}>
-                    Check {fieldWords(name).label}: {problemWords(row.cells[name]!.problem)}
-                  </p>
-                ))}
+              <RowDetails {...{ row, currency, canCorrect, onPage }} />
             </td>
           </tr>,
         ])}
       </Table>
     </Card>
+  );
+}
+
+/** Under the row's figures. On a phone it stays in view while the table scrolls sideways. */
+function RowDetails({
+  row,
+  currency,
+  canCorrect,
+  onPage,
+}: {
+  row: Schemas["LineOut"];
+  currency: string | null;
+  canCorrect: boolean;
+  onPage: ShowPage;
+}) {
+  const [showsAll, setShowsAll] = useState(false);
+  const names = inOrder(Object.keys(row.cells));
+  const matters = ({ needs_check, correction }: Value) => needs_check || correction !== null;
+  const quiet = names.filter((name) => !matters(row.cells[name]!));
+  const isOpen = useIsEditing(quiet.map((name) => `${row.kind}.${row.position}.${name}`)) || showsAll;
+  const shown = isOpen ? names : names.filter((name) => !quiet.includes(name));
+  return (
+    <div className="sticky left-4 w-[min(36rem,calc(100vw-5rem))] space-y-3">
+      <Where page={row.page} evidence={row.evidence} onPage={onPage} />
+      {shown.map((name) => (
+        <Checked key={name} place={{ name, row }} value={row.cells[name]!} currency={currency}>
+          <p className="text-sm">
+            <span className="text-slate-600">{fieldWords(name).label}</span>{" "}
+            <span className="font-medium break-words">
+              {shownAs(name, row.cells[name]!, currency)}
+            </span>
+          </p>
+        </Checked>
+      ))}
+      {canCorrect && !isOpen && (
+        <Button look="small" onClick={() => setShowsAll(true)}>
+          Correct a value in {row.kind === "charge" ? "charge" : "row"} {row.position}
+        </Button>
+      )}
+    </div>
   );
 }

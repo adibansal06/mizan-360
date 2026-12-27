@@ -56,10 +56,15 @@ A similar number gives `NEEDS_REVIEW (possible_duplicate)`, only together with t
 **Unconfirmed vendor (E2):** an invoice whose vendor is new (`unverified`), or only suggested as a match, is `NEEDS_REVIEW (vendor_unconfirmed)` until a human confirms the vendor. `VENDOR_CONSISTENCY` runs only once the vendor is confirmed, so an unconfirmed vendor is not a mismatch.
 
 **Which vendor a document belongs to (27 Dec).** An invoice, order or receipt finds its vendor in the same way:
-- **GSTIN valid, found on the page and known:** linked by itself. If that vendor isn't confirmed yet, the document still waits for the confirmation.
+- **GSTIN valid, found on the page or given by a person, and known:** linked by itself. If that vendor isn't confirmed yet, the document still waits for the confirmation.
 - **New GSTIN of a known company (same PAN):** only suggested, as "same company, new GST registration".
 - **No usable GSTIN:** confirmed vendors with a similar name are suggested. A name alone never links.
 - **Usable GSTIN of an unknown company:** a new `unverified` vendor. Without a usable GSTIN no vendor is created, and a GSTIN that isn't usable is never saved to one.
+- **A GSTIN that a person typed or confirmed, but that isn't found on the page,** can find an existing vendor. It never creates one and is never added to one. The same goes for a name.
+- **A corrected GSTIN looks for the vendor again.** A link made by the old GSTIN is removed. A link made by a person stays only if the new GSTIN has the same PAN (or none is printed); otherwise it is removed too, and the audit event says why.
+- **An unconfirmed vendor that no document uses any more** is offered nowhere, because its GSTIN may have been a misreading. A new document of the same company takes it over. Before a Finance Manager confirms it, the screen lists every GSTIN that will be accepted and names those that no document shows now.
+- **A new vendor with a name like that of a confirmed vendor with another PAN** gets a warning before it is confirmed. It doesn't block.
+- **Known limit:** a misread name that was already saved beside a vendor's GSTIN can't be deleted. It can only cause a wrong suggestion, never a link.
 - **A GSTIN with another PAN is another company.** Linking such a document to an existing vendor is always refused. A Finance Manager can confirm it as a new vendor.
 
 *Assumptions, to confirm with a real accounts payable person:* the supplier's GSTIN isn't usable if it equals the buyer's on the same document; names are similar from 0.5 (`pg_trgm`), at most three suggestions; confirming a known but unconfirmed company from a document with its new GSTIN also accepts that GSTIN.
@@ -117,6 +122,7 @@ For a wrong upload: an invoice, PO, GRN or credit note that should not be in Miz
 | Mark an invoice with no valid PO as goods or service *(R3, assumption)*: same roles that correct extracted fields, never client apps | ✓ | ✓ | — |
 | **Clear a fully matched invoice** (`MATCHED` / within tolerance, no open duplicate review) | ✓ (not if they corrected a critical field) | ✓ (not if they corrected a critical field) | — |
 | Link a document to a vendor that is **already confirmed**, or change that choice until an invoice that uses it is finally decided | ✓ | ✓ | — |
+| Say that an order's line is a **service**, or confirm it on an unsure value *(assumption, to confirm with a real accounts payable person: a service needs no goods receipt, so this skips that check)* | — | ✓ | — |
 | **Confirm a new vendor**, or add a new GSTIN to a known one *(assumption, to confirm with a real accounts payable person: a fake vendor is a common fraud, so the person who enters invoices shouldn't accept it)* | — | ✓ | — |
 | Clear a **suspected** duplicate (with reason) | ✓ | ✓ | — |
 | Withdraw or restore a document (with reason) *(assumption, §4a)* | ✓ | ✓ | — |
@@ -128,7 +134,21 @@ For a wrong upload: an invoice, PO, GRN or credit note that should not be in Miz
 
 **Reading and uploading:** all three roles can read records; AP Executive and Finance Manager can upload *(assumption, 24 Dec; the sessions didn't cover this)*.
 
-**Corrector cannot clear own corrections:** if a user corrected any critical field (the trust gate's list, §3: supplier GSTIN, invoice number, invoice date, PO reference, line quantity, price and amount, and totals) on an invoice, a **different** user must clear or approve it, even if it now matches.
+**Correcting a value.**
+- A person can confirm a value, correct it, or say that a header field isn't printed (never the number, the date or the grand total). A change needs a reason. What was read is kept, and the rules check a person's value like any other.
+- **Not found on the page:** a value that a person typed or confirmed, and that isn't in the document's text, is marked on the document and on the result. The mark blocks nothing, because on a poor scan the text may simply be unreadable. It is found if it stands anywhere on the document, so the mark doesn't say that it stands in the right place.
+- **Changed values on the result:** the result names every critical field, item code, goods or service, and buyer's GSTIN where another value counts than the one that was read, wherever the new one was found. That includes "not printed" for something that was read, and a value given where nothing certain was read. A critical field where nothing was read is named too once a person marks it "not printed", because that lifts the trust gate. It shows what was read, what counts now, who changed it and the reason, for the invoice, its order, its receipts and earlier invoices. A value that was put back isn't named. This blocks nothing either.
+- **An unreadable page** keeps the document in review, whatever is confirmed, because a row on it could be missing.
+- **Known limit:** a row can't be added or deleted. If one is missing, a Finance Manager must put the invoice on hold. Mizan doesn't notice a missing row by itself until `TOTALS` exists (Day 5).
+- **After a decision:** an invoice with a final decision can't be corrected (409). An order or a receipt can't once an invoice that uses it, under the old or the new order number, is cleared or approved (Day 6). A rejected invoice doesn't block that.
+- **Why §4a is stricter:** a withdrawal is refused after a reject too, because it takes the whole document away from the decision. A correction leaves the document, the old value and the rejected result with its own copy of the values. Without this difference, one rejected invoice would stop every correction for the other invoices of its order.
+- **No decision while a check is waiting:** hold and reject are refused (409) while a check of any document of the order is waiting or running. If the last check failed, they are refused until it is tried again.
+
+**Corrector cannot clear own corrections:** if a user corrected any critical field (the trust gate's list, §3: supplier GSTIN, invoice number, invoice date, PO reference, line quantity, price and amount, and totals) on an invoice, a **different** user must clear or approve it, even if it now matches. *Assumption, to confirm with a real accounts payable person:* confirming a critical field counts the same as correcting it, because it also makes an untrusted value trusted.
+
+**Open questions for a real accounts payable person:**
+- Does this also cover critical fields of the order and the receipts? Today only the invoice's own fields count.
+- Changing goods to a service, or an item code, can change the result, but neither is a critical field. Should they be?
 
 Procurement and warehouse act **outside Mizan** (in Tally). In Mizan they appear as the "waiting on" party on a case, not as logged-in users.
 

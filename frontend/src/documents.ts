@@ -13,6 +13,7 @@ import type { components, paths } from "./api/schema";
 
 type Schemas = components["schemas"];
 export type Document = Schemas["DocumentDetail"];
+export type Change = Required<Schemas["ChangeIn"]>;
 export type DocumentType = Schemas["DocumentType"];
 export type Filters = NonNullable<paths["/api/v1/documents"]["get"]["parameters"]["query"]>;
 
@@ -21,6 +22,7 @@ const POLL_MS = 2000;
 /** What the server allows too. Here it only decides which buttons to show. */
 export const canWork = (me: Me) => me.role !== "admin"; // upload, retry, choose the type
 export const canDecide = (me: Me) => me.role === "manager";
+export const canSkipReceipt = (me: Me) => me.role === "manager"; // say that a line is a service
 export const canConfirmVendor = (me: Me) => me.role === "manager"; // or add a GSTIN to one
 
 const isBeingRead = (document: Schemas["DocumentOut"]) =>
@@ -145,6 +147,37 @@ export const useDecide = (id: string) =>
   useChange(id, (body: Schemas["DecisionIn"]) =>
     unwrap(api.POST("/api/v1/documents/{document_id}/decisions", { ...path(id), body })),
   );
+
+/** After a 409 this waits for the new state, and gives its version. */
+export function useCorrect(id: string) {
+  const client = useQueryClient();
+  const isSending = useRef(false);
+  const { mutate, isPending, error } = useMutation({
+    mutationFn: (body: { version: number; changes: Change[] }) =>
+      unwrap(api.PATCH("/api/v1/documents/{document_id}/fields", { ...path(id), body })),
+    onSuccess: () => reload(client, id),
+    onError: async (error) => {
+      if (error instanceof ApiError && error.status === 409) await reload(client, id);
+    },
+    onSettled: () => void (isSending.current = false),
+  });
+  function send(
+    body: { version: number; changes: Change[] },
+    onSaved: () => void,
+    onNewer: (version: number) => void,
+  ) {
+    if (isSending.current) return;
+    isSending.current = true;
+    mutate(body, {
+      onSuccess: onSaved,
+      onError: () => {
+        const newest = client.getQueryData<Document>(one(id));
+        if (newest) onNewer(newest.version);
+      },
+    });
+  }
+  return { send, isPending, error };
+}
 
 export const useLinkVendor = (id: string) =>
   useChange(id, (body: Schemas["LinkIn"]) =>

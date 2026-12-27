@@ -1,3 +1,6 @@
+import type { components } from "./api/schema";
+import { fieldWords } from "./words";
+
 /** The API sends amounts as text, and they stay text here. A JavaScript number would lose digits of
  * a large amount, so nothing in this file, or anywhere else, turns one into a number. */
 
@@ -43,3 +46,30 @@ const INDIA = new Intl.DateTimeFormat("en-IN", {
 
 /** When something happened in Mizan. */
 export const moment = (text: string) => INDIA.format(new Date(text));
+
+type Shown = Pick<components["schemas"]["ValueOut"], "value" | "raw_text"> &
+  Partial<Pick<components["schemas"]["ValueOut"], "correction">>;
+
+/** Our reading of it, or else exactly what is printed. */
+export function shownAs(
+  name: string,
+  { value, raw_text, correction }: Shown,
+  currency: string | null,
+) {
+  // Once a person has settled it, what was read is only history.
+  if (value === null) return (correction ? null : raw_text) ?? "—";
+  switch (fieldWords(name).kind) {
+    case "money":
+      return money(value, currency);
+    case "quantity":
+      return quantity(value);
+    case "rate":
+      return `${value}%`;
+    case "date":
+      return day(value);
+    case "printed":
+      return (correction?.action === "correct" ? null : raw_text) ?? value;
+    default:
+      return value;
+  }
+}

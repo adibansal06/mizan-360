@@ -25,10 +25,16 @@ class ApiError(HTTPException):
     """A refusal with its own code, so the frontend can tell one 403 from another."""
 
     def __init__(
-        self, status: int, code: str, message: str, headers: dict[str, str] | None = None
+        self,
+        status: int,
+        code: str,
+        message: str,
+        headers: dict[str, str] | None = None,
+        details: "list[FieldProblem] | None" = None,
     ) -> None:
         super().__init__(status, message, headers)
         self.code = code
+        self.details = details
 
 
 class FieldProblem(BaseModel):
@@ -76,6 +82,7 @@ async def _http_error(request: Request, exc: Exception) -> JSONResponse:
         exc.code if isinstance(exc, ApiError) else HTTPStatus(exc.status_code).name.lower(),
         str(exc.detail),
         request.state.request_id,
+        exc.details if isinstance(exc, ApiError) else None,
         headers=dict(exc.headers) if exc.headers else None,
     )
 

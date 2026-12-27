@@ -46,6 +46,7 @@ EXPECTED = {
     Permission.SEND_EMAIL: {CLERK, MANAGER},
     Permission.DECIDE_HELD: {MANAGER},
     Permission.CONFIRM_VENDOR: {MANAGER},
+    Permission.SKIP_RECEIPT: {MANAGER},
     Permission.EDIT_POLICY: {MANAGER, ADMIN},
     Permission.MANAGE_USERS: {ADMIN},
     Permission.CONNECT_GOOGLE: {ADMIN},
@@ -59,6 +60,7 @@ class Access:
     form: bool = False  # send an upload form
     body: dict[str, Any] | None = field(default=None, hash=False)  # send this as JSON
     new_vendor: bool = False  # the document is linked to a vendor that nobody has confirmed
+    type_known: bool = False  # nobody has to choose the document's type
 
 
 DOCUMENT = "/api/v1/documents/{document_id}"
@@ -90,6 +92,12 @@ ROUTES = {
         apps=False,
         body={"run_id": str(RUN_ID), "decision": "hold", "reason": "x"},
     ),
+    ("patch", f"{DOCUMENT}/fields"): Access(
+        UPLOADERS,
+        apps=False,
+        type_known=True,
+        body={"version": 1, "changes": [{"name": "vendor_name", "action": "confirm"}]},
+    ),
     ("get", "/api/v1/vendors"): Access(frozenset(Role), apps=True),
     ("get", f"{DOCUMENT}/vendor"): Access(frozenset(Role), apps=True),
     ("post", f"{DOCUMENT}/vendor/link"): Access(
@@ -104,6 +112,7 @@ ROUTES = {
                 "vendor_id": str(VENDOR_ID),
                 "name": "X",
                 "gstins": [GSTIN],
+                "gstins_on_no_document": [],
                 "pan": GSTIN[2:12],
             }
         },
@@ -111,7 +120,7 @@ ROUTES = {
 }
 
 
-def add_failed_document(engine: Engine, new_vendor: bool = False) -> UUID:
+def add_failed_document(engine: Engine, new_vendor: bool = False, type_known: bool = False) -> UUID:
     """With everything the routes above need: a file, a page, a failed job and an open case."""
     with Session(engine) as db, db.begin():
         org_id = db.scalars(text("SELECT id FROM orgs")).one()
@@ -120,7 +129,8 @@ def add_failed_document(engine: Engine, new_vendor: bool = False) -> UUID:
             doc_type="invoice",
             status="failed",
             failure_reason="internal_error",
-            detected_type="purchase_order",  # so that its type can be chosen
+            # so that its type can be chosen
+            detected_type=None if type_known else "purchase_order",
             sha256="0" * 64,
             file_name="x.pdf",
             byte_size=1,
@@ -179,14 +189,14 @@ def _add_result(db: Session, org_id: UUID, document_id: UUID, gstin: str | None)
     )  # fmt: skip
     db.add(read)
     db.flush()
-    for name, value in (("vendor_name", "X"), ("vendor_gstin", gstin)):
+    for name, value in (("vendor_name", "X"), ("vendor_gstin", gstin), ("document_number", "1")):
         db.add(
             ExtractedField(
                 org_id=org_id, run_id=read.id, name=name, value=value,
                 confidence="verified" if value else "missing", needs_check=False,
             )
         )  # fmt: skip
-    invoice = Invoice(org_id=org_id, document_id=document_id, run_id=read.id)
+    invoice = Invoice(org_id=org_id, document_id=document_id, vendor_gstin=gstin, run_id=read.id)
     db.add(invoice)
     db.flush()
     db.add(
@@ -243,7 +253,8 @@ def test_every_route_with_every_caller(
             expected = (403, "forbidden")
 
     path = route[1].format(
-        document_id=add_failed_document(owner_engine, access.new_vendor), page_no=1
+        document_id=add_failed_document(owner_engine, access.new_vendor, access.type_known),
+        page_no=1,
     )
     form: dict[str, Any] = {"json": access.body} if access.body else {}
     if access.form:
