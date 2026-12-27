@@ -542,11 +542,11 @@ class InvoiceExtraction(BaseModel):
 
 Chunk metadata: `document_id, sha256, doc_type, page_start, page_end, section_path, vendor_id, po_id, invoice_id, grn_id, identifiers text[], is_active_policy, effective_from, content_hash, token_count`.
 
-**Embeddings:** behind the `EmbeddingProvider` adapter (F12). Fixed **768 dimensions** (`vector(768)`), using providers' reduced-dimension output so models are swappable and comparable **[V]**. Normalised vectors, cosine distance. Batch size 64–100; skipped if `(content_hash, model_id)` already exists. Query embeddings get an LRU cache.
+**Embeddings:** behind the `EmbeddingProvider` adapter (F12). Fixed **1024 dimensions** (`vector(1024)`, was 768 until 27 Dec; ADR-003), a size that every provider we might use can give, so models are swappable and comparable. Normalised vectors, cosine distance. Batch size 64–100; skipped if `(content_hash, model_id)` already exists. Query embeddings get an LRU cache.
 
-**Storage:** `chunk_embeddings(chunk_id, model_id, embedding vector(768), PK(chunk_id, model_id))`. Several models can coexist, which is how the embedding-model comparison runs.
+**Storage:** `chunk_embeddings(chunk_id, model_id, embedding vector(1024), PK(chunk_id, model_id))`. Several models can coexist, which is how the embedding-model comparison runs.
 
-**Index [D]:** none initially. With filters applied first and under ~50k chunks, an exact scan is fast and gives perfect recall. HNSW is only added if p95 retrieval latency exceeds about 300 ms; when added, `hnsw.iterative_scan` handles filtered queries **[V]**. Note: the HNSW index on the `vector` type is limited to 2,000 dims, another reason for 768.
+**Index [D]:** none initially. With filters applied first and under ~50k chunks, an exact scan is fast and gives perfect recall. HNSW is only added if p95 retrieval latency exceeds about 300 ms; when added, `hnsw.iterative_scan` handles filtered queries **[V]**. Note: the HNSW index on the `vector` type is limited to 2,000 dims, so 1024 fits.
 
 **Hybrid retrieval:**
 1. **Identifier path:** regex for invoice/PO/GRN numbers, GSTINs → `identifiers && :ids` (GIN) plus a structured lookup. These results are pinned to the top.
