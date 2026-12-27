@@ -239,7 +239,7 @@ def record_failure(
     with Session(engine) as db:
         scope_to_org(db, job.org_id)
         if retrying:
-            run_after = func.now() + backoff(job.attempts)
+            run_after = func.now() + backoff(_tries_since_retry(job))
             ours = _update_if_ours(
                 db, job, status="queued", run_after=run_after, last_error=error_type
             )
@@ -271,6 +271,11 @@ def is_transient(exc: Exception) -> bool:
     # No code: the connection failed. 08 and 57P: connection lost or server restarting.
     # 40001 and 40P01: Postgres cancelled one of two clashing transactions.
     return sqlstate is None or sqlstate.startswith(("08", "57P")) or sqlstate in ("40001", "40P01")
+
+
+def _tries_since_retry(job: ClaimedJob) -> int:
+    """Without the attempts before the last Retry: retry() adds the normal limit to them."""
+    return job.attempts - max(0, job.max_attempts - MAX_ATTEMPTS)
 
 
 def backoff(attempts: int) -> timedelta:

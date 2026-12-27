@@ -262,3 +262,25 @@ def test_two_quick_clicks_give_one_retry(queue: Engine) -> None:
         assert sorted(result() for result in clicks) == [False, True]
     job = job_of(queue, document)
     assert (job.status, job.attempts, job.max_attempts) == ("queued", 1, 1 + jobs.MAX_ATTEMPTS)
+
+
+def test_after_a_retry_the_waits_start_again_from_the_shortest(queue: Engine) -> None:
+    """Otherwise a second failure keeps the document "being read" for minutes."""
+    document = add_document(queue)
+
+    def waits_until_failed() -> list[int]:
+        waits: list[int] = []
+        while True:
+            worker.run_once(queue, types(raises(TransientError("ai_unavailable"))))
+            job = job_of(queue, document)
+            if job.status == "failed":
+                return waits
+            waits.append(int((job.run_after - job.updated_at).total_seconds()))
+            with queue.begin() as conn:
+                conn.execute(text("UPDATE jobs SET run_after = now()"))
+
+    assert waits_until_failed() == [1, 2, 4, 8]
+    for retries in (1, 2):
+        assert retry(queue, document) is True
+        assert waits_until_failed() == [1, 2, 4, 8]
+        assert job_of(queue, document).attempts == (retries + 1) * jobs.MAX_ATTEMPTS  # never reset
