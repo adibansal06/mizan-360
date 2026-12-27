@@ -14,10 +14,10 @@ from mizan.ai import Ai
 from mizan.db import scope_to_org
 from mizan.extraction.answer import parse_answer
 from mizan.extraction.check import check
-from mizan.models import Document, ExtractionRun, LlmCall
+from mizan.models import Document, DocumentPage, ExtractionRun, LlmCall
 from mizan.records import save_reading
 from tests.ai import answered
-from tests.gold import gold, pages, perfect_answer
+from tests.gold import gold, page_texts, pages, perfect_answer
 
 
 def add_read(
@@ -32,6 +32,12 @@ def add_read(
         )  # fmt: skip
         db.add(document)
         db.flush()
+        for n, page in enumerate(page_texts(name), start=1):
+            db.add(
+                DocumentPage(
+                    document_id=document.id, page_no=n, text=page.text, words=page.words, image=b"x"
+                )
+            )  # fmt: skip
         save_made_up(db, document, name, answer)
         return document.id
 

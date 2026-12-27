@@ -700,7 +700,7 @@
           "documents"
         ],
         "summary": "Read a failed document again",
-        "description": "Also for a document whose `check_status` is `failed`: then only the matching runs again, and\nits status stays. 409 `not_failed` if neither failed, so two quick clicks give one retry.",
+        "description": "Also for a document whose `check_status` is `failed`: then only the matching runs again, and\nits status stays. The check that failed may belong to another document of the same order. 409\n`not_failed` if neither failed, so two quick clicks give one retry.",
         "operationId": "retry_document_api_v1_documents__document_id__retry_post",
         "parameters": [
           {
@@ -872,6 +872,100 @@
         }
       }
     },
+    "/api/v1/documents/{document_id}/fields": {
+      "patch": {
+        "tags": [
+          "corrections"
+        ],
+        "summary": "Confirm or correct what was read",
+        "description": "Only a logged-in person. All changes are saved, or none. What was read stays, beside who\nchanged it, when and why. The rules still check a person's value, and every undecided invoice\nthat depends on this document is checked again.\n\n409: `document_changed` (load it again first) · `type_in_question` · `not_read_yet` ·\n`already_decided`. 422 `invalid_fields` names each field and its problem. 403\n`manager_required`: only a Finance Manager can say that an order's line is a service, because\nthen no goods receipt is needed.",
+        "operationId": "correct_fields_api_v1_documents__document_id__fields_patch",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
     "/api/v1/documents/{document_id}/result": {
       "get": {
         "tags": [
@@ -952,7 +1046,7 @@
           "results"
         ],
         "summary": "Hold or reject an invoice",
-        "description": "Only a logged-in Finance Manager. After a hold the case stays open, and the invoice is still\nchecked again when a document arrives. A reject is final, and the invoice no longer counts\ntowards its order.\n\n409: `newer_result` (look again first) · `already_rejected` · `already_on_hold` (on this same\nresult) · `no_open_case` (it matched, or wasn't checked yet).",
+        "description": "Only a logged-in Finance Manager. After a hold the case stays open, and the invoice is still\nchecked again when a document arrives. A reject is final, and the invoice no longer counts\ntowards its order.\n\n409: `newer_result` (look again first) · `check_waiting` (a document of this order has\nchanged, and the new result isn't there yet) · `check_failed` (that check failed: `POST\n/documents/{id}/retry` tries it again) · `already_rejected` · `already_on_hold` (on this same\nresult) · `no_open_case` (it matched, or wasn't checked yet).",
         "operationId": "decide_api_v1_documents__document_id__decisions_post",
         "parameters": [
           {
@@ -1455,6 +1549,72 @@
         ],
         "title": "Body_upload_document_api_v1_documents_post"
       },
+      "ByPersonOut": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "document_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Number"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line",
+            "description": "The row on that document. Null: not in a table."
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LineKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "why": {
+            "$ref": "#/components/schemas/Why",
+            "description": "`not_on_page`: given or confirmed by a person, and not found in the text of the document. `made_a_service`: a person said that this line of the order is a service, so no goods receipt is needed."
+          },
+          "by": {
+            "type": "string",
+            "title": "By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "document_number",
+          "line",
+          "kind",
+          "name",
+          "why",
+          "by"
+        ],
+        "title": "ByPersonOut",
+        "description": "A value that this result uses and that rests on a person's word. It blocks nothing, but look\nat it before deciding."
+      },
       "CaseOut": {
         "properties": {
           "status": {
@@ -1481,6 +1641,66 @@
         ],
         "title": "CaseStatus"
       },
+      "ChangeIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Name",
+            "description": "The field, as in `fields` or in `cells`."
+          },
+          "line": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RowRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The row, for a cell. Null: `fields`."
+          },
+          "action": {
+            "$ref": "#/components/schemas/CorrectionAction",
+            "description": "`confirm`: the value is right as it is. `correct`: use `value` instead. `not_printed`: it isn't on the document. That is only for `fields`, and never for the number, the date or the grand total."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "pattern": "^[^\\x00]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "Only to correct. Read in the same way as a printed one. A date must be YYYY-MM-DD."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "pattern": "^[^\\x00]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Required if the value changes. Optional if it is confirmed."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "action"
+        ],
+        "title": "ChangeIn"
+      },
       "CheckStatus": {
         "type": "string",
         "enum": [
@@ -1496,7 +1716,8 @@
           "verified",
           "plausible",
           "low",
-          "missing"
+          "missing",
+          "human_confirmed"
         ],
         "title": "Confidence"
       },
@@ -1526,6 +1747,101 @@
           "accepted"
         ],
         "title": "ConfirmIn"
+      },
+      "CorrectionAction": {
+        "type": "string",
+        "enum": [
+          "confirm",
+          "correct",
+          "not_printed"
+        ],
+        "title": "CorrectionAction"
+      },
+      "CorrectionIn": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "`version` of the document as you see it."
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeIn"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Changes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "changes"
+        ],
+        "title": "CorrectionIn"
+      },
+      "CorrectionOut": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/CorrectionAction"
+          },
+          "read_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Value",
+            "description": "What was read before any person changed it."
+          },
+          "found_on_page": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Found On Page",
+            "description": "False: nobody can see this value in the document's text. Null: a person says that it isn't printed."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "by": {
+            "type": "string",
+            "title": "By"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "read_value",
+          "found_on_page",
+          "reason",
+          "by",
+          "at"
+        ],
+        "title": "CorrectionOut"
       },
       "Credentials": {
         "properties": {
@@ -1749,7 +2065,12 @@
                 "type": "null"
               }
             ],
-            "description": "Matching the invoices of this document's order, after it was read. Null: not started. `failed`: the document is fine, and `POST /documents/{id}/retry` tries again."
+            "description": "Matching the invoices of this document's order, whichever document caused it. Null: not started. `failed`: the document is fine, and `POST /documents/{id}/retry` tries again."
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "Send this with a correction. It goes up with every change to the document."
           }
         },
         "type": "object",
@@ -1768,7 +2089,8 @@
           "fields",
           "lines",
           "unreadable_pages",
-          "check_status"
+          "check_status",
+          "version"
         ],
         "title": "DocumentDetail"
       },
@@ -2122,7 +2444,7 @@
               }
             ],
             "title": "Raw Text",
-            "description": "Exactly as read from the page."
+            "description": "Exactly as read from the page. A correction never changes it."
           },
           "value": {
             "anyOf": [
@@ -2134,11 +2456,11 @@
               }
             ],
             "title": "Value",
-            "description": "What it means: an amount without signs and commas, or a date as YYYY-MM-DD. Null if that isn't certain."
+            "description": "The value in use: an amount without signs and commas, or a date as YYYY-MM-DD. Null if it isn't certain."
           },
           "confidence": {
             "$ref": "#/components/schemas/Confidence",
-            "description": "From our own checks, never from the AI. `verified`: found on the page and valid. `plausible`: valid, but not found where the AI said. `low`: not a valid value, or it can be read in two ways. `missing`: nothing was read."
+            "description": "From our own checks, never from the AI. `verified`: found on the page and valid. `plausible`: valid, but not found where the AI said. `low`: not a valid value, or it can be read in two ways. `missing`: nothing was read. `human_confirmed`: a person confirmed or corrected it; see `correction`."
           },
           "problem": {
             "anyOf": [
@@ -2156,6 +2478,17 @@
             "type": "boolean",
             "title": "Needs Check",
             "description": "A person must check this before it can be trusted."
+          },
+          "correction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CorrectionOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest, by a person."
           },
           "name": {
             "type": "string",
@@ -2192,6 +2525,7 @@
           "confidence",
           "problem",
           "needs_check",
+          "correction",
           "name",
           "page",
           "evidence"
@@ -2658,13 +2992,22 @@
             "type": "array",
             "title": "Decisions",
             "description": "Oldest first."
+          },
+          "by_people": {
+            "items": {
+              "$ref": "#/components/schemas/ByPersonOut"
+            },
+            "type": "array",
+            "title": "By People",
+            "description": "On the invoice, its order, its receipts and earlier invoices."
           }
         },
         "type": "object",
         "required": [
           "run",
           "case",
-          "decisions"
+          "decisions",
+          "by_people"
         ],
         "title": "ResultOut"
       },
@@ -2676,6 +3019,24 @@
           "admin"
         ],
         "title": "Role"
+      },
+      "RowRef": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/LineKind"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "position"
+        ],
+        "title": "RowRef"
       },
       "RunOut": {
         "properties": {
@@ -2899,7 +3260,7 @@
               }
             ],
             "title": "Raw Text",
-            "description": "Exactly as read from the page."
+            "description": "Exactly as read from the page. A correction never changes it."
           },
           "value": {
             "anyOf": [
@@ -2911,11 +3272,11 @@
               }
             ],
             "title": "Value",
-            "description": "What it means: an amount without signs and commas, or a date as YYYY-MM-DD. Null if that isn't certain."
+            "description": "The value in use: an amount without signs and commas, or a date as YYYY-MM-DD. Null if it isn't certain."
           },
           "confidence": {
             "$ref": "#/components/schemas/Confidence",
-            "description": "From our own checks, never from the AI. `verified`: found on the page and valid. `plausible`: valid, but not found where the AI said. `low`: not a valid value, or it can be read in two ways. `missing`: nothing was read."
+            "description": "From our own checks, never from the AI. `verified`: found on the page and valid. `plausible`: valid, but not found where the AI said. `low`: not a valid value, or it can be read in two ways. `missing`: nothing was read. `human_confirmed`: a person confirmed or corrected it; see `correction`."
           },
           "problem": {
             "anyOf": [
@@ -2933,6 +3294,17 @@
             "type": "boolean",
             "title": "Needs Check",
             "description": "A person must check this before it can be trusted."
+          },
+          "correction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CorrectionOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest, by a person."
           }
         },
         "type": "object",
@@ -2941,7 +3313,8 @@
           "value",
           "confidence",
           "problem",
-          "needs_check"
+          "needs_check",
+          "correction"
         ],
         "title": "ValueOut"
       },
@@ -3044,6 +3417,14 @@
           "confirmed"
         ],
         "title": "VendorStatus"
+      },
+      "Why": {
+        "type": "string",
+        "enum": [
+          "not_on_page",
+          "made_a_service"
+        ],
+        "title": "Why"
       }
     }
   }

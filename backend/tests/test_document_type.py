@@ -75,7 +75,7 @@ def test_every_value_is_shown_with_its_page_evidence_and_doubt(
     assert fields["grand_total"] == {
         "name": "grand_total", "raw_text": "₹1.00", "value": "1.00", "page": 1,
         "evidence": "₹56,817.00", "confidence": "plausible", "problem": "evidence_not_found",
-        "needs_check": True,
+        "needs_check": True, "correction": None,
     }  # fmt: skip
     first = document["lines"][0]
     assert (first["kind"], first["position"], first["page"]) == ("line", 1, 1)

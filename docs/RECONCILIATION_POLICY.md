@@ -117,6 +117,7 @@ For a wrong upload: an invoice, PO, GRN or credit note that should not be in Miz
 | Mark an invoice with no valid PO as goods or service *(R3, assumption)*: same roles that correct extracted fields, never client apps | ✓ | ✓ | — |
 | **Clear a fully matched invoice** (`MATCHED` / within tolerance, no open duplicate review) | ✓ (not if they corrected a critical field) | ✓ (not if they corrected a critical field) | — |
 | Link a document to a vendor that is **already confirmed**, or change that choice until an invoice that uses it is finally decided | ✓ | ✓ | — |
+| Say that an order's line is a **service**, or confirm it on an unsure value *(assumption, to confirm with a real accounts payable person: a service needs no goods receipt, so this skips that check)* | — | ✓ | — |
 | **Confirm a new vendor**, or add a new GSTIN to a known one *(assumption, to confirm with a real accounts payable person: a fake vendor is a common fraud, so the person who enters invoices shouldn't accept it)* | — | ✓ | — |
 | Clear a **suspected** duplicate (with reason) | ✓ | ✓ | — |
 | Withdraw or restore a document (with reason) *(assumption, §4a)* | ✓ | ✓ | — |
@@ -128,7 +129,20 @@ For a wrong upload: an invoice, PO, GRN or credit note that should not be in Miz
 
 **Reading and uploading:** all three roles can read records; AP Executive and Finance Manager can upload *(assumption, 24 Dec; the sessions didn't cover this)*.
 
-**Corrector cannot clear own corrections:** if a user corrected any critical field (the trust gate's list, §3: supplier GSTIN, invoice number, invoice date, PO reference, line quantity, price and amount, and totals) on an invoice, a **different** user must clear or approve it, even if it now matches.
+**Correcting a value.**
+- A person can confirm a value, correct it, or say that a header field isn't printed (never the number, the date or the grand total). A change needs a reason. What was read is kept, and the rules check a person's value like any other.
+- **Not found on the page:** a value that a person typed or confirmed, and that isn't in the document's text, is marked on the document and on the result. The mark blocks nothing, because on a poor scan the text may simply be unreadable. It is found if it stands anywhere on the document, so the mark doesn't say that it stands in the right place.
+- **An unreadable page** keeps the document in review, whatever is confirmed, because a row on it could be missing.
+- **Known limit:** a row can't be added or deleted. If one is missing, a Finance Manager must put the invoice on hold. Mizan doesn't notice a missing row by itself until `TOTALS` exists (Day 5).
+- **After a decision:** an invoice with a final decision can't be corrected (409). An order or a receipt can't once an invoice that uses it, under the old or the new order number, is cleared or approved (Day 6). A rejected invoice doesn't block that.
+- **Why §4a is stricter:** a withdrawal is refused after a reject too, because it takes the whole document away from the decision. A correction leaves the document, the old value and the rejected result with its own copy of the values. Without this difference, one rejected invoice would stop every correction for the other invoices of its order.
+- **No decision while a check is waiting:** hold and reject are refused (409) while a check of any document of the order is waiting or running. If the last check failed, they are refused until it is tried again.
+
+**Corrector cannot clear own corrections:** if a user corrected any critical field (the trust gate's list, §3: supplier GSTIN, invoice number, invoice date, PO reference, line quantity, price and amount, and totals) on an invoice, a **different** user must clear or approve it, even if it now matches. *Assumption, to confirm with a real accounts payable person:* confirming a critical field counts the same as correcting it, because it also makes an untrusted value trusted.
+
+**Open questions for a real accounts payable person:**
+- Does this also cover critical fields of the order and the receipts? Today only the invoice's own fields count.
+- Changing goods to a service, or an item code, can change the result, but neither is a critical field. Should they be?
 
 Procurement and warehouse act **outside Mizan** (in Tally). In Mizan they appear as the "waiting on" party on a case, not as logged-in users.
 

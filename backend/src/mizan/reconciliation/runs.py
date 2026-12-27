@@ -6,7 +6,7 @@ undecided invoice with that order number is checked again.
 
 import hashlib
 import json
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -14,27 +14,24 @@ from sqlalchemy import ColumnElement, Select, exists, false, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from mizan import vendors
+from mizan import records, vendors
 from mizan.jobs import ClaimedJob
 from mizan.models import (
     Approval,
     Case,
     Discrepancy,
     Document,
-    DocumentPage,
-    ExtractedField,
-    ExtractedLine,
     GoodsReceipt,
     GrnLine,
     Invoice,
     InvoiceLine,
+    Job,
     LineResultRow,
     PoLine,
     PurchaseOrder,
     ReconciliationRun,
     Vendor,
 )
-from mizan.pdf import has_usable_text
 from mizan.policy_config import active_policy
 from mizan.reconciliation.engine import (
     NOT_BUILT,
@@ -51,6 +48,7 @@ from mizan.reconciliation.engine import (
     RuleConfig,
     reconcile,
 )
+from mizan.records import CurrentRow
 
 _MATCHED = ("MATCHED", "MATCHED_WITHIN_TOLERANCE")
 
@@ -93,8 +91,16 @@ def lock(db: Session, invoice: Invoice) -> None:
 
 def lock_order_of(db: Session, document: Document) -> None:
     """The same lock, starting from any document. Take `vendors.lock` before it, never after."""
+    lock_orders(db, document, [order_number(db, document.id)])
+
+
+def lock_orders(db: Session, document: Document, numbers: Collection[str | None]) -> None:
+    """The locks of several orders that one document names, before and after a correction. Always
+    in the same sequence, so two people who need the same orders never wait for each other."""
     invoice = db.scalar(select(Invoice.id).where(Invoice.document_id == document.id))
-    _lock(db, document.org_id, _order_number(db, document.id) or str(invoice or document.id))
+    alone = str(invoice or document.id)
+    for order in sorted({number or alone for number in numbers}):
+        _lock(db, document.org_id, order)
 
 
 def _lock(db: Session, org_id: UUID, order: str) -> None:
@@ -113,13 +119,15 @@ def check_invoices(db: Session, job: ClaimedJob) -> None:
     unlinked = _unlinked(db, document)
     if is_waiting := db.scalar(unlinked.limit(1)) is not None:
         vendors.lock(db, job.org_id)
-    lock_order_of(db, document)
+    number = order_number(db, document_id)
+    lock_orders(db, document, [number])
+    if order_number(db, document_id) != number:
+        return  # corrected while we waited, so we hold the wrong lock. That queued new checks
     # Without the vendor lock nothing may be linked. A document that has just appeared has a job.
     again = unlinked.execution_options(populate_existing=True)
     for each in db.scalars(again).all() if is_waiting else ():
         if each.doc_type != "invoice" or not db.scalar(decided_invoices(db, each)):
             vendors.link_by_gstin(db, each)
-    number = _order_number(db, document_id)
     if number is not None:
         concerned = Invoice.po_reference == number
     else:
@@ -143,24 +151,79 @@ def _unlinked(db: Session, document: Document) -> Select[Document]:
         .where(Document.vendor_id.is_(None))
         .order_by(Document.created_at, Document.id)
     )
-    number = _order_number(db, document.id)
-    if number is None:
-        return unlinked.where(Document.id == document.id)
-    same_order = or_(
-        Document.id.in_(select(Invoice.document_id).where(Invoice.po_reference == number)),
-        Document.id.in_(
-            select(PurchaseOrder.document_id).where(PurchaseOrder.document_number == number)
-        ),
-        Document.id.in_(
-            select(GoodsReceipt.document_id).where(GoodsReceipt.po_reference == number)
-        ),
+    return unlinked.where(Document.id.in_(_of_same_order(db, document)))
+
+
+def _of_same_order(db: Session, document: Document) -> Select[UUID]:
+    """The ids of this document and of all others of its order."""
+    number = order_number(db, document.id)
+    same = [Document.id == document.id]
+    if number is not None:
+        same += [
+            Document.id.in_(select(Invoice.document_id).where(Invoice.po_reference == number)),
+            Document.id.in_(
+                select(PurchaseOrder.document_id).where(PurchaseOrder.document_number == number)
+            ),
+            Document.id.in_(
+                select(GoodsReceipt.document_id).where(GoodsReceipt.po_reference == number)
+            ),
+        ]
+    return select(Document.id).where(or_(*same))
+
+
+def last_check(db: Session, document: Document) -> Job | None:
+    """The check that says how up to date the results of this order are: one that is waiting or
+    running, or else the last one that ended. Each checks every invoice of the order, whichever
+    document caused it. `jobs` has no row-level security, so this names the client."""
+    ids = [str(each) for each in db.scalars(_of_same_order(db, document))]
+    is_waiting = Job.status.in_(("queued", "running"))
+    return db.scalar(
+        select(Job)
+        .where(
+            Job.org_id == document.org_id,
+            Job.type == "reconcile",
+            Job.payload["document_id"].astext.in_(ids),
+        )
+        .order_by(is_waiting.desc(), Job.updated_at.desc(), Job.created_at.desc(), Job.id)
+        .limit(1)
+        .execution_options(populate_existing=True)
     )
-    return unlinked.where(or_(Document.id == document.id, same_order))
+
+
+def undecided_invoices(db: Session, numbers: Collection[str | None]) -> Sequence[Invoice]:
+    """Of these orders. A hold isn't a final decision."""
+    named = [number for number in numbers if number is not None]
+    return db.scalars(
+        select(Invoice).where(Invoice.po_reference.in_(named), ~_decided()).order_by(Invoice.id)
+    ).all()
+
+
+def _decided() -> Any:
+    return exists().where(Approval.invoice_id == Invoice.id, Approval.decision != "hold")
+
+
+def keeps_from_correcting(db: Session, document: Document, numbers: Collection[str | None]) -> bool:
+    """Is there a decision that needs the values as they are?
+
+    An invoice with any final decision can't be corrected. An order or a receipt can't once an
+    invoice that uses it is cleared or approved (Day 6). A rejected one doesn't count: nothing was
+    paid, and its result keeps the values it was based on. A withdrawal is refused then too
+    (policy, sections 4a and 6).
+    """
+    if document.doc_type == "invoice":
+        concerned = select(Invoice.id).where(Invoice.document_id == document.id, _decided())
+    else:
+        paid = exists().where(
+            Approval.invoice_id == Invoice.id, Approval.decision.not_in(("hold", "reject"))
+        )
+        named = [number for number in numbers if number is not None]
+        concerned = select(Invoice.id).where(Invoice.po_reference.in_(named), paid)
+    return db.scalar(concerned.limit(1)) is not None
 
 
 def decided_invoices(db: Session, document: Document) -> Select[UUID]:
     """Invoices with a final decision that is based on this document."""
-    number = _order_number(db, document.id)
+    number = order_number(db, document.id)
     concerned: ColumnElement[bool]
     if document.doc_type == "invoice":
         concerned = Invoice.document_id == document.id
@@ -172,7 +235,8 @@ def decided_invoices(db: Session, document: Document) -> Select[UUID]:
     return select(Invoice.id).where(concerned, final).limit(1)
 
 
-def _order_number(db: Session, document_id: UUID) -> str | None:
+def order_number(db: Session, document_id: UUID) -> str | None:
+    """The number of the order that this document is, or names."""
     for column, table in (
         (Invoice.po_reference, Invoice),
         (PurchaseOrder.document_number, PurchaseOrder),
@@ -240,24 +304,32 @@ def _vendor_of(db: Session, document_id: UUID) -> UUID | None:
     return db.scalar(select(Document.vendor_id).where(Document.id == document_id))
 
 
-def load(db: Session, invoice: Invoice) -> ReconInput:
+def _compared_with(
+    db: Session, invoice: Invoice
+) -> tuple[Sequence[PurchaseOrder], PurchaseOrder | None, list[GoodsReceipt], list[Invoice]]:
+    """Every order with its number, the one that is used, its receipts and the earlier invoices."""
     number = invoice.po_reference
+    if number is None:
+        return [], None, [], []
+    orders = db.scalars(select(PurchaseOrder).where(PurchaseOrder.document_number == number)).all()
+    if len(orders) != 1:  # Mizan never picks one of several: then there is nothing to compare with
+        return orders, None, [], []
+    receipts = db.scalars(select(GoodsReceipt).where(GoodsReceipt.po_reference == number)).all()
+    return orders, orders[0], sorted(receipts, key=_sort_key), _earlier(db, invoice)
+
+
+def used_by(db: Session, invoice: Invoice) -> list[records.Record]:
+    """The invoice, and everything its result depends on."""
+    _, order, receipts, earlier = _compared_with(db, invoice)
+    return [invoice, *([order] if order else []), *receipts, *earlier]
+
+
+def load(db: Session, invoice: Invoice) -> ReconInput:
     vendor_id = _vendor_of(db, invoice.document_id)
-    orders = (
-        db.scalars(select(PurchaseOrder).where(PurchaseOrder.document_number == number)).all()
-        if number is not None
-        else []
-    )
-    # Mizan never picks one of several orders, so then there is nothing to compare with.
-    order = orders[0] if len(orders) == 1 else None
-    receipts: Sequence[GoodsReceipt] = []
-    earlier: Sequence[Invoice] = []
-    if order:
-        receipts = db.scalars(select(GoodsReceipt).where(GoodsReceipt.po_reference == number)).all()
-        earlier = _earlier(db, invoice)
+    orders, order, receipts, earlier = _compared_with(db, invoice)
     return ReconInput(
         invoice_id=invoice.id,
-        po_reference=number,
+        po_reference=invoice.po_reference,
         currency=invoice.currency,
         lines=[
             InvoiceLineIn(id=row.id, position=row.position, unit_price=row.unit_price,
@@ -269,7 +341,7 @@ def load(db: Session, invoice: Invoice) -> ReconInput:
         == "confirmed",
         orders_found=len(orders),
         order=_order(db, order) if order else None,
-        receipts=[_receipt(db, receipt) for receipt in sorted(receipts, key=_sort_key)],
+        receipts=[_receipt(db, receipt) for receipt in receipts],
         earlier=[
             EarlierInvoice(
                 lines=[Billed(**_billed(row, read)) for row, read in _invoice_lines(db, other)],
@@ -303,43 +375,34 @@ def _earlier(db: Session, invoice: Invoice) -> list[Invoice]:
 
 
 def _document(db: Session, record: Invoice | PurchaseOrder | GoodsReceipt) -> dict[str, Any]:
-    flagged = db.scalars(
-        select(ExtractedField)
-        .where(ExtractedField.run_id == record.run_id, ExtractedField.needs_check)
-        .order_by(ExtractedField.name)
-    )
     unchecked = [
-        field.name
-        for field in flagged
+        name
+        for name, field in sorted(records.values_of(db, record.run_id).header.items())
         # An invoice that prints no order number is on HOLD for that. There is nothing to check.
-        if not (
-            isinstance(record, Invoice)
-            and (field.name, field.problem) == ("po_reference", "not_present")
+        if field.needs_check
+        and not (
+            isinstance(record, Invoice) and (name, field.problem) == ("po_reference", "not_present")
         )
     ]
-    pages = db.execute(
-        select(DocumentPage.page_no, DocumentPage.text)
-        .where(DocumentPage.document_id == record.document_id)
-        .order_by(DocumentPage.page_no)
-    )
     return {
         "number": record.document_number,
         "unchecked": unchecked,
-        "unreadable_pages": [n for n, page in pages if not has_usable_text([page])],
+        "unreadable_pages": records.unreadable_pages(db, record.document_id),
     }
 
 
-def _unchecked(read: ExtractedLine) -> list[str]:
-    return sorted(name for name, cell in read.cells.items() if cell["needs_check"])
+def _unchecked(read: CurrentRow) -> list[str]:
+    return sorted(name for name, cell in read.cells.items() if cell.needs_check)
 
 
-def _sure(read: ExtractedLine, name: str) -> bool:
-    """Found on the page. Item code and goods or service aren't critical fields, but a wrong one
-    would compare the wrong lines or skip the receipt, so an unsure one isn't used."""
-    return bool(read.cells[name]["confidence"] == "verified")
+def _sure(read: CurrentRow, name: str) -> bool:
+    """Found on the page, or settled by a person. Item code and goods or service aren't critical
+    fields, but a wrong one would compare the wrong lines or skip the receipt, so an unsure one
+    isn't used."""
+    return read.cells[name].is_sure
 
 
-def _billed(row: InvoiceLine | PoLine, read: ExtractedLine) -> dict[str, Any]:
+def _billed(row: InvoiceLine | PoLine, read: CurrentRow) -> dict[str, Any]:
     # `po_line` stays empty: what is read as `line_no` may be the document's own serial number.
     return {
         "item_code": row.item_code if _sure(read, "item_code") else None,
@@ -348,24 +411,26 @@ def _billed(row: InvoiceLine | PoLine, read: ExtractedLine) -> dict[str, Any]:
     }
 
 
-def _invoice_lines(db: Session, invoice: Invoice) -> list[tuple[InvoiceLine, ExtractedLine]]:
+def _invoice_lines(db: Session, invoice: Invoice) -> list[tuple[InvoiceLine, CurrentRow]]:
     """Charges such as freight aren't compared with the order's lines (EXTRA_CHARGE, Day 5)."""
-    rows = db.execute(
-        select(InvoiceLine, ExtractedLine)
-        .join(ExtractedLine, ExtractedLine.id == InvoiceLine.extracted_line_id)
+    rows = db.scalars(
+        select(InvoiceLine)
         .where(InvoiceLine.invoice_id == invoice.id, InvoiceLine.line_kind == "item")
         .order_by(InvoiceLine.position)
     )
-    return [(row, read) for row, read in rows]
+    read = _read_rows(db, invoice)
+    return [(row, read[row.extracted_line_id]) for row in rows]
+
+
+def _read_rows(db: Session, record: records.Record) -> dict[UUID, CurrentRow]:
+    return {row.id: row for row in records.values_of(db, record.run_id).rows}
 
 
 def _order(db: Session, order: PurchaseOrder) -> OrderIn:
-    rows = db.execute(
-        select(PoLine, ExtractedLine)
-        .join(ExtractedLine, ExtractedLine.id == PoLine.extracted_line_id)
-        .where(PoLine.purchase_order_id == order.id)
-        .order_by(PoLine.position)
+    rows = db.scalars(
+        select(PoLine).where(PoLine.purchase_order_id == order.id).order_by(PoLine.position)
     )
+    read = _read_rows(db, order)
     return OrderIn(
         document_id=order.document_id,
         vendor_id=_vendor_of(db, order.document_id),
@@ -373,32 +438,35 @@ def _order(db: Session, order: PurchaseOrder) -> OrderIn:
             OrderLineIn(
                 id=row.id, position=row.position, line_no=row.line_no, unit_price=row.unit_price,
                 receipt_required=(
-                    row.receipt_required if _sure(read, "goods_or_service") else None
+                    row.receipt_required
+                    if _sure(read[row.extracted_line_id], "goods_or_service")
+                    else None
                 ),
-                **_billed(row, read),
+                **_billed(row, read[row.extracted_line_id]),
             )
-            for row, read in rows
+            for row in rows
         ],
         **_document(db, order),
     )  # fmt: skip
 
 
 def _receipt(db: Session, receipt: GoodsReceipt) -> ReceiptIn:
-    rows = db.execute(
-        select(GrnLine, ExtractedLine)
-        .join(ExtractedLine, ExtractedLine.id == GrnLine.extracted_line_id)
-        .where(GrnLine.goods_receipt_id == receipt.id)
-        .order_by(GrnLine.position)
+    rows = db.scalars(
+        select(GrnLine).where(GrnLine.goods_receipt_id == receipt.id).order_by(GrnLine.position)
     )
+    read = _read_rows(db, receipt)
     return ReceiptIn(
         document_id=receipt.document_id,
         vendor_id=_vendor_of(db, receipt.document_id),
         lines=[
             ReceiptLineIn(
-                position=row.position, accepted_qty=row.accepted_qty, unchecked=_unchecked(read),
-                item_code=row.item_code if _sure(read, "item_code") else None,
+                position=row.position, accepted_qty=row.accepted_qty,
+                unchecked=_unchecked(read[row.extracted_line_id]),
+                item_code=(
+                    row.item_code if _sure(read[row.extracted_line_id], "item_code") else None
+                ),
             )
-            for row, read in rows
+            for row in rows
         ],
         **_document(db, receipt),
     )  # fmt: skip

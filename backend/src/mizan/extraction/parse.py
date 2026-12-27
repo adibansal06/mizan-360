@@ -71,6 +71,24 @@ def numeric_dates(text: str) -> list[str]:
     return [m[0] for m in re.finditer(rf"(?<![\d./-]){_NUMERIC.pattern}(?![\d/-])", text, re.ASCII)]
 
 
+def dates_in(text: str) -> set[str]:
+    """Every date that a text could mean. 05/09/2026 gives two, because it can be read in two ways.
+    Only to look up a date that a person has given; a date is never read like this."""
+    found = set()
+    for form in (_ISO, _NUMERIC, _DAY_MONTH, _MONTH_DAY):
+        # From every position, so that "5 Nos 28-Aug-2026" isn't taken as one date and skipped.
+        pattern = rf"(?<![^\W_])(?<!\d[./-])(?=({form.pattern})(?![^\W_]))"
+        # The numbered group in _NUMERIC moves up by one.
+        for match in re.finditer(pattern.replace(r"\2", r"\3"), text, re.ASCII | re.IGNORECASE):
+            mark = _NUMERIC.fullmatch(match[1])
+            for clue in ("31{0}01{0}2000", "01{0}31{0}2000") if mark else ("",):  # day, month first
+                try:
+                    found.add(_date(match[1], [clue.format(mark[2])] if mark else ()))
+                except Unreadable:
+                    continue
+    return found
+
+
 def _iso(year: str, month: int, day: int) -> str:
     try:
         return date(int(year) + (2000 if len(year) == 2 else 0), month, day).isoformat()

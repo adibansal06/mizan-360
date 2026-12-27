@@ -19,7 +19,6 @@ from sqlalchemy.orm import Session
 from mizan import audit, jobs, records
 from mizan.models import (
     Document,
-    ExtractedField,
     GoodsReceipt,
     Invoice,
     PurchaseOrder,
@@ -74,17 +73,9 @@ def printed_on(db: Session, document: Document) -> Printed | None:
     record = records.record_of(db, document)
     if record is None:
         return None
-    fields = {
-        field.name: field
-        for field in db.scalars(
-            select(ExtractedField).where(
-                ExtractedField.run_id == record.run_id,
-                ExtractedField.name.in_(("vendor_name", "vendor_gstin", "buyer_gstin")),
-            )
-        )
-    }
+    fields = records.values_of(db, record.run_id).header
     ours, buyer = fields["vendor_gstin"], fields.get("buyer_gstin")
-    usable = ours.value if ours.confidence == "verified" else None
+    usable = ours.value if ours.is_sure and ours.is_seen else None
     if buyer and usable == buyer.value:  # one of the two was misread: never add ourselves
         usable = None
     return Printed(fields["vendor_name"].value, ours.value or ours.raw_text, usable)
@@ -205,6 +196,7 @@ def set_vendor(
     document.vendor_linked_by = person
     document.vendor_linked_at = func.now()
     document.vendor_link_reason = reason
+    records.new_version(document)
 
 
 def check_again(db: Session, document: Document, vendor: Vendor, gstins: Sequence[str]) -> None:

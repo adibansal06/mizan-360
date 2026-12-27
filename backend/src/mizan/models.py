@@ -231,6 +231,8 @@ class Document(Base):
     vendor_linked_by: Mapped[UUID | None]  # only if a person did it
     vendor_linked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     vendor_link_reason: Mapped[str | None] = mapped_column(Text)
+    # Goes up when it is read, its type is chosen, a value is corrected or its vendor changes.
+    version: Mapped[int] = mapped_column(server_default="1")
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = _now()
 
@@ -395,6 +397,57 @@ class ExtractedLine(Base):
     page_no: Mapped[int]
     evidence: Mapped[str] = mapped_column(Text)
     cells: Mapped[dict[str, dict[str, Any]]] = mapped_column(JSONB)
+
+
+class FieldCorrection(Base):
+    """What a person said about one value that was read. Never changed: the next one, with a higher
+    `document_version`, counts instead (mizan.records.values_of)."""
+
+    __tablename__ = "field_corrections"
+    __table_args__ = (
+        _link("document_id", "documents"),
+        _link("run_id", "extraction_runs"),
+        _link("extracted_line_id", "extracted_lines"),
+        _link("corrected_by", "users"),
+        CheckConstraint("action IN ('confirm', 'correct', 'not_printed')", name="action"),
+        CheckConstraint(
+            "(action = 'not_printed') = (new_value IS NULL)"
+            " AND (action = 'not_printed') = (found_on_page IS NULL)",
+            name="new_value",
+        ),
+        CheckConstraint(
+            "action <> 'confirm' OR new_value IS NOT DISTINCT FROM old_value", name="confirm"
+        ),
+        CheckConstraint(
+            "action <> 'not_printed' OR extracted_line_id IS NULL", name="not_printed"
+        ),
+        CheckConstraint(
+            "CASE WHEN new_value IS DISTINCT FROM old_value THEN btrim(coalesce(reason, '')) <> ''"
+            " ELSE true END",
+            name="reason",
+        ),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint(
+            "org_id", "run_id", "extracted_line_id", "name", "document_version",
+            name="uq_field_corrections_one_per_version", postgresql_nulls_not_distinct=True,
+        ),
+        Index(None, "org_id", "document_id"),
+    )  # fmt: skip
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    document_id: Mapped[UUID]
+    run_id: Mapped[UUID]  # the reading that it is about
+    extracted_line_id: Mapped[UUID | None]  # null: a field outside the tables
+    name: Mapped[str] = mapped_column(Text)
+    action: Mapped[str] = mapped_column(Text)
+    old_value: Mapped[str | None] = _text()  # the value in use until then
+    new_value: Mapped[str | None] = _text()
+    found_on_page: Mapped[bool | None]  # is the new value in the text of the document?
+    reason: Mapped[str | None] = _text()
+    corrected_by: Mapped[UUID]
+    document_version: Mapped[int]  # that this correction made
+    created_at: Mapped[datetime] = _now()
 
 
 # ---- Orders, receipts and invoices, filled from what was read (mizan.records) ----

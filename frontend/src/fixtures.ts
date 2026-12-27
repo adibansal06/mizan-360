@@ -33,13 +33,14 @@ export function field(
     needs_check: false,
     page: value === null ? null : 1,
     evidence: value,
+    correction: null,
     ...changes,
   };
 }
 
 export const cell = (value: string | null, changes: Partial<Schemas["ValueOut"]> = {}) => {
-  const { raw_text, confidence, problem, needs_check } = field("", value);
-  return { raw_text, value, confidence, problem, needs_check, ...changes };
+  const { raw_text, confidence, problem, needs_check, correction } = field("", value);
+  return { raw_text, value, confidence, problem, needs_check, correction, ...changes };
 };
 
 export const document_ = (
@@ -50,6 +51,7 @@ export const document_ = (
   lines: [],
   unreadable_pages: [],
   check_status: "done",
+  version: 4,
   ...changes,
 });
 
@@ -143,6 +145,7 @@ export const result = (changes: Partial<Schemas["ResultOut"]> = {}): Schemas["Re
   run: run(),
   case: { status: "open", created_at: "2026-12-27T04:31:00Z" },
   decisions: [],
+  by_people: [],
   ...changes,
 });
 

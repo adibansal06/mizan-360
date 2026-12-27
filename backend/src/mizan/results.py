@@ -1,5 +1,6 @@
 """The result of matching an invoice, and what a person decides about it."""
 
+from collections.abc import Mapping
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -11,14 +12,15 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from mizan import audit
+from mizan import audit, records
 from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
-from mizan.documents import UPLOAD_PATH, can_read, find_document
+from mizan.documents import UPLOAD_PATH, LineKind, can_read, find_document, names_of
 from mizan.errors import ApiError, error_responses
 from mizan.models import (
     Approval,
     Case,
+    Document,
     Invoice,
     InvoiceLine,
     ReconciliationRun,
@@ -123,10 +125,35 @@ class DecisionOut(BaseModel):
     created_at: datetime
 
 
+class Why(StrEnum):
+    NOT_ON_PAGE = "not_on_page"
+    MADE_A_SERVICE = "made_a_service"
+
+
+class ByPersonOut(BaseModel):
+    """A value that this result uses and that rests on a person's word. It blocks nothing, but look
+    at it before deciding."""
+
+    document_id: UUID
+    document_number: str | None
+    line: int | None = Field(description="The row on that document. Null: not in a table.")
+    kind: LineKind | None
+    name: str
+    why: Why = Field(
+        description="`not_on_page`: given or confirmed by a person, and not found in the text of"
+        " the document. `made_a_service`: a person said that this line of the order is a service,"
+        " so no goods receipt is needed."
+    )
+    by: str
+
+
 class ResultOut(BaseModel):
     run: RunOut | None = Field(description="The newest result. Null until the first check.")
     case: CaseOut | None = Field(description="Opened when an invoice doesn't match.")
     decisions: list[DecisionOut] = Field(description="Oldest first.")
+    by_people: list[ByPersonOut] = Field(
+        description="On the invoice, its order, its receipts and earlier invoices."
+    )
 
 
 Decider = Annotated[Principal, Depends(require(Permission.DECIDE_HELD))]
@@ -152,7 +179,7 @@ def get_result(db: Db, document_id: UUID) -> ResultOut:
     """
     invoice = _invoice(db, document_id)
     if invoice is None:
-        return ResultOut(run=None, case=None, decisions=[])
+        return ResultOut(run=None, case=None, decisions=[], by_people=[])
     run = runs.current(db, invoice.id)
     case = db.scalar(select(Case).where(Case.invoice_id == invoice.id))
     decisions = db.execute(
@@ -165,7 +192,39 @@ def get_result(db: Db, document_id: UUID) -> ResultOut:
         run=_run(db, run) if run else None,
         case=CaseOut.model_validate(case) if case else None,
         decisions=[_decision(row, name) for row, name in decisions],
+        by_people=_by_people(db, invoice),
     )
+
+
+def _by_people(db: Session, invoice: Invoice) -> list[ByPersonOut]:
+    found: list[tuple[records.Record, LineKind | None, int | None, str, Why, UUID]] = []
+
+    def look(
+        record: records.Record, kind: str | None, line: int | None,
+        values: Mapping[str, records.Current],
+    ) -> None:  # fmt: skip
+        for name, value in values.items():
+            if value.correction is None:
+                continue
+            row = (record, LineKind(kind) if kind else None, line, name)
+            if name == "goods_or_service" and value.value == "service":
+                found.append((*row, Why.MADE_A_SERVICE, value.correction.corrected_by))
+            if value.correction.found_on_page is False:
+                found.append((*row, Why.NOT_ON_PAGE, value.correction.corrected_by))
+
+    for record in runs.used_by(db, invoice):
+        values = records.values_of(db, record.run_id)
+        look(record, None, None, values.header)
+        for each in values.rows:
+            look(record, each.kind, each.position, each.cells)
+    people = names_of(db, [row[-1] for row in found])
+    return [
+        ByPersonOut(
+            document_id=record.document_id, document_number=record.document_number, kind=kind,
+            line=line, name=name, why=why, by=people[person],
+        )
+        for record, kind, line, name, why, person in found
+    ]  # fmt: skip
 
 
 def _run(db: Session, run: ReconciliationRun) -> RunOut:
@@ -224,6 +283,14 @@ def _decision(row: Approval, decided_by: str) -> DecisionOut:
     )  # fmt: skip
 
 
+def _waiting() -> ApiError:
+    return ApiError(
+        409, "check_waiting",
+        "Something on this order has changed, and the invoice is being checked again. Wait for the"
+        " new result",
+    )  # fmt: skip
+
+
 class DecisionIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -250,13 +317,19 @@ def decide(
     checked again when a document arrives. A reject is final, and the invoice no longer counts
     towards its order.
 
-    409: `newer_result` (look again first) · `already_rejected` · `already_on_hold` (on this same
+    409: `newer_result` (look again first) · `check_waiting` (a document of this order has
+    changed, and the new result isn't there yet) · `check_failed` (that check failed: `POST
+    /documents/{id}/retry` tries it again) · `already_rejected` · `already_on_hold` (on this same
     result) · `no_open_case` (it matched, or wasn't checked yet).
     """
     invoice = _invoice(db, document_id)
     if invoice is None:
         raise ApiError(409, "no_open_case", "This invoice has no open case")
     runs.lock(db, invoice)  # no new result can appear until this is saved
+    seen = invoice.po_reference
+    db.refresh(invoice)
+    if invoice.po_reference != seen:  # corrected while we waited, so we hold the wrong lock
+        raise _waiting()
     case = db.scalar(select(Case).where(Case.invoice_id == invoice.id))
     run = runs.current(db, invoice.id)
     if case is None or run is None:
@@ -271,6 +344,14 @@ def decide(
         raise ApiError(409, "already_rejected", "This invoice has already been rejected")
     if run.id != body.run_id:
         raise ApiError(409, "newer_result", "This invoice was checked again. Look at the result")
+    check = runs.last_check(db, db.get_one(Document, document_id))
+    if check and check.status == "failed":
+        raise ApiError(
+            409, "check_failed",
+            "This invoice may be out of date, because its last check failed. Try again first",
+        )  # fmt: skip
+    if check and check.status != "done":
+        raise _waiting()
     if last and last.run_id == run.id and body.decision is Decision.HOLD:
         raise ApiError(409, "already_on_hold", "This invoice is already on hold")
 
