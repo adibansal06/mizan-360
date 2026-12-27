@@ -491,6 +491,14 @@ class InvoiceExtraction(BaseModel):
 - **Explanations:** each `discrepancy` stores the documents and fields compared, the values found, the rule id and version, the computed difference, the tolerance applied and a reason string **built by code**: "Invoiced 120 NOS vs accepted received 100 NOS on PO-2231 line 2 (GRN-778, GRN-791). Excess 20 exceeds tolerance 0."
 - **Config:** `rule_configs` rows are immutable; activating a new version only affects new runs. The engine code contains no limit; it uses only the `config` it receives (from Day 3, policy §5). Precedence: org default → (stretch) supplier override → never per-run overrides in the MVP.
 - **Re-evaluation triggers [D]** (missed so far): a new GRN linked, a PO changed, an invoice corrected, the vendor confirmed, an invoice marked as goods or service, a document withdrawn or restored (ADR-031), or a rule config activated → enqueue reconcile for affected invoices. New runs supersede old ones; **if a case was already decided on a superseded run, it's flagged `decision_on_stale_run` for review**, never silently changed.
+- **As built (Day 3, `mizan/reconciliation/`):**
+  - Rules so far: `PRICE_VARIANCE`, `QTY_VS_RECEIVED`, `QTY_VS_ORDERED`, `TRUST_GATE`, `awaiting_receipt`, `vendor_unconfirmed`, `awaiting_classification`. Every run stores the rules that did not run (`not_checked`).
+  - Vendors are linked on Day 4, so until then every invoice is at best `NEEDS_REVIEW (vendor_unconfirmed)`.
+  - Every order, receipt or invoice that is read starts its own `reconcile` job, which checks all undecided invoices with that order number. A check that changes nothing adds no run.
+  - "Earlier" invoices are ordered by date, then number, then upload, so the upload order doesn't matter. One without a date comes last.
+  - The lock is on the client and the order **number**, because the order itself may not be uploaded yet. A decision takes the same lock.
+  - An item code, or goods or service, that wasn't found on the page isn't used. The line then needs review.
+  - **Gap:** some receipts print the order's line number in a "PO line" column. The extraction only returns `line_no`, which can't be told from a serial number, so real documents are paired by item code only.
 - **Rounding [D/M]:** `ROUND_HALF_UP` at 2 places for money, applied once at line level. Totals are summed from rounded lines (the common invoicing convention); confirm with the mentor.
 - **Concurrency:** per-PO advisory lock (§2.8).
 - **Tests (test-first):**

@@ -8,9 +8,10 @@ from sqlalchemy.orm import Session
 
 from mizan import audit
 from mizan.config import Settings, get_settings
-from mizan.db import make_engine
+from mizan.db import make_engine, scope_to_org
 from mizan.models import Org, User
 from mizan.policy import Role
+from mizan.policy_config import add_default_policy
 from mizan.security import hash_password
 
 # Client -> (username, display name, role). Usernames are unique across all clients. The second
@@ -31,13 +32,15 @@ def seed(settings: Settings) -> list[str]:
         raise SystemExit("Set DEMO_PASSWORD (at least 12 characters) in .env first")
     engine = make_engine(settings)
     created = []
-    with Session(engine) as db, db.begin():
-        for org_name, users in CLIENTS.items():
+    for org_name, users in CLIENTS.items():
+        with Session(engine) as db, db.begin():  # a session belongs to one client
             org = db.scalar(select(Org).where(Org.name == org_name))
             if org is None:
                 org = Org(name=org_name)
                 db.add(org)
                 db.flush()
+            scope_to_org(db, org.id)
+            add_default_policy(db)
             for username, display_name, role in users:
                 if db.scalar(select(User).where(User.username == username)):
                     continue

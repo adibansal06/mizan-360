@@ -206,7 +206,8 @@ export interface paths {
         put?: never;
         /**
          * Read a failed document again
-         * @description 409 `not_failed` if it isn't `failed`, so two quick clicks give one retry.
+         * @description Also for a document whose `check_status` is `failed`: then only the matching runs again, and
+         *     its status stays. 409 `not_failed` if neither failed, so two quick clicks give one retry.
          */
         post: operations["retry_document_api_v1_documents__document_id__retry_post"];
         delete?: never;
@@ -239,6 +240,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the result of matching an invoice
+         * @description How the invoice compares with its order and receipts, and why. Amounts and quantities are
+         *     strings, never JSON numbers. 404 `not_an_invoice` for other documents.
+         */
+        get: operations["get_result_api_v1_documents__document_id__result_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hold or reject an invoice
+         * @description Only a logged-in Finance Manager. After a hold the case stays open, and the invoice is still
+         *     checked again when a document arrives. A reject is final, and the invoice no longer counts
+         *     towards its order.
+         *
+         *     409: `newer_result` (look again first) · `already_rejected` · `already_on_hold` (on this same
+         *     result) · `no_open_case` (it matched, or wasn't checked yet).
+         */
+        post: operations["decide_api_v1_documents__document_id__decisions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -254,6 +301,25 @@ export interface components {
             /** @description What the document is. `credit_note` is refused for now. */
             doc_type: components["schemas"]["DocumentType"];
         };
+        /** CaseOut */
+        CaseOut: {
+            status: components["schemas"]["CaseStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * CaseStatus
+         * @enum {string}
+         */
+        CaseStatus: "open" | "decided";
+        /**
+         * CheckStatus
+         * @enum {string}
+         */
+        CheckStatus: "waiting" | "done" | "failed";
         /**
          * Confidence
          * @enum {string}
@@ -265,6 +331,48 @@ export interface components {
             username: string;
             /** Password */
             password: string;
+        };
+        /**
+         * Decision
+         * @description Clearing and approving come later, when every check exists.
+         * @enum {string}
+         */
+        Decision: "hold" | "reject";
+        /** DecisionIn */
+        DecisionIn: {
+            /**
+             * Run Id
+             * Format: uuid
+             * @description The result you are looking at: `run.id`.
+             */
+            run_id: string;
+            decision: components["schemas"]["Decision"];
+            /** Reason */
+            reason: string;
+        };
+        /** DecisionOut */
+        DecisionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            decision: components["schemas"]["Decision"];
+            /** Reason */
+            reason: string;
+            /**
+             * Run Id
+             * Format: uuid
+             * @description The result it was based on.
+             */
+            run_id: string;
+            /** Decided By */
+            decided_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * DetectedType
@@ -324,6 +432,8 @@ export interface components {
              * @description Pages without text, such as scans. Nothing on them can be verified yet.
              */
             unreadable_pages: number[];
+            /** @description Matching the invoices of this document's order, after it was read. Null: not started. `failed`: the document is fine, and `POST /documents/{id}/retry` tries again. */
+            check_status: components["schemas"]["CheckStatus"] | null;
         };
         /** DocumentList */
         DocumentList: {
@@ -472,6 +582,48 @@ export interface components {
                 [key: string]: components["schemas"]["ValueOut"];
             };
         };
+        /** LineResultOut */
+        LineResultOut: {
+            /** Line */
+            line: number;
+            /** Item Code */
+            item_code: string | null;
+            /** Description */
+            description: string | null;
+            /** Unit */
+            unit: string | null;
+            /**
+             * Po Line
+             * @description The line of the order it was compared with.
+             */
+            po_line: string | null;
+            mode: components["schemas"]["Mode"] | null;
+            /** @description Null if there was no order to compare with. */
+            outcome: components["schemas"]["Outcome"] | null;
+            /** Ordered */
+            ordered: string | null;
+            /**
+             * Accepted
+             * @description Over all receipts. Null for a service.
+             */
+            accepted: string | null;
+            /**
+             * Invoiced
+             * @description On this line of this invoice.
+             */
+            invoiced: string | null;
+            /**
+             * Invoiced Before
+             * @description On earlier invoices for this order.
+             */
+            invoiced_before: string | null;
+            /** Order Price */
+            order_price: string | null;
+            /** Invoice Price */
+            invoice_price: string | null;
+            /** Receipts */
+            receipts: components["schemas"]["SourceOut"][];
+        };
         /** Me */
         Me: {
             /**
@@ -486,10 +638,117 @@ export interface components {
             role: components["schemas"]["Role"];
         };
         /**
+         * Mode
+         * @enum {string}
+         */
+        Mode: "three_way" | "two_way";
+        /**
+         * Outcome
+         * @enum {string}
+         */
+        Outcome: "MATCHED" | "MATCHED_WITHIN_TOLERANCE" | "NEEDS_REVIEW" | "INCOMPLETE" | "MISMATCH" | "HOLD";
+        /** ReasonOut */
+        ReasonOut: {
+            outcome: components["schemas"]["Outcome"];
+            /**
+             * Rule
+             * @description A rule of the policy, such as `PRICE_VARIANCE`.
+             */
+            rule: string | null;
+            /**
+             * Code
+             * @description A situation without a rule of its own, such as `awaiting_receipt`.
+             */
+            code: string | null;
+            /**
+             * Line
+             * @description The invoice's line. Null: the whole invoice.
+             */
+            line: number | null;
+            /**
+             * Sentence
+             * @description The reason in words, written by code, never by the AI.
+             */
+            sentence: string;
+            /** Difference */
+            difference: string | null;
+            /**
+             * Limits
+             * @description The limits of the policy that were applied.
+             */
+            limits: {
+                [key: string]: string;
+            };
+        };
+        /** ResultOut */
+        ResultOut: {
+            /** @description The newest result. Null until the first check. */
+            run: components["schemas"]["RunOut"] | null;
+            /** @description Opened when an invoice doesn't match. */
+            case: components["schemas"]["CaseOut"] | null;
+            /**
+             * Decisions
+             * @description Oldest first.
+             */
+            decisions: components["schemas"]["DecisionOut"][];
+        };
+        /**
          * Role
          * @enum {string}
          */
         Role: "clerk" | "manager" | "admin";
+        /** RunOut */
+        RunOut: {
+            /**
+             * Id
+             * Format: uuid
+             * @description Send this with a decision.
+             */
+            id: string;
+            /** Run No */
+            run_no: number;
+            /** @description The worst of its reasons. `MATCHED` means ready to clear, never approved. */
+            outcome: components["schemas"]["Outcome"];
+            /** Policy Version */
+            policy_version: number;
+            /**
+             * Limits
+             * @description Every limit of that policy version.
+             */
+            limits: {
+                [key: string]: string;
+            };
+            /**
+             * Not Checked
+             * @description Rules of the policy that did not run.
+             */
+            not_checked: string[];
+            /** Currency */
+            currency: string | null;
+            order: components["schemas"]["SourceOut"] | null;
+            /**
+             * Reasons
+             * @description All of them, worst first.
+             */
+            reasons: components["schemas"]["ReasonOut"][];
+            /** Lines */
+            lines: components["schemas"]["LineResultOut"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** SourceOut */
+        SourceOut: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Number */
+            number: string | null;
+        };
         /** TypeChoice */
         TypeChoice: {
             doc_type: components["schemas"]["DocumentType"];
@@ -1168,6 +1427,135 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_result_api_v1_documents__document_id__result_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    decide_api_v1_documents__document_id__decisions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionOut"];
                 };
             };
             /** @description Unauthorized */

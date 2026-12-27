@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from mizan import jobs
 from mizan.extraction.check import Reading
 from mizan.extraction.fields import NUMERIC, SPECS
 from mizan.models import (
@@ -101,6 +102,11 @@ def save_reading(db: Session, document: Document, run: ExtractionRun, reading: R
         fill_record(db, document, run)
 
 
+def check_key(document: Document, run: ExtractionRun) -> str:
+    """Each reading starts its own check. With one key for all, `enqueue` would drop the second."""
+    return f"reconcile:{document.id}:{run.id}"
+
+
 def _typed(kinds: Mapping[str, str], values: Mapping[str, str | None]) -> dict[str, Any]:
     """Text to Decimal and date, for the columns."""
     typed: dict[str, Any] = {}
@@ -136,3 +142,7 @@ def fill_record(db: Session, document: Document, run: ExtractionRun) -> None:
             line_table(**{parent: record.id}, extracted_line_id=row.id, position=position, **cells)
         )
     db.flush()
+    # Files are read in any order, so each one starts a check of its order's invoices.
+    payload = {"document_id": str(document.id)}  # not the order's number, which is document text
+    key = check_key(document, run)
+    jobs.enqueue(db, "reconcile", payload, org_id=document.org_id, key=key)

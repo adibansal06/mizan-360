@@ -304,7 +304,8 @@ def test_the_daily_budget_is_per_client_and_indian_day(queue: Engine, owner_engi
     work(queue, make_ai(perfect(D04), daily_budget=limit)[0])
     assert state(queue, document) == ("extracted", None)
     theirs = add(queue, org=other)
-    work(queue, make_ai(daily_budget=limit)[0])
+    # Two jobs: the first document's check is waiting too.
+    work(queue, make_ai(daily_budget=limit)[0], times=2)
     assert state(queue, theirs, other) == ("failed", "budget_exceeded")
 
 

@@ -512,3 +512,183 @@ class InvoiceLine(_Line, _Priced, Base):
 
     invoice_id: Mapped[UUID]
     line_kind: Mapped[str] = mapped_column(Text)
+
+
+# ---- Matching (mizan.reconciliation) ----
+
+_OUTCOMES = (
+    "('MATCHED', 'MATCHED_WITHIN_TOLERANCE', 'NEEDS_REVIEW', 'INCOMPLETE', 'MISMATCH', 'HOLD')"
+)
+
+
+def _json() -> Mapped[dict[str, Any]]:
+    return mapped_column(JSONB)
+
+
+class RuleConfigVersion(Base):
+    """One version of a client's policy (mizan.policy_config). Never changed; the highest version
+    is in use. Only the first has no human author."""
+
+    __tablename__ = "rule_configs"
+    __table_args__ = (
+        _link("created_by", "users"),
+        CheckConstraint("version >= 1", name="version"),
+        CheckConstraint(
+            "is_system_default = (version = 1) AND is_system_default = (created_by IS NULL)",
+            name="only_the_default_has_no_author",
+        ),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "version"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    version: Mapped[int]
+    params: Mapped[dict[str, Any]] = _json()  # numbers as text (engine.RuleConfig)
+    is_system_default: Mapped[bool]
+    created_by: Mapped[UUID | None]
+    reason: Mapped[str | None] = _text()
+    diff_from_previous: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    activated_at: Mapped[datetime] = _now()
+
+
+class ReconciliationRun(Base):
+    """One result of matching one invoice, with everything it was based on. Never changed: a new
+    check adds a new run, and the highest `run_no` is the current one."""
+
+    __tablename__ = "reconciliation_runs"
+    __table_args__ = (
+        _link("invoice_id", "invoices"),
+        _link("rule_config_id", "rule_configs"),
+        CheckConstraint(f"outcome IN {_OUTCOMES}", name="outcome"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "invoice_id", "run_no"),
+        UniqueConstraint("org_id", "invoice_id", "id"),  # a decision links to both together
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    invoice_id: Mapped[UUID]
+    run_no: Mapped[int]  # the invoice's first is 1
+    rule_config_id: Mapped[UUID]
+    outcome: Mapped[str] = mapped_column(Text)
+    snapshot: Mapped[dict[str, Any]] = _json()  # engine.ReconInput
+    snapshot_hash: Mapped[str] = mapped_column(Text)
+    engine_version: Mapped[str] = mapped_column(Text)
+    limits: Mapped[dict[str, Any]] = _json()  # the policy's params, as used
+    not_checked: Mapped[list[str]] = mapped_column(JSONB)  # rules of the policy that didn't run
+    created_at: Mapped[datetime] = _now()
+
+
+class LineResultRow(Base):
+    """What one invoice line was compared with."""
+
+    __tablename__ = "line_results"
+    __table_args__ = (
+        _link("run_id", "reconciliation_runs"),
+        _link("invoice_line_id", "invoice_lines"),
+        _link("po_line_id", "po_lines"),
+        CheckConstraint("mode IN ('three_way', 'two_way')", name="mode"),
+        CheckConstraint(f"outcome IN {_OUTCOMES}", name="outcome"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "run_id", "line"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    run_id: Mapped[UUID]
+    line: Mapped[int]
+    invoice_line_id: Mapped[UUID]
+    po_line_id: Mapped[UUID | None]
+    po_line: Mapped[str | None] = _text()  # how the order names its line
+    mode: Mapped[str | None] = _text()
+    outcome: Mapped[str | None] = _text()  # null: there was no order to compare with
+    ordered: Mapped[Decimal | None] = _number()
+    accepted: Mapped[Decimal | None] = _number()
+    invoiced: Mapped[Decimal | None] = _number()
+    invoiced_before: Mapped[Decimal | None] = _number()  # on earlier invoices
+    order_price: Mapped[Decimal | None] = _number()
+    invoice_price: Mapped[Decimal | None] = _number()
+    receipts: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)  # document_id and number
+
+
+class Discrepancy(Base):
+    """One reason for a result, with a sentence written by our code."""
+
+    __tablename__ = "discrepancies"
+    __table_args__ = (
+        _link("run_id", "reconciliation_runs"),
+        CheckConstraint(f"outcome IN {_OUTCOMES}", name="outcome"),
+        CheckConstraint("num_nonnulls(rule_id, code) >= 1", name="rule_or_code"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "run_id", "position"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    run_id: Mapped[UUID]
+    position: Mapped[int]  # worst first
+    line: Mapped[int | None]  # null: the whole invoice
+    outcome: Mapped[str] = mapped_column(Text)
+    rule_id: Mapped[str | None] = _text()
+    code: Mapped[str | None] = _text()  # a situation that has no rule of its own
+    rule_version: Mapped[str] = mapped_column(Text)
+    values: Mapped[dict[str, Any]] = _json()  # what was compared, as text
+    difference: Mapped[Decimal | None] = _number()
+    limits: Mapped[dict[str, Any]] = _json()
+    sentence: Mapped[str] = mapped_column(Text)
+
+
+class Case(Base):
+    """The exception of an invoice that didn't match. One per invoice, whatever later runs say."""
+
+    __tablename__ = "cases"
+    __table_args__ = (
+        _link("invoice_id", "invoices"),
+        CheckConstraint("status IN ('open', 'decided')", name="status"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "invoice_id"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    invoice_id: Mapped[UUID]
+    status: Mapped[str] = mapped_column(Text, server_default="open")
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
+
+
+class Approval(Base):
+    """A person's decision, and the run it was based on. Never changed. Clearing and approving are
+    added on Day 6; until then the database refuses them too."""
+
+    __tablename__ = "approvals"
+    __table_args__ = (
+        _link("case_id", "cases"),
+        _link("decided_by", "users"),
+        ForeignKeyConstraint(
+            ["org_id", "invoice_id", "run_id"],
+            [
+                "reconciliation_runs.org_id",
+                "reconciliation_runs.invoice_id",
+                "reconciliation_runs.id",
+            ],
+        ),
+        CheckConstraint("decision IN ('hold', 'reject')", name="decision"),
+        CheckConstraint("btrim(reason) <> ''", name="reason"),
+        UniqueConstraint("org_id", "id"),
+        Index(
+            "uq_approvals_one_final", "org_id", "invoice_id", unique=True,
+            postgresql_where=text("decision <> 'hold'"),
+        ),
+    )  # fmt: skip
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    case_id: Mapped[UUID]
+    invoice_id: Mapped[UUID]
+    run_id: Mapped[UUID]
+    decision: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str] = mapped_column(Text)
+    decided_by: Mapped[UUID]
+    created_at: Mapped[datetime] = _now()

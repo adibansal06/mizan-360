@@ -1,0 +1,297 @@
+"""The result of matching an invoice, and what a person decides about it."""
+
+from datetime import datetime
+from decimal import Decimal
+from enum import StrEnum
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from mizan import audit
+from mizan.auth import CurrentUser, Principal, require
+from mizan.db import Db
+from mizan.documents import UPLOAD_PATH, can_read, find_document
+from mizan.errors import ApiError, error_responses
+from mizan.models import (
+    Approval,
+    Case,
+    Invoice,
+    InvoiceLine,
+    ReconciliationRun,
+    RuleConfigVersion,
+    User,
+)
+from mizan.policy import Permission
+from mizan.reconciliation import runs
+
+router = APIRouter(prefix=UPLOAD_PATH, tags=["results"])
+
+
+class Outcome(StrEnum):
+    MATCHED = "MATCHED"
+    MATCHED_WITHIN_TOLERANCE = "MATCHED_WITHIN_TOLERANCE"
+    NEEDS_REVIEW = "NEEDS_REVIEW"
+    INCOMPLETE = "INCOMPLETE"
+    MISMATCH = "MISMATCH"
+    HOLD = "HOLD"
+
+
+class Mode(StrEnum):
+    THREE_WAY = "three_way"
+    TWO_WAY = "two_way"
+
+
+class SourceOut(BaseModel):
+    document_id: UUID
+    number: str | None
+
+
+class ReasonOut(BaseModel):
+    outcome: Outcome
+    rule: str | None = Field(description="A rule of the policy, such as `PRICE_VARIANCE`.")
+    code: str | None = Field(
+        description="A situation without a rule of its own, such as `awaiting_receipt`."
+    )
+    line: int | None = Field(description="The invoice's line. Null: the whole invoice.")
+    sentence: str = Field(description="The reason in words, written by code, never by the AI.")
+    difference: Decimal | None
+    limits: dict[str, str] = Field(description="The limits of the policy that were applied.")
+
+
+class LineResultOut(BaseModel):
+    line: int
+    item_code: str | None
+    description: str | None
+    unit: str | None
+    po_line: str | None = Field(description="The line of the order it was compared with.")
+    mode: Mode | None
+    outcome: Outcome | None = Field(description="Null if there was no order to compare with.")
+    ordered: Decimal | None
+    accepted: Decimal | None = Field(description="Over all receipts. Null for a service.")
+    invoiced: Decimal | None = Field(description="On this line of this invoice.")
+    invoiced_before: Decimal | None = Field(description="On earlier invoices for this order.")
+    order_price: Decimal | None
+    invoice_price: Decimal | None
+    receipts: list[SourceOut]
+
+
+class RunOut(BaseModel):
+    id: UUID = Field(description="Send this with a decision.")
+    run_no: int
+    outcome: Outcome = Field(
+        description="The worst of its reasons. `MATCHED` means ready to clear, never approved."
+    )
+    policy_version: int
+    limits: dict[str, str] = Field(description="Every limit of that policy version.")
+    not_checked: list[str] = Field(description="Rules of the policy that did not run.")
+    currency: str | None
+    order: SourceOut | None
+    reasons: list[ReasonOut] = Field(description="All of them, worst first.")
+    lines: list[LineResultOut]
+    created_at: datetime
+
+
+class CaseStatus(StrEnum):
+    OPEN = "open"
+    DECIDED = "decided"
+
+
+class CaseOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    status: CaseStatus
+    created_at: datetime
+
+
+class Decision(StrEnum):
+    """Clearing and approving come later, when every check exists."""
+
+    HOLD = "hold"
+    REJECT = "reject"
+
+
+class DecisionOut(BaseModel):
+    id: UUID
+    decision: Decision
+    reason: str
+    run_id: UUID = Field(description="The result it was based on.")
+    decided_by: str
+    created_at: datetime
+
+
+class ResultOut(BaseModel):
+    run: RunOut | None = Field(description="The newest result. Null until the first check.")
+    case: CaseOut | None = Field(description="Opened when an invoice doesn't match.")
+    decisions: list[DecisionOut] = Field(description="Oldest first.")
+
+
+Decider = Annotated[Principal, Depends(require(Permission.DECIDE_HELD))]
+
+
+def _invoice(db: Session, document_id: UUID) -> Invoice | None:
+    """Null for an invoice that wasn't read yet, or whose type is in question."""
+    document = find_document(db, document_id)
+    if document.doc_type != "invoice":
+        raise ApiError(404, "not_an_invoice", "Only an invoice has a result")
+    return db.scalar(select(Invoice).where(Invoice.document_id == document.id))
+
+
+@router.get(
+    "/{document_id}/result",
+    summary="Get the result of matching an invoice",
+    dependencies=[can_read],
+    responses=error_responses(401, 403, 404, 422),
+)
+def get_result(db: Db, document_id: UUID) -> ResultOut:
+    """How the invoice compares with its order and receipts, and why. Amounts and quantities are
+    strings, never JSON numbers. 404 `not_an_invoice` for other documents.
+    """
+    invoice = _invoice(db, document_id)
+    if invoice is None:
+        return ResultOut(run=None, case=None, decisions=[])
+    run = runs.current(db, invoice.id)
+    case = db.scalar(select(Case).where(Case.invoice_id == invoice.id))
+    decisions = db.execute(
+        select(Approval, User.display_name)
+        .join(User, User.id == Approval.decided_by)
+        .where(Approval.invoice_id == invoice.id)
+        .order_by(Approval.created_at, Approval.id)
+    )
+    return ResultOut(
+        run=_run(db, run) if run else None,
+        case=CaseOut.model_validate(case) if case else None,
+        decisions=[_decision(row, name) for row, name in decisions],
+    )
+
+
+def _run(db: Session, run: ReconciliationRun) -> RunOut:
+    order = run.snapshot["order"]
+    printed = {
+        row.id: row
+        for row in db.scalars(select(InvoiceLine).where(InvoiceLine.invoice_id == run.invoice_id))
+    }
+    return RunOut(
+        id=run.id,
+        run_no=run.run_no,
+        outcome=Outcome(run.outcome),
+        policy_version=db.scalars(
+            select(RuleConfigVersion.version).where(RuleConfigVersion.id == run.rule_config_id)
+        ).one(),
+        limits=run.limits,
+        not_checked=run.not_checked,
+        currency=run.snapshot["currency"],
+        order=SourceOut(document_id=order["document_id"], number=order["number"])
+        if order
+        else None,
+        reasons=[
+            ReasonOut(
+                outcome=Outcome(row.outcome), rule=row.rule_id, code=row.code, line=row.line,
+                sentence=row.sentence, difference=row.difference, limits=row.limits,
+            )
+            for row in runs.reasons_of(db, run.id)
+        ],
+        lines=[
+            LineResultOut(
+                line=row.line,
+                item_code=printed[row.invoice_line_id].item_code,
+                description=printed[row.invoice_line_id].description,
+                unit=printed[row.invoice_line_id].unit,
+                po_line=row.po_line,
+                mode=Mode(row.mode) if row.mode else None,
+                outcome=Outcome(row.outcome) if row.outcome else None,
+                ordered=row.ordered,
+                accepted=row.accepted,
+                invoiced=row.invoiced,
+                invoiced_before=row.invoiced_before,
+                order_price=row.order_price,
+                invoice_price=row.invoice_price,
+                receipts=[SourceOut(**source) for source in row.receipts],
+            )
+            for row in runs.lines_of(db, run.id)
+        ],
+        created_at=run.created_at,
+    )  # fmt: skip
+
+
+def _decision(row: Approval, decided_by: str) -> DecisionOut:
+    return DecisionOut(
+        id=row.id, decision=Decision(row.decision), reason=row.reason, run_id=row.run_id,
+        decided_by=decided_by, created_at=row.created_at,
+    )  # fmt: skip
+
+
+class DecisionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: UUID = Field(description="The result you are looking at: `run.id`.")
+    decision: Decision
+    reason: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=1000, pattern=r"^[^\x00]*$"
+        ),
+    ]
+
+
+@router.post(
+    "/{document_id}/decisions",
+    status_code=201,
+    summary="Hold or reject an invoice",
+    responses=error_responses(401, 403, 404, 409, 422),
+)
+def decide(
+    db: Db, principal: Decider, user: CurrentUser, document_id: UUID, body: DecisionIn
+) -> DecisionOut:
+    """Only a logged-in Finance Manager. After a hold the case stays open, and the invoice is still
+    checked again when a document arrives. A reject is final, and the invoice no longer counts
+    towards its order.
+
+    409: `newer_result` (look again first) · `already_rejected` · `already_on_hold` (on this same
+    result) · `no_open_case` (it matched, or wasn't checked yet).
+    """
+    invoice = _invoice(db, document_id)
+    if invoice is None:
+        raise ApiError(409, "no_open_case", "This invoice has no open case")
+    runs.lock(db, invoice)  # no new result can appear until this is saved
+    case = db.scalar(select(Case).where(Case.invoice_id == invoice.id))
+    run = runs.current(db, invoice.id)
+    if case is None or run is None:
+        raise ApiError(409, "no_open_case", "This invoice has no open case")
+    last = db.scalar(
+        select(Approval)
+        .where(Approval.invoice_id == invoice.id)
+        .order_by(Approval.created_at.desc(), Approval.id.desc())
+        .limit(1)
+    )
+    if last and last.decision == Decision.REJECT:
+        raise ApiError(409, "already_rejected", "This invoice has already been rejected")
+    if run.id != body.run_id:
+        raise ApiError(409, "newer_result", "This invoice was checked again. Look at the result")
+    if last and last.run_id == run.id and body.decision is Decision.HOLD:
+        raise ApiError(409, "already_on_hold", "This invoice is already on hold")
+
+    decision = Approval(
+        case_id=case.id, invoice_id=invoice.id, run_id=run.id, decision=body.decision.value,
+        reason=body.reason, decided_by=user.id,
+    )  # fmt: skip
+    db.add(decision)
+    if body.decision is Decision.REJECT:
+        case.status = CaseStatus.DECIDED.value
+    case.updated_at = func.now()
+    audit.record(
+        db,
+        f"invoice.{body.decision.value}",
+        entity_type="invoice",
+        entity_id=invoice.id,
+        org_id=principal.org_id,
+        actor=user,
+        after={"run_id": str(run.id), "outcome": run.outcome},
+    )
+    db.flush()
+    result = _decision(decision, user.display_name)
+    db.commit()
+    return result

@@ -23,7 +23,7 @@ from mizan.db import Db
 from mizan.errors import ApiError, error_responses
 from mizan.extraction.fields import SPECS
 from mizan.jobs import ClaimedJob
-from mizan.models import Document, DocumentPage, ExtractedField, User
+from mizan.models import Document, DocumentPage, ExtractedField, ExtractionRun, Job, User
 from mizan.pdf import UnreadablePdf
 from mizan.policy import Permission
 from mizan.storage import blobs
@@ -139,11 +139,21 @@ class LineOut(BaseModel):
     cells: dict[str, ValueOut]
 
 
+class CheckStatus(StrEnum):
+    WAITING = "waiting"
+    DONE = "done"
+    FAILED = "failed"
+
+
 class DocumentDetail(DocumentOut):
     fields: list[FieldOut] = Field(description="Empty until the document has been read.")
     lines: list[LineOut]
     unreadable_pages: list[int] = Field(
         description="Pages without text, such as scans. Nothing on them can be verified yet."
+    )
+    check_status: CheckStatus | None = Field(
+        description="Matching the invoices of this document's order, after it was read. Null: not"
+        " started. `failed`: the document is fine, and `POST /documents/{id}/retry` tries again."
     )
 
 
@@ -171,6 +181,21 @@ def ingest_key(document: Document) -> str:
     """Choosing the type starts a second job, because a finished one can't run again."""
     chosen = f":{document.doc_type}" if document.type_chosen_at else ""
     return f"ingest:{document.id}{chosen}"
+
+
+def _check_status(db: Session, document: Document, run: ExtractionRun | None) -> CheckStatus | None:
+    """`jobs` has no row-level security, so this names the client itself."""
+    if run is None:
+        return None
+    status = db.scalar(
+        select(Job.status).where(
+            Job.org_id == document.org_id,
+            Job.idempotency_key == records.check_key(document, run),
+        )
+    )
+    if status is None:
+        return None
+    return CheckStatus(status) if status in ("done", "failed") else CheckStatus.WAITING
 
 
 def fail_document(db: Session, job: ClaimedJob, reason: str) -> None:
@@ -383,7 +408,7 @@ def _not_found() -> ApiError:
     return ApiError(404, "not_found", "Not found")
 
 
-def _document(db: Db, document_id: UUID) -> Document:
+def find_document(db: Session, document_id: UUID) -> Document:
     document = db.scalar(select(Document).where(Document.id == document_id))
     if document is None:
         raise _not_found()
@@ -408,7 +433,7 @@ def _file_response(media_type: str) -> dict[int | str, dict[str, Any]]:
 )
 def get_document(db: Db, document_id: UUID) -> DocumentDetail:
     """With everything that was read from it. Values are strings, never JSON numbers."""
-    document = _document(db, document_id)
+    document = find_document(db, document_id)
     texts = db.scalars(
         select(DocumentPage.text)
         .where(DocumentPage.document_id == document.id)
@@ -435,6 +460,7 @@ def get_document(db: Db, document_id: UUID) -> DocumentDetail:
             for line in (records.lines_of(db, run) if run else ())
         ],
         unreadable_pages=unreadable,
+        check_status=_check_status(db, document, run),
     )  # fmt: skip
 
 
@@ -451,7 +477,7 @@ def _value(field: ExtractedField) -> dict[str, Any]:
 )
 def get_file(db: Db, document_id: UUID) -> Response:
     """Exactly as it was uploaded. Also available when the document couldn't be read."""
-    document = _document(db, document_id)
+    document = find_document(db, document_id)
     disposition = f"attachment; filename*=UTF-8''{quote(document.file_name, safe='')}"
     content = blobs.get(db, document.id)
     return _private_file(content, "application/pdf", **{"Content-Disposition": disposition})
@@ -488,8 +514,14 @@ def get_page_image(
     responses=error_responses(401, 403, 404, 409, 422),
 )
 def retry_document(db: Db, principal: Uploader, document_id: UUID) -> DocumentOut:
-    """409 `not_failed` if it isn't `failed`, so two quick clicks give one retry."""
-    document = _document(db, document_id)
+    """Also for a document whose `check_status` is `failed`: then only the matching runs again, and
+    its status stays. 409 `not_failed` if neither failed, so two quick clicks give one retry."""
+    document = find_document(db, document_id)
+    run = records.current_run(db, document)
+    if run and jobs.retry(db, org_id=principal.org_id, key=records.check_key(document, run)):
+        _audit(db, principal, "document.check_retried", document)
+        db.commit()
+        return DocumentOut.model_validate(find_document(db, document_id))
     if not jobs.retry(db, org_id=principal.org_id, key=ingest_key(document)):
         raise ApiError(409, "not_failed", "This document isn't marked as failed")
     db.refresh(document)  # a retry that has just finished may have changed it

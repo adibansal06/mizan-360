@@ -1,0 +1,55 @@
+"""Made-up AI answers, saved as the worker saves them, but without the PDF and queue steps.
+
+They come from the gold files of D01 to D20. They are never a result of a real AI.
+"""
+
+from typing import Any
+from uuid import UUID, uuid4
+
+from sqlalchemy import Engine
+from sqlalchemy.orm import Session
+
+from mizan import worker
+from mizan.ai import Ai
+from mizan.db import scope_to_org
+from mizan.extraction.answer import parse_answer
+from mizan.extraction.check import check
+from mizan.models import Document, ExtractionRun, LlmCall
+from mizan.records import save_reading
+from tests.ai import answered
+from tests.gold import gold, pages, perfect_answer
+
+
+def add_read(
+    engine: Engine, name: str, org: UUID, answer: dict[str, Any] | None = None, doc_type: str = ""
+) -> UUID:
+    """A document that was just read. Gives its id. The check of its order is now in the queue."""
+    doc_type = doc_type or gold(name)["doc_type"]
+    text = answered(answer or perfect_answer(name)).text
+    with Session(engine) as db, db.begin():
+        scope_to_org(db, org)
+        document = Document(
+            doc_type=doc_type, status="processing", sha256=uuid4().hex, file_name="x.pdf",
+            byte_size=1, page_count=1,
+        )  # fmt: skip
+        call = LlmCall(
+            purpose="extraction", provider="made-up", model="made-up", prompt_version="v1",
+            status="ok", cost_usd=0, is_worst_case=False, price_version="v1",
+        )  # fmt: skip
+        db.add_all([document, call])
+        db.flush()
+        run = ExtractionRun(
+            document_id=document.id, llm_call_id=call.id, doc_type=doc_type, model="made-up",
+            prompt_version="v1", input_hash="x", stop_reason="end_turn", answer=text,
+        )  # fmt: skip
+        db.add(run)
+        db.flush()
+        reading = check(parse_answer(text, doc_type), pages(name), doc_type)
+        save_reading(db, document, run, reading)
+        return document.id
+
+
+def check_all(engine: Engine) -> None:
+    """Does everything in the queue."""
+    while worker.run_once(engine, worker.job_types(Ai())):
+        pass

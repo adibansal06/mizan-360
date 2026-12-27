@@ -12,8 +12,20 @@ from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
 from mizan.auth import ClientApp, require
-from mizan.models import Document, DocumentBlob, DocumentPage, Job
+from mizan.models import (
+    Case,
+    Document,
+    DocumentBlob,
+    DocumentPage,
+    ExtractionRun,
+    Invoice,
+    Job,
+    LlmCall,
+    ReconciliationRun,
+    RuleConfigVersion,
+)
 from mizan.policy import CLIENT_APP_PERMISSIONS, Permission, Role, is_allowed
+from mizan.policy_config import DEFAULT_POLICY
 from tests.conftest import as_app, csrf, log_in
 from tests.pdfs import make_pdf
 
@@ -46,6 +58,7 @@ class Access:
 
 DOCUMENT = "/api/v1/documents/{document_id}"
 UPLOADERS = frozenset({CLERK, MANAGER})
+RUN_ID = UUID("00000000-0000-4000-8000-0000000000aa")
 
 
 CALLERS = ["nobody", *(role.value for role in Role), "app with all scopes", "app with no scopes"]
@@ -64,11 +77,17 @@ ROUTES = {
     ("get", f"{DOCUMENT}/pages/{{page_no}}/image"): Access(frozenset(Role), apps=True),
     ("post", f"{DOCUMENT}/retry"): Access(UPLOADERS, apps=True),
     ("post", f"{DOCUMENT}/type"): Access(UPLOADERS, apps=False, body={"doc_type": "invoice"}),
+    ("get", f"{DOCUMENT}/result"): Access(frozenset(Role), apps=True),
+    ("post", f"{DOCUMENT}/decisions"): Access(
+        frozenset({MANAGER}),
+        apps=False,
+        body={"run_id": str(RUN_ID), "decision": "hold", "reason": "x"},
+    ),
 }
 
 
 def add_failed_document(engine: Engine) -> UUID:
-    """With everything the routes above need: a file, a page and a failed job."""
+    """With everything the routes above need: a file, a page, a failed job and an open case."""
     with Session(engine) as db, db.begin():
         org_id = db.scalars(text("SELECT id FROM orgs")).one()
         document = Document(
@@ -96,7 +115,37 @@ def add_failed_document(engine: Engine) -> UUID:
                 status="failed",
             )
         )
+        _add_result(db, org_id, document.id)
         return document.id
+
+
+def _add_result(db: Session, org_id: UUID, document_id: UUID) -> None:
+    call = LlmCall(
+        org_id=org_id, purpose="x", provider="x", model="x", prompt_version="x", status="ok",
+        cost_usd=0, is_worst_case=False, price_version="x",
+    )  # fmt: skip
+    policy = RuleConfigVersion(
+        org_id=org_id, version=1, params=DEFAULT_POLICY, is_system_default=True
+    )
+    db.add_all([call, policy])
+    db.flush()
+    read = ExtractionRun(
+        org_id=org_id, document_id=document_id, llm_call_id=call.id, doc_type="invoice", model="x",
+        prompt_version="x", input_hash="x", stop_reason="x", answer="x", problems=["x"],
+    )  # fmt: skip
+    db.add(read)
+    db.flush()
+    invoice = Invoice(org_id=org_id, document_id=document_id, run_id=read.id)
+    db.add(invoice)
+    db.flush()
+    db.add(
+        ReconciliationRun(
+            id=RUN_ID, org_id=org_id, invoice_id=invoice.id, run_no=1, rule_config_id=policy.id,
+            outcome="HOLD", snapshot={"order": None, "currency": None}, snapshot_hash="x",
+            engine_version="1", limits=DEFAULT_POLICY, not_checked=[],
+        )
+    )  # fmt: skip
+    db.add(Case(org_id=org_id, invoice_id=invoice.id))
 
 
 def test_permission_matrix_matches_the_policy_document() -> None:

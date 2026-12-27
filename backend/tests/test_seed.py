@@ -33,6 +33,8 @@ def test_seed_creates_both_clients_and_can_run_twice(
         assert conn.scalar(text("SELECT count(*) FROM orgs")) == 2
         created = text("SELECT count(*) FROM audit_events WHERE action = 'user.created'")
         assert conn.scalar(created) == 4
+        policies = text("SELECT count(*), count(DISTINCT org_id) FROM rule_configs")
+        assert tuple(conn.execute(policies).one()) == (2, 2)
         clients = text("SELECT count(DISTINCT org_id) FROM audit_events")
         assert conn.scalar(clients) == 2
 

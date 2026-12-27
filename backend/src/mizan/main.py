@@ -7,7 +7,7 @@ import structlog
 from fastapi import FastAPI
 from sqlalchemy.exc import OperationalError
 
-from mizan import auth, documents, users
+from mizan import auth, documents, results, users
 from mizan.config import Settings, get_settings
 from mizan.db import check_database_role, make_engine
 from mizan.errors import add_error_handlers
@@ -55,6 +55,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(users.router)
     app.include_router(documents.router)
+    app.include_router(results.router)
     if settings.frontend_dir:
         add_frontend(app, settings.frontend_dir)
     return app

@@ -4,6 +4,7 @@ from sqlalchemy import Engine, create_engine, inspect, text
 from sqlalchemy.exc import ProgrammingError
 
 from mizan.migrations.config import alembic_config
+from mizan.policy_config import DEFAULT_POLICY
 
 
 def test_upgrade_from_empty_creates_extensions_and_tables(owner_engine: Engine) -> None:
@@ -140,6 +141,24 @@ def test_0007_continues_documents_that_stopped_before_the_ai_step(second_databas
         assert conn.scalar(text("SELECT status FROM documents")) == "uploaded"
         job = conn.execute(text("SELECT status, max_attempts > attempts FROM jobs")).one()
         assert tuple(job) == ("queued", True)
+    engine.dispose()
+
+
+def test_0008_gives_every_existing_client_the_default_policy(second_database: str) -> None:
+    config = alembic_config(second_database)
+    command.upgrade(config, "0007")
+    engine = create_engine(second_database)
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO orgs (name) VALUES ('A'), ('B')"))
+    command.upgrade(config, "head")
+    with engine.connect() as conn:
+        found = conn.execute(
+            text("SELECT version, is_system_default, created_by, params FROM rule_configs")
+        ).all()
+    # Today a new client gets the same. If the defaults change later, only the seed's change.
+    assert [tuple(row) for row in found] == [(1, True, None, DEFAULT_POLICY)] * 2
+    command.downgrade(config, "0007")
+    command.upgrade(config, "head")
     engine.dispose()
 
 

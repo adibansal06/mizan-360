@@ -2,7 +2,7 @@
 
 > Hand-off note for the next work session. Update at the end of every session.
 
-**Updated:** 2026-12-26 · **Live:** https://mizan.abansal.dev · **Day:** 3 in progress, part 1 of 4 approved, part 2 waiting for an API key, on branch `day-3-first-flow`; Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`) · **Deadline:** 2 Jan 2027
+**Updated:** 2026-12-27 · **Live:** https://mizan.abansal.dev · **Day:** 3 in progress, part 1 of 4 approved, parts 2 and 3 built except what needs an API key, waiting for the owner's review, on branch `day-3-first-flow`; Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`) · **Deadline:** 2 Jan 2027
 **Design baseline:** Technical Design v0.4.1 plus the v0.6 addendum (API-first, 24 Dec; the addendum wins), `docs/ARCHITECTURE.md`
 **Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
@@ -52,12 +52,20 @@
 - **Day 3, part 1 follow-up:** the owner reviewed and approved part 1 (`963570f`). Migration 0006 saves each page's words with their positions. Pages saved before it are removed and read again by the worker. Opening a PDF may use at most 512 MB, one at a time in the API.
 
 - **Day 3, part 2 of 4 (read documents with AI), everything that works without a key:** migration 0007; `call_external()`, `MIZAN_FAULT`, the Anthropic provider and `ReplayProvider`; budgets and `llm_calls`; the extraction prompt, checks and saved readings; orders, receipts and invoices filled from them; `POST /documents/{id}/type`; G3, G4 and G5; the extraction eval (`eval/`). Run `alembic upgrade head` before using it locally: it also queues documents that were left `processing`. **Not done:** no real call was ever made, so the model isn't chosen (ADR-006a), and the prompt, the 60 s limit and the output limit are untested on a real model.
+- **Day 3, part 3 of 4 (matching), everything that works without a key:** migration 0008; `rule_configs` with a default version per client; the pure `reconcile()`; stored runs, reasons and cases; the `reconcile` job; `GET /documents/{id}/result` and `POST /documents/{id}/decisions` (hold, reject). Tests: `test_engine.py`, `test_runs.py`, `test_decisions.py`. They use made-up answers from the dev gold files, never a real AI. Run `alembic upgrade head` before using it locally.
+
+## Waiting for the API key
+The owner couldn't add `ANTHROPIC_API_KEY` on 27 Dec. No real AI call was ever made, so there is **no extraction score yet**.
+- **Part 2:** compare the two models on D01–D10, choose one with the owner, write ADR-006a, tune on D01–D20.
+- **Part 3:** the baseline: commit and freeze the prompt, then run E01–E50 once → `eval/results/extraction/v1.json`, plus 5 dev documents replayed in CI from stored answers. Don't open E01–E50 before or after.
 
 ## Next (in order)
 1. Owner, 27 Dec: check that the first disk snapshot exists (EC2 → Snapshots).
 2. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A, `eval/datasets/timing/set-a`) with synthetic documents. If a real accounts payable person takes part, also confirm who may withdraw a document and the refusal after a decision (ADR-031), R3 (goods or service without a PO) and R4 (soft-duplicate signals, including "similar number"), and that PO numbers are unique within a client. A role-played session doesn't count, so they would stay assumptions.
 3. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
-4. Owner: put `ANTHROPIC_API_KEY` in `.env`. Then Claude Code: compare the two models on D01–D10, write ADR-006a, tune on D01–D20. After the owner's OK, parts 3 and 4: `rule_configs` with a default version per client, and the shared menu, table, badge and card components (`MILESTONES.md`).
+4. Owner: create `.env` from `.env.example` with `ANTHROPIC_API_KEY` (see "Waiting for the API key"). Claude Code, after the owner's OK: Day 3, part 4, the screens (PRD §3c).
+   - **Day 4:** `vendor_confirmed()` in `mizan/reconciliation/runs.py` always says no. Vendor linking replaces it.
+   - **Day 5:** the outcome scorer must compare **reasons and flags** as well as outcomes, because some cases have two problems with the same outcome. Also add the other triggers for a new check, including **after a reject**: today other invoices on the order are only checked again when the next document arrives.
 5. Claude Code, Day 5, written first, with the duplicate rule: unit tests for a **similar number and different POs** (REL-17), including the year-end case (REL-18: same number, 31 March and 1 April, different POs) and the leading-zero case (`INV-0045` and `INV-45`). Also, while the vendor is unconfirmed (policy §3):
    - **PO lookup:** one PO found (no `HOLD`, at best `NEEDS_REVIEW (vendor_unconfirmed)`, other rules still run), none found (no-valid-PO rules), another client's PO never found, and confirming the vendor re-runs reconciliation and gives `MISMATCH (vendor_po_mismatch)` for another vendor's PO.
    - **Duplicates:** an exact match against the suggested vendor is `NEEDS_REVIEW (possible_duplicate)`, then `HOLD (duplicate)` after confirmation; with no suggested vendor, the check runs after confirmation.

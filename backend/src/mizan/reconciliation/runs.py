@@ -1,0 +1,345 @@
+"""Collects what an invoice is compared with, runs the rules and stores the result.
+
+Files are read in any order, so whenever an order, a receipt or an invoice has been read, every
+undecided invoice with that order number is checked again.
+"""
+
+import hashlib
+import json
+from collections.abc import Sequence
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import exists, select, text
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from mizan.jobs import ClaimedJob
+from mizan.models import (
+    Approval,
+    Case,
+    Discrepancy,
+    DocumentPage,
+    ExtractedField,
+    ExtractedLine,
+    GoodsReceipt,
+    GrnLine,
+    Invoice,
+    InvoiceLine,
+    LineResultRow,
+    PoLine,
+    PurchaseOrder,
+    ReconciliationRun,
+)
+from mizan.pdf import has_usable_text
+from mizan.policy_config import active_policy
+from mizan.reconciliation.engine import (
+    VERSION,
+    Billed,
+    EarlierInvoice,
+    InvoiceLineIn,
+    OrderIn,
+    OrderLineIn,
+    ReceiptIn,
+    ReceiptLineIn,
+    ReconInput,
+    Result,
+    RuleConfig,
+    reconcile,
+)
+
+_MATCHED = ("MATCHED", "MATCHED_WITHIN_TOLERANCE")
+
+
+# ---- What is stored about an invoice ----
+
+
+def current(db: Session, invoice_id: UUID) -> ReconciliationRun | None:
+    return db.scalar(
+        select(ReconciliationRun)
+        .where(ReconciliationRun.invoice_id == invoice_id)
+        .order_by(ReconciliationRun.run_no.desc())
+        .limit(1)
+    )
+
+
+def reasons_of(db: Session, run_id: UUID) -> Sequence[Discrepancy]:
+    """Worst first."""
+    return db.scalars(
+        select(Discrepancy).where(Discrepancy.run_id == run_id).order_by(Discrepancy.position)
+    ).all()
+
+
+def lines_of(db: Session, run_id: UUID) -> Sequence[LineResultRow]:
+    return db.scalars(
+        select(LineResultRow).where(LineResultRow.run_id == run_id).order_by(LineResultRow.line)
+    ).all()
+
+
+def hash_of(snapshot: dict[str, Any]) -> str:
+    text_ = json.dumps(snapshot, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text_.encode()).hexdigest()
+
+
+def lock(db: Session, invoice: Invoice) -> None:
+    """Until the transaction ends, nobody else checks or decides an invoice of the same order.
+    Otherwise two invoices could each miss the other's quantity and both pass."""
+    _lock(db, invoice.org_id, invoice.po_reference or str(invoice.id))
+
+
+def _lock(db: Session, org_id: UUID, order: str) -> None:
+    key = f"order:{org_id}:{order}"
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": key})
+
+
+# ---- The job ----
+
+
+def check_invoices(db: Session, job: ClaimedJob) -> None:
+    """The `reconcile` job. Safe to run twice: a check that changes nothing adds no run."""
+    document_id = UUID(job.payload["document_id"])
+    number = _order_number(db, document_id)
+    if number is not None:
+        _lock(db, job.org_id, number)
+        concerned = Invoice.po_reference == number
+    else:
+        concerned = Invoice.document_id == document_id
+    policy = active_policy(db)
+    config = RuleConfig.model_validate(policy.params)
+    undecided = select(Invoice).where(concerned, ~_rejected()).order_by(Invoice.id)
+    for invoice in db.scalars(undecided).all():
+        if number is None:
+            lock(db, invoice)
+        snapshot = load(db, invoice)
+        _store(db, invoice, policy.id, snapshot, config)
+
+
+def _rejected() -> Any:
+    return exists().where(Approval.invoice_id == Invoice.id, Approval.decision == "reject")
+
+
+def _order_number(db: Session, document_id: UUID) -> str | None:
+    for column, table in (
+        (Invoice.po_reference, Invoice),
+        (PurchaseOrder.document_number, PurchaseOrder),
+        (GoodsReceipt.po_reference, GoodsReceipt),
+    ):
+        number: str | None = db.scalar(select(column).where(table.document_id == document_id))
+        if number is not None:
+            return number
+    return None
+
+
+def _store(
+    db: Session, invoice: Invoice, policy_id: UUID, snapshot: ReconInput, config: RuleConfig
+) -> None:
+    stored = snapshot.model_dump(mode="json")
+    snapshot_hash = hash_of(stored)
+    last = current(db, invoice.id)
+    same = (policy_id, snapshot_hash, VERSION)
+    if last and (last.rule_config_id, last.snapshot_hash, last.engine_version) == same:
+        return
+    result = reconcile(snapshot, config)
+    run = ReconciliationRun(
+        invoice_id=invoice.id,
+        run_no=last.run_no + 1 if last else 1,
+        rule_config_id=policy_id,
+        outcome=result.outcome,
+        snapshot=stored,
+        snapshot_hash=snapshot_hash,
+        engine_version=VERSION,
+        limits=config.model_dump(mode="json"),
+        not_checked=result.not_checked,
+    )
+    db.add(run)
+    db.flush()
+    _store_details(db, run.id, result)
+    if result.outcome not in _MATCHED:
+        db.execute(
+            insert(Case)
+            .values(invoice_id=invoice.id)
+            .on_conflict_do_nothing(index_elements=["org_id", "invoice_id"])
+        )
+
+
+def _store_details(db: Session, run_id: UUID, result: Result) -> None:
+    for line in result.lines:
+        values = line.model_dump(exclude={"receipts"})
+        receipts = [source.model_dump(mode="json") for source in line.receipts]
+        db.add(LineResultRow(run_id=run_id, receipts=receipts, **values))
+    for position, reason in enumerate(result.reasons, start=1):
+        db.add(
+            Discrepancy(
+                run_id=run_id, position=position, line=reason.line, outcome=reason.outcome,
+                rule_id=reason.rule, code=reason.code, rule_version=reason.version,
+                values=reason.values, difference=reason.difference, limits=reason.limits,
+                sentence=reason.sentence,
+            )
+        )  # fmt: skip
+    db.flush()
+
+
+# ---- The snapshot ----
+
+
+def vendor_confirmed(db: Session, invoice: Invoice) -> bool:
+    """Vendors are linked on Day 4. Until then nobody has confirmed one (policy, E2)."""
+    return False
+
+
+def load(db: Session, invoice: Invoice) -> ReconInput:
+    number = invoice.po_reference
+    orders = (
+        db.scalars(select(PurchaseOrder).where(PurchaseOrder.document_number == number)).all()
+        if number is not None
+        else []
+    )
+    # Mizan never picks one of several orders, so then there is nothing to compare with.
+    order = orders[0] if len(orders) == 1 else None
+    receipts: Sequence[GoodsReceipt] = []
+    earlier: Sequence[Invoice] = []
+    if order:
+        receipts = db.scalars(select(GoodsReceipt).where(GoodsReceipt.po_reference == number)).all()
+        earlier = _earlier(db, invoice)
+    return ReconInput(
+        invoice_id=invoice.id,
+        po_reference=number,
+        currency=invoice.currency,
+        lines=[
+            InvoiceLineIn(id=row.id, position=row.position, unit_price=row.unit_price,
+                          **_billed(row, read))
+            for row, read in _invoice_lines(db, invoice)
+        ],
+        vendor_confirmed=vendor_confirmed(db, invoice),
+        orders_found=len(orders),
+        order=_order(db, order) if order else None,
+        receipts=[_receipt(db, receipt) for receipt in sorted(receipts, key=_sort_key)],
+        earlier=[
+            EarlierInvoice(
+                lines=[Billed(**_billed(row, read)) for row, read in _invoice_lines(db, other)],
+                **_document(db, other),
+            )
+            for other in earlier
+        ],
+        **_document(db, invoice),
+    )  # fmt: skip
+
+
+def _sort_key(record: Invoice | GoodsReceipt) -> tuple[Any, ...]:
+    """By date, then number, so that it doesn't matter which file was uploaded first. Without a
+    date it comes last: nobody counts it as earlier, and it counts all the others."""
+    day = record.document_date
+    return (
+        day is None, day and day.isoformat(), record.document_number or "", record.created_at,
+        record.id,
+    )  # fmt: skip
+
+
+def _earlier(db: Session, invoice: Invoice) -> list[Invoice]:
+    """Invoices on the same order that come before this one and aren't rejected."""
+    others = db.scalars(
+        select(Invoice).where(
+            Invoice.po_reference == invoice.po_reference, Invoice.id != invoice.id, ~_rejected()
+        )
+    )
+    return sorted((o for o in others if _sort_key(o) < _sort_key(invoice)), key=_sort_key)
+
+
+def _document(db: Session, record: Invoice | PurchaseOrder | GoodsReceipt) -> dict[str, Any]:
+    flagged = db.scalars(
+        select(ExtractedField)
+        .where(ExtractedField.run_id == record.run_id, ExtractedField.needs_check)
+        .order_by(ExtractedField.name)
+    )
+    unchecked = [
+        field.name
+        for field in flagged
+        # An invoice that prints no order number is on HOLD for that. There is nothing to check.
+        if not (
+            isinstance(record, Invoice)
+            and (field.name, field.problem) == ("po_reference", "not_present")
+        )
+    ]
+    pages = db.execute(
+        select(DocumentPage.page_no, DocumentPage.text)
+        .where(DocumentPage.document_id == record.document_id)
+        .order_by(DocumentPage.page_no)
+    )
+    return {
+        "number": record.document_number,
+        "unchecked": unchecked,
+        "unreadable_pages": [n for n, page in pages if not has_usable_text([page])],
+    }
+
+
+def _unchecked(read: ExtractedLine) -> list[str]:
+    return sorted(name for name, cell in read.cells.items() if cell["needs_check"])
+
+
+def _sure(read: ExtractedLine, name: str) -> bool:
+    """Found on the page. Item code and goods or service aren't critical fields, but a wrong one
+    would compare the wrong lines or skip the receipt, so an unsure one isn't used."""
+    return bool(read.cells[name]["confidence"] == "verified")
+
+
+def _billed(row: InvoiceLine | PoLine, read: ExtractedLine) -> dict[str, Any]:
+    # `po_line` stays empty: what is read as `line_no` may be the document's own serial number.
+    return {
+        "item_code": row.item_code if _sure(read, "item_code") else None,
+        "qty": row.qty,
+        "unchecked": _unchecked(read),
+    }
+
+
+def _invoice_lines(db: Session, invoice: Invoice) -> list[tuple[InvoiceLine, ExtractedLine]]:
+    """Charges such as freight aren't compared with the order's lines (EXTRA_CHARGE, Day 5)."""
+    rows = db.execute(
+        select(InvoiceLine, ExtractedLine)
+        .join(ExtractedLine, ExtractedLine.id == InvoiceLine.extracted_line_id)
+        .where(InvoiceLine.invoice_id == invoice.id, InvoiceLine.line_kind == "item")
+        .order_by(InvoiceLine.position)
+    )
+    return [(row, read) for row, read in rows]
+
+
+def _order(db: Session, order: PurchaseOrder) -> OrderIn:
+    rows = db.execute(
+        select(PoLine, ExtractedLine)
+        .join(ExtractedLine, ExtractedLine.id == PoLine.extracted_line_id)
+        .where(PoLine.purchase_order_id == order.id)
+        .order_by(PoLine.position)
+    )
+    return OrderIn(
+        document_id=order.document_id,
+        lines=[
+            OrderLineIn(
+                id=row.id, position=row.position, line_no=row.line_no, unit_price=row.unit_price,
+                receipt_required=(
+                    row.receipt_required if _sure(read, "goods_or_service") else None
+                ),
+                **_billed(row, read),
+            )
+            for row, read in rows
+        ],
+        **_document(db, order),
+    )  # fmt: skip
+
+
+def _receipt(db: Session, receipt: GoodsReceipt) -> ReceiptIn:
+    rows = db.execute(
+        select(GrnLine, ExtractedLine)
+        .join(ExtractedLine, ExtractedLine.id == GrnLine.extracted_line_id)
+        .where(GrnLine.goods_receipt_id == receipt.id)
+        .order_by(GrnLine.position)
+    )
+    return ReceiptIn(
+        document_id=receipt.document_id,
+        lines=[
+            ReceiptLineIn(
+                position=row.position, accepted_qty=row.accepted_qty, unchecked=_unchecked(read),
+                item_code=row.item_code if _sure(read, "item_code") else None,
+            )
+            for row, read in rows
+        ],
+        **_document(db, receipt),
+    )  # fmt: skip
