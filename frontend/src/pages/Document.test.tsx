@@ -69,13 +69,13 @@ test("G7: a value that needs a check says why, in plain words", async () => {
       ],
     }),
   );
-  await screen.findByText(/A person must check the marked values/);
+  await screen.findByText(/3 values still need checking/);
   const missing = within(screen.getByText("Supplier GSTIN").closest<HTMLElement>("[data-field]")!);
   expect(missing.getByText(/not found on the document/i)).toBeTruthy();
   const date = within(screen.getByText("Date").closest<HTMLElement>("[data-field]")!);
   expect(date.getByText("05/09/2026")).toBeTruthy(); // as printed, not a guess
   expect(date.getByText(/could be read in two ways/)).toBeTruthy();
-  expect(screen.getByText(/Quantity: .*another column/)).toBeTruthy();
+  expect(screen.getByText(/Quantity, row 1: .*another column/)).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/ambiguous_date|wrong_column|not_present/);
 });
 
@@ -133,7 +133,7 @@ test("a failed check keeps what was read, and can be retried", async () => {
   expect(screen.getAllByText("UB-7724").length).toBeGreaterThan(0);
   refuse("POST retry", 409, "not_failed", "This document isn't marked as failed");
   reply("GET inv-1", 200, document_()); // someone else retried it
-  await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(screen.queryByText(/Couldn't compare/)).toBeNull());
   expect(requests("POST retry")).toHaveLength(1);
 });

@@ -10,6 +10,7 @@ export class ApiError extends Error {
     message: string,
     readonly code?: string,
     readonly requestId?: string,
+    readonly details?: ErrorBody["error"]["details"],
   ) {
     super(message);
   }
@@ -62,6 +63,7 @@ export async function unwrap<T>(
       body?.error?.message ?? "Something went wrong on our side",
       body?.error?.code,
       body?.error?.request_id || result.response.headers.get("X-Request-ID") || undefined,
+      body?.error?.details,
     );
   }
   return result.data as T;

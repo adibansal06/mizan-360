@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { ApiError } from "../api/client";
 import type { components } from "../api/schema";
 import type { Me } from "../auth";
+import { placeWords } from "../components/Correct";
 import { DocumentNotices } from "../components/DocumentNotices";
 import { VendorCard } from "../components/VendorCard";
 import { Empty, ErrorText, Loaded } from "../components/states";
@@ -46,6 +47,7 @@ function Compared({ document, me }: { document: Document; me: Me }) {
         result.run ? (
           <>
             <Outcome run={result.run} />
+            <ByPeople items={result.by_people} />
             {vendor}
             <Lines run={result.run} />
             <Checks run={result.run} />
@@ -103,6 +105,34 @@ function Outcome({ run }: { run: Run }) {
       </ul>
       {reasons.length === 0 && <p className="mt-3">Everything that was checked agrees.</p>}
       {unbuilt && <p className="mt-3 text-sm text-slate-600">{unbuilt.sentence}</p>}
+    </Card>
+  );
+}
+
+/** It blocks nothing, but whoever decides should know that no page proves these. */
+function ByPeople({ items }: { items: Schemas["ByPersonOut"][] }) {
+  if (items.length === 0) return null;
+  return (
+    <Card title="Look at these before you decide">
+      <ul className="space-y-2">
+        {items.map((item) => (
+          <li key={[item.document_id, item.kind, item.line, item.name, item.why].join()}>
+            <Link to={`/documents/${item.document_id}`} className={LINK}>
+              {item.document_number ?? "Document without a number"}
+            </Link>{" "}
+            <span className="break-words">
+              {placeWords(
+                item.name,
+                item.kind && item.line !== null ? { kind: item.kind, position: item.line } : undefined,
+              )}
+              :{" "}
+              {item.why === "not_on_page"
+                ? `given by ${item.by}, and not found on the page`
+                : `${item.by} said that this is a service, so no goods receipt is needed`}
+            </span>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }
@@ -242,6 +272,7 @@ function Decisions({
             run_id={run.id}
             isHeld={result.decisions.at(-1)?.run_id === run.id}
             loading={loading}
+            check={document.check_status}
           />
         ) : (
           <p className="mt-3">Only a Finance Manager can hold or reject this invoice.</p>
@@ -250,11 +281,18 @@ function Decisions({
   );
 }
 
-function Decide(props: { id: string; run_id: string; isHeld: boolean; loading: boolean }) {
+function Decide(props: {
+  id: string;
+  run_id: string;
+  isHeld: boolean;
+  loading: boolean;
+  check: Document["check_status"];
+}) {
   const decide = useDecide(props.id);
   const [reason, setReason] = useState("");
   const [isMissing, setMissing] = useState(false);
-  const disabled = decide.isPending || props.loading;
+  const isOutOfDate = props.check === "waiting" || props.check === "failed";
+  const disabled = decide.isPending || props.loading || isOutOfDate;
   const isNewer = decide.error instanceof ApiError && decide.error.code === "newer_result";
 
   function send(decision: Schemas["Decision"]) {
@@ -291,6 +329,13 @@ function Decide(props: { id: string; run_id: string; isHeld: boolean; loading: b
             )}
           </p>
         </Notice>
+      )}
+      {isOutOfDate && (
+        <p>
+          {props.check === "failed"
+            ? "The last check failed, so try it again before you decide."
+            : "Something on this order changed, so it is being checked again. Wait for the new result before you decide."}
+        </p>
       )}
       <div className="flex flex-wrap gap-2">
         {!props.isHeld && (

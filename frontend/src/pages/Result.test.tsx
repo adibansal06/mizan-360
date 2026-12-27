@@ -150,5 +150,5 @@ test("a failed check is explained, and the last result stays", async () => {
   show(result(), CLERK, document_({ check_status: "failed" }));
   await screen.findByText(/Couldn't compare/);
   await screen.findByText("Line 1: 120 invoiced, but only 100 accepted.");
-  expect(button("Retry")).toBeTruthy();
+  expect(button("Try again")).toBeTruthy();
 });

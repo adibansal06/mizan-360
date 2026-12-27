@@ -49,6 +49,12 @@ export const BECAUSE: Record<Schemas["Because"], string> = {
   similar_name: "Similar name. A name proves nothing, so compare the details.",
 };
 
+export const CORRECTED: Record<Schemas["CorrectionAction"], Words> = {
+  confirm: { label: "Confirmed by a person", tone: "green" },
+  correct: { label: "Corrected", tone: "blue" },
+  not_printed: { label: "Not printed, says a person", tone: "blue" },
+};
+
 type Failure = { words: string; next?: string; retry: boolean };
 const UNREAD: Failure = {
   words: "Couldn't read this automatically. Your file is safe.",
@@ -128,6 +134,16 @@ const PROBLEM: Record<string, string> = {
   invalid_gstin: "This isn't a valid GSTIN.",
   unknown_currency: "This currency isn't known.",
   no_state_code: "No state code was found.",
+  not_printed: "A person says that this isn't printed.",
+  // Why a correction was refused.
+  same_value: "This is already the value. If it is right, confirm it.",
+  value_required: "Write the value first.",
+  value_not_expected: "A value can only be given to correct something.",
+  reason_required: "Write a reason first.",
+  no_such_field: "This document has no such value.",
+  nothing_to_confirm: "There is no certain value to confirm. Correct it.",
+  must_be_printed: "This is always printed, so it can only be corrected.",
+  twice: "This value was changed twice at once.",
   unknown_supply: "It isn't clear whether this is goods or a service.",
 };
 export const problemWords = (problem: string | null) =>
