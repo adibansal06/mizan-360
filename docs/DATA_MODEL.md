@@ -68,7 +68,7 @@ erDiagram
 | Cases | `cases`, **`case_events`**, `case_comments` | **assignee_user_id or assignee_team, waiting_on ∈ {none, supplier, procurement, warehouse, finance}, waiting_since, last_follow_up_at, next_follow_up_at, active_seconds, waiting_seconds**, status ∈ {open, investigating, waiting, ready_for_decision, decided, superseded, **withdrawn**, **imported_pending**}. Day 3 has invoice_id, UNIQUE(org_id, invoice_id), and only `open` and `decided`; the rest is added when it is used |
 | Decisions | `approvals` | decision ∈ {**cleared** (clerk, matched only), approve_as_invoiced, approve_with_adjustment, hold, reject}; approved_amount, reason_code, basis; run_id; **reason**; at most one decision other than `hold` per invoice (unique index). Day 3 allows only `hold` and `reject`, also in the database; decider must not have corrected a critical field on the invoice (invariant 8) |
 | Duplicates | **`duplicate_reviews`** | invoice_id, candidate_invoice_id, kind ∈ {hard, soft}, signals jsonb, status ∈ {open, confirmed_duplicate, cleared}, reason, reviewer |
-| Retrieval | `text_chunks`, `embedding_models`, `chunk_embeddings` | vector(768); identifiers text[]; tsvector |
+| Retrieval | `text_chunks`, `embedding_models`, `chunk_embeddings` | vector(1024); identifiers text[]; tsvector |
 | AI | `investigations`, `ask_sessions`, `ask_turns` (P1) | output jsonb, evidence ids, validator results |
 | Email | `email_messages` | draft → confirmed (body_sha256) → sending → sent / failed / unknown; provider_message_id; case_id |
 | Google | `oauth_credentials`, **`tracker_connections`**, **`tracker_rows`**, `sheet_sync_records`, `integration_calls` | see `docs/SHEETS_SYNC.md` §4 |

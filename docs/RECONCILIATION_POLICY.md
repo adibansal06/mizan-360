@@ -17,7 +17,7 @@
 | Goods, no accepted GRN yet | `INCOMPLETE (awaiting_receipt)`; never falls back to two-way |
 | No valid PO, not yet marked goods or service | `HOLD (awaiting_classification)` until a logged-in user marks it; then the goods or service row below applies. Mizan never guesses. Marking re-runs reconciliation and is **not** an approval *(R3, assumption)* |
 | Goods invoice, no valid PO | `HOLD (no_po_goods)` until procurement identifies the PO |
-| Service invoice, no valid PO | `NEEDS_REVIEW (non_po_service)` → Finance Manager / department head |
+| Service invoice, no valid PO | `NEEDS_REVIEW (non_po_service)` → Finance Manager decides, and can ask the department head |
 
 **Lines without a PO:** when there is no valid PO, the invoice lines have no outcome (null), because there is nothing to compare them with. Only the invoice gets an outcome.
 

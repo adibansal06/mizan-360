@@ -19,9 +19,10 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 
 ### ADR-003 · PostgreSQL + pgvector hybrid retrieval — Accepted
 - **Context:** investigation needs semantic retrieval over policies and documents plus exact identifier lookup.
-- **Decision:** structure-aware, page-bounded chunks; embeddings behind an adapter at a fixed 768 dimensions; three paths (identifier, `tsvector`, pgvector cosine) fused with RRF; filters in SQL; exact scan before any ANN index.
+- **Decision:** structure-aware, page-bounded chunks; embeddings behind an adapter at a fixed 1024 dimensions (768 until 27 Dec 2026, see below); three paths (identifier, `tsvector`, pgvector cosine) fused with RRF; filters in SQL; exact scan before any ANN index.
 - **Alternatives:** keyword-only, vector-only, Pinecone/Chroma, LangChain/LlamaIndex.
 - **Consequences:** one database; retrieval eval (lexical vs vector vs hybrid) justifies the choice with numbers.
+- **Changed, 27 Dec 2026 (owner): 768 → 1024 dimensions.** We want one size that every provider we might use can give. On the providers' pages that day: Google `gemini-embedding-2` takes any size from 128 to 3072 (it recommends 768, 1536 or 3072); Voyage 4 offers 256, 512, 1024 and 2048; Amazon Titan Text Embeddings V2 offers 256, 512 and 1024; Cohere Embed v4 offers 256, 512, 1024 and 1536. So 1024 fits all four, and 768 fits only Google. No table exists yet, so nothing is migrated. The provider is still not chosen (ADR-006).
 
 ### ADR-004 · Deterministic reconciliation as a pure function — Accepted
 - **Context:** financial outcomes must be correct, explainable and reproducible.

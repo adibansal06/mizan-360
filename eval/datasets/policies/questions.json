@@ -1,0 +1,172 @@
+{
+  "questions": [
+    {
+      "id": "PQ01",
+      "split": "dev",
+      "kind": "exact_words",
+      "question": "What happens to freight or packing that is not on the purchase order?",
+      "vendor": null,
+      "document": "policy-v2.pdf",
+      "page": 2,
+      "section": "7. Extra charges",
+      "answer": "not on the purchase order always needs review"
+    },
+    {
+      "id": "PQ02",
+      "split": "dev",
+      "kind": "exact_words",
+      "question": "What if no due date is printed on the invoice?",
+      "vendor": null,
+      "document": "payment-terms.pdf",
+      "page": 1,
+      "section": "2. Due date",
+      "answer": "a person checks the order or the agreement"
+    },
+    {
+      "id": "PQ03",
+      "split": "dev",
+      "kind": "same_meaning",
+      "question": "What is our rule for a short shipment?",
+      "vendor": null,
+      "document": "policy-v2.pdf",
+      "page": 2,
+      "section": "5. Quantity and partial deliveries",
+      "answer": "only the accepted quantity may be billed for now"
+    },
+    {
+      "id": "PQ04",
+      "split": "dev",
+      "kind": "same_meaning",
+      "question": "Nothing has reached our store so far. Should we email the supplier about it?",
+      "vendor": null,
+      "document": "vendor-communication-sop.pdf",
+      "page": 1,
+      "section": "3. When to ask our own team first",
+      "answer": "ask our own warehouse whether the goods have arrived"
+    },
+    {
+      "id": "PQ05",
+      "split": "dev",
+      "kind": "old_rule",
+      "question": "Can we accept a unit price that is 4% above the purchase order?",
+      "vendor": null,
+      "document": "policy-v2.pdf",
+      "page": 1,
+      "section": "4. Price",
+      "answer": "no more than 1% of the purchase order price",
+      "old_answer": "by up to 5%"
+    },
+    {
+      "id": "PQ06",
+      "split": "dev",
+      "kind": "old_rule",
+      "question": "May the AP Executive approve an invoice of ₹20,000 that doesn't match?",
+      "vendor": null,
+      "document": "policy-v2.pdf",
+      "page": 3,
+      "section": "13. Who decides what",
+      "answer": "Only the Finance Manager approves, holds or rejects an invoice that doesn't match",
+      "old_answer": "may approve an invoice of up to ₹25,000.00"
+    },
+    {
+      "id": "PQ07",
+      "split": "dev",
+      "kind": "one_vendor",
+      "question": "How soon must Udaharan Bearings collect rejected bearings?",
+      "vendor": "V04",
+      "document": "supply-agreement-v04.pdf",
+      "page": 1,
+      "section": "4. Rejected goods",
+      "answer": "collects them within 15 days"
+    },
+    {
+      "id": "PQ08",
+      "split": "dev",
+      "kind": "no_answer",
+      "question": "What discount do we get for paying an invoice early?",
+      "vendor": null,
+      "document": null,
+      "page": null,
+      "section": null,
+      "answer": null
+    },
+    {
+      "id": "PQ09",
+      "split": "eval",
+      "kind": "exact_words",
+      "question": "Who confirms the exact text and the recipient of an email?",
+      "vendor": null,
+      "document": "vendor-communication-sop.pdf",
+      "page": 2,
+      "section": "8. Who confirms and sends",
+      "answer": "An AP Executive or a Finance Manager reads every email"
+    },
+    {
+      "id": "PQ10",
+      "split": "eval",
+      "kind": "same_meaning",
+      "question": "The supplier sent a corrected bill. What becomes of the first one?",
+      "vendor": null,
+      "document": "policy-v2.pdf",
+      "page": 3,
+      "section": "11. Revised invoices",
+      "answer": "The original is kept and marked as replaced"
+    },
+    {
+      "id": "PQ11",
+      "split": "eval",
+      "kind": "same_meaning",
+      "question": "Can we settle a bill for half of the order before the other half arrives?",
+      "vendor": null,
+      "document": "payment-terms.pdf",
+      "page": 1,
+      "section": "5. Partial invoices",
+      "answer": "It can be paid without waiting for the rest of the order"
+    },
+    {
+      "id": "PQ12",
+      "split": "eval",
+      "kind": "old_rule",
+      "question": "The goods receipt is 12 days late. Can we match the invoice with the purchase order only?",
+      "vendor": null,
+      "document": "policy-v2.pdf",
+      "page": 1,
+      "section": "2. How an invoice is matched",
+      "answer": "It is never checked against the purchase order alone",
+      "old_answer": "goods may be checked against the purchase order alone"
+    },
+    {
+      "id": "PQ13",
+      "split": "eval",
+      "kind": "one_vendor",
+      "question": "Can Udaharan Bearings bill packing as an extra?",
+      "vendor": "V04",
+      "document": "supply-agreement-v04.pdf",
+      "page": 1,
+      "section": "2. Price basis",
+      "answer": "The supplier doesn't bill freight or packing separately"
+    },
+    {
+      "id": "PQ14",
+      "split": "eval",
+      "kind": "no_answer",
+      "question": "How much interest do we owe a supplier when we pay late?",
+      "vendor": null,
+      "document": null,
+      "page": null,
+      "section": null,
+      "answer": null
+    },
+    {
+      "id": "PQ15",
+      "split": "eval",
+      "kind": "no_answer",
+      "question": "How soon must Kalpanik Fasteners collect rejected goods?",
+      "vendor": "V01",
+      "document": null,
+      "page": null,
+      "section": null,
+      "answer": null
+    }
+  ]
+}

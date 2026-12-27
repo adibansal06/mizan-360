@@ -2,7 +2,7 @@
 
 > Hand-off note for the next work session. Update at the end of every session.
 
-**Updated:** 2026-12-27 · **Live:** https://mizan.abansal.dev · **Day:** 3 in progress, parts 1 to 4 approved; the baseline on E01–E50 is done and recorded; on branch `day-3-first-flow`, ready for a pull request; Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`) · **Deadline:** 2 Jan 2027
+**Updated:** 2026-12-27 · **Live:** https://mizan.abansal.dev · **Day:** 4 started: the five policy documents are on branch `day-4-policy-documents`, reviewed by the owner and ready to merge; Day 3 is merged, with three items still open (below); Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`; Day 3 in PR #7, `0254936`) · **Deadline:** 2 Jan 2027
 **Design baseline:** Technical Design v0.4.1 plus the v0.6 addendum (API-first, 24 Dec; the addendum wins), `docs/ARCHITECTURE.md`
 **Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
@@ -63,6 +63,8 @@
 - **Day 3, after the owner's review of the first score (27 Dec):** ADR-006a **accepted**. More room for long answers (`TOKENS_PER_WORD` is 18), so D02 is read now. The generator lists the buyer's name on purchase orders in all 66 answer files; every PDF is byte-identical. The eval report has a `gold_hash` over the answer files only; `dataset_hash` covers documents and answers together. D01–D20 were read again.
 - **Day 3, baseline v1 (27 Dec):** the owner had the D01–D20 score reviewed and passed. Then E01–E50 was run once, with the prompt, code and answer files frozen at `ed56a4d`. Totals are under "Latest eval results". The stored answers are in `eval/answers/extraction/v1/`: don't open them.
 
+- **Day 4, policy documents (27 Dec; documents only, no indexing, no AI):** five PDFs, `manifest.json` and 15 search questions (8 dev, 7 eval) in `eval/datasets/policies/`, drawn by `data/generators/policies.py`. The active policy prints the default limits, and `backend/tests/test_policy_documents.py` fails if they differ from `DEFAULT_POLICY`. Policy version 1 is replaced and must never be cited (SEC-02). Only cite the supply agreement for V04. For the indexer: headings are 12 pt bold and numbered, a section never continues on the next page, and the line at the foot of each page is not content. **The embedding size is now 1024, not 768** (ADR-003); no provider is chosen.
+
 ## Found in the scores, not fixed (owner, 27 Dec: leave the rupee sign alone)
 - **The baseline flags too many right values** (535; 60 of 138 documents need a person) **and marks wrong line descriptions as verified** (37). Look for the causes on D01–D20 only, or on new dev documents: never in E01–E50. D01–D20 shows only 9 such flags and no wrong value, so it may be too easy to show the causes.
 - **`₹` on the orders of D05 and D16:** Gemini quotes the sign as another character (`†` or `•`), so the totals aren't found on the page and a person must check three right values. That is safe.
@@ -76,15 +78,19 @@
 ## Still open in Day 3
 The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
 - 5 dev documents replayed in CI from stored answers.
-- An end-to-end demo with real readings, by the owner on their computer.
-- The pull request, then the update of the live server (`docs/RUNBOOK.md`, "Update": new worker before the new api).
+- The owner's try with real readings (D01 and D04), on their computer.
+- The update of the live server (`docs/RUNBOOK.md`, "Update": new worker before the new api).
 - Don't open E01–E50 or their answers.
 
 ## Next (in order)
 1. Owner, 27 Dec: check that the first disk snapshot exists (EC2 → Snapshots).
-2. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A, `eval/datasets/timing/set-a`) with synthetic documents. If a real accounts payable person takes part, also confirm who may withdraw a document and the refusal after a decision (ADR-031), R3 (goods or service without a PO) and R4 (soft-duplicate signals, including "similar number"), that PO numbers are unique within a client, and that a price **below** the order price counts the same as one above it. A role-played session doesn't count, so they would stay assumptions.
+2. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A, `eval/datasets/timing/set-a`) with synthetic documents. If a real accounts payable person takes part, also confirm who may withdraw a document and the refusal after a decision (ADR-031), R3 (goods or service without a PO) and R4 (soft-duplicate signals, including "similar number"), that PO numbers are unique within a client, and that a price **below** the order price counts the same as one above it. Also the assumptions in two policy documents (`eval/datasets/policies/`):
+   - **Vendor communication SOP:** the tone; when to ask for a clarification, a revised invoice or a credit note; writing to the vendor about unclear values or a possible duplicate; and that procurement changes the purchase order when a price was agreed later (section 3).
+   - **Payment terms:** the printed due date counts if it agrees with the order or the agreement; a hold doesn't change the due date; each partial or revised invoice has its own due date.
+
+   A role-played session doesn't count, so they would stay assumptions.
 3. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
-4. Owner: try D01 and D04 with real readings, then open and merge the Day 3 pull request. Then the rest of "Still open in Day 3".
+4. Owner: merge the pull request of `day-4-policy-documents`. Try D01 and D04 with real readings. Then the rest of "Still open in Day 3".
    - **Day 4:** `vendor_confirmed()` in `mizan/reconciliation/runs.py` always says no. Vendor linking replaces it.
    - **Day 5:** the outcome scorer must compare **reasons and flags** as well as outcomes, because some cases have two problems with the same outcome. Also add the other triggers for a new check, including **after a reject**: today other invoices on the order are only checked again when the next document arrives.
    - **Day 6, before any clear or approve exists: a trap that can pay twice.** `_earlier()` in `mizan/reconciliation/runs.py` chooses "earlier" invoices by invoice date. An invoice dated 10 September is approved; then one dated 5 September arrives for the same goods. The new one doesn't count the approved one, because its date is later, and the approved one is already decided. **From Day 6, a cleared or approved invoice always counts, whatever its date.** The first Day 6 test is exactly this case.
