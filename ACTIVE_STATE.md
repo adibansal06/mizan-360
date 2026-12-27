@@ -2,7 +2,7 @@
 
 > Hand-off note for the next work session. Update at the end of every session.
 
-**Updated:** 2026-12-27 · **Live:** https://mizan.abansal.dev · **Day:** 3 in progress, parts 1 to 3 approved, part 4 (the screens) built and waiting for the owner's review; what needs an API key is still open; on branch `day-3-first-flow`; Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`) · **Deadline:** 2 Jan 2027
+**Updated:** 2026-12-27 · **Live:** https://mizan.abansal.dev · **Day:** 3 in progress, parts 1 to 4 approved; first real AI readings done with Gemini and waiting for the owner's review; on branch `day-3-first-flow`; Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`) · **Deadline:** 2 Jan 2027
 **Design baseline:** Technical Design v0.4.1 plus the v0.6 addendum (API-first, 24 Dec; the addendum wins), `docs/ARCHITECTURE.md`
 **Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
@@ -57,21 +57,29 @@
 - **Day 3, part 4 of 4 (the screens):** Documents, Upload, one document, and the result of an invoice with Hold and Reject. Shared parts are in `frontend/src/components/ui.tsx`, the API calls in `documents.ts`, all wording in `words.ts`, and amounts in `format.ts` (text only, never a JavaScript number; ESLint refuses `Number` and `parseFloat`). G3, G4, G5, G6, G7, G9, a missing key and a failed check are visible in plain words. Checked in Chrome at desktop and phone size and with a 6 times slower CPU, as a clerk and as a Finance Manager.
 - **Local data without a key:** `uv run python -m tests.local_data` fills the first demo client from D01, D04, D05 and D13. **These readings are made up from the gold files, never an AI result.** `provider` and `model` say `made-up`, and so do the file names. It refuses `APP_ENV=demo` and isn't in the image.
 
+- **Day 3, part 4:** reviewed and approved by the owner (27 Dec), with its three new assumptions. After a Retry, the waits are now as short as the first time.
+- **Day 3, first real AI readings (27 Dec), with Google Gemini's free tier:** `mizan/gemini.py`, chosen with `LLM_PROVIDER=gemini`; the Anthropic adapter is unchanged. ADR-006a is **proposed**. The eval runner pauses between calls, stops at a daily limit and continues without asking again. The upload page asks for made-up documents only. **Free tier: send only synthetic documents.** Results are under "Latest eval results".
+
+## Found in the first score, not fixed (the owner decides)
+- **Long documents fail:** the order and invoice of D02 (34 rows each) were cut off twice at our own output limit. Gemini needs about 235 tokens per row; `TOKENS_PER_WORD` in `mizan/extraction/read.py` assumes about 130. They fail visibly and nothing is half saved.
+- **The answer files don't list the buyer's name on purchase orders,** though it is printed in the letterhead. So the score calls 9 right values "invented, but VERIFIED".
+- **D05's order was flagged without need:** Gemini quoted `₹` as `†`, so the totals weren't found on the page. The values were right.
+
 ## Found while checking the screens, not fixed
 - **A file uploaded under the wrong type can't be changed by uploading it again.** The API lets a person choose the type only when the AI saw a different type. Otherwise the screen says how it was saved and links to it. **Owner, 27 Dec: leave it. Withdraw (Day 5) must allow the same file to be uploaded again under another type.**
 - **The document list shows "Read" for an invoice with a mismatch,** so nobody can see from the list which invoices need work. **Day 5,** together with the "my open cases" list.
 - **EXT-09 (owner, 27 Dec): a GSTIN is never repaired.** The catalogue says so now, but the dataset's hand-written expected flags for two scoring cases still say `repaired`. Change them to `invalid_gstin` before the outcome scorer (Day 5).
 
-## Waiting for the API key
-The owner couldn't add `ANTHROPIC_API_KEY` on 27 Dec. No real AI call was ever made, so there is **no extraction score yet**.
-- **Part 2:** compare the two models on D01–D10, choose one with the owner, write ADR-006a, tune on D01–D20.
+## Still open in Day 3
+The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
+- **Part 2:** the owner reviews the first score and decides ADR-006a. Then tune on D01–D20.
 - **Part 3:** the baseline: commit and freeze the prompt, then run E01–E50 once → `eval/results/extraction/v1.json`, plus 5 dev documents replayed in CI from stored answers. Don't open E01–E50 before or after.
 
 ## Next (in order)
 1. Owner, 27 Dec: check that the first disk snapshot exists (EC2 → Snapshots).
 2. Owner + Claude: **Discovery Session 2B** on Day 2: walkthrough + "before" timing (Set A, `eval/datasets/timing/set-a`) with synthetic documents. If a real accounts payable person takes part, also confirm who may withdraw a document and the refusal after a decision (ADR-031), R3 (goods or service without a PO) and R4 (soft-duplicate signals, including "similar number"), that PO numbers are unique within a client, and that a price **below** the order price counts the same as one above it. A role-played session doesn't count, so they would stay assumptions.
 3. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
-4. Owner: create `.env` from `.env.example` with `ANTHROPIC_API_KEY` (see "Waiting for the API key"). Then Claude Code, after the owner's review of part 4: the open work of parts 2 and 3, and the pull request.
+4. Owner: review the first score and ADR-006a. Then Claude Code: the open work of parts 2 and 3 (see "Still open in Day 3"), and the pull request.
    - **Day 4:** `vendor_confirmed()` in `mizan/reconciliation/runs.py` always says no. Vendor linking replaces it.
    - **Day 5:** the outcome scorer must compare **reasons and flags** as well as outcomes, because some cases have two problems with the same outcome. Also add the other triggers for a new check, including **after a reject**: today other invoices on the order are only checked again when the next document arrives.
    - **Day 6, before any clear or approve exists: a trap that can pay twice.** `_earlier()` in `mizan/reconciliation/runs.py` chooses "earlier" invoices by invoice date. An invoice dated 10 September is approved; then one dated 5 September arrives for the same goods. The new one doesn't count the approved one, because its date is later, and the approved one is already decided. **From Day 6, a cleared or approved invoice always counts, whatever its date.** The first Day 6 test is exactly this case.
@@ -96,4 +104,4 @@ The owner couldn't add `ANTHROPIC_API_KEY` on 27 Dec. No real AI call was ever m
 | — | Policies | **Confirmed (simulated)** in Session 2A, except R3 and R4 (assumptions, ADR-030) → `docs/RECONCILIATION_POLICY.md` |
 
 ## Latest eval results
-None yet. Baseline v1 is due Day 3.
+**Practice sets only, not Mizan's accuracy.** Extraction, D01–D10, `gemini-3.5-flash-lite`, prompt v1, 27 Dec: `eval/results/extraction/gemini-flash-lite-d01-d10.json`. 29 documents: 25 read, 2 need review, 2 failed (D02, too long). On the 27 that were read, all 974 printed values were right and all 88 rows were found. No really wrong value was marked as verified; the 9 that the file counts are gaps in our answer files. Baseline v1 on E01–E50 hasn't been run.

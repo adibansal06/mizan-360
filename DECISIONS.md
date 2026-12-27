@@ -42,6 +42,21 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 - **Decision:** `LLMProvider` and `EmbeddingProvider` protocols; one production implementation each, chosen after a throwaway spike measuring accuracy, cost and latency on dev data; replay/fake doubles for tests.
 - **Consequences:** switching later = one class + tests. Spike results recorded as ADR-006a / ADR-006b.
 
+### ADR-006a · Read documents with Google Gemini's free tier for now — Proposed (27 Dec 2026, the owner decides after the review)
+- **Context:** the owner can't make the international payment that the Anthropic API needs, so no document had been read by a real AI. Gemini has a free tier that needs no payment.
+- **Proposal:** `gemini-3.5-flash-lite` with `LLM_PROVIDER=gemini`, through a second adapter (`mizan/gemini.py`). The Anthropic adapter stays as it is. The planned comparison of two Anthropic models didn't happen.
+- **Measured** on D01–D10 (29 synthetic documents, prompt v1, effort low, one run; `eval/results/extraction/gemini-flash-lite-d01-d10.json`). These are practice sets, **not Mizan's accuracy**:
+  - 27 documents were read. 2 failed visibly: the order and invoice of D02, with 34 rows each. The answer was longer than the output limit that Mizan sets, twice. Their values aren't in the numbers below.
+  - All 974 printed values that the answer files list were right; none wrong, none missed. All 88 table rows were found.
+  - 10 values were counted as invented. 9 are the buyer's name on purchase orders: it is printed there, but the answer files don't list it. The other is a due date read as "Net 30 days", which our checks refused.
+  - No value that is really wrong was marked as verified.
+  - Half of the documents took 4.9 s or less; the average was 7.2 s. 7 of 38 calls failed with a server error, and all were solved by trying again.
+  - Paid-tier estimate: $0.19 for the run. Actually paid: nothing.
+- **Privacy limit:** on the free tier Google may use what is sent to improve its products, and people may read it. **Synthetic documents only.** A real customer's documents need a paid tier or another provider first. The upload page asks for made-up documents only.
+- **Other limits:** 15 requests and 250,000 input tokens per minute, 500 requests per day (from the owner's Google page, 27 Dec), for the whole project and not per client. At the daily limit, documents fail with "couldn't read this automatically" until it resets at midnight Pacific time.
+- **Switching back:** set `LLM_PROVIDER=anthropic`, `LLM_MODEL` to a Claude model and `ANTHROPIC_API_KEY`, then restart the worker. Run the extraction eval again before trusting the result.
+- **Not known yet:** the score on E01–E50, scans, and how much answers vary between runs.
+
 ### ADR-007 · Google OAuth with `drive.file` + `gmail.send`, Testing mode — Accepted (pending Day 0 verification)
 - **Context:** need an authenticated integration with systems the customer uses.
 - **Decision:** authorization-code flow with PKCE; Mizan creates the AP Register sheet (`drive.file`, non-sensitive); Gmail send-only scope; encrypted refresh token; personal test Gmail account.
