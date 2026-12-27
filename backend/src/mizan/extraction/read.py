@@ -19,10 +19,11 @@ from mizan.llm import Image, LLMRequest, LLMResult, Text, request_key, worst_cos
 PROMPT = "v1"
 UNAVAILABLE = "ai_unavailable"
 
-# Room for the model's thinking, the header and the rows. A row costs about 130 tokens, and has
-# about 12 words. The budget check assumes that all of it is used.
+# Room for the model's thinking, the header and the rows. A row has about 14 words, and Gemini uses
+# 230 to 240 tokens for it (measured on D02, 27 Dec). The budget check assumes that all the room is
+# used.
 BASE_TOKENS = 3500
-TOKENS_PER_WORD = 6
+TOKENS_PER_WORD = 18
 MAX_TOKENS = 32_000
 
 _NAMES = {

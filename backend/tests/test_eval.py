@@ -1,7 +1,10 @@
 """The extraction score: right answers score full marks, and planted mistakes are counted."""
 
+import re
+import shutil
 from dataclasses import replace
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -9,8 +12,9 @@ from eval import extraction
 from eval.extraction import Upload, uploads_of
 
 from mizan.ai import Ai
+from mizan.extraction.read import PageInput, first_request
+from mizan.llm import LLMRequest, ReplayProvider, worst_cost
 from mizan.llm import RecordingProvider as Recording
-from mizan.llm import ReplayProvider
 from mizan.pdf import PageText
 from tests.ai import MODEL, answered, down, make_ai, perfect
 from tests.gold import gold, page_texts, perfect_answer
@@ -155,16 +159,56 @@ def test_stored_answers_give_the_same_score(tmp_path: Any) -> None:
     assert replayed.documents[0].cost_usd == live.documents[0].cost_usd
 
 
-@pytest.mark.parametrize("name", ["D04/invoice", "D02/invoice"])
-def test_a_normal_document_fits_its_budget_on_both_models(name: str) -> None:
-    from mizan.extraction.read import PageInput, first_request
-    from mizan.llm import worst_cost
-
+def question(model: str, doc_type: str, texts: list[str]) -> LLMRequest:
     size = (1240).to_bytes(4) + (1754).to_bytes(4)
     png = PNG[:4] + bytes(12) + size
-    pages = [PageInput(page.text, png) for page in page_texts(name)]
-    for model in ("claude-haiku-5-5", "claude-sonnet-5-6"):
-        request = first_request(Ai(model=model), gold(name)["doc_type"], pages)
-        worst = worst_cost(request)
-        print(name, model, request.max_tokens, worst)
-        assert worst <= Decimal("0.10")
+    return first_request(Ai(model=model), doc_type, [PageInput(text, png) for text in texts])
+
+
+@pytest.mark.parametrize(
+    ("name", "model"),
+    [
+        ("D04/invoice", "claude-haiku-5-5"),
+        ("D04/invoice", "claude-sonnet-5-6"),
+        ("D04/invoice", "gemini-3.5-flash-lite"),
+        ("D02/invoice", "claude-haiku-5-5"),
+        ("D02/invoice", "gemini-3.5-flash-lite"),
+        # Not D02 on Sonnet: its 34 rows no longer fit (ADR-006a).
+    ],
+)
+def test_a_document_fits_its_budget(name: str, model: str) -> None:
+    texts = [page.text for page in page_texts(name)]
+    assert worst_cost(question(model, gold(name)["doc_type"], texts)) <= Ai().document_budget
+
+
+def test_fifty_rows_have_room_and_two_tries_fit_the_budget() -> None:
+    """D02's 34 rows were cut off. Gemini used 230 to 240 tokens for each."""
+    first, second = (page.text.splitlines() for page in page_texts("D02/invoice"))
+    is_row = re.compile(r" *\d+ .*%")
+    rows = [line for line in first if is_row.match(line)]
+    end = [line for line in second if not is_row.match(line)]
+    second = rows[: 50 - len(rows)] + end
+    assert sum(bool(is_row.match(line)) for line in first + second) == 50
+
+    texts = ["\n".join(first), "\n".join(second)]
+    request = question("gemini-3.5-flash-lite", "invoice", texts)
+    header = 1700  # all of D04's answer, with its thinking and its two rows
+    assert request.max_tokens >= 50 * 240 + header
+    assert 2 * worst_cost(request) <= Ai().document_budget
+
+
+def test_a_changed_answer_file_changes_the_gold_hash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shutil.copytree(extraction.CASES / "D04", tmp_path / "D04")
+    monkeypatch.setattr(extraction, "CASES", tmp_path)
+    before = extraction.gold_hash(D04)
+    assert extraction.report(extraction.Run(), Ai(model=MODEL), D04, "t")["gold_hash"] == before
+
+    pdf = tmp_path / "D04" / "po.pdf"
+    pdf.write_bytes(pdf.read_bytes() + b" ")
+    assert extraction.gold_hash(D04) == before  # the documents have dataset_hash
+
+    answers = tmp_path / "D04" / "po.gold.json"
+    answers.write_text(answers.read_text("utf-8").replace("Northline", "Southline"), "utf-8")
+    assert extraction.gold_hash(D04) != before

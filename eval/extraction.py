@@ -61,6 +61,19 @@ def dataset_hash(cases: Iterable[dict[str, Any]]) -> str:
     return hashlib.sha256("\n".join(listed).encode()).hexdigest()
 
 
+def gold_hash(cases: Iterable[dict[str, Any]]) -> str:
+    """Over the answer files as they are now. dataset_hash covers the documents and the answers
+    together, so it can't tell which of them changed."""
+    names = sorted(
+        f"{case['id']}/{file['name']}"
+        for case in cases
+        for file in case["files"]
+        if file["name"].endswith(".gold.json")
+    )
+    listed = [f"{name}:{hashlib.sha256((CASES / name).read_bytes()).hexdigest()}" for name in names]
+    return hashlib.sha256("\n".join(listed).encode()).hexdigest()
+
+
 def cases_of(split: str, only: tuple[str, str] | None = None) -> list[dict[str, Any]]:
     return [
         case for case in manifest()["cases"]
@@ -297,6 +310,7 @@ def report(result: Run, ai: Ai, cases: list[dict[str, Any]], tag: str) -> dict[s
             _git("status", "--porcelain", "--", "backend/src", "eval/*.py")
         ),
         "dataset_hash": dataset_hash(cases),
+        "gold_hash": gold_hash(cases),
         "model": ai.model,
         "effort": ai.effort,
         "prompt_version": prompt_version(),

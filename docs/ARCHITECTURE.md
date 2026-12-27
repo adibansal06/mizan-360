@@ -724,7 +724,7 @@ class EmbeddingProvider(Protocol):
   - **Incorrectly-accepted count (target 0, actual reported)**.
   - `email_draft`: each draft from the eval cases is scored against the checklist in `docs/PRODUCT_REQUIREMENTS.md` §4 (discrepancy type/line, amounts and quantities, references, correct request, correct vendor), plus "every number in the body exists in the case data". Reported per version alongside the other suites.
   - Cost/doc, p50/p95 latency, schema-valid rate, and the retrieval/answer metrics from F7–F9.
-- **Runner:** `python -m eval run --suite extraction --split dev --tag v1 [--model …] [--cases D01-D10] [--max-cost …] [--pause SECONDS] [--estimate] [--replay]` → `eval/results/<suite>/<tag>.json` with git sha, dataset hash, config versions, cost. `python -m eval report` → `eval/REPORT.md` diff table across versions.
+- **Runner:** `python -m eval run --suite extraction --split dev --tag v1 [--model …] [--cases D01-D10] [--max-cost …] [--pause SECONDS] [--estimate] [--replay]` → `eval/results/<suite>/<tag>.json` with git sha, dataset hash (documents and answers), gold hash (answers only, since 27 Dec), config versions, cost. `python -m eval report` → `eval/REPORT.md` diff table across versions.
 - **Limits of the provider:** the runner pauses between real calls (5 s unless `--pause` says otherwise). At a daily limit, or a limit per minute that doesn't pass, it stops and keeps its answers. The same command then continues, and stored answers aren't asked for again.
 - **Honesty mechanics:** small n → show counts alongside %; LLM nondeterminism → rerun a 10-case subset 3× and report the spread; failures are listed with examples.
 - **CI:** a replay smoke run on 5 cases must pass and must reproduce the scores in the stored cassette results.
