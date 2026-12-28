@@ -279,8 +279,8 @@ def test_another_client_cannot_link_to_a_document(
         other = conn.scalar(text("SELECT id FROM orgs WHERE name = 'Riverbend'"))
     add = {
         "document_blobs": "INSERT INTO document_blobs (document_id, content) VALUES (:id, 'x')",
-        "document_pages": "INSERT INTO document_pages (document_id, page_no, text, words, image)"
-        " VALUES (:id, 9, '', '[]', 'x')",
+        "document_pages": "INSERT INTO document_pages (document_id, page_no, text,"
+        " text_source, words, image) VALUES (:id, 9, '', 'file', '[]', 'x')",
     }
     with Session(app.state.engine) as db:
         scope_to_org(db, other)
@@ -316,7 +316,7 @@ def test_retry_after_a_failure(app: FastAPI, clerk: TestClient, owner_engine: En
     document = upload(clerk, make_pdf([""])).json()["document"]["id"]
     run_worker(app)
     failed = clerk.get(f"{URL}/{document}").json()
-    assert (failed["status"], failed["failure_reason"]) == ("failed", "no_text_layer")
+    assert (failed["status"], failed["failure_reason"]) == ("failed", "unreadable_scan")
     assert clerk.get(f"{URL}/{document}/file").status_code == 200  # the file is safe
 
     first = clerk.post(f"{URL}/{document}/retry", headers=csrf(clerk))

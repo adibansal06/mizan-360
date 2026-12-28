@@ -5,17 +5,22 @@ the memory. It also stops every other Python thread while it works, and isn't sa
 several threads, so running it inside the API would hold up other requests.
 
 The process gets the file on standard input and none of our settings or secrets.
+
+A page without text of its own is a scan. Tesseract, which PyMuPDF has built in, reads its picture
+(OCR). That text can be wrong, so it only ever serves to check what the AI read (ADR-005).
 """
 
 import base64
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from pathlib import Path
+from typing import Any, Literal
 
 MAX_PAGES = 20
 DPI = 150
@@ -27,6 +32,12 @@ MAX_WORDS = 100_000  # a full page of small print has about 1,000
 MAX_MEMORY = 512 * 1024**2
 OPEN_SECONDS = 30
 RENDER_SECONDS = 10
+OCR_DPI = 300
+MAX_OCR_PIXELS = 9_000_000  # A4 at 300 DPI is 8.7 million
+# For one page. A normal one takes 1 to 2 seconds; one full of noise can take a minute.
+OCR_SECONDS = 30
+TESSDATA = Path(__file__).with_name("tessdata")
+JPEG_QUALITY = 85  # for pictures of scans: as a PNG, a page with noise has about 5 MB
 
 
 MIN_LETTERS = 50  # on one page. A scanner app's stamp has fewer; a real document has hundreds
@@ -40,6 +51,31 @@ def has_usable_text(pages: Sequence[str]) -> bool:
         if readable >= MIN_LETTERS and readable * 2 >= len(characters):
             return True
     return False
+
+
+# Words of four letters or more that business documents print.
+_COMMON_WORDS = frozenset(
+    """
+    account address amount authorised bank batch billed buyer cgst charges code contact currency
+    customer date delivery description discount dispatch document email freight from goods gstin
+    igst india invoice item items limited material note number office order ordered original page
+    payable payment phone place plot price private product purchase quantity rate receipt received
+    reference rejected accepted remarks sector sgst ship signature state subtotal supplier supply
+    taxable terms that this total unit value vehicle vendor warehouse with your
+    """.split()
+)
+# Different ones on a page. D01-D20 have 15 or more on every page, 21 or more as a tilted or grey
+# scan, and none when the page is turned. A page of noise had 4 (28 Dec).
+MIN_COMMON_WORDS = 8
+
+
+def reads_like_a_document(text: str) -> bool:
+    """OCR also makes letters of a turned page or of noise, hundreds of them. They aren't words."""
+    return len(_COMMON_WORDS.intersection(re.findall(r"[a-z]+", text.lower()))) >= MIN_COMMON_WORDS
+
+
+class OcrFailed(Exception):
+    """Reading a scanned page took too long, or crashed."""
 
 
 class UnreadablePdf(Exception):
@@ -57,6 +93,7 @@ class PageText:
     # (x0, y0, x1, y1, word) in the order of the file, which keeps a wrapped cell together. The
     # positions are parts of the width and height of the page as it is shown, from the top left.
     words: list[tuple[float, float, float, float, str]]
+    source: Literal["file", "ocr"] = "file"
 
 
 def count_pages(data: bytes) -> int:
@@ -70,9 +107,20 @@ def read_pages(data: bytes) -> list[PageText]:
     return [PageText(page["text"], [tuple(word) for word in page["words"]]) for page in pages]
 
 
-def page_image(data: bytes, page_no: int) -> bytes:
-    """A PNG. One page at a time, so that 20 large pictures are never in memory together."""
-    return base64.b64decode(_run(data, "image", RENDER_SECONDS, str(page_no)))
+def read_scan(data: bytes, page_no: int) -> PageText | None:
+    """The text that OCR sees on one page. None: the page is too unclear, or it is turned."""
+    try:
+        page = _run(data, "ocr", OCR_SECONDS, str(page_no))
+    except UnreadablePdf:  # the file was opened before, so this is about the OCR
+        raise OcrFailed from None
+    if not (has_usable_text([page["text"]]) and reads_like_a_document(page["text"])):
+        return None
+    return PageText(page["text"], [tuple(word) for word in page["words"]], source="ocr")
+
+
+def page_image(data: bytes, page_no: int, kind: Literal["png", "jpeg"] = "png") -> bytes:
+    """One page at a time, so that 20 large pictures are never in memory together."""
+    return base64.b64decode(_run(data, "image", RENDER_SECONDS, str(page_no), kind))
 
 
 def _run(data: bytes, action: str, seconds: int, *args: str) -> Any:
@@ -114,11 +162,25 @@ def _open(pymupdf: Any, data: bytes) -> Any:
     return document
 
 
-def _image(pymupdf: Any, page: Any) -> str:
+def _dpi(page: Any, wanted: int, most_pixels: int) -> float:
     inches = (page.rect.width / 72) * (page.rect.height / 72)
-    dpi = min(DPI, math.sqrt(MAX_PIXELS / inches) * 0.99)  # 0.99: sizes are rounded up
-    zoom = pymupdf.Matrix(dpi / 72, dpi / 72)
-    return base64.b64encode(page.get_pixmap(matrix=zoom, alpha=False).tobytes("png")).decode()
+    return min(wanted, math.sqrt(most_pixels / inches) * 0.99)  # 0.99: sizes are rounded up
+
+
+def _image(pymupdf: Any, page: Any, kind: str) -> str:
+    dpi = _dpi(page, DPI, MAX_PIXELS)
+    picture = page.get_pixmap(matrix=pymupdf.Matrix(dpi / 72, dpi / 72), alpha=False)
+    return base64.b64encode(picture.tobytes(kind, jpg_quality=JPEG_QUALITY)).decode()
+
+
+def _ocr(pymupdf: Any, page: Any) -> dict[str, Any]:
+    dpi = max(1, int(_dpi(page, OCR_DPI, MAX_OCR_PIXELS)))
+    seen = page.get_textpage_ocr(language="eng", dpi=dpi, full=True, tessdata=str(TESSDATA))
+    text = _clean(page.get_text("text", textpage=seen, sort=True))
+    words = _words(pymupdf, page, seen)
+    if len(text) > MAX_TEXT or len(words) > MAX_WORDS:
+        raise UnreadablePdf("damaged_file")
+    return {"text": text, "words": words}
 
 
 def _clean(text: str) -> str:
@@ -126,9 +188,12 @@ def _clean(text: str) -> str:
     return text.replace("\0", "").encode("utf-8", "replace").decode()
 
 
-def _words(pymupdf: Any, page: Any) -> list[tuple[float, float, float, float, str]]:
+def _words(
+    pymupdf: Any, page: Any, seen: Any = None
+) -> list[tuple[float, float, float, float, str]]:
+    """`seen`: what OCR saw. Otherwise the page's own text."""
     words = []
-    for x0, y0, x1, y1, word, *_ in page.get_text("words"):
+    for x0, y0, x1, y1, word, *_ in page.get_text("words", textpage=seen):
         shown = pymupdf.Rect(x0, y0, x1, y1) * page.rotation_matrix
         across, down = page.rect.width, page.rect.height
         box = (shown.x0 / across, shown.y0 / down, shown.x1 / across, shown.y1 / down)
@@ -156,7 +221,9 @@ def _answer(pymupdf: Any, data: bytes, action: str, args: list[str]) -> dict[str
     try:
         document = _open(pymupdf, data)
         if action == "image":
-            return {"result": _image(pymupdf, document[int(args[0]) - 1])}
+            return {"result": _image(pymupdf, document[int(args[0]) - 1], args[1])}
+        if action == "ocr":
+            return {"result": _ocr(pymupdf, document[int(args[0]) - 1])}
         texts = _texts(pymupdf, document)  # opens every page
         return {"result": texts if action == "texts" else len(texts)}
     except UnreadablePdf as exc:

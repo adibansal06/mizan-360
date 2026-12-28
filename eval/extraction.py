@@ -19,11 +19,11 @@ from mizan.extraction.check import check
 from mizan.extraction.evidence import Page
 from mizan.extraction.fields import SPECS
 from mizan.extraction.read import (
-    PageInput,
     Reader,
     SavedAnswer,
     SchemaFailed,
     first_request,
+    page_input,
     prompt_version,
 )
 from mizan.jobs import MAX_ATTEMPTS, TransientError, backoff
@@ -209,10 +209,13 @@ Pages = Callable[[Upload], list[tuple[pdf.PageText, bytes]]]
 
 def pages_of(upload: Upload) -> list[tuple[pdf.PageText, bytes]]:
     data = (folder_of(upload.case) / upload.file).read_bytes()
-    return [
-        (page, pdf.page_image(data, number))
-        for number, page in enumerate(pdf.read_pages(data), start=1)
-    ]
+    pages = []
+    for number, page in enumerate(pdf.read_pages(data), start=1):
+        is_scan = not pdf.has_usable_text([page.text])  # as in mizan.ingest
+        if is_scan:
+            page = pdf.read_scan(data, number) or page
+        pages.append((page, pdf.page_image(data, number, "jpeg" if is_scan else "png")))
+    return pages
 
 
 def run(
@@ -264,7 +267,9 @@ def _one(
     result: Run,
     sleep: Callable[[float], None],
 ) -> tuple[str, bool | None]:
-    inputs = [PageInput(page.text, image) for page, image in pages]
+    if not pdf.has_usable_text([page.text for page, _ in pages]):
+        return "unreadable_scan", None
+    inputs = [page_input(page, image) for page, image in pages]
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
             answer = Reader(ai, ledger).read(upload.doc_type, inputs)
@@ -299,7 +304,7 @@ def estimate(uploads: Iterable[Upload], ai: Ai, pages_of: Pages = pages_of) -> D
     """The most that a run can cost if every document needs one call."""
     total = Decimal(0)
     for upload in uploads:
-        inputs = [PageInput(page.text, image) for page, image in pages_of(upload)]
+        inputs = [page_input(page, image) for page, image in pages_of(upload)]
         total += worst_cost(first_request(ai, upload.doc_type, inputs))
     return total
 

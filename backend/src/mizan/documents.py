@@ -18,7 +18,7 @@ from sqlalchemy import func, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from mizan import audit, jobs, pdf, records
+from mizan import audit, jobs, pdf, pictures, records
 from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
 from mizan.errors import ApiError, error_responses
@@ -66,7 +66,9 @@ class DocumentStatus(StrEnum):
 class FailureReason(StrEnum):
     """Why a document is `failed`. Fixed codes, which the screens turn into sentences."""
 
-    NO_TEXT_LAYER = "no_text_layer"
+    NO_TEXT_LAYER = "no_text_layer"  # only on documents from before OCR (Day 4)
+    UNREADABLE_SCAN = "unreadable_scan"
+    SCAN_FAILED = "scan_failed"
     DAMAGED_FILE = "damaged_file"
     AI_NOT_CONFIGURED = "ai_not_configured"
     AI_UNAVAILABLE = "ai_unavailable"
@@ -83,9 +85,11 @@ class DocumentOut(BaseModel):
     doc_type: DocumentType
     status: DocumentStatus
     failure_reason: FailureReason | None = Field(
-        description="Set only when the status is `failed`. `no_text_layer`: a scan without text,"
-        " which can't be read yet. `ai_unavailable`: the AI service didn't answer. `schema`: its"
-        " answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe,"
+        description="Set only when the status is `failed`. `unreadable_scan`: no page is"
+        " clear enough to read. `scan_failed`: reading a scanned page took too long or crashed."
+        " `no_text_layer`: a scan from before Mizan could read them; retry it."
+        " `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used."
+        " `budget_exceeded`: the AI budget is used up. The file is safe,"
         " and `POST /documents/{id}/retry` tries again."
     )
     file_name: str = Field(description="The uploader's name for the file. Only a label.")
@@ -174,7 +178,11 @@ class DocumentDetail(DocumentOut):
     fields: list[FieldOut] = Field(description="Empty until the document has been read.")
     lines: list[LineOut]
     unreadable_pages: list[int] = Field(
-        description="Pages without text, such as scans. Nothing on them can be verified yet."
+        description="Pages that are too unclear to read. Nothing on them can be verified."
+    )
+    scanned_pages: list[int] = Field(
+        description="Pages without text of their own, which were read from their picture (OCR)."
+        " Expect more values that a person must check."
     )
     check_status: CheckStatus | None = Field(
         description="Matching the invoices of this document's order, whichever document caused it."
@@ -447,9 +455,10 @@ def _private_file(content: bytes, media_type: str, **headers: str) -> Response:
     return Response(content, media_type=media_type, headers={**always, **headers})
 
 
-def _file_response(media_type: str) -> dict[int | str, dict[str, Any]]:
+def _file_response(*media_types: str) -> dict[int | str, dict[str, Any]]:
     schema = {"type": "string", "format": "binary"}
-    return {200: {"content": {media_type: {"schema": schema}}, "description": "The file"}}
+    content = {media_type: {"schema": schema} for media_type in media_types}
+    return {200: {"content": content, "description": "The file"}}
 
 
 @router.get(
@@ -491,6 +500,7 @@ def show_document(db: Session, document: Document) -> DocumentDetail:
             for row in (values.rows if values else ())
         ],
         unreadable_pages=records.unreadable_pages(db, document.id),
+        scanned_pages=records.scanned_pages(db, document.id),
         check_status=_check_status(db, document),
         version=document.version,
     )  # fmt: skip
@@ -538,7 +548,7 @@ def get_file(db: Db, document_id: UUID) -> Response:
     summary="Get a picture of one page",
     dependencies=[can_read],
     response_class=Response,
-    responses={**_file_response("image/png"), **error_responses(401, 403, 404, 422)},
+    responses={**_file_response("image/png", "image/jpeg"), **error_responses(401, 403, 404, 422)},
 )
 def get_page_image(
     db: Db, document_id: UUID, page_no: Annotated[int, Path(ge=1, le=pdf.MAX_PAGES)]
@@ -551,7 +561,7 @@ def get_page_image(
     )
     if image is None:
         raise _not_found()
-    return _private_file(image, "image/png")
+    return _private_file(image, pictures.media_type(image) or "image/png")
 
 
 # ---- Retry ----

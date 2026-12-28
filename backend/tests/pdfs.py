@@ -50,3 +50,26 @@ def unpacks_to_something_huge() -> bytes:
     pdf.update_stream(content, drawing.replace(b"ET", letters * 200_000 + b"ET"), compress=True)
     data: bytes = pdf.tobytes()
     return data
+
+
+def scanned(data: bytes, *, turned: int = 0, dpi: int = 200) -> bytes:
+    """The same pages as pictures only, as a scanner makes them. `turned`: put in sideways."""
+    scan = fitz.open()
+    for page in fitz.open(stream=data):
+        zoom = fitz.Matrix(dpi / 72, dpi / 72).prerotate(turned)
+        picture = page.get_pixmap(matrix=zoom, alpha=False)
+        size = picture.width * 72 / dpi, picture.height * 72 / dpi
+        scan.new_page(width=size[0], height=size[1]).insert_image(
+            (0, 0, *size), stream=picture.tobytes("jpeg", jpg_quality=80)
+        )
+    result: bytes = scan.tobytes()
+    return result
+
+
+def joined(*files: bytes) -> bytes:
+    """One PDF with the pages of all of them."""
+    whole = fitz.open()
+    for data in files:
+        whole.insert_pdf(fitz.open(stream=data))
+    result: bytes = whole.tobytes()
+    return result

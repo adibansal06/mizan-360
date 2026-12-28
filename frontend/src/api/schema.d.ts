@@ -655,7 +655,7 @@ export interface components {
             id: string;
             doc_type: components["schemas"]["DocumentType"];
             status: components["schemas"]["DocumentStatus"];
-            /** @description Set only when the status is `failed`. `no_text_layer`: a scan without text, which can't be read yet. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again. */
+            /** @description Set only when the status is `failed`. `unreadable_scan`: no page is clear enough to read. `scan_failed`: reading a scanned page took too long or crashed. `no_text_layer`: a scan from before Mizan could read them; retry it. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again. */
             failure_reason: components["schemas"]["FailureReason"] | null;
             /**
              * File Name
@@ -695,9 +695,14 @@ export interface components {
             lines: components["schemas"]["LineOut"][];
             /**
              * Unreadable Pages
-             * @description Pages without text, such as scans. Nothing on them can be verified yet.
+             * @description Pages that are too unclear to read. Nothing on them can be verified.
              */
             unreadable_pages: number[];
+            /**
+             * Scanned Pages
+             * @description Pages without text of their own, which were read from their picture (OCR). Expect more values that a person must check.
+             */
+            scanned_pages: number[];
             /** @description Matching the invoices of this document's order, whichever document caused it. Null: not started. `failed`: the document is fine, and `POST /documents/{id}/retry` tries again. */
             check_status: components["schemas"]["CheckStatus"] | null;
             /**
@@ -725,7 +730,7 @@ export interface components {
             id: string;
             doc_type: components["schemas"]["DocumentType"];
             status: components["schemas"]["DocumentStatus"];
-            /** @description Set only when the status is `failed`. `no_text_layer`: a scan without text, which can't be read yet. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again. */
+            /** @description Set only when the status is `failed`. `unreadable_scan`: no page is clear enough to read. `scan_failed`: reading a scanned page took too long or crashed. `no_text_layer`: a scan from before Mizan could read them; retry it. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again. */
             failure_reason: components["schemas"]["FailureReason"] | null;
             /**
              * File Name
@@ -844,7 +849,7 @@ export interface components {
          * @description Why a document is `failed`. Fixed codes, which the screens turn into sentences.
          * @enum {string}
          */
-        FailureReason: "no_text_layer" | "damaged_file" | "ai_not_configured" | "ai_unavailable" | "budget_exceeded" | "schema" | "worker_crashed" | "internal_error";
+        FailureReason: "no_text_layer" | "unreadable_scan" | "scan_failed" | "damaged_file" | "ai_not_configured" | "ai_unavailable" | "budget_exceeded" | "schema" | "worker_crashed" | "internal_error";
         /** FieldOut */
         FieldOut: {
             /**
@@ -1711,6 +1716,7 @@ export interface operations {
                 };
                 content: {
                     "image/png": string;
+                    "image/jpeg": string;
                 };
             };
             /** @description Unauthorized */

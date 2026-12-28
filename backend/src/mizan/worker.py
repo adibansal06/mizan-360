@@ -20,7 +20,7 @@ from mizan.ai import Ai, ai_from
 from mizan.config import AiSettings, get_settings
 from mizan.db import UnsafeDatabaseRole, check_database_role, make_engine, scope_to_org
 from mizan.documents import fail_document
-from mizan.ingest import ingest
+from mizan.ingest import LEASE, ingest
 from mizan.jobs import ClaimedJob, OnFailed, UnknownJobType
 from mizan.logging import configure_logging
 from mizan.reconciliation.runs import check_invoices
@@ -44,9 +44,7 @@ class JobType:
 def job_types(ai: Ai) -> dict[str, JobType]:
     """Every job type is listed here."""
     return {
-        # Worst case: 30 s to read the text and 10 s for each of 20 pages (mizan.pdf), then two
-        # calls to the AI of 65 s (mizan.llm), plus saving.
-        "ingest": JobType(partial(ingest, ai=ai), timedelta(minutes=10), fail_document),
+        "ingest": JobType(partial(ingest, ai=ai), LEASE, fail_document),
         # Marks nothing if it fails: the document was read, and says that its check failed.
         "reconcile": JobType(check_invoices, jobs.DEFAULT_LEASE),
     }

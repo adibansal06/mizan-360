@@ -648,6 +648,12 @@
                   "type": "string",
                   "format": "binary"
                 }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             }
           },
@@ -2046,7 +2052,7 @@
                 "type": "null"
               }
             ],
-            "description": "Set only when the status is `failed`. `no_text_layer`: a scan without text, which can't be read yet. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again."
+            "description": "Set only when the status is `failed`. `unreadable_scan`: no page is clear enough to read. `scan_failed`: reading a scanned page took too long or crashed. `no_text_layer`: a scan from before Mizan could read them; retry it. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again."
           },
           "file_name": {
             "type": "string",
@@ -2123,7 +2129,15 @@
             },
             "type": "array",
             "title": "Unreadable Pages",
-            "description": "Pages without text, such as scans. Nothing on them can be verified yet."
+            "description": "Pages that are too unclear to read. Nothing on them can be verified."
+          },
+          "scanned_pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Scanned Pages",
+            "description": "Pages without text of their own, which were read from their picture (OCR). Expect more values that a person must check."
           },
           "check_status": {
             "anyOf": [
@@ -2158,6 +2172,7 @@
           "fields",
           "lines",
           "unreadable_pages",
+          "scanned_pages",
           "check_status",
           "version"
         ],
@@ -2214,7 +2229,7 @@
                 "type": "null"
               }
             ],
-            "description": "Set only when the status is `failed`. `no_text_layer`: a scan without text, which can't be read yet. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again."
+            "description": "Set only when the status is `failed`. `unreadable_scan`: no page is clear enough to read. `scan_failed`: reading a scanned page took too long or crashed. `no_text_layer`: a scan from before Mizan could read them; retry it. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again."
           },
           "file_name": {
             "type": "string",
@@ -2518,6 +2533,8 @@
         "type": "string",
         "enum": [
           "no_text_layer",
+          "unreadable_scan",
+          "scan_failed",
           "damaged_file",
           "ai_not_configured",
           "ai_unavailable",

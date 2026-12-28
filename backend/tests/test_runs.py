@@ -370,7 +370,7 @@ def test_the_whole_way_through_the_queue(queue: Engine, monkeypatch: pytest.Monk
     from mizan import pdf
     from tests.test_reading import add
 
-    monkeypatch.setattr(pdf, "page_image", lambda data, page_no: b"\x89PNG" + bytes(20))
+    monkeypatch.setattr(pdf, "page_image", lambda data, page_no, kind="png": b"\x89PNG" + bytes(20))
     names = ("D04/po", "D04/grn-1", "D04/invoice")
     documents = [add(queue, name, data=pdf_bytes(name)) for name in names]
     ai, _ = make_ai(*[perfect(name) for name in names])

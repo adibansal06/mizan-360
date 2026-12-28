@@ -13,6 +13,7 @@ from typing import Any, Literal, Protocol
 import anthropic
 import httpx2
 
+from mizan import pictures
 from mizan.external import CallFailed
 from mizan.prices import PRICES, cost
 
@@ -30,7 +31,11 @@ class Text:
 
 @dataclass(frozen=True)
 class Image:
-    png: bytes
+    data: bytes  # a PNG, or a JPEG for a scan
+
+    @property
+    def media_type(self) -> pictures.MediaType:
+        return pictures.media_type(self.data) or "image/png"
 
 
 @dataclass(frozen=True)
@@ -60,8 +65,11 @@ class LLMProvider(Protocol):
         """One attempt. Raises CallFailed."""
 
 
-def _image_tokens(png: bytes) -> int:
-    width, height = int.from_bytes(png[16:20]), int.from_bytes(png[20:24])
+def _image_tokens(image: Image) -> int:
+    known = pictures.size(image.data)
+    if known is None:
+        return MAX_IMAGE_TOKENS
+    width, height = known
     return min(-(-width // 28) * -(-height // 28), MAX_IMAGE_TOKENS)
 
 
@@ -90,8 +98,8 @@ def worst_cost(request: LLMRequest) -> Decimal:
     written += [part.text for part in request.content if isinstance(part, Text)]
     tokens = 500 + sum(len(text.encode()) // 2 + 1 for text in written)
     smallest = GEMINI_IMAGE_TOKENS if gemini else 0
-    images = [part.png for part in request.content if isinstance(part, Image)]
-    tokens += sum(max(_image_tokens(png), smallest) for png in images)
+    images = [part for part in request.content if isinstance(part, Image)]
+    tokens += sum(max(_image_tokens(image), smallest) for image in images)
     return cost(request.model, tokens, request.max_tokens)
 
 
@@ -140,8 +148,11 @@ class AnthropicProvider:
 def _part(part: Text | Image) -> anthropic.types.TextBlockParam | anthropic.types.ImageBlockParam:
     if isinstance(part, Text):
         return {"type": "text", "text": part.text}
-    data = base64.b64encode(part.png).decode()
-    return {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": data}}
+    data = base64.b64encode(part.data).decode()
+    source: anthropic.types.Base64ImageSourceParam = {
+        "type": "base64", "media_type": part.media_type, "data": data,
+    }  # fmt: skip
+    return {"type": "image", "source": source}
 
 
 def _status_failure(status: int) -> CallFailed:
@@ -160,7 +171,7 @@ def _status_failure(status: int) -> CallFailed:
 def request_key(request: LLMRequest) -> str:
     """The same for the same question to the same model."""
     parts = [
-        part.text if isinstance(part, Text) else hashlib.sha256(part.png).hexdigest()
+        part.text if isinstance(part, Text) else hashlib.sha256(part.data).hexdigest()
         for part in request.content
     ]
     question = [request.model, request.effort, request.max_tokens, request.system, request.schema]

@@ -205,3 +205,31 @@ def test_0004_stops_if_it_cannot_tell_whose_jobs_they_are(
         assert conn.scalar(text("SELECT count(*) FROM jobs")) == 2
     assert "org_id" not in {c["name"] for c in inspect(engine).get_columns("jobs")}
     engine.dispose()
+
+
+def test_0011_says_that_older_pages_have_their_text_from_the_file(second_database: str) -> None:
+    config = alembic_config(second_database)
+    command.upgrade(config, "0010")
+    engine = create_engine(second_database)
+    with engine.begin() as conn:
+        org = conn.scalar(text("INSERT INTO orgs (name) VALUES ('A') RETURNING id"))
+        document = conn.scalar(
+            text(
+                "INSERT INTO documents (org_id, doc_type, sha256, file_name, byte_size, page_count)"
+                " VALUES (:org, 'invoice', 'x', 'x.pdf', 1, 1) RETURNING id"
+            ),
+            {"org": org},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO document_pages (org_id, document_id, page_no, text, words, image)"
+                " VALUES (:org, :document, 1, 'x', '[]', 'x')"
+            ),
+            {"org": org, "document": document},
+        )
+    command.upgrade(config, "0011")
+    with engine.connect() as conn:
+        assert conn.scalar(text("SELECT text_source FROM document_pages")) == "file"
+    engine.dispose()
+    command.downgrade(config, "0010")
+    command.upgrade(config, "head")

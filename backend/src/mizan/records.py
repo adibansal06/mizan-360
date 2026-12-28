@@ -245,7 +245,7 @@ def who_settled_critical_fields(db: Session, invoice: Invoice) -> set[UUID]:
 
 
 def unreadable_pages(db: Session, document_id: UUID) -> list[int]:
-    """Pages without text, such as scans. A row on one could be missing, so nothing that a person
+    """Pages without text, also after OCR. A row on one could be missing, so nothing that a person
     confirms makes up for it."""
     pages = db.execute(
         select(DocumentPage.page_no, DocumentPage.text)
@@ -253,6 +253,14 @@ def unreadable_pages(db: Session, document_id: UUID) -> list[int]:
         .order_by(DocumentPage.page_no)
     )
     return [number for number, page in pages if not has_usable_text([page])]
+
+
+def scanned_pages(db: Session, document_id: UUID) -> list[int]:
+    """Pages whose text comes from OCR."""
+    pages = select(DocumentPage.page_no).where(
+        DocumentPage.document_id == document_id, DocumentPage.text_source == "ocr"
+    )
+    return list(db.scalars(pages.order_by(DocumentPage.page_no)))
 
 
 def show_values(db: Session, document: Document, values: Values) -> None:

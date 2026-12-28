@@ -68,6 +68,9 @@ const UNREAD: Failure = {
   words: "Couldn't read this automatically. Your file is safe.",
   retry: true,
 };
+/** PRODUCT_REQUIREMENTS G8, for one page and for a whole document. */
+export const TOO_UNCLEAR =
+  "This scan is too unclear to read. Upload a clearer copy or check the fields.";
 export const FAILURE: Record<Schemas["FailureReason"], Failure> = {
   ai_unavailable: { ...UNREAD, next: "The AI service didn't answer." },
   schema: { ...UNREAD, next: "The AI's answer couldn't be used, so nothing from it was saved." },
@@ -83,11 +86,18 @@ export const FAILURE: Record<Schemas["FailureReason"], Failure> = {
   },
   worker_crashed: { words: "Reading stopped before it was finished. Your file is safe.", retry: true },
   internal_error: { words: "Something went wrong on our side. Your file is safe.", retry: true },
-  // Trying again wouldn't help with these two.
-  no_text_layer: {
-    words: "This is a scan, and Mizan can't read scans yet. Your file is safe.",
-    retry: false,
+  scan_failed: {
+    words: "Reading this scan took too long or stopped. Your file is safe.",
+    next: "Try again, or upload a clearer copy.",
+    retry: true,
   },
+  no_text_layer: {
+    words: "This scan was uploaded before Mizan could read scans. Your file is safe.",
+    next: "Mizan can read scans now, so try again.",
+    retry: true,
+  },
+  // Trying again wouldn't help with these two.
+  unreadable_scan: { words: TOO_UNCLEAR, retry: false },
   damaged_file: { words: "This PDF is damaged. Upload a fresh copy.", retry: false },
 };
 

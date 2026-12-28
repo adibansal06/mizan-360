@@ -259,12 +259,14 @@ class DocumentBlob(Base):
 
 
 class DocumentPage(Base):
-    """One page: its text, its words with their positions (mizan.pdf.PageText), and a PNG of it."""
+    """One page: its text, its words with their positions (mizan.pdf.PageText), and its
+    picture: a PNG, or a JPEG if the page has no text of its own."""
 
     __tablename__ = "document_pages"
     __table_args__ = (
         ForeignKeyConstraint(["org_id", "document_id"], ["documents.org_id", "documents.id"]),
         CheckConstraint("page_no >= 1", name="page_no"),
+        CheckConstraint("text_source IN ('file', 'ocr')", name="text_source"),
         UniqueConstraint("org_id", "id"),
         UniqueConstraint("org_id", "document_id", "page_no"),
     )
@@ -275,6 +277,8 @@ class DocumentPage(Base):
     page_no: Mapped[int]  # the first page is 1
     text: Mapped[str] = mapped_column(Text)
     words: Mapped[list[Any]] = mapped_column(JSONB)
+    # `ocr`: read from the picture of a scan. It can be wrong, and the AI must never get it.
+    text_source: Mapped[str] = mapped_column(Text)
     image: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)  # large: load it when needed
 
 

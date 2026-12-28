@@ -9,14 +9,15 @@ import {
   type DocumentType,
 } from "../documents";
 import type { components } from "../api/schema";
-import { A_TYPE, FAILURE, READABLE } from "../words";
+import { A_TYPE, FAILURE, READABLE, TOO_UNCLEAR } from "../words";
 import { ErrorText } from "./states";
 import { Button, Notice } from "./ui";
 
 export function DocumentNotices({ document, me }: { document: Document; me: Me }) {
-  const { status, failure_reason, check_status, unreadable_pages } = document;
+  const { status, failure_reason, check_status, unreadable_pages, scanned_pages } = document;
   const failure = status === "failed" && FAILURE[failure_reason ?? "internal_error"];
-  const readFailedPages = unreadable_pages.length > 0 && status !== "failed" && !isBusy(document);
+  const wasRead = status !== "failed" && !isBusy(document);
+  const readFailedPages = unreadable_pages.length > 0 && wasRead;
   return (
     <>
       {isBusy(document) && (
@@ -42,11 +43,19 @@ export function DocumentNotices({ document, me }: { document: Document; me: Me }
         </Notice>
       )}
       {document.type_mismatch && <TypeQuestion document={document} me={me} />}
+      {scanned_pages.length > 0 && wasRead && (
+        <Notice tone="blue">
+          <p>
+            {scanned_pages.length > 1 ? "Pages" : "Page"} {scanned_pages.join(", ")}{" "}
+            {scanned_pages.length > 1 ? "are scans, so they were" : "is a scan, so it was"} read in two separate ways. Where
+            the two don't agree, a person must check the value.
+          </p>
+        </Notice>
+      )}
       {readFailedPages && (
         <Notice tone="amber">
           <p>
-            Page {unreadable_pages.join(", ")} couldn't be read. This scan is too unclear to read.
-            Upload a clearer copy or check the fields.
+            Page {unreadable_pages.join(", ")} couldn't be read. {TOO_UNCLEAR}
           </p>
           <p>
             A row on that page could be missing, so this stays in review even when every value is

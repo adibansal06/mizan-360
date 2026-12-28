@@ -211,8 +211,8 @@ def test_an_unreadable_page_keeps_the_document_in_review(
     with owner_engine.begin() as conn:
         conn.execute(
             text(
-                "INSERT INTO document_pages (org_id, document_id, page_no, text, words, image)"
-                " VALUES (:o, :d, 2, '', '[]', 'x')"
+                "INSERT INTO document_pages (org_id, document_id, page_no, text,"
+                " text_source, words, image) VALUES (:o, :d, 2, '', 'file', '[]', 'x')"
             ),
             {"o": org, "d": invoice},
         )

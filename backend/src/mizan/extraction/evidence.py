@@ -1,5 +1,8 @@
 """Finds what the AI quoted on the page itself, among the words PyMuPDF read.
 
+On a scan those are the words of OCR, and the AI never saw them. The rules are the same: nothing
+that OCR misread is repaired, so such a value is flagged.
+
 Spaces and upper or lower case don't matter. Words may differ a little. Digits must be the same.
 
 A number in a table is proven by the page: it stands on the row's line, beside the item code or
