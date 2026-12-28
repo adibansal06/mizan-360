@@ -57,6 +57,7 @@ const TONES = {
   amber: "bg-amber-100 text-amber-950",
   grey: "bg-slate-200 text-slate-800",
   blue: "bg-blue-100 text-blue-900",
+  done: "bg-green-800 text-white", // only for what a person has cleared or approved
 };
 export type Tone = keyof typeof TONES;
 

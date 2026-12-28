@@ -108,6 +108,7 @@ def test_an_invoice_that_was_not_checked_yet(
     document = str(add_read(app.state.engine, "D04/invoice", org))
     assert result(clerk, document) == {
         "run": None, "case": None, "decisions": [], "by_people": [],
+        "options": [], "proposed_difference": None,
     }  # fmt: skip
     assert clerk.get(f"{URL}/{document}").json()["check_status"] == "waiting"
     check_all(app.state.engine)
@@ -228,11 +229,11 @@ def test_a_matched_invoice_can_be_held_or_rejected(
     "wrong",
     [
         {"reason": ""}, {"reason": "   "}, {"reason": "x" * 1001}, {"reason": "a\0b"},
-        {"reason": None}, {"decision": "approve_as_invoiced"}, {"decision": "cleared"},
+        {"reason": None}, {"decision": "paid"}, {"approved_amount": "1.00"}, {"basis": "x"},
         {"run_id": "x"}, {"extra": "x"},
     ],
 )  # fmt: skip
-def test_a_decision_needs_a_reason_and_only_hold_and_reject_exist(
+def test_a_reject_needs_a_reason_and_nothing_else(
     invoice: str, manager: TestClient, owner_engine: Engine, wrong: dict[str, Any]
 ) -> None:
     assert decide(manager, invoice, **wrong).status_code == 422

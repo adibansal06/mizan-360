@@ -19,7 +19,7 @@ const LISTED: Schemas["DocumentOut"] = {
 
 export const listed = (
   changes: Partial<Schemas["ListedDocument"]> = {},
-): Schemas["ListedDocument"] => ({ ...LISTED, outcome: "NEEDS_REVIEW", ...changes });
+): Schemas["ListedDocument"] => ({ ...LISTED, outcome: "NEEDS_REVIEW", decision: null, ...changes });
 
 export function field(
   name: string,
@@ -148,6 +148,21 @@ export const run = (changes: Partial<Schemas["RunOut"]> = {}): Schemas["RunOut"]
   ...changes,
 });
 
+const DECISIONS = [
+  "cleared", "approve_as_invoiced", "approve_with_adjustment", "hold", "reject",
+] as const;
+
+export const refusal = (code: string, why: string) => ({ code, why });
+
+/** These are allowed, and the others are refused. */
+export const options = (
+  ...allowed: (typeof DECISIONS)[number][]
+): Schemas["OptionOut"][] =>
+  DECISIONS.map((decision) => ({
+    decision,
+    refusal: allowed.includes(decision) ? null : refusal("not_matched", "Not for this invoice"),
+  }));
+
 export const result = (changes: Partial<Schemas["ResultOut"]> = {}): Schemas["ResultOut"] => ({
   run: run(),
   case: {
@@ -158,6 +173,8 @@ export const result = (changes: Partial<Schemas["ResultOut"]> = {}): Schemas["Re
   },
   decisions: [],
   by_people: [],
+  options: options("approve_as_invoiced", "approve_with_adjustment", "hold", "reject"),
+  proposed_difference: null,
   ...changes,
 });
 
@@ -167,6 +184,10 @@ export const decision = (
   id: "d-1",
   decision: "hold",
   reason: "Asked the vendor",
+  approved_amount: null,
+  invoice_total: null,
+  reason_code: null,
+  basis: null,
   run_id: "run-1",
   decided_by: "Ravi Manager",
   created_at: "2026-12-27T05:00:00Z",

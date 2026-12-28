@@ -301,15 +301,22 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Hold or reject an invoice
-         * @description Only a logged-in Finance Manager. After a hold the case stays open, and the invoice is still
-         *     checked again when a document arrives. A reject is final, and the invoice no longer counts
-         *     towards its order.
+         * Clear, approve, hold or reject an invoice
+         * @description Only a logged-in person. An AP Executive clears an invoice that matches. A Finance Manager
+         *     can also approve one that doesn't, and hold or reject any. After a hold the case stays open, and
+         *     the invoice is still checked again when a document arrives. Everything else is final. A rejected
+         *     invoice no longer counts towards its order; a cleared or approved one always does.
+         *
+         *     `GET /documents/{id}/result` lists in `options` what you may do, with the same refusals. 403:
+         *     `forbidden` · `corrected_by_you` · `changed_by_a_person` (a Finance Manager must clear it) ·
+         *     `vendor_confirmed_by_you` (the first invoice of a new vendor) · `on_hold`.
          *
          *     409: `newer_result` (look again first) · `check_waiting` (a document of this order has
          *     changed, and the new result isn't there yet) · `check_failed` (that check failed: `POST
          *     /documents/{id}/retry` tries it again) · `already_rejected` · `already_on_hold` (on this same
-         *     result) · `already_decided` · `not_checked_yet`.
+         *     result) · `already_decided` · `not_checked_yet` · `not_matched` · `already_matches` (clear it) ·
+         *     `must_be_solved` (a duplicate, or no order) · `vendor_unconfirmed` · `no_total`. 422
+         *     `invalid_decision` names each field and its problem.
          */
         post: operations["decide_api_v1_documents__document_id__decisions_post"];
         delete?: never;
@@ -622,13 +629,24 @@ export interface components {
              * @description The result you are looking at: `run.id`.
              */
             run_id: string;
+            decision: components["schemas"]["Decision"];
             /**
-             * Decision
-             * @enum {string}
+             * Reason
+             * @description Required to approve as invoiced, to hold and to reject. Optional otherwise.
              */
-            decision: "hold" | "reject";
-            /** Reason */
-            reason: string;
+            reason?: string | null;
+            /**
+             * Approved Amount
+             * @description Only for an adjustment, and as text: more than 0 and at most the invoice's grand total. Mizan never fills it in.
+             */
+            approved_amount?: string | null;
+            /** @description Only for an adjustment. */
+            reason_code?: components["schemas"]["ReasonCode"] | null;
+            /**
+             * Basis
+             * @description Only for an adjustment: what the amount is based on.
+             */
+            basis?: string | null;
         };
         /** DecisionOut */
         DecisionOut: {
@@ -643,6 +661,20 @@ export interface components {
              * @description Null only if it was cleared, or for an adjustment.
              */
             reason: string | null;
+            /**
+             * Approved Amount
+             * @description What may be paid. Null for a hold and a reject.
+             */
+            approved_amount: string | null;
+            /**
+             * Invoice Total
+             * @description What the invoice asked for then.
+             */
+            invoice_total: string | null;
+            /** @description Only for an adjustment, as is `basis`. */
+            reason_code: components["schemas"]["ReasonCode"] | null;
+            /** Basis */
+            basis: string | null;
             /**
              * Run Id
              * Format: uuid
@@ -1045,6 +1077,8 @@ export interface components {
             created_at: string;
             /** @description The newest result of an invoice. Null for other documents, and until the invoice has been checked. `MATCHED` means ready to clear, not approved. */
             outcome: components["schemas"]["Outcome"] | null;
+            /** @description The last decision about an invoice. Null: nobody has decided yet. */
+            decision: components["schemas"]["Decision"] | null;
         };
         /**
          * Mark
@@ -1069,6 +1103,12 @@ export interface components {
          * @enum {string}
          */
         Mode: "three_way" | "two_way";
+        /** OptionOut */
+        OptionOut: {
+            decision: components["schemas"]["Decision"];
+            /** @description Null: you may do this. */
+            refusal: components["schemas"]["RefusalOut"] | null;
+        };
         /** OtherInvoiceOut */
         OtherInvoiceOut: {
             /**
@@ -1088,6 +1128,12 @@ export interface components {
          * @enum {string}
          */
         Outcome: "MATCHED" | "MATCHED_WITHIN_TOLERANCE" | "NEEDS_REVIEW" | "INCOMPLETE" | "MISMATCH" | "HOLD";
+        /**
+         * ReasonCode
+         * @description Why another amount than the invoice's is approved.
+         * @enum {string}
+         */
+        ReasonCode: "qty_short_received" | "price_above_po" | "awaiting_credit_note" | "other";
         /** ReasonOut */
         ReasonOut: {
             outcome: components["schemas"]["Outcome"];
@@ -1123,6 +1169,16 @@ export interface components {
             /** @description The invoice that this one duplicates, or may duplicate. */
             other_invoice: components["schemas"]["OtherInvoiceOut"] | null;
         };
+        /** RefusalOut */
+        RefusalOut: {
+            /** Code */
+            code: string;
+            /**
+             * Why
+             * @description In plain words, with who can do it instead.
+             */
+            why: string;
+        };
         /** ResultOut */
         ResultOut: {
             /** @description The newest result. Null until the first check. */
@@ -1139,6 +1195,16 @@ export interface components {
              * @description On the invoice, its order, its receipts and earlier invoices.
              */
             by_people: components["schemas"]["ByPersonOut"][];
+            /**
+             * Options
+             * @description What you may decide about this result now. Empty for a client app, before the first check and after a final decision.
+             */
+            options: components["schemas"]["OptionOut"][];
+            /**
+             * Proposed Difference
+             * @description What was billed above the order's prices and the quantities received or ordered, before tax. PROPOSED, NOT A PAYABLE AMOUNT: only a person decides what is paid.
+             */
+            proposed_difference: string | null;
         };
         /**
          * Role

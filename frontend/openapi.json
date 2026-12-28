@@ -1081,8 +1081,8 @@
         "tags": [
           "results"
         ],
-        "summary": "Hold or reject an invoice",
-        "description": "Only a logged-in Finance Manager. After a hold the case stays open, and the invoice is still\nchecked again when a document arrives. A reject is final, and the invoice no longer counts\ntowards its order.\n\n409: `newer_result` (look again first) · `check_waiting` (a document of this order has\nchanged, and the new result isn't there yet) · `check_failed` (that check failed: `POST\n/documents/{id}/retry` tries it again) · `already_rejected` · `already_on_hold` (on this same\nresult) · `already_decided` · `not_checked_yet`.",
+        "summary": "Clear, approve, hold or reject an invoice",
+        "description": "Only a logged-in person. An AP Executive clears an invoice that matches. A Finance Manager\ncan also approve one that doesn't, and hold or reject any. After a hold the case stays open, and\nthe invoice is still checked again when a document arrives. Everything else is final. A rejected\ninvoice no longer counts towards its order; a cleared or approved one always does.\n\n`GET /documents/{id}/result` lists in `options` what you may do, with the same refusals. 403:\n`forbidden` · `corrected_by_you` · `changed_by_a_person` (a Finance Manager must clear it) ·\n`vendor_confirmed_by_you` (the first invoice of a new vendor) · `on_hold`.\n\n409: `newer_result` (look again first) · `check_waiting` (a document of this order has\nchanged, and the new result isn't there yet) · `check_failed` (that check failed: `POST\n/documents/{id}/retry` tries it again) · `already_rejected` · `already_on_hold` (on this same\nresult) · `already_decided` · `not_checked_yet` · `not_matched` · `already_matches` (clear it) ·\n`must_be_solved` (a duplicate, or no order) · `vendor_unconfirmed` · `no_total`. 422\n`invalid_decision` names each field and its problem.",
         "operationId": "decide_api_v1_documents__document_id__decisions_post",
         "parameters": [
           {
@@ -2014,27 +2014,66 @@
             "description": "The result you are looking at: `run.id`."
           },
           "decision": {
-            "type": "string",
-            "enum": [
-              "hold",
-              "reject"
-            ],
-            "title": "Decision"
+            "$ref": "#/components/schemas/Decision"
           },
           "reason": {
-            "type": "string",
-            "maxLength": 1000,
-            "minLength": 1,
-            "pattern": "^[^\\x00]*$",
-            "title": "Reason"
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "pattern": "^[^\\x00]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Required to approve as invoiced, to hold and to reject. Optional otherwise."
+          },
+          "approved_amount": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]{1,15}(\\.[0-9]{1,2})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Amount",
+            "description": "Only for an adjustment, and as text: more than 0 and at most the invoice's grand total. Mizan never fills it in."
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for an adjustment."
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "pattern": "^[^\\x00]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis",
+            "description": "Only for an adjustment: what the amount is based on."
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "run_id",
-          "decision",
-          "reason"
+          "decision"
         ],
         "title": "DecisionIn"
       },
@@ -2060,6 +2099,52 @@
             "title": "Reason",
             "description": "Null only if it was cleared, or for an adjustment."
           },
+          "approved_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Amount",
+            "description": "What may be paid. Null for a hold and a reject."
+          },
+          "invoice_total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Total",
+            "description": "What the invoice asked for then."
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for an adjustment, as is `basis`."
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
+          },
           "run_id": {
             "type": "string",
             "format": "uuid",
@@ -2081,6 +2166,10 @@
           "id",
           "decision",
           "reason",
+          "approved_amount",
+          "invoice_total",
+          "reason_code",
+          "basis",
           "run_id",
           "decided_by",
           "created_at"
@@ -3106,6 +3195,17 @@
               }
             ],
             "description": "The newest result of an invoice. Null for other documents, and until the invoice has been checked. `MATCHED` means ready to clear, not approved."
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decision"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last decision about an invoice. Null: nobody has decided yet."
           }
         },
         "type": "object",
@@ -3121,7 +3221,8 @@
           "detected_type",
           "type_mismatch",
           "created_at",
-          "outcome"
+          "outcome",
+          "decision"
         ],
         "title": "ListedDocument"
       },
@@ -3170,6 +3271,30 @@
           "two_way"
         ],
         "title": "Mode"
+      },
+      "OptionOut": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/Decision"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefusalOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: you may do this."
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision",
+          "refusal"
+        ],
+        "title": "OptionOut"
       },
       "OtherInvoiceOut": {
         "properties": {
@@ -3233,6 +3358,17 @@
           "HOLD"
         ],
         "title": "Outcome"
+      },
+      "ReasonCode": {
+        "type": "string",
+        "enum": [
+          "qty_short_received",
+          "price_above_po",
+          "awaiting_credit_note",
+          "other"
+        ],
+        "title": "ReasonCode",
+        "description": "Why another amount than the invoice's is approved."
       },
       "ReasonOut": {
         "properties": {
@@ -3324,6 +3460,25 @@
         ],
         "title": "ReasonOut"
       },
+      "RefusalOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "description": "In plain words, with who can do it instead."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "why"
+        ],
+        "title": "RefusalOut"
+      },
       "ResultOut": {
         "properties": {
           "run": {
@@ -3363,6 +3518,26 @@
             "type": "array",
             "title": "By People",
             "description": "On the invoice, its order, its receipts and earlier invoices."
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/OptionOut"
+            },
+            "type": "array",
+            "title": "Options",
+            "description": "What you may decide about this result now. Empty for a client app, before the first check and after a final decision."
+          },
+          "proposed_difference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed Difference",
+            "description": "What was billed above the order's prices and the quantities received or ordered, before tax. PROPOSED, NOT A PAYABLE AMOUNT: only a person decides what is paid."
           }
         },
         "type": "object",
@@ -3370,7 +3545,9 @@
           "run",
           "case",
           "decisions",
-          "by_people"
+          "by_people",
+          "options",
+          "proposed_difference"
         ],
         "title": "ResultOut"
       },

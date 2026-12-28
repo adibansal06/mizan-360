@@ -5,7 +5,7 @@ import { Empty, Loaded } from "../components/states";
 import { Badge, Button, ButtonLink, Card, INPUT, LINK, Page, Table, Td, Th } from "../components/ui";
 import { canWork, useDocuments, type Filters } from "../documents";
 import { moment } from "../format";
-import { OUTCOME, READABLE, STATUS, TYPE } from "../words";
+import { DECISION, OUTCOME, outcomeWords, READABLE, STATUS, TYPE } from "../words";
 
 type Status = keyof typeof STATUS;
 const STATUSES = Object.keys(STATUS) as Status[];
@@ -160,6 +160,7 @@ function Rows({ items }: { items: Item[] }) {
       <Th>Number</Th>
       <Th>Status</Th>
       <Th>Result</Th>
+      <Th>Decision</Th>
       <Th>Type</Th>
       <Th>Vendor, as printed</Th>
       <Th>Uploaded</Th>
@@ -179,7 +180,8 @@ function Rows({ items }: { items: Item[] }) {
             <Badge {...STATUS[item.status]} />
             {item.type_mismatch && <Badge label="Which type is it?" tone="amber" />}
           </Td>
-          <Td>{item.outcome ? <Badge {...OUTCOME[item.outcome]} /> : "—"}</Td>
+          <Td>{item.outcome ? <Badge {...outcomeWords(item.outcome, item.decision)} /> : "—"}</Td>
+          <Td>{item.decision ? <Badge {...DECISION[item.decision]} /> : "—"}</Td>
           <Td>{TYPE[item.doc_type]}</Td>
           <Td>{item.vendor_name ?? "—"}</Td>
           <Td>{moment(item.created_at)}</Td>

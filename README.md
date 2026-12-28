@@ -33,7 +33,7 @@ cp .env.example .env
 docker compose up -d --build --wait api worker
 docker compose run --rm seed
 ```
-Then open http://127.0.0.1:8000 and log in as `clerk`, `manager` or `admin` with the `DEMO_PASSWORD` from your `.env`. `riverbend` is a manager at a second fictional client, with the same password; neither client can see the other's data.
+Then open http://127.0.0.1:8000 and log in as `clerk`, `manager`, `manager2` (a second Finance Manager, who can approve what the first one corrected) or `admin` with the `DEMO_PASSWORD` from your `.env`. `riverbend` is a manager at a second fictional client, with the same password; neither client can see the other's data.
 
 ## Development setup
 Needs Docker Desktop, Node 24.15+ and [uv](https://docs.astral.sh/uv/) (which installs Python 3.12 for you).

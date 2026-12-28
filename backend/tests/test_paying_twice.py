@@ -89,8 +89,9 @@ def test_a_paid_invoice_keeps_the_result_it_was_paid_on(
 # ---- 2. Look again, in the transaction that saves the decision ----
 
 
+@pytest.mark.parametrize("decision", ["cleared", "hold"])
 def test_a_copy_on_another_order_that_nobody_has_checked_yet(
-    app: FastAPI, org: UUID, manager: TestClient, owner_engine: Engine
+    app: FastAPI, org: UUID, manager: TestClient, owner_engine: Engine, decision: str
 ) -> None:
     """The original was uploaded first but read last, and names no order. So no check of this
     order is waiting, and only looking again finds it."""
@@ -113,7 +114,7 @@ def test_a_copy_on_another_order_that_nobody_has_checked_yet(
             {"copy": copy, "original": original},
         )
         conn.execute(text("DELETE FROM jobs WHERE status = 'queued'"))
-    refused = decide(manager, copy, run_id=seen["id"], decision="hold")
+    refused = decide(manager, copy, run_id=seen["id"], decision=decision)
     assert (refused.status_code, error_code(refused)) == (409, "check_waiting")
     assert count(owner_engine, "approvals") == 0
     check_all(app.state.engine)  # the refusal has asked for a new check

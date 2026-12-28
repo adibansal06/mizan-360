@@ -2,7 +2,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
-import { decision, document_, reason, result, run, unread } from "../fixtures";
+import { decision, document_, field, options, reason, refusal, result, run, unread } from "../fixtures";
 import { ADMIN, CLERK, hold, MANAGER, open, refuse, reply, requests } from "../testing";
 
 function show(answer: unknown, me = MANAGER, doc: unknown = document_()) {
@@ -34,10 +34,10 @@ test("the outcome, every reason, the quantities and the policy version are shown
 
 test("a case that closed by itself says why, and nothing reads as approved", async () => {
   const closed = { ...result().case!, status: "closed" as const, closed_because: ["vendor_unconfirmed"] };
-  show(result({ run: run({ outcome: "MATCHED", reasons: [] }), case: closed }));
+  show(result({ run: run({ outcome: "MATCHED", reasons: [] }), case: closed, options: options("cleared", "hold", "reject") }));
   await screen.findByText(/closed by itself.*the vendor wasn't confirmed.*Nobody has cleared it/);
   expect(text()).not.toMatch(/approved/i);
-  expect(button("Hold")).toBeNull();
+  expect(button("Approve as invoiced")).toBeNull();
 });
 
 test("a duplicate links to the other invoice", async () => {
@@ -62,10 +62,10 @@ test.each([
   ["MATCHED", "Matched, ready to clear"],
   ["MATCHED_WITHIN_TOLERANCE", "Matched within the limits, ready to clear"],
 ] as const)("%s never reads as approved", async (outcome, words) => {
-  show(result({ run: run({ outcome, reasons: [] }), case: null }));
+  show(result({ run: run({ outcome, reasons: [] }), case: null, options: options("cleared", "hold", "reject") }));
   await screen.findByText(words);
   expect(text()).not.toMatch(/approved/i);
-  expect(button("Hold")).toBeNull();
+  expect(button("Approve as invoiced")).toBeNull();
 });
 
 test("G9: a missing goods receipt is said in plain words", async () => {
@@ -80,12 +80,99 @@ test("G9: a missing goods receipt is said in plain words", async () => {
   expect(screen.getByText("No receipt yet")).toBeTruthy();
 });
 
-test.each([["a clerk", CLERK], ["an admin", ADMIN]])("%s can't hold or reject", async (_, me) => {
-  show(result(), me);
-  await screen.findByText(/Only a Finance Manager can hold or reject/);
-  expect(button("Hold")).toBeNull();
-  expect(button("Reject")).toBeNull();
+/** Everything refused, with these words for each decision. */
+const refused = (cleared: ReturnType<typeof refusal>, rest = refusal("forbidden", "Only a Finance Manager can")) =>
+  options().map((each) => ({ ...each, refusal: each.decision === "cleared" ? cleared : rest }));
+
+test("the page shows the server's own reason, and no button", async () => {
+  const why = "Only an invoice that matches can be cleared. A Finance Manager can approve, hold or reject this one";
+  show(result({ options: refused(refusal("not_matched", why)) }), CLERK);
+  await screen.findByText(`${why}.`);
+  for (const name of ["Clear", "Approve as invoiced", "Hold", "Reject"]) expect(button(name)).toBeNull();
   expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+test("who changed a value stands above the refusal to clear it", async () => {
+  const why = "You corrected or confirmed an important value on this invoice, so someone else must decide. Another AP Executive or a Finance Manager can";
+  const changed = {
+    document_id: "inv-1", document_type: "invoice" as const, document_number: "UB-7724", kind: null,
+    line: null, name: "grand_total", marks: ["changed" as const], raw_text: "118", read_value: "118",
+    value: "11800.00", by: "Asha Clerk", reason: "Checked the paper copy",
+  };
+  show(result({
+    run: run({ outcome: "MATCHED", reasons: [] }), by_people: [changed],
+    options: refused(refusal("corrected_by_you", why)),
+  }), CLERK);
+  const refusalText = await screen.findByText(`${why}.`);
+  const value = screen.getByText(/read as ₹118.00, changed to ₹11,800.00 by Asha Clerk/);
+  expect(value.compareDocumentPosition(refusalText)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(button("Clear")).toBeNull();
+});
+
+test("an admin sees that the role can't decide", async () => {
+  const why = "Your role can't decide about invoices. An AP Executive or a Finance Manager can";
+  show(result({ options: refused(refusal("forbidden", why), refusal("forbidden", why)) }), ADMIN);
+  await screen.findByText(`${why}.`);
+});
+
+test("a clerk clears a matched invoice without a reason, and it no longer says ready to clear", async () => {
+  const matched = { run: run({ outcome: "MATCHED" as const, reasons: [] }) };
+  show(result({ ...matched, options: options("cleared") }), CLERK);
+  await screen.findByText("Matched, ready to clear");
+  expect(button("Hold")).toBeNull();
+  reply("POST decisions", 201, decision({ decision: "cleared" }));
+  reply("GET inv-1", 200, document_());
+  const cleared = decision({
+    decision: "cleared", reason: null, approved_amount: "11800.00", invoice_total: "11800.00",
+  });
+  reply("GET result", 200, result({ ...matched, options: [], decisions: [cleared] }));
+  await userEvent.click(button("Clear")!);
+  await screen.findByText("Cleared");
+  expect(await requests("POST decisions")[0]!.json()).toEqual({
+    run_id: "run-1", decision: "cleared", reason: null,
+  });
+  expect(screen.getByText("₹11,800.00")).toBeTruthy();
+  expect(text()).not.toContain("ready to clear");
+  expect(button("Clear")).toBeNull();
+});
+
+test("the proposed difference is never filled in as the amount", async () => {
+  const doc = document_({ fields: [field("grand_total", "13900.00"), field("currency", "INR")] });
+  show(result({ proposed_difference: "4900.00" }), MANAGER, doc);
+  await userEvent.click(await screen.findByRole("button", { name: "Approve another amount" }));
+  expect(text()).toContain("Proposed, not a payable amount: ₹4,900.00");
+  const amount = screen.getByLabelText<HTMLInputElement>(/Amount to pay/);
+  expect(amount.value).toBe("");
+
+  await userEvent.type(amount, "9,000");
+  await userEvent.click(button("Approve this amount")!);
+  await screen.findByText(/Write the amount in figures/);
+  await userEvent.clear(amount);
+  await userEvent.type(amount, "9000.50");
+  await userEvent.click(button("Approve this amount")!);
+  await screen.findByText(/Choose why/);
+  await userEvent.selectOptions(screen.getByLabelText("Why another amount"), "awaiting_credit_note");
+  await userEvent.type(screen.getByLabelText("What the amount is based on"), "CN-332 follows");
+  expect(requests("POST decisions")).toHaveLength(0);
+  refuse("POST decisions", 422, "invalid_decision", "Nothing was saved. Look at the fields");
+  await userEvent.click(button("Approve this amount")!);
+  await waitFor(() => expect(requests("POST decisions")).toHaveLength(1));
+  expect(await requests("POST decisions")[0]!.json()).toEqual({
+    run_id: "run-1", decision: "approve_with_adjustment", reason: null,
+    approved_amount: "9000.50", reason_code: "awaiting_credit_note", basis: "CN-332 follows",
+  });
+});
+
+test("an adjustment shows both amounts, the reason and the basis", async () => {
+  const adjusted = decision({
+    decision: "approve_with_adjustment", reason: null, approved_amount: "9000.50",
+    invoice_total: "13900.00", reason_code: "qty_short_received", basis: "CN-332 follows",
+  });
+  show(result({ options: [], decisions: [adjusted] }));
+  await screen.findByText("Approved with an adjustment");
+  for (const words of ["₹9,000.50", "₹13,900.00", "Less was received than invoiced", "CN-332 follows", "Ravi Manager"]) {
+    expect(text()).toContain(words);
+  }
 });
 
 test("a Finance Manager holds an invoice, with a reason", async () => {
@@ -97,7 +184,9 @@ test("a Finance Manager holds an invoice, with a reason", async () => {
   await userEvent.type(screen.getByLabelText(/Reason/), "  Asked the vendor ");
   reply("POST decisions", 201, decision());
   reply("GET inv-1", 200, document_());
-  reply("GET result", 200, result({ decisions: [decision()] }));
+  reply("GET result", 200, result({
+    decisions: [decision()], options: options("approve_as_invoiced", "reject"),
+  }));
   await userEvent.click(button("Hold")!);
   await screen.findByText(/On hold/);
   expect(screen.getByText("Asked the vendor")).toBeTruthy();
@@ -121,7 +210,7 @@ test("clicks faster than the page can switch the button off send one decision", 
 
 test("a rejected invoice can't be decided again", async () => {
   const rejected = decision({ decision: "reject" });
-  show(result({ case: { ...result().case!, status: "decided" }, decisions: [rejected] }));
+  show(result({ case: { ...result().case!, status: "decided" }, decisions: [rejected], options: [] }));
   await screen.findByText(/^Rejected/);
   expect(button("Reject")).toBeNull();
 });

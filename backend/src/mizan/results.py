@@ -5,7 +5,7 @@ from datetime import date as date_
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -16,16 +16,16 @@ from sqlalchemy.orm import Session
 from mizan import audit, records, vendors
 from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
+from mizan.decisions import PAYS, Decision, last_of, problems_of, proposed_difference, refusals
 from mizan.documents import (
     UPLOAD_PATH,
     DocumentType,
     LineKind,
     Outcome,
-    can_read,
     find_document,
     names_of,
 )
-from mizan.errors import ApiError, error_responses
+from mizan.errors import ApiError, FieldProblem, error_responses
 from mizan.extraction.fields import SPECS, critical_cells
 from mizan.models import (
     Approval,
@@ -128,18 +128,25 @@ class CaseOut(BaseModel):
     updated_at: datetime
 
 
-class Decision(StrEnum):
-    CLEARED = "cleared"
-    APPROVE_AS_INVOICED = "approve_as_invoiced"
-    APPROVE_WITH_ADJUSTMENT = "approve_with_adjustment"
-    HOLD = "hold"
-    REJECT = "reject"
+class ReasonCode(StrEnum):
+    """Why another amount than the invoice's is approved."""
+
+    QTY_SHORT_RECEIVED = "qty_short_received"
+    PRICE_ABOVE_PO = "price_above_po"
+    AWAITING_CREDIT_NOTE = "awaiting_credit_note"
+    OTHER = "other"
 
 
 class DecisionOut(BaseModel):
     id: UUID
     decision: Decision
     reason: str | None = Field(description="Null only if it was cleared, or for an adjustment.")
+    approved_amount: Decimal | None = Field(
+        description="What may be paid. Null for a hold and a reject."
+    )
+    invoice_total: Decimal | None = Field(description="What the invoice asked for then.")
+    reason_code: ReasonCode | None = Field(description="Only for an adjustment, as is `basis`.")
+    basis: str | None
     run_id: UUID = Field(description="The result it was based on.")
     decided_by: str
     created_at: datetime
@@ -178,6 +185,18 @@ class ByPersonOut(BaseModel):
     reason: str | None
 
 
+class RefusalOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    code: str
+    why: str = Field(description="In plain words, with who can do it instead.")
+
+
+class OptionOut(BaseModel):
+    decision: Decision
+    refusal: RefusalOut | None = Field(description="Null: you may do this.")
+
+
 class ResultOut(BaseModel):
     run: RunOut | None = Field(description="The newest result. Null until the first check.")
     case: CaseOut | None = Field(description="Opened when an invoice doesn't match.")
@@ -185,9 +204,19 @@ class ResultOut(BaseModel):
     by_people: list[ByPersonOut] = Field(
         description="On the invoice, its order, its receipts and earlier invoices."
     )
+    options: list[OptionOut] = Field(
+        description="What you may decide about this result now. Empty for a client app, before the"
+        " first check and after a final decision."
+    )
+    proposed_difference: Decimal | None = Field(
+        description="What was billed above the order's prices and the quantities received or"
+        " ordered, before tax. PROPOSED, NOT A PAYABLE AMOUNT: only a person decides what is paid."
+    )
 
 
-Decider = Annotated[Principal, Depends(require(Permission.DECIDE_HELD))]
+# The role alone doesn't say who may decide what: see mizan.decisions.
+Decider = Annotated[Principal, Depends(require(Permission.CLEAR_MATCHED))]
+Reader = Annotated[Principal, Depends(require(Permission.READ_RECORDS))]
 
 
 def _invoice(db: Session, document_id: UUID) -> Invoice | None:
@@ -201,16 +230,17 @@ def _invoice(db: Session, document_id: UUID) -> Invoice | None:
 @router.get(
     "/{document_id}/result",
     summary="Get the result of matching an invoice",
-    dependencies=[can_read],
     responses=error_responses(401, 403, 404, 422),
 )
-def get_result(db: Db, document_id: UUID) -> ResultOut:
+def get_result(db: Db, principal: Reader, document_id: UUID) -> ResultOut:
     """How the invoice compares with its order and receipts, and why. Amounts and quantities are
     strings, never JSON numbers. 404 `not_an_invoice` for other documents.
     """
     invoice = _invoice(db, document_id)
     if invoice is None:
-        return ResultOut(run=None, case=None, decisions=[], by_people=[])
+        return ResultOut(
+            run=None, case=None, decisions=[], by_people=[], options=[], proposed_difference=None
+        )
     run = runs.current(db, invoice.id)
     case = db.scalar(select(Case).where(Case.invoice_id == invoice.id))
     decisions = db.execute(
@@ -219,17 +249,22 @@ def get_result(db: Db, document_id: UUID) -> ResultOut:
         .where(Approval.invoice_id == invoice.id)
         .order_by(Approval.created_at, Approval.id)
     )
+    caller = principal.caller
     return ResultOut(
         run=_run(db, run) if run else None,
         case=CaseOut.model_validate(case) if case else None,
         decisions=[_decision(row, name) for row, name in decisions],
         by_people=_by_people(db, invoice),
+        options=[
+            OptionOut(
+                decision=decision, refusal=RefusalOut.model_validate(refusal) if refusal else None
+            )
+            for decision, refusal in refusals(db, caller, invoice, run).items()
+        ]
+        if run and isinstance(caller, User)
+        else [],
+        proposed_difference=proposed_difference(db, run) if run else None,
     )
-
-
-# Not critical, but a wrong one compares the wrong lines, skips the receipt, or decides whether the
-# supplier's GSTIN can be used (mizan.vendors.printed_on).
-_CHANGES_THE_RESULT = frozenset({"item_code", "goods_or_service", "buyer_gstin"})
 
 
 def _marks(kind: str, name: str, value: records.Current, is_critical: bool) -> list[Mark]:
@@ -243,7 +278,7 @@ def _marks(kind: str, name: str, value: records.Current, is_critical: bool) -> l
         marks.append(Mark.NOT_ON_PAGE)
     if name == "goods_or_service" and value.value == "service":
         marks.append(Mark.MADE_A_SERVICE)
-    matters = is_critical or name in _CHANGES_THE_RESULT
+    matters = is_critical or name in records.CHANGES_THE_RESULT
     if not (marks or (is_changed and matters) or (is_absent and is_critical)):
         return []
     first = [Mark.CHANGED] if is_changed else []
@@ -338,7 +373,9 @@ def _run(db: Session, run: ReconciliationRun) -> RunOut:
 def _decision(row: Approval, decided_by: str) -> DecisionOut:
     return DecisionOut(
         id=row.id, decision=Decision(row.decision), reason=row.reason, run_id=row.run_id,
-        decided_by=decided_by, created_at=row.created_at,
+        decided_by=decided_by, created_at=row.created_at, approved_amount=row.approved_amount,
+        invoice_total=row.invoice_total, basis=row.basis,
+        reason_code=ReasonCode(row.reason_code) if row.reason_code else None,
     )  # fmt: skip
 
 
@@ -363,36 +400,57 @@ def _case_for(db: Session, invoice: Invoice, decision: Decision) -> Case:
     return case
 
 
+_Text = Annotated[
+    str, StringConstraints(strip_whitespace=True, max_length=1000, pattern=r"^[^\x00]*$")
+]
+
+
 class DecisionIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     run_id: UUID = Field(description="The result you are looking at: `run.id`.")
-    decision: Literal[Decision.HOLD, Decision.REJECT]
-    reason: Annotated[
-        str,
-        StringConstraints(
-            strip_whitespace=True, min_length=1, max_length=1000, pattern=r"^[^\x00]*$"
-        ),
-    ]
+    decision: Decision
+    reason: _Text | None = Field(
+        default=None,
+        description="Required to approve as invoiced, to hold and to reject. Optional otherwise.",
+    )
+    approved_amount: Annotated[
+        str | None, StringConstraints(pattern=r"^[0-9]{1,15}(\.[0-9]{1,2})?$")
+    ] = Field(
+        default=None,
+        description="Only for an adjustment, and as text: more than 0 and at most the invoice's"
+        " grand total. Mizan never fills it in.",
+    )
+    reason_code: ReasonCode | None = Field(default=None, description="Only for an adjustment.")
+    basis: _Text | None = Field(
+        default=None, description="Only for an adjustment: what the amount is based on."
+    )
 
 
 @router.post(
     "/{document_id}/decisions",
     status_code=201,
-    summary="Hold or reject an invoice",
+    summary="Clear, approve, hold or reject an invoice",
     responses=error_responses(401, 403, 404, 409, 422),
 )
 def decide(
     db: Db, principal: Decider, user: CurrentUser, document_id: UUID, body: DecisionIn
 ) -> DecisionOut:
-    """Only a logged-in Finance Manager. After a hold the case stays open, and the invoice is still
-    checked again when a document arrives. A reject is final, and the invoice no longer counts
-    towards its order.
+    """Only a logged-in person. An AP Executive clears an invoice that matches. A Finance Manager
+    can also approve one that doesn't, and hold or reject any. After a hold the case stays open, and
+    the invoice is still checked again when a document arrives. Everything else is final. A rejected
+    invoice no longer counts towards its order; a cleared or approved one always does.
+
+    `GET /documents/{id}/result` lists in `options` what you may do, with the same refusals. 403:
+    `forbidden` · `corrected_by_you` · `changed_by_a_person` (a Finance Manager must clear it) ·
+    `vendor_confirmed_by_you` (the first invoice of a new vendor) · `on_hold`.
 
     409: `newer_result` (look again first) · `check_waiting` (a document of this order has
     changed, and the new result isn't there yet) · `check_failed` (that check failed: `POST
     /documents/{id}/retry` tries it again) · `already_rejected` · `already_on_hold` (on this same
-    result) · `already_decided` · `not_checked_yet`.
+    result) · `already_decided` · `not_checked_yet` · `not_matched` · `already_matches` (clear it) ·
+    `must_be_solved` (a duplicate, or no order) · `vendor_unconfirmed` · `no_total`. 422
+    `invalid_decision` names each field and its problem.
     """
     find_document(db, document_id)
     # While we have this, nobody else decides, corrects, links or checks an invoice of this client.
@@ -401,12 +459,7 @@ def decide(
     run = runs.current(db, invoice.id) if invoice else None
     if invoice is None or run is None:
         raise ApiError(409, "not_checked_yet", "This invoice hasn't been checked yet")
-    last = db.scalar(
-        select(Approval)
-        .where(Approval.invoice_id == invoice.id)
-        .order_by(Approval.created_at.desc(), Approval.id.desc())
-        .limit(1)
-    )
+    last = last_of(db, invoice.id)
     if last and last.decision == Decision.REJECT:
         raise ApiError(409, "already_rejected", "This invoice has already been rejected")
     if last and last.decision != Decision.HOLD:
@@ -421,23 +474,33 @@ def decide(
         )  # fmt: skip
     if check and check.status != "done":
         raise _waiting()
-    if last and last.run_id == run.id and body.decision is Decision.HOLD:
-        raise ApiError(409, "already_on_hold", "This invoice is already on hold")
     if not runs.is_up_to_date(db, invoice, run):
         vendors.check_documents(db, principal.org_id, {document_id})
         db.commit()
         raise _waiting()
 
+    if refusal := refusals(db, user, invoice, run)[body.decision]:
+        raise ApiError(refusal.status, refusal.code, refusal.why)
+    sent = body.model_dump(include={"reason", "approved_amount", "reason_code", "basis"})
+    if problems := problems_of(body.decision, invoice, sent):
+        details = [FieldProblem(field=field, problem=problem) for field, problem in problems]
+        raise ApiError(422, "invalid_decision", "Nothing was saved. Look at the fields", None,
+                       details)  # fmt: skip
+
     case = _case_for(db, invoice, body.decision)
+    total = invoice.grand_total if body.decision in PAYS else None
     decision = Approval(
         case_id=case.id, invoice_id=invoice.id, run_id=run.id, outcome=run.outcome,
         decision=body.decision.value,
-        reason=body.reason, decided_by=user.id,
+        reason=body.reason or None, invoice_total=total, reason_code=body.reason_code,
+        approved_amount=Decimal(body.approved_amount) if body.approved_amount else total,
+        basis=body.basis, decided_by=user.id,
     )  # fmt: skip
     db.add(decision)
     db.flush()
     if body.decision is not Decision.HOLD:
         runs.after_final_decision(db, invoice, decision.id)
+    paid = {"approved_amount": str(decision.approved_amount)} if body.decision in PAYS else {}
     audit.record(
         db,
         f"invoice.{body.decision.value}",
@@ -445,7 +508,7 @@ def decide(
         entity_id=invoice.id,
         org_id=principal.org_id,
         actor=user,
-        after={"run_id": str(run.id), "outcome": run.outcome},
+        after={"run_id": str(run.id), "outcome": run.outcome, **paid},
     )
     db.flush()
     result = _decision(decision, user.display_name)

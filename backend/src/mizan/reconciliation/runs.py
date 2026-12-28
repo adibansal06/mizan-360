@@ -292,6 +292,13 @@ def _paid() -> Any:
     )
 
 
+def has_paid(db: Session, vendor_id: UUID) -> bool:
+    """Was any invoice of this vendor ever cleared or approved?"""
+    of_vendor = select(Document.id).where(Document.vendor_id == vendor_id)
+    paid = select(Invoice.id).where(Invoice.document_id.in_(of_vendor), _paid())
+    return db.scalar(paid.limit(1)) is not None
+
+
 def keeps_from_correcting(db: Session, document: Document, numbers: Collection[str | None]) -> bool:
     """Is there a decision that needs the values as they are?
 

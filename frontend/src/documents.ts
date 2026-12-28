@@ -21,7 +21,6 @@ const POLL_MS = 2000;
 
 /** What the server allows too. Here it only decides which buttons to show. */
 export const canWork = (me: Me) => me.role !== "admin"; // upload, retry, choose the type
-export const canDecide = (me: Me) => me.role === "manager";
 export const canSkipReceipt = (me: Me) => me.role === "manager"; // say that a line is a service
 export const canConfirmVendor = (me: Me) => me.role === "manager"; // or add a GSTIN to one
 

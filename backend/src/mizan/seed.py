@@ -21,6 +21,8 @@ CLIENTS = {
         ("admin", "Demo Admin", Role.ADMIN),
         ("clerk", "Demo AP Executive", Role.CLERK),
         ("manager", "Demo Finance Manager", Role.MANAGER),
+        # Whoever corrects an invoice may not approve it, so one manager isn't enough.
+        ("manager2", "Demo Finance Manager 2", Role.MANAGER),
     ],
     "Riverbend Traders": [("riverbend", "Riverbend Finance Manager", Role.MANAGER)],
 }

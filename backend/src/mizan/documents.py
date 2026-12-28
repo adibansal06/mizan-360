@@ -21,9 +21,10 @@ from sqlalchemy.orm import Session
 from mizan import audit, jobs, pdf, pictures, records
 from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
+from mizan.decisions import Decision
 from mizan.errors import ApiError, error_responses
 from mizan.jobs import ClaimedJob
-from mizan.models import Document, DocumentPage, Invoice, ReconciliationRun, User, Vendor
+from mizan.models import Approval, Document, DocumentPage, Invoice, ReconciliationRun, User, Vendor
 from mizan.pdf import UnreadablePdf
 from mizan.policy import Permission
 from mizan.reconciliation import runs
@@ -217,6 +218,9 @@ class ListedDocument(DocumentOut):
     outcome: Outcome | None = Field(
         description="The newest result of an invoice. Null for other documents, and until the"
         " invoice has been checked. `MATCHED` means ready to clear, not approved."
+    )
+    decision: Decision | None = Field(
+        description="The last decision about an invoice. Null: nobody has decided yet."
     )
 
 
@@ -453,7 +457,18 @@ def list_documents(
         .correlate(Document)
         .scalar_subquery()
     )
-    found = select(Document, newest).order_by(Document.created_at.desc(), Document.id.desc())
+    decided = (
+        select(Approval.decision)
+        .join(Invoice, Invoice.id == Approval.invoice_id)
+        .where(Invoice.document_id == Document.id)
+        .order_by(Approval.created_at.desc(), Approval.id.desc())
+        .limit(1)
+        .correlate(Document)
+        .scalar_subquery()
+    )
+    found = select(Document, newest, decided).order_by(
+        Document.created_at.desc(), Document.id.desc()
+    )
     if q:  # autoescape: % and _ are ordinary characters
         found = found.where(
             or_(
@@ -476,8 +491,10 @@ def list_documents(
     page = rows[:limit]
     return DocumentList(
         items=[
-            ListedDocument(**DocumentOut.model_validate(row).model_dump(), outcome=result)
-            for row, result in page
+            ListedDocument(
+                **DocumentOut.model_validate(row).model_dump(), outcome=result, decision=last
+            )
+            for row, result, last in page
         ],
         next_cursor=_encode_cursor(page[-1][0]) if len(rows) > limit else None,
     )

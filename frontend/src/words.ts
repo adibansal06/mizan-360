@@ -116,6 +116,38 @@ export const OUTCOME: Record<Schemas["Outcome"], Words> = {
   HOLD: { label: "Hold", tone: "grey" },
 };
 
+/** What a person has decided. Never green like "ready to clear": the two must not be mixed up. */
+export const DECISION: Record<Schemas["Decision"], Words> = {
+  cleared: { label: "Cleared", tone: "done" },
+  approve_as_invoiced: { label: "Approved as invoiced", tone: "done" },
+  approve_with_adjustment: { label: "Approved with an adjustment", tone: "done" },
+  hold: { label: "On hold", tone: "amber" },
+  reject: { label: "Rejected", tone: "red" },
+};
+export const isFinal = (decision: Schemas["Decision"] | null | undefined) =>
+  !!decision && decision !== "hold";
+
+/** After a final decision nothing is "ready to clear" any more. */
+export function outcomeWords(
+  outcome: Schemas["Outcome"],
+  decision: Schemas["Decision"] | null | undefined,
+): Words {
+  if (!isFinal(decision)) return OUTCOME[outcome];
+  if (outcome === "MATCHED") return { label: "Matched", tone: "grey" };
+  if (outcome === "MATCHED_WITHIN_TOLERANCE") {
+    return { label: "Matched within the limits", tone: "grey" };
+  }
+  return OUTCOME[outcome];
+}
+
+/** Why another amount than the invoice's is approved. */
+export const REASON_CODE: Record<Schemas["ReasonCode"], string> = {
+  qty_short_received: "Less was received than invoiced",
+  price_above_po: "The price is above the order's",
+  awaiting_credit_note: "Waiting for a credit note",
+  other: "Something else",
+};
+
 /** One line can agree while its invoice isn't ready to clear, so a line never says "Matched". */
 export const LINE_OUTCOME: Record<Schemas["Outcome"], Words> = {
   ...OUTCOME,

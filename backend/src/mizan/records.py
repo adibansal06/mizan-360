@@ -222,22 +222,50 @@ def critical_fields(values: Values) -> frozenset[str]:
     )
 
 
-def who_settled_critical_fields(db: Session, invoice: Invoice) -> set[UUID]:
-    """Everyone who ever corrected or confirmed a critical field of this invoice. They may not
-    clear or approve it (policy, section 6). Its order and receipts don't count: open question."""
-    values = values_of(db, invoice.run_id)
+# Not critical, but the rules use them, so a wrong one can make an invoice match: it pairs the wrong
+# lines, skips the receipt, or agrees with a wrong tax, buyer, unit or total.
+CHANGES_THE_RESULT = frozenset(
+    {
+        "item_code", "goods_or_service", "buyer_gstin", "place_of_supply", "currency", "unit",
+        "discount", "round_off", "tax_rate", "cgst_rate", "cgst", "sgst_rate", "sgst",
+        "igst_rate", "igst",
+    }
+)  # fmt: skip
+
+
+def who_settled_critical_fields(db: Session, record: Record) -> set[UUID]:
+    """Everyone who ever corrected or confirmed a critical field of this invoice, order or receipt.
+    They may not clear or approve an invoice that uses it (policy, section 6)."""
+    values = values_of(db, record.run_id)
     header = critical_fields(values)
     kinds = {row.id: row.kind for row in values.rows}
-    made = db.scalars(select(FieldCorrection).where(FieldCorrection.run_id == invoice.run_id))
+    made = db.scalars(select(FieldCorrection).where(FieldCorrection.run_id == record.run_id))
     return {
         one.corrected_by
         for one in made
         if one.name
         in (
-            critical_cells("invoice", kinds[one.extracted_line_id])
+            critical_cells(values.doc_type, kinds[one.extracted_line_id])
             if one.extracted_line_id
             else header
         )
+    }
+
+
+def who_changed_the_result(db: Session, record: Record) -> set[UUID]:
+    """Everyone whose value counts now instead of the one that was read, where that can change the
+    result. A value that was put back isn't changed."""
+    values = values_of(db, record.run_id)
+    spec = SPECS[values.doc_type]
+    look = [(spec.header, critical_fields(values), values.header)]
+    look += [(spec.line, critical_cells(values.doc_type, r.kind), r.cells) for r in values.rows]
+    return {
+        value.change.corrected_by
+        for kinds, critical, cells in look
+        for name, value in cells.items()
+        if value.change
+        and (name in critical or name in CHANGES_THE_RESULT)
+        and is_changed(kinds[name], value)
     }
 
 
