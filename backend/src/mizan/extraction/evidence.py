@@ -10,7 +10,7 @@ row or column to prove it, so there only a misread rupee sign is forgiven.
 
 import re
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 from functools import cached_property
 from typing import Any
@@ -41,6 +41,10 @@ class Box:
     def under(self, other: "Box") -> bool:
         """In the same column."""
         return min(self.x1, other.x1) > max(self.x0, other.x0)
+
+    def distance(self, other: "Box") -> float:
+        """Between the middles of two lines."""
+        return abs(self.y0 + self.y1 - other.y0 - other.y1) / 2
 
     def around(self, other: "Box") -> "Box":
         return Box(
@@ -174,25 +178,29 @@ class Page:
                 found = [(tokens[start][0], tokens[start + len(wanted) - 1][0])]
         return found
 
-    def numbers_in_columns(self, columns: Sequence[Box], line: Box) -> list[Box]:
-        """What is printed in these columns on other lines: the numbers of other rows, or totals."""
+    def numbers_in_columns(self, columns: Sequence[Box]) -> list[Box]:
+        """What is printed in these columns on any line: the numbers of rows, and totals."""
         return [
-            box
-            for box in self._boxes_with_digits
-            if any(box.under(column) for column in columns) and not box.beside(line)
+            box for box in self._boxes_with_digits if any(box.under(column) for column in columns)
         ]
 
-    def numbers_beside(self, columns: Sequence[Box], line: Box) -> bool:
-        return any(
-            box.beside(line) and any(box.under(column) for column in columns)
-            for box in self._boxes_with_digits
-        )
+    @property
+    def is_crowded(self) -> bool:
+        """Too many words to look for the cells of its tables."""
+        return len(self._boxes) > MAX_FUZZY_WORDS
+
+    def starting_with(self, token: str) -> list[int]:
+        """Every word that is this one, or nearly."""
+        if self.is_crowded:
+            return []
+        first = {n: t for n, t in reversed(self._numbered_tokens)}
+        return [n for n, printed in sorted(first.items()) if _same_word(printed, token)]
 
     def cell(self, first: int, last: int, others: Sequence[Box]) -> set[int]:
         """The words of the table cell that holds these words. It grows word by word and line by
         line while the gaps are small, and stops at a line that holds another row's numbers."""
         words = set(range(first, last + 1))
-        if len(self._boxes) > MAX_FUZZY_WORDS:
+        if self.is_crowded:
             return words
         area = self._box(first, last)
         heights = sorted(self._boxes[n].y1 - self._boxes[n].y0 for n in words)
@@ -329,11 +337,16 @@ def row_problems(
             for name in row.cells
         }
         columns = [box for name in numbers for box in on_line.get(name, [])]
-        others = page.numbers_in_columns(columns, line)
+        others = [box for box in page.numbers_in_columns(columns) if not box.beside(line)]
         cell = _description_cell(page, row, line, columns, others)
         if cell:
             problems |= cell.problems
-        if not (on_line.get("item_code") or cell):
+        codes = found.get("item_code", [])
+        code_here = any(box.beside(line) for box in codes) or bool(
+            cell and "item_code" in cell.problems
+        )
+        # A code that is printed elsewhere says that these are another row's numbers.
+        if not code_here and (codes or not (cell and cell.proves)):
             problems = dict.fromkeys(row.cells, "wrong_row")
         elif not _quotes_row(page, row, kinds, numbers, _area(line, cell, others)):
             for name in numbers & problems.keys():
@@ -378,6 +391,7 @@ class _Cell:
 
     box: Box
     problems: Problems
+    proves: bool  # that the numbers beside it are this row's, also without an item code
 
 
 def _description_cell(
@@ -385,35 +399,79 @@ def _description_cell(
 ) -> _Cell | None:
     """None if this row's description doesn't stand beside its numbers."""
     raw = row.cells.get("description", "")
+    tokens = _tokens(raw)
+    if not tokens:
+        return None
     for first, last in page.spans(raw):
         if page.box_of(range(first, last + 1)).beside(line):
-            return _judged(
-                page, row, set(range(first, last + 1)), page.cell(first, last, others), line
-            )
+            ours, words = set(range(first, last + 1)), page.cell(first, last, others)
+            cell = _judged(page, row, ours, words, line)
+            if cell.proves:
+                return cell
+            fits = [fit for fit in _fits(page, tokens, columns) if fit.same == len(tokens)]
+            return replace(cell, proves=len(fits) == 1 and fits[0].line.beside(line))
 
-    # Not printed in one piece. Compare it with the printed cell that begins with the same words.
-    tokens = _tokens(raw)
-    best, most, whole = None, 0, False
-    for first, last in page.spans(" ".join(raw.split()[:2])):
-        start = page.box_of(range(first, last + 1))
-        ours = start.beside(line) or not page.numbers_beside(columns, start)
-        cell = page.cell(first, last, others if ours else page.numbers_in_columns(columns, start))
-        printed = page.in_reading_order(cell)
-        printed = printed[next(k for k, (n, _) in enumerate(printed) if n == first) :]
-        same = 0
-        while same < min(len(printed), len(tokens)) and _same_word(printed[same][1], tokens[same]):
-            same += 1
-        if same < most or (same == most and best is not None):
-            continue
-        best, most = None, same  # the longest one counts, also when it is in another row
-        if page.box_of(cell).beside(line):
-            rest = {n for n, _ in printed[same:]}
-            whole = same == len(tokens)
-            if whole or (same >= 2 and rest <= _other_cells(page, row, cell, line)[0]):
-                best = _judged(page, row, {n for n, _ in printed[:same]}, cell, line)
-    if best and not whole:  # the AI added something, such as a note below the row
-        return _Cell(best.box, {**best.problems, "description": "evidence_not_found"})
-    return best
+    # Not printed in one piece. Compare it with the printed cells that begin with the same words.
+    # The longest one counts, also when it is in another row.
+    fits = _fits(page, tokens, columns)
+    most = max((fit.same for fit in fits), default=0)
+    longest = [fit for fit in fits if fit.same == most]
+    if most < len(tokens):
+        # The AI added something, such as a note that is printed below the row. Then only a cell
+        # that has nothing else fits.
+        longest = [
+            fit
+            for fit in longest
+            if most >= 2
+            and {n for n, _ in fit.printed[most:]} <= _other_cells(page, row, fit.cell, line)[0]
+        ]
+    for fit in longest:
+        if fit.line.beside(line):
+            ours = {n for n, _ in fit.printed[:most]}
+            cell = _judged(page, row, ours, fit.cell, line)
+            if most == len(tokens):
+                return replace(cell, proves=cell.proves or len(longest) == 1)
+            problems = {**cell.problems, "description": "evidence_not_found"}
+            return _Cell(cell.box, problems, len(longest) == 1)
+    return None
+
+
+@dataclass(frozen=True)
+class _Fit:
+    """A printed row whose description has the first `same` words of ours, one after the other."""
+
+    line: Box  # one of the row's numbers
+    cell: set[int]
+    printed: list[tuple[int, str]]  # the cell's words, from the first one that is the same
+    same: int
+
+
+def _fits(page: Page, tokens: Sequence[str], columns: Sequence[Box]) -> list[_Fit]:
+    numbers = page.numbers_in_columns(columns)
+    found = []
+    for start in page.starting_with(tokens[0]):
+        here = page.box_of([start])
+        beside = [box for box in numbers if box.beside(here)]
+        # The first line of a tall cell can stand above the row's numbers.
+        near = beside[:1] or sorted(numbers, key=here.distance)
+        lines: list[Box] = []
+        for box in near:
+            if len(lines) < 2 and not any(box.beside(line) for line in lines):
+                lines.append(box)
+        for line in lines:
+            cell = page.cell(start, start, [box for box in numbers if not box.beside(line)])
+            if not page.box_of(cell).beside(line):
+                continue
+            printed = page.in_reading_order(cell)
+            printed = printed[next(k for k, (n, _) in enumerate(printed) if n == start) :]
+            same = 0
+            while same < min(len(printed), len(tokens)) and _same_word(
+                printed[same][1], tokens[same]
+            ):
+                same += 1
+            found.append(_Fit(line, cell, printed, same))
+            break
+    return found
 
 
 def _other_cells(
@@ -440,7 +498,10 @@ def _judged(page: Page, row: RowQuote, ours: set[int], cell: set[int], line: Box
         problems["description"] = "may_be_incomplete"
     else:
         problems["description"] = None
-    return _Cell(page.box_of(cell), problems)
+    whole = not cell - ours - others and not page.is_crowded
+    if not whole:
+        problems["description"] = problems["description"] or "may_be_incomplete"
+    return _Cell(page.box_of(cell), problems, whole)
 
 
 def _area(line: Box, cell: _Cell | None, others: Sequence[Box]) -> Box:

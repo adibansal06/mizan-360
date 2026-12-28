@@ -79,7 +79,7 @@
 - **Day 4, part 4 (fewer needless flags; 18 Gemini calls, no new dependency, prompt unchanged):** a table row is proven by the page, not by the wording of the AI's quote; a description must be the whole printed cell; a number under the heading of another column is flagged. Causes and numbers: ADR-006a.
   - Practice sets H01–H06: `uv run --project ../backend python -m generators.practice` (from `data/`) redraws them. Eval splits `practice` (H01–H04) and `practice-exam` (H05–H06, totals only), tag `practice-h`, and `--max-calls`.
   - `test_damage.py` holds the known limits as numbers. They may go down, never up. It takes about 3 minutes.
-  - **Owner to decide, before merging:** on H05's invoice (exam) a known limit grew from 15 to 30: the row's "Total" read as another number in every row. See ADR-006a.
+  - **Approved by the owner (28 Dec),** with two more rules: an item code printed elsewhere, or a cut description that fits several rows, proves nothing. Exchanged rows are in `test_damage.py`; none passes.
   - **Owner to decide:** one run of E01–E50 on the new checks. A replay of the stored answers needs no call.
 
 ## Known limits
@@ -128,6 +128,7 @@ The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
    A role-played session doesn't count, so they would stay assumptions.
 3. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
 4. Owner: review `day-4-needless-flags`. Try D01 and D04 with real readings. Then the rest of "Still open in Day 3".
+   - **Day 5, test first:** `LINE_ARITHMETIC` (quantity times price) must catch the row's total with tax read as the amount in **every** row. The page check can't (ADR-006a, accepted until then). Show it on a new practice layout, not on H05 or H06.
    - **Day 5:** when a new check gives `MATCHED`, a case that is open only because of `vendor_unconfirmed` or `checks_not_built` must close by itself. Today nothing closes it.
    - **Day 5:** the outcome scorer must compare **reasons and flags** as well as outcomes, because some cases have two problems with the same outcome. Also add the other triggers for a new check, including **after a reject**: today other invoices on the order are only checked again when the next document arrives.
    - **Day 6, test first:** once an invoice is cleared or approved, its order and receipts can't be corrected (409 `already_decided`), under the old or the new order number. A rejected invoice doesn't block it. The rule is written (`runs.keeps_from_correcting`), but has no test for cleared or approved, because neither exists yet.

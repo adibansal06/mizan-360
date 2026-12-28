@@ -1,13 +1,16 @@
 """The extraction score: right answers score full marks, and planted mistakes are counted."""
 
+import json
 import re
 import shutil
+import sys
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import pytest
+from eval import __main__ as command
 from eval import extraction
 from eval.extraction import Upload, uploads_of
 
@@ -229,3 +232,23 @@ def test_the_exam_reports_only_totals() -> None:
     cases = extraction.cases_of("practice-exam")
     found = extraction.report(extraction.Run(), Ai(model=MODEL), cases, "test")
     assert found["failures"] is None and found["per_document"] is None
+
+
+def test_a_replay_can_be_saved_under_a_new_name_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(command, "RESULTS", tmp_path)
+    call = ["eval", "run", "--suite", "extraction", "--split", "practice", "--cases", "H04-H04",
+            "--tag", "practice-h", "--model", "gemini-3.5-flash-lite",
+            "--save-as", "new"]  # fmt: skip
+    monkeypatch.setattr(extraction, "ROOT", tmp_path)
+    monkeypatch.setattr(extraction, "_git", lambda *args: "")
+    monkeypatch.setattr(sys, "argv", [*call, "--replay"])
+    assert command.main() == 0
+    saved = json.loads((tmp_path / "new.json").read_text("utf-8"))
+    assert (saved["tag"], saved["documents"], saved["new_calls"]) == ("new", 3, 0)
+    with pytest.raises(SystemExit, match="isn't used yet"):
+        command.main()
+    monkeypatch.setattr(sys, "argv", call)
+    with pytest.raises(SystemExit, match="needs --replay"):
+        command.main()

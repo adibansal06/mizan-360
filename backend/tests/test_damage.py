@@ -9,6 +9,7 @@ from collections import Counter
 from collections.abc import Callable, Iterator
 from copy import deepcopy
 from functools import lru_cache
+from itertools import combinations
 from typing import Any
 
 import pytest
@@ -216,4 +217,66 @@ def test_a_damaged_critical_value_never_passes_except_the_known_limits(group: st
     tried, passed, where = missed(GROUPS[group])
     assert len(tried) == 10 and min(tried.values()) > 0, tried
     grown = [kind for kind, count in passed.items() if count > LIMITS[group].get(kind, 0)]
+    assert not grown, [line for line in where if line.split(":")[0] in grown][:40]
+
+
+# ---- Two rows that exchange all their numbers ----
+
+# How many of the exchanged critical cells pass. On D01-D20 the first check let 440 of 7840 pass,
+# all with a cut description (208 with the item code, 232 without). On H01-H04 none of 3584.
+EXCHANGED: dict[str, dict[str, int]] = {"D01-D20": {}, "H01-H04": {}}
+
+
+def exchanges(name: str) -> Iterator[tuple[str, list[Row], dict[int, list[str]]]]:
+    """Every pair of the first six rows. The item code stays or is left out, the description is
+    whole or cut to two words, and the quote can also be the other row's true one."""
+    spec = SPECS[gold(name)["doc_type"]]
+    critical = sorted(critical_cells(gold(name)["doc_type"], "line"))
+    numbers = [*critical, "discount", "tax_rate", "rejected_qty"]
+    lines = parts(name)[0][:6]
+    for pair in combinations(range(len(lines)), 2):
+        a, b = pair
+        wrong = [x for x in critical if differs(spec.line[x], lines[a][x], lines[b][x])]
+        for code in (True, False):
+            if code and not lines[a]["item_code"]:
+                continue
+            for cut in (False, True):
+                kind = f"{'item code' if code else 'no item code'}, {'cut' if cut else 'whole'}"
+                for quote in (*QUOTES, None):
+                    changed = deepcopy(lines)
+                    for n, other in ((a, b), (b, a)):
+                        row = changed[n]
+                        row.update({x: lines[other][x] for x in numbers if x in row})
+                        if not code:
+                            row["item_code"] = ""
+                        if cut:
+                            row["description"] = " ".join(row["description"].split()[:2])
+                        if quote:
+                            quote(row)
+                        else:
+                            row["evidence"] = lines[other]["evidence"]
+                    yield kind, changed, dict.fromkeys(pair, wrong)
+
+
+def missed_exchanges(files: list[str]) -> tuple[Counter[str], Counter[str], list[str]]:
+    tried: Counter[str] = Counter()
+    passed: Counter[str] = Counter()
+    where = []
+    for name in files:
+        for kind, lines, damaged in exchanges(name):
+            rows = checked_rows(name, lines)
+            for n, cells in damaged.items():
+                for cell in cells:
+                    tried[kind] += 1
+                    if not rows[n][cell].needs_check:
+                        passed[kind] += 1
+                        where.append(f"{kind}: {name} row {n + 1} {cell}")
+    return tried, passed, where
+
+
+@pytest.mark.parametrize("group", GROUPS)
+def test_exchanged_rows_never_pass_except_the_known_limits(group: str) -> None:
+    tried, passed, where = missed_exchanges(GROUPS[group])
+    assert len(tried) == 4 and min(tried.values()) > 0, tried
+    grown = [kind for kind, count in passed.items() if count > EXCHANGED[group].get(kind, 0)]
     assert not grown, [line for line in where if line.split(":")[0] in grown][:40]

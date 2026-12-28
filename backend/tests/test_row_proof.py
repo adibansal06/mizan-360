@@ -99,12 +99,39 @@ def test_a_misread_sign_or_word_in_the_quote_flags_nothing(quote: str) -> None:
     assert set(found.values()) == {None}
 
 
-def test_a_description_that_begins_another_one_is_a_known_limit() -> None:
-    """Bolt M12 with the numbers of Bolt M12 x 80. The words do stand beside those numbers, so
-    only the description is questioned. It was the same before."""
+def test_a_description_that_fits_several_rows_proves_nothing() -> None:
+    """Bolt M12 with the numbers of Bolt M12 x 80. The words do stand beside those numbers."""
     [found] = problems(BOLTS, row("Bolt M12", "10", "5.00", "50.00"))
-    assert found.pop("description") == "may_be_incomplete"
-    assert set(found.values()) == {None}
+    assert {found[name] for name in NUMBERS} == {"wrong_row"}
+    [right] = problems(BOLTS, row("Bolt M12", "20", "3.00", "60.00"))  # the whole cell
+    assert set(right.values()) == {None}
+    [only] = problems(BOLTS, row("Bolt M12 x", "10", "5.00", "50.00"))  # cut, but fits one row
+    assert only.pop("description") == "may_be_incomplete" and set(only.values()) == {None}
+
+
+def test_a_note_added_to_a_description_that_two_rows_have_proves_nothing() -> None:
+    page = table(
+        (0.10, {0.1: "Hex bolt", 0.5: "10", 0.6: "5.00", 0.8: "50.00"}),
+        (0.12, {0.1: "Lot 77"}),
+        (0.14, {0.1: "Hex bolt", 0.5: "20", 0.6: "3.00", 0.8: "60.00"}),
+        (0.16, {0.1: "Lot 78"}),
+    )
+    quote = "Hex bolt 20 3.00 60.00"
+    [found] = problems(page, row("Hex bolt Lot 77", "20", "3.00", "60.00", quote))
+    assert {found[name] for name in NUMBERS} == {"wrong_row"}
+
+
+def test_an_item_code_beside_other_numbers() -> None:
+    page = table(
+        (0.10, {0.1: "Hex bolt long", 0.3: "HB-1", 0.5: "10", 0.6: "5.00", 0.8: "50.00"}),
+        (0.14, {0.1: "Hex bolt short", 0.3: "HB-2", 0.5: "20", 0.6: "3.00", 0.8: "60.00"}),
+    )
+    for description in ("Hex bolt long", "Hex bolt short", "Hex bolt"):
+        [found] = problems(page, row(description, "20", "3.00", "60.00", item_code="HB-1"))
+        assert {found[name] for name in NUMBERS} == {"wrong_row"}, description
+    for description in ("Hex bolt short", "Hex bolt"):  # its own code proves the row
+        [right] = problems(page, row(description, "20", "3.00", "60.00", item_code="HB-2"))
+        assert {right[name] for name in NUMBERS} == {None}, description
 
 
 def test_an_item_code_under_the_description_belongs_to_the_row() -> None:
@@ -134,8 +161,10 @@ def test_a_wrapped_description_printed_after_the_numbers() -> None:
         row("Hex bolt short type", "20", "3.00", "60.00"),
     ]
     assert [set(cells.values()) for cells in problems(page, *right)] == [{None}] * 2
-    [cut] = problems(page, row("Hex bolt", "10", "5.00", "50.00"))
+    [cut] = problems(page, row("Hex bolt long", "10", "5.00", "50.00"))
     assert cut.pop("description") == "may_be_incomplete" and set(cut.values()) == {None}
+    [both] = problems(page, row("Hex bolt", "10", "5.00", "50.00"))  # fits two rows
+    assert {both[name] for name in NUMBERS} == {"wrong_row"}
     [other] = problems(page, row("Hex bolt long type", "20", "3.00", "60.00"))
     assert {other[name] for name in NUMBERS} == {"wrong_row"}
 

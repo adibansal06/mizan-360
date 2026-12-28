@@ -37,6 +37,7 @@ def _arguments() -> argparse.Namespace:
     run.add_argument("--max-calls", type=int, help="real calls, failed ones too")
     run.add_argument("--pause", type=float, default=5, help="seconds between real calls")
     run.add_argument("--replay", action="store_true", help="use the stored answers; no calls")
+    run.add_argument("--save-as", help="with --replay: save the result under this new name")
     run.add_argument("--estimate", action="store_true", help="print the highest cost and stop")
     return parser.parse_args()
 
@@ -45,7 +46,9 @@ def main() -> int:
     args = _arguments()
     if args.split == "eval" and args.cases:
         sys.exit("The scoring half is always run whole")
-    result_file = RESULTS / f"{args.tag}.json"
+    if args.save_as and (not args.replay or (RESULTS / f"{args.save_as}.json").exists()):
+        sys.exit("--save-as needs --replay and a name that isn't used yet")
+    result_file = RESULTS / f"{args.save_as or args.tag}.json"
     if not args.replay and not args.estimate and result_file.exists():
         if not json.loads(result_file.read_text("utf-8"))["stopped"]:
             sys.exit(f"{result_file.name} exists. Use another --tag")
@@ -81,9 +84,9 @@ def main() -> int:
         calls = sum(not call["stored"] for d in result.documents for call in d.calls)
         print(f"{len(result.documents)} answers stored, {calls} calls. {result.stopped or ''}")
         return 1 if result.stopped else 0
-    found = extraction.report(result, ai, cases, args.tag)
+    found = extraction.report(result, ai, cases, args.save_as or args.tag)
     print(extraction.as_text(found))
-    if not args.replay:
+    if not args.replay or args.save_as:
         RESULTS.mkdir(parents=True, exist_ok=True)
         text = json.dumps(found, indent=1, ensure_ascii=False, default=str) + "\n"
         result_file.write_text(text, "utf-8", newline="\n")
