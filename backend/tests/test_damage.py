@@ -1,7 +1,7 @@
 """Perfect answers, damaged on purpose. A damaged critical value must never pass as verified.
 
-Written before the checks were changed, and counted on the old code: the numbers in LIMITS are what
-it already missed. They may go down, never up.
+Written before the checks were changed, and counted on the old code first. The numbers in LIMITS
+may go down, never up.
 """
 
 import json
@@ -17,7 +17,7 @@ from generators.cases_practice import PRACTICE_SETS
 from mizan.extraction import parse
 from mizan.extraction.answer import parse_answer
 from mizan.extraction.check import Checked, check
-from mizan.extraction.evidence import Box, Page
+from mizan.extraction.evidence import Page
 from mizan.extraction.fields import SPECS, critical_cells
 from tests.gold import DEV_FILES, PRACTICE_FILES, gold, page_texts, perfect_answer
 
@@ -27,19 +27,12 @@ Answer = dict[str, Any]
 Quote = Callable[[Row], None]
 
 # How many damaged critical cells pass, over all three ways of quoting.
-# Both kinds need the same mistake in every row, or a table with one row: then no other row shows
-# which column is right. Tried (D, H): every row 3264 and 792, one-row table 240 and 96.
+# These need the same mistake in every row, or a table with one row, so that no other row shows the
+# right column. The old code missed more (D01-D20, H01-H04): every row 2646 and 532, one-row table
+# 156 and 69, swapped 48 and 12. The headings of the columns catch the rest now.
 LIMITS = {
-    "D01-D20": {
-        "wrong column, every row": 2646,
-        "wrong column, one-row table": 156,
-        "swapped, one-row table": 48,
-    },
-    "H01-H04": {
-        "wrong column, every row": 532,
-        "wrong column, one-row table": 69,
-        "swapped, one-row table": 12,
-    },
+    "D01-D20": {"wrong column, every row": 18, "swapped, one-row table": 48},
+    "H01-H04": {"wrong column, every row": 24, "swapped, one-row table": 12},
 }
 
 
@@ -48,12 +41,12 @@ class QuickPage(Page):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self._found: dict[tuple[str, str], list[Box]] = {}
+        self._found: dict[tuple[str, str], list[tuple[int, int]]] = {}
         self._has: dict[str, bool] = {}
 
-    def find(self, quote: str, kind: str = "text") -> list[Box]:
+    def spans(self, quote: str, kind: str = "text") -> list[tuple[int, int]]:
         if (quote, kind) not in self._found:
-            self._found[quote, kind] = super().find(quote, kind)
+            self._found[quote, kind] = super().spans(quote, kind)
         return self._found[quote, kind]
 
     def has(self, quote: str) -> bool:

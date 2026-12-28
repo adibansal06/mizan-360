@@ -1,10 +1,15 @@
 """Finds what the AI quoted on the page itself, among the words PyMuPDF read.
 
 Spaces and upper or lower case don't matter. Words may differ a little. Digits must be the same.
+
+A number in a table is proven by the page: it stands on the row's line, beside the item code or
+the description, and in the same column as in the other rows. What the AI quoted may contain a
+misread word, but no other digits and nothing from another row. A value outside the table has no
+row or column to prove it, so there only a misread rupee sign is forgiven.
 """
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from functools import cached_property
@@ -14,6 +19,8 @@ from mizan.extraction.fields import NUMERIC
 
 ALIKE = 0.9  # how close two words must be
 MAX_QUOTE = 600  # characters; anything longer isn't a quote
+LINE_GAP = 0.5  # between two lines of one cell, as part of the height of a word
+WORD_GAP = 0.8  # between two words of one line, as part of the width of a letter
 MAX_FUZZY_WORDS = 5000  # on one page. Beyond this only exact matches count, to stay fast
 
 
@@ -65,6 +72,27 @@ def _pattern(quote: str, kind: str) -> re.Pattern[str]:
     return re.compile(start + "".join(parts) + end, re.IGNORECASE)
 
 
+# What a rupee sign was misread as, such as a dagger or a bullet: not a letter, a digit, ordinary
+# punctuation, a minus or another currency.
+_MISREAD_SIGN = re.compile(r"[^\w\s!-/:-@\[-`{-~₹$€£¥¢\u2010-\u2015\u2212\u2018-\u201f]")
+
+
+def _with_signs(text: str) -> str:
+    """A misread sign is a rupee sign again, and each one stands right before its number."""
+    return re.sub(r"₹\s*", "₹", _MISREAD_SIGN.sub("₹", text))
+
+
+def _without_sign(raw: str) -> str:
+    return raw.strip().removeprefix("₹").strip()
+
+
+def _quoted(evidence: str, raw: str, kind: str) -> bool:
+    """Is the value in the quote? Its rupee sign may be missing or misread there."""
+    return contains(evidence, raw, kind) or (
+        kind in NUMERIC and contains(evidence, _without_sign(raw), kind)
+    )
+
+
 def contains(text: str, quote: str, kind: str = "text") -> bool:
     return bool(quote.strip()) and bool(_pattern(quote, kind).search(" ".join(text.split())))
 
@@ -112,6 +140,11 @@ class Page:
         return [n for n, word in enumerate(self._words) for _ in range(len(word) + 1)]
 
     @cached_property
+    def _boxes_with_digits(self) -> list[Box]:
+        words = zip(self._boxes, self._words, strict=True)
+        return [box for box, word in words if any(c.isdigit() for c in word)]
+
+    @cached_property
     def _numbered_tokens(self) -> list[tuple[int, str]]:
         return [(n, t) for n, word in enumerate(self._words) for t in _tokens(word)]
 
@@ -123,10 +156,14 @@ class Page:
 
     def find(self, quote: str, kind: str = "text") -> list[Box]:
         """Every place where a single value is printed, in PyMuPDF's own order of words."""
+        return [self._box(first, last) for first, last in self.spans(quote, kind)]
+
+    def spans(self, quote: str, kind: str = "text") -> list[tuple[int, int]]:
+        """The same places, as the numbers of their first and last word."""
         if not quote.strip() or len(quote) > MAX_QUOTE:
             return []
         found = [
-            self._box(self._starts[match.start()], self._starts[match.end() - 1])
+            (self._starts[match.start()], self._starts[match.end() - 1])
             for match in _pattern(quote, kind).finditer(self._joined)
         ]
         if not found and kind == "text":
@@ -134,8 +171,99 @@ class Page:
             wanted = _tokens(quote)
             start = _nearly_in(wanted, [t for _, t in tokens]) if wanted else None
             if start is not None:
-                found = [self._box(tokens[start][0], tokens[start + len(wanted) - 1][0])]
+                found = [(tokens[start][0], tokens[start + len(wanted) - 1][0])]
         return found
+
+    def numbers_in_columns(self, columns: Sequence[Box], line: Box) -> list[Box]:
+        """What is printed in these columns on other lines: the numbers of other rows, or totals."""
+        return [
+            box
+            for box in self._boxes_with_digits
+            if any(box.under(column) for column in columns) and not box.beside(line)
+        ]
+
+    def numbers_beside(self, columns: Sequence[Box], line: Box) -> bool:
+        return any(
+            box.beside(line) and any(box.under(column) for column in columns)
+            for box in self._boxes_with_digits
+        )
+
+    def cell(self, first: int, last: int, others: Sequence[Box]) -> set[int]:
+        """The words of the table cell that holds these words. It grows word by word and line by
+        line while the gaps are small, and stops at a line that holds another row's numbers."""
+        words = set(range(first, last + 1))
+        if len(self._boxes) > MAX_FUZZY_WORDS:
+            return words
+        area = self._box(first, last)
+        heights = sorted(self._boxes[n].y1 - self._boxes[n].y0 for n in words)
+        height = heights[len(heights) // 2]
+        letter = sum(self._boxes[n].x1 - self._boxes[n].x0 for n in words) / max(
+            1, sum(len(self._words[n]) for n in words)
+        )
+        left = {n: box for n, box in enumerate(self._boxes) if n not in words}
+        while True:
+            more = {
+                n
+                for n, box in left.items()
+                if max(box.y0 - area.y1, area.y0 - box.y1) <= LINE_GAP * height
+                and (
+                    (box.under(area) and not box.beside(area))
+                    or any(
+                        box.beside(self._boxes[m])
+                        and max(box.x0 - self._boxes[m].x1, self._boxes[m].x0 - box.x1)
+                        <= WORD_GAP * letter
+                        for m in words
+                    )
+                )
+            }
+            stops = {n for n in more if any(left[n].beside(other) for other in others)}
+            for n in stops:
+                del left[n]
+            more -= stops
+            if not more:
+                return words
+            words |= more
+            for n in more:
+                area = area.around(left.pop(n))
+
+    def heading(self, column: Box, top: float) -> str:
+        """The nearest words above the table's first row in this column. Empty if none are found, or
+        if they belong to more than one cell."""
+        above = [
+            n
+            for n, box in enumerate(self._boxes)
+            if box.y1 <= top and box.under(column) and not any(c.isdigit() for c in self._words[n])
+        ]
+        if not above:
+            return ""
+        nearest = max(above, key=lambda n: self._boxes[n].y1)
+        cell = self.cell(nearest, nearest, ())
+        same_line = {n for n in above if self._boxes[n].beside(self._boxes[nearest])}
+        if not same_line <= cell:
+            return ""
+        text = " ".join(self._words[n] for n in self._in_order(cell))
+        return " ".join(re.sub(r"([%₹])|[^\w\s]|_", r" \1 ", text).casefold().split())
+
+    def box_of(self, words: Collection[int]) -> Box:
+        first, *others = words
+        box = self._boxes[first]
+        for n in others:
+            box = box.around(self._boxes[n])
+        return box
+
+    def _in_order(self, words: Collection[int]) -> list[int]:
+        """The words of one cell, line by line. A PDF can print the rest of a wrapped cell after
+        the numbers beside it, so its own order of words doesn't help."""
+        lines: list[list[int]] = []
+        for n in sorted(words, key=lambda n: self._boxes[n].y0):
+            if lines and self._boxes[n].beside(self._boxes[lines[-1][0]]):
+                lines[-1].append(n)
+            else:
+                lines.append([n])
+        return [n for line in lines for n in sorted(line, key=lambda n: self._boxes[n].x0)]
+
+    def in_reading_order(self, words: Collection[int]) -> list[tuple[int, str]]:
+        return [(n, token) for n in self._in_order(words) for token in _tokens(self._words[n])]
 
     def has(self, quote: str) -> bool:
         """Is this quote on the page, in either order of words?"""
@@ -143,9 +271,10 @@ class Page:
             return False
         if contains(self._joined, quote) or contains(self._sorted, quote):
             return True
-        wanted = _tokens(quote)
+        wanted = _tokens(_with_signs(quote))
         return bool(wanted) and any(
-            _nearly_in(wanted, _tokens(text)) is not None for text in (self._joined, self._sorted)
+            _nearly_in(wanted, _tokens(re.sub(r"₹\s*", "₹", text))) is not None
+            for text in (self._joined, self._sorted)
         )
 
 
@@ -156,7 +285,7 @@ def value_problem(page: Page, raw: str, kind: str, evidence: str) -> str | None:
     """Why a value outside a table can't be trusted, or None."""
     if not page.readable:
         return "page_unreadable"
-    if page.find(raw, kind) and contains(evidence, raw, kind) and page.has(evidence):
+    if page.find(raw, kind) and _quoted(evidence, raw, kind) and page.has(evidence):
         return None
     return "evidence_not_found"
 
@@ -199,14 +328,20 @@ def row_problems(
             name: None if on_line[name] else "wrong_row" if found[name] else "evidence_not_found"
             for name in row.cells
         }
-        if not (on_line.get("item_code") or on_line.get("description")):
+        columns = [box for name in numbers for box in on_line.get(name, [])]
+        others = page.numbers_in_columns(columns, line)
+        cell = _description_cell(page, row, line, columns, others)
+        if cell:
+            problems |= cell.problems
+        if not (on_line.get("item_code") or cell):
             problems = dict.fromkeys(row.cells, "wrong_row")
-        elif not _quotes_row(page, row, kinds, numbers, line, on_line):
+        elif not _quotes_row(page, row, kinds, numbers, _area(line, cell, others)):
             for name in numbers & problems.keys():
                 problems[name] = problems[name] or "evidence_not_found"
         results.append(problems)
         places.append(on_line)
     _check_columns(places, results, numbers)
+    _check_headings(page, taken, places, results, numbers)
     return results
 
 
@@ -237,31 +372,120 @@ def _place(found: Places, line: Box) -> Places:
     return on_line
 
 
+@dataclass(frozen=True)
+class _Cell:
+    """The printed cell that holds a row's description, and what that says about the text cells."""
+
+    box: Box
+    problems: Problems
+
+
+def _description_cell(
+    page: Page, row: RowQuote, line: Box, columns: Sequence[Box], others: Sequence[Box]
+) -> _Cell | None:
+    """None if this row's description doesn't stand beside its numbers."""
+    raw = row.cells.get("description", "")
+    for first, last in page.spans(raw):
+        if page.box_of(range(first, last + 1)).beside(line):
+            return _judged(
+                page, row, set(range(first, last + 1)), page.cell(first, last, others), line
+            )
+
+    # Not printed in one piece. Compare it with the printed cell that begins with the same words.
+    tokens = _tokens(raw)
+    best, most, whole = None, 0, False
+    for first, last in page.spans(" ".join(raw.split()[:2])):
+        start = page.box_of(range(first, last + 1))
+        ours = start.beside(line) or not page.numbers_beside(columns, start)
+        cell = page.cell(first, last, others if ours else page.numbers_in_columns(columns, start))
+        printed = page.in_reading_order(cell)
+        printed = printed[next(k for k, (n, _) in enumerate(printed) if n == first) :]
+        same = 0
+        while same < min(len(printed), len(tokens)) and _same_word(printed[same][1], tokens[same]):
+            same += 1
+        if same < most or (same == most and best is not None):
+            continue
+        best, most = None, same  # the longest one counts, also when it is in another row
+        if page.box_of(cell).beside(line):
+            rest = {n for n, _ in printed[same:]}
+            whole = same == len(tokens)
+            if whole or (same >= 2 and rest <= _other_cells(page, row, cell, line)[0]):
+                best = _judged(page, row, {n for n, _ in printed[:same]}, cell, line)
+    if best and not whole:  # the AI added something, such as a note below the row
+        return _Cell(best.box, {**best.problems, "description": "evidence_not_found"})
+    return best
+
+
+def _other_cells(
+    page: Page, row: RowQuote, cell: set[int], line: Box
+) -> tuple[set[int], dict[str, bool]]:
+    """The item code and the HSN code can be printed under the description, in the same cell. Their
+    words, and for each whether it also stands in a column of its own."""
+    words: set[int] = set()
+    names = {}
+    for name in ("item_code", "hsn_sac"):
+        places = [set(range(a, b + 1)) for a, b in page.spans(row.cells.get(name, ""))]
+        if inside := [place for place in places if place <= cell]:
+            words = words.union(*inside)
+            names[name] = any(page.box_of(p).beside(line) for p in places if not p <= cell)
+    return words, names
+
+
+def _judged(page: Page, row: RowQuote, ours: set[int], cell: set[int], line: Box) -> _Cell:
+    others, names = _other_cells(page, row, cell, line)
+    problems: Problems = dict.fromkeys(names)
+    if ours & others and not all(names.values()):
+        problems["description"] = "holds_another_cell"
+    elif cell - ours - others:
+        problems["description"] = "may_be_incomplete"
+    else:
+        problems["description"] = None
+    return _Cell(page.box_of(cell), problems)
+
+
+def _area(line: Box, cell: _Cell | None, others: Sequence[Box]) -> Box:
+    """Where this row's text can stand: its line, its cells that wrap, and notes below it, down to
+    the next line with numbers."""
+    area = line.around(cell.box) if cell else line
+    below = [box.y0 for box in others if box.y0 >= area.y1]
+    return Box(area.x0, area.y0, area.x1, max(area.y1, min(below))) if below else area
+
+
 def _quotes_row(
-    page: Page,
-    row: RowQuote,
-    kinds: Mapping[str, str],
-    numbers: frozenset[str],
-    line: Box,
-    on_line: Places,
+    page: Page, row: RowQuote, kinds: Mapping[str, str], numbers: frozenset[str], area: Box
 ) -> bool:
-    """Does the evidence quote this row's numbers, and nothing from another row?"""
+    """Does the evidence quote this row's numbers, and nothing from another row? A misread word is
+    no harm, because the page itself has shown where the numbers stand."""
     if len(row.evidence) > MAX_QUOTE:
         return False
-    if not all(contains(row.evidence, row.cells[n], kinds[n]) for n in numbers if n in row.cells):
+    evidence = " ".join(_unstuck(page, word) for word in row.evidence.split())
+    if not all(_quoted(evidence, row.cells[n], kinds[n]) for n in numbers if n in row.cells):
         return False
-    area = line
-    for name in ("item_code", "description"):  # the cells that can wrap onto other lines
-        for box in on_line.get(name, [])[:1]:
-            area = area.around(box)
-    return all(any(box.beside(area) for box in page.find(token)) for token in _tokens(row.evidence))
+    return not any(_foreign(page, token, area) for token in _tokens(evidence))
+
+
+def _unstuck(page: Page, word: str) -> str:
+    """The amount and the word in `5,200.00pressure`, if that isn't printed as one word."""
+    parts = re.fullmatch(r"(\d[\d,]*\.\d\d)([^\W\d_]{2,}\W*)", word)
+    if not parts or page.find(word) or not (page.find(parts[1]) and page.find(parts[2])):
+        return word
+    return f"{parts[1]} {parts[2]}"
+
+
+def _foreign(page: Page, token: str, area: Box) -> bool:
+    token = _with_signs(token).replace("₹", "")
+    if not token:
+        return False
+    if places := page.find(token):
+        return not any(box.beside(area) for box in places)
+    return not token.isalpha()  # other digits, a minus or another currency are never a misreading
 
 
 def _check_columns(
     places: Sequence[Places], results: Sequence[Problems], numbers: frozenset[str]
 ) -> None:
     """Catches a quantity and a price that were swapped in one row. It can't see a swap in every
-    row, or in a table with one row."""
+    row, or in a table with one row; there only the headings help."""
     for name in numbers:
         cells = [(n, place[name]) for n, place in enumerate(places) if place.get(name)]
         for n, boxes in cells:
@@ -269,3 +493,30 @@ def _check_columns(
             aligned = sum(any(a.under(b) for a in boxes for b in other) for other in others)
             if others and aligned * 2 < len(others):
                 results[n][name] = results[n][name] or "wrong_column"
+
+
+# A heading that says what a column holds, and that isn't a quantity, price or amount. The whole
+# heading must fit: "Amount less discount" and "Rate excl. GST" are the row's own numbers.
+_OTHER_COLUMN = re.compile(
+    r"(less )?(disc|discount|gst|cgst|sgst|igst|tax|rejected)"
+    r"( (%|₹|rs|inr|in|rate|amt|amount|qty))*|%"
+)
+
+
+def _check_headings(
+    page: Page,
+    lines: Sequence[Box],
+    places: Sequence[Places],
+    results: Sequence[Problems],
+    numbers: frozenset[str],
+) -> None:
+    """Catches a discount or a tax rate that was read as the price, also in every row or in a table
+    with one row, where no other row shows the right column."""
+    if not lines:
+        return
+    top = min(line.y0 for line in lines)
+    for place, problems in zip(places, results, strict=True):
+        for name in numbers & place.keys():
+            boxes = place[name]
+            if boxes and all(_OTHER_COLUMN.fullmatch(page.heading(b, top)) for b in boxes):
+                problems[name] = problems[name] or "wrong_column"

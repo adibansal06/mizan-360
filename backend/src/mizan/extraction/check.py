@@ -14,7 +14,8 @@ from mizan.extraction.evidence import Page, RowQuote, row_problems, value_proble
 from mizan.extraction.fields import SPECS, critical_cells, critical_header
 
 # verified: found on the page, and a valid value. plausible: a valid value that wasn't found where
-# the AI said. low: found or not, it isn't a valid value. missing: nothing was read.
+# the AI said, or a description that may not be exactly the printed one. low: found or not, it isn't
+# a valid value. missing: nothing was read.
 Confidence = Literal["verified", "plausible", "low", "missing"]
 
 _NUMBERS = {
