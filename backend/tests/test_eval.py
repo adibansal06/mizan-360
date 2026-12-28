@@ -164,7 +164,7 @@ def test_stored_answers_give_the_same_score(tmp_path: Any) -> None:
 
 def question(model: str, doc_type: str, texts: list[str]) -> LLMRequest:
     size = (1240).to_bytes(4) + (1754).to_bytes(4)
-    png = PNG[:4] + bytes(12) + size
+    png = b"\x89PNG\r\n\x1a\n" + bytes(4) + b"IHDR" + size + b"IEND"
     return first_request(Ai(model=model), doc_type, [PageInput(text, png) for text in texts])
 
 

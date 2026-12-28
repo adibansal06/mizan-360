@@ -28,7 +28,8 @@ def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="eval")
     run = parser.add_subparsers(required=True).add_parser("run")
     run.add_argument("--suite", choices=["extraction"], required=True)
-    run.add_argument("--split", choices=["dev", "practice", "practice-exam", "eval"], default="dev")
+    splits = ["dev", "practice", "practice-exam", "practice-scans", "eval"]
+    run.add_argument("--split", choices=splits, default="dev")
     run.add_argument("--cases", type=_case_range, help="such as D01-D10")
     run.add_argument("--model", choices=sorted(PRICES), help="default: LLM_MODEL")
     run.add_argument("--effort", choices=["low", "medium", "high"], default="low")

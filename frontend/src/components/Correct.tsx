@@ -277,7 +277,7 @@ function History({
       <p className="flex flex-wrap gap-2">
         <Badge {...CORRECTED[action]} />
         {found_on_page === false && (
-          <Badge label="From a person, not found on the page" tone="amber" />
+          <Badge label="From a person, not found in the page's text" tone="amber" />
         )}
       </p>
       {action !== "confirm" && <p className="break-words">Read before: {before}</p>}

@@ -18,7 +18,7 @@ from sqlalchemy import func, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from mizan import audit, jobs, pdf, records
+from mizan import audit, jobs, pdf, pictures, records
 from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
 from mizan.errors import ApiError, error_responses
@@ -66,7 +66,9 @@ class DocumentStatus(StrEnum):
 class FailureReason(StrEnum):
     """Why a document is `failed`. Fixed codes, which the screens turn into sentences."""
 
-    NO_TEXT_LAYER = "no_text_layer"
+    NO_TEXT_LAYER = "no_text_layer"  # only on documents from before OCR (Day 4)
+    UNREADABLE_SCAN = "unreadable_scan"
+    SCAN_FAILED = "scan_failed"
     DAMAGED_FILE = "damaged_file"
     AI_NOT_CONFIGURED = "ai_not_configured"
     AI_UNAVAILABLE = "ai_unavailable"
@@ -83,9 +85,11 @@ class DocumentOut(BaseModel):
     doc_type: DocumentType
     status: DocumentStatus
     failure_reason: FailureReason | None = Field(
-        description="Set only when the status is `failed`. `no_text_layer`: a scan without text,"
-        " which can't be read yet. `ai_unavailable`: the AI service didn't answer. `schema`: its"
-        " answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe,"
+        description="Set only when the status is `failed`. `unreadable_scan`: no page is"
+        " clear enough to read. `scan_failed`: reading a scanned page took too long or crashed."
+        " `no_text_layer`: a scan from before Mizan could read them; retry it."
+        " `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used."
+        " `budget_exceeded`: the AI budget is used up. The file is safe,"
         " and `POST /documents/{id}/retry` tries again."
     )
     file_name: str = Field(description="The uploader's name for the file. Only a label.")
@@ -174,7 +178,11 @@ class DocumentDetail(DocumentOut):
     fields: list[FieldOut] = Field(description="Empty until the document has been read.")
     lines: list[LineOut]
     unreadable_pages: list[int] = Field(
-        description="Pages without text, such as scans. Nothing on them can be verified yet."
+        description="Pages that are too unclear to read. Nothing on them can be verified."
+    )
+    scanned_pages: list[int] = Field(
+        description="Pages without text of their own, which were read from their picture (OCR)."
+        " Expect more values that a person must check."
     )
     check_status: CheckStatus | None = Field(
         description="Matching the invoices of this document's order, whichever document caused it."
@@ -234,10 +242,11 @@ def fail_document(db: Session, job: ClaimedJob, reason: str) -> None:
 
 # ---- Upload ----
 
-_REFUSED_PDF = {
+_REFUSED = {
     "password_protected": "This PDF has a password. Remove it and upload the file again",
     "too_many_pages": f"This PDF has more than {pdf.MAX_PAGES} pages",
-    "damaged_file": "This PDF is damaged or too complex to open. Upload a fresh copy",
+    "damaged_file": "This file is damaged or too complex to open. Upload a fresh copy",
+    "too_many_pixels": "This picture has more than 50 megapixels. Upload a smaller one",
 }
 
 # One at a time: each opens its own process, of up to 512 MB (mizan.pdf). The rest wait here
@@ -245,19 +254,25 @@ _REFUSED_PDF = {
 _pdf_readers = CapacityLimiter(1)
 
 
-def label(file_name: str | None) -> str:
-    """The last part of the name, without control characters. It is shown, never opened."""
+_ENDINGS = {None: (".pdf",), "image/jpeg": (".jpg", ".jpeg"), "image/png": (".png",)}
+
+
+def label(file_name: str | None, kind: str | None = None) -> str:
+    """The last part of the name, without control characters. It is shown, never opened. `kind`:
+    the photo's type, or None for a PDF. A name with another type's ending gets the right one."""
     last = re.split(r"[\\/]", file_name or "")[-1]
     name = "".join(c for c in last if c.isprintable()).strip()[:200]
-    return name if name.removesuffix(".pdf").strip(". ") else "document.pdf"
+    ours = _ENDINGS[kind]
+    ending = next((e for es in _ENDINGS.values() for e in es if name.lower().endswith(e)), "")
+    if not name[: len(name) - len(ending)].strip(". "):
+        return f"document{ours[0]}"
+    return name if ending in ("", *ours) else name + ours[0]
 
 
 def _check_kind(start: bytes) -> None:
     """Looks at the content. The name and the declared type prove nothing."""
-    if start.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")):
-        raise ApiError(415, "image_not_supported", "Images can't be read yet. Upload a PDF")
-    if not start.startswith(b"%PDF-"):
-        raise ApiError(415, "not_a_pdf", "This file isn't a PDF")
+    if not (start.startswith(b"%PDF-") or pictures.media_type(start)):
+        raise ApiError(415, "unsupported_file", "This file isn't a PDF, JPG or PNG")
 
 
 def _save(
@@ -310,7 +325,7 @@ def _audit(
 @router.post(
     "",
     status_code=202,
-    summary="Upload a PDF",
+    summary="Upload a PDF or a photo",
     responses={
         200: {"model": UploadOut, "description": "This file was already uploaded"},
         **error_responses(401, 403, 413, 415, 422),
@@ -320,7 +335,13 @@ async def upload_document(
     response: Response,
     db: Db,
     principal: Uploader,
-    file: Annotated[UploadFile, File(description="One PDF, up to 15 MB and 20 pages")],
+    file: Annotated[
+        UploadFile,
+        File(
+            description="One PDF, JPG or PNG, up to 15 MB. A PDF has at most 20 pages,"
+            " a photo at most 50 megapixels."
+        ),
+    ],
     doc_type: Annotated[
         DocumentType, Form(description="What the document is. `credit_note` is refused for now.")
     ],
@@ -329,7 +350,7 @@ async def upload_document(
 
     The same file is never saved twice: sending it again returns the existing document with 200.
 
-    Refusals: 413 `too_large` · 415 `not_a_pdf`, `image_not_supported` · 422 `too_many_pages`,
+    Refusals: 413 `too_large` · 415 `unsupported_file` · 422 `too_many_pages`, `too_many_pixels`,
     `password_protected`, `damaged_file`, `credit_note_not_supported`.
     """
     if doc_type is DocumentType.CREDIT_NOTE:
@@ -345,10 +366,12 @@ async def upload_document(
         try:
             pages = await to_thread.run_sync(pdf.count_pages, data)
         except UnreadablePdf as exc:
-            raise ApiError(422, exc.code, _REFUSED_PDF[exc.code]) from None
+            raise ApiError(422, exc.code, _REFUSED[exc.code]) from None
 
     def save() -> UploadOut:
-        document, is_new = _save(db, principal, doc_type, label(file.filename), data, pages)
+        document, is_new = _save(
+            db, principal, doc_type, label(file.filename, pictures.media_type(data)), data, pages
+        )
         result = UploadOut(
             document=DocumentOut.model_validate(document),
             already_uploaded=not is_new,
@@ -447,9 +470,10 @@ def _private_file(content: bytes, media_type: str, **headers: str) -> Response:
     return Response(content, media_type=media_type, headers={**always, **headers})
 
 
-def _file_response(media_type: str) -> dict[int | str, dict[str, Any]]:
+def _file_response(*media_types: str) -> dict[int | str, dict[str, Any]]:
     schema = {"type": "string", "format": "binary"}
-    return {200: {"content": {media_type: {"schema": schema}}, "description": "The file"}}
+    content = {media_type: {"schema": schema} for media_type in media_types}
+    return {200: {"content": content, "description": "The file"}}
 
 
 @router.get(
@@ -491,6 +515,7 @@ def show_document(db: Session, document: Document) -> DocumentDetail:
             for row in (values.rows if values else ())
         ],
         unreadable_pages=records.unreadable_pages(db, document.id),
+        scanned_pages=records.scanned_pages(db, document.id),
         check_status=_check_status(db, document),
         version=document.version,
     )  # fmt: skip
@@ -523,14 +548,18 @@ def _value(value: Current, people: Mapping[UUID, str]) -> dict[str, Any]:
     summary="Download the original file",
     dependencies=[can_read],
     response_class=Response,
-    responses={**_file_response("application/pdf"), **error_responses(401, 403, 404, 422)},
+    responses={
+        **_file_response("application/pdf", "image/jpeg", "image/png"),
+        **error_responses(401, 403, 404, 422),
+    },
 )
 def get_file(db: Db, document_id: UUID) -> Response:
     """Exactly as it was uploaded. Also available when the document couldn't be read."""
     document = find_document(db, document_id)
     disposition = f"attachment; filename*=UTF-8''{quote(document.file_name, safe='')}"
     content = blobs.get(db, document.id)
-    return _private_file(content, "application/pdf", **{"Content-Disposition": disposition})
+    media_type = pictures.media_type(content) or "application/pdf"
+    return _private_file(content, media_type, **{"Content-Disposition": disposition})
 
 
 @router.get(
@@ -538,7 +567,7 @@ def get_file(db: Db, document_id: UUID) -> Response:
     summary="Get a picture of one page",
     dependencies=[can_read],
     response_class=Response,
-    responses={**_file_response("image/png"), **error_responses(401, 403, 404, 422)},
+    responses={**_file_response("image/png", "image/jpeg"), **error_responses(401, 403, 404, 422)},
 )
 def get_page_image(
     db: Db, document_id: UUID, page_no: Annotated[int, Path(ge=1, le=pdf.MAX_PAGES)]
@@ -551,7 +580,7 @@ def get_page_image(
     )
     if image is None:
         raise _not_found()
-    return _private_file(image, "image/png")
+    return _private_file(image, pictures.media_type(image) or "image/png")
 
 
 # ---- Retry ----

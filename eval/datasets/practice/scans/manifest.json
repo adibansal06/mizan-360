@@ -1,0 +1,140 @@
+{
+  "cases": [
+    {
+      "id": "S01",
+      "split": "practice-scans",
+      "tier": "synthetic",
+      "made_from": "D04/invoice",
+      "how": "light blur",
+      "files": [
+        {
+          "name": "invoice.pdf",
+          "sha256": "1669760085e4143b0ff47f5d3a823f86e2cb20e5356281ddc32087df95a6febc"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "135a462acb05b60e499a59254839b724628a7bf6d85382a563c68ca37a1c4803"
+        }
+      ]
+    },
+    {
+      "id": "S02",
+      "split": "practice-scans",
+      "tier": "synthetic",
+      "made_from": "D01/invoice",
+      "how": "JPEG marks",
+      "files": [
+        {
+          "name": "invoice.pdf",
+          "sha256": "829c2d805daf65090fe834c1c0683e00db62ce7e34b666e4ca3c555c5dcf8f4c"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "7f2e389effcb1bc77c0cc850f7cf70baab699cfb4cc0590a152b6c139c2cff85"
+        }
+      ]
+    },
+    {
+      "id": "S03",
+      "split": "practice-scans",
+      "tier": "synthetic",
+      "made_from": "D05/invoice",
+      "how": "tilted by 2 degrees",
+      "files": [
+        {
+          "name": "invoice.pdf",
+          "sha256": "000b56cac223043e52008c7efbd0f3fbc2a4db2e75db74bd756a4eb10639f5e0"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "f1cc0436ca4ddc4c03988ad71df2d3726db7a9087e8480a3c8e4fcf48bd8ba5b"
+        }
+      ]
+    },
+    {
+      "id": "S04",
+      "split": "practice-scans",
+      "tier": "synthetic",
+      "made_from": "D13/grn-1",
+      "how": "low contrast and noise",
+      "files": [
+        {
+          "name": "grn-1.pdf",
+          "sha256": "ba8a61880aba80e908396d7da1eaab5c182e90d2eb0a471e945078e9e9276f89"
+        },
+        {
+          "name": "grn-1.gold.json",
+          "sha256": "23125d3eb030e51ea85f75365c42d10ff1842fee7019288daee60cde3ca401de"
+        }
+      ]
+    },
+    {
+      "id": "S05",
+      "split": "practice-scans",
+      "tier": "synthetic",
+      "made_from": "D04/po",
+      "how": "light blur and JPEG marks",
+      "files": [
+        {
+          "name": "po.pdf",
+          "sha256": "c49d642e24bd30ddbe3c93246c85b94728d24bfbc06962d57350bfe8a6c7389c"
+        },
+        {
+          "name": "po.gold.json",
+          "sha256": "5eb13cc8a8dc08d53d3fc749f3137008f02d9451684120d8caf3a5e3531c0f74"
+        }
+      ]
+    },
+    {
+      "id": "S06",
+      "split": "practice-scans",
+      "tier": "synthetic",
+      "made_from": "D06/invoice",
+      "how": "turned by 90 degrees",
+      "files": [
+        {
+          "name": "invoice.pdf",
+          "sha256": "350067fa599e36b4bb4c1e7d89438d3daa048ecbc8073257bdecb4948bfc29a3"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "5ac25bb02342ddb108aa9a54e61b318e3d50676440eab19518bab03a81f00642"
+        }
+      ]
+    },
+    {
+      "id": "S07",
+      "split": "practice-scans",
+      "tier": "synthetic",
+      "made_from": "D03/invoice",
+      "how": "phone photo",
+      "files": [
+        {
+          "name": "invoice.jpg",
+          "sha256": "6d24c57c986d9d030b3ac1cb2aa551efe9a7f3e17557bce0ed27b346ffb7ec1e"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "42a124b1cae0863fbef0762aa4a9f9b6c9f89a7f323d0f5fa4aeb4d691f4440e"
+        }
+      ]
+    },
+    {
+      "id": "S08",
+      "split": "practice-scans",
+      "tier": "synthetic",
+      "made_from": "D02/invoice",
+      "how": "two pages, tilted and blurred",
+      "files": [
+        {
+          "name": "invoice.pdf",
+          "sha256": "0272d494b31c1fee35f9a1c02ab7d76d2f11279c2c1390217b14d4e945d866ea"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "d89f5d323367252864e96fa415d1f967f35763bece827a120f11eb04b0bef792"
+        }
+      ]
+    }
+  ]
+}

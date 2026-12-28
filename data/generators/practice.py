@@ -46,7 +46,7 @@ def build_practice(root: Path) -> None:
 
 
 if __name__ == "__main__":
-    if PRACTICE.exists():
-        shutil.rmtree(PRACTICE)
+    for old in PRACTICE.glob("H*"):  # not the scans (generators/scans.py)
+        shutil.rmtree(old)
     build_practice(PRACTICE)
     print(f"Wrote {PRACTICE}")

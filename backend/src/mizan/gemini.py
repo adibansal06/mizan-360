@@ -76,7 +76,7 @@ def _connect_quickly(request: httpx2.Request) -> None:
 def _part(part: Any) -> types.Part:
     if isinstance(part, Text):
         return types.Part(text=part.text)
-    return types.Part(inline_data=types.Blob(data=part.png, mime_type="image/png"))
+    return types.Part(inline_data=types.Blob(data=part.data, mime_type=part.media_type))
 
 
 def _result(response: types.GenerateContentResponse) -> LLMResult:

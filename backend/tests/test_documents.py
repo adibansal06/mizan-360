@@ -120,10 +120,10 @@ def test_nothing_is_saved_if_the_job_cannot_be(
 @pytest.mark.parametrize(
     ("data", "status", "code"),
     [
-        (b"MZ\x90\x00 this program cannot be run in DOS mode", 415, "not_a_pdf"),
-        (b"", 415, "not_a_pdf"),
-        (b"\x89PNG\r\n\x1a\n" + b"0" * 100, 415, "image_not_supported"),
-        (b"\xff\xd8\xff\xe0" + b"0" * 100, 415, "image_not_supported"),
+        (b"MZ\x90\x00 this program cannot be run in DOS mode", 415, "unsupported_file"),
+        (b"", 415, "unsupported_file"),
+        (b"\x89PNG\r\n\x1a\n" + b"0" * 100, 422, "damaged_file"),
+        (b"\xff\xd8\xff\xe0" + b"0" * 100, 422, "damaged_file"),
         (PDF + b" " * (MAX_FILE_BYTES - len(PDF) + 1), 413, "too_large"),
         (make_pdf([INVOICE_TEXT] * 21), 422, "too_many_pages"),
         (locked_pdf("secret"), 422, "password_protected"),
@@ -279,8 +279,8 @@ def test_another_client_cannot_link_to_a_document(
         other = conn.scalar(text("SELECT id FROM orgs WHERE name = 'Riverbend'"))
     add = {
         "document_blobs": "INSERT INTO document_blobs (document_id, content) VALUES (:id, 'x')",
-        "document_pages": "INSERT INTO document_pages (document_id, page_no, text, words, image)"
-        " VALUES (:id, 9, '', '[]', 'x')",
+        "document_pages": "INSERT INTO document_pages (document_id, page_no, text,"
+        " text_source, words, image) VALUES (:id, 9, '', 'file', '[]', 'x')",
     }
     with Session(app.state.engine) as db:
         scope_to_org(db, other)
@@ -316,7 +316,7 @@ def test_retry_after_a_failure(app: FastAPI, clerk: TestClient, owner_engine: En
     document = upload(clerk, make_pdf([""])).json()["document"]["id"]
     run_worker(app)
     failed = clerk.get(f"{URL}/{document}").json()
-    assert (failed["status"], failed["failure_reason"]) == ("failed", "no_text_layer")
+    assert (failed["status"], failed["failure_reason"]) == ("failed", "unreadable_scan")
     assert clerk.get(f"{URL}/{document}/file").status_code == 200  # the file is safe
 
     first = clerk.post(f"{URL}/{document}/retry", headers=csrf(clerk))

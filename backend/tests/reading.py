@@ -35,7 +35,8 @@ def add_read(
         for n, page in enumerate(page_texts(name), start=1):
             db.add(
                 DocumentPage(
-                    document_id=document.id, page_no=n, text=page.text, words=page.words, image=b"x"
+                    document_id=document.id, page_no=n, text=page.text, words=page.words,
+                    text_source=page.source, image=b"x",
                 )
             )  # fmt: skip
         save_made_up(db, document, name, answer)

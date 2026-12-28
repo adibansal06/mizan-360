@@ -65,6 +65,7 @@ def _add(db: Session, name: str) -> bool:
         db.add(
             DocumentPage(
                 document_id=document.id, page_no=page_no, text=page.text, words=page.words,
+                text_source=page.source,
                 image=pdf.page_image(data, page_no),
             )
         )  # fmt: skip

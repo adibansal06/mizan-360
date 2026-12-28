@@ -94,13 +94,15 @@ test.each([
   ["G6", "worker_crashed", SAFE, true],
   ["no key", "ai_not_configured", "AI reading isn't set up yet. Your file is safe", true],
   ["a fault of ours", "internal_error", SAFE, true],
-  ["a scan", "no_text_layer", "can't read scans yet", false],
+  ["G8", "unreadable_scan", "This scan is too unclear to read. Upload a clearer copy", false],
+  ["slow OCR", "scan_failed", "Reading this scan took too long or stopped", true],
+  ["an old scan", "no_text_layer", "Mizan can read scans now", true],
   ["a damaged file", "damaged_file", "Upload a fresh copy", false],
 ] as const)("%s: %s is explained in plain words", async (_, failure_reason, words, retry) => {
   show(unread({ status: "failed", failure_reason }));
   await screen.findByText(new RegExp(words));
   expect(screen.queryAllByRole("button", { name: "Retry" })).toHaveLength(retry ? 1 : 0);
-  expect(screen.getByRole("button", { name: "Download the PDF" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Download the file" })).toBeTruthy();
   expect(document.body.textContent).not.toContain(failure_reason);
 });
 
@@ -142,6 +144,11 @@ test("an admin sees the failure but isn't offered Retry", async () => {
   show(unread({ status: "failed", failure_reason: "ai_unavailable" }), ADMIN);
   await screen.findByText(/Couldn't read this automatically/);
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+});
+
+test("a scanned page is named, so that more values to check are no surprise", async () => {
+  show(document_({ scanned_pages: [2, 3], status: "needs_review" }));
+  expect(await screen.findByText(/Pages 2, 3 are scans.*two separate ways/)).toBeTruthy();
 });
 
 test("a page without a picture says so, and the fields still show", async () => {

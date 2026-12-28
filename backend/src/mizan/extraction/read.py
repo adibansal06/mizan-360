@@ -15,6 +15,7 @@ from mizan.ai import Ai
 from mizan.external import Outcome, call_external
 from mizan.extraction.answer import Answer, BadAnswer, parse_answer, schema
 from mizan.llm import Image, LLMRequest, LLMResult, Text, request_key, worst_cost
+from mizan.pdf import PageText, has_usable_text
 
 PROMPT = "v1"
 UNAVAILABLE = "ai_unavailable"
@@ -24,6 +25,7 @@ UNAVAILABLE = "ai_unavailable"
 # used.
 BASE_TOKENS = 3500
 TOKENS_PER_WORD = 18
+SCAN_WORDS = 500  # on a scanned page, which we can't count: a full page of table rows
 MAX_TOKENS = 32_000
 
 _NAMES = {
@@ -33,14 +35,28 @@ _NAMES = {
 }
 
 
+# Not in the prompt's file: a digital document's question, and its stored answer, stay the same.
+_SCAN = (
+    "Page {number} is a scan, so it has no text. Copy its values, and the quotes for `evidence`,"
+    " from the picture. A character that you can't read for certain makes its value illegible."
+)
+
+
 class SchemaFailed(Exception):
     """Two answers in a row couldn't be used."""
 
 
 @dataclass(frozen=True)
 class PageInput:
-    text: str
+    text: str | None  # None: a scan, so the AI gets only its picture
     image: bytes
+
+
+def page_input(page: PageText, image: bytes) -> PageInput:
+    """What the AI gets of a page. Never the text that OCR made of it: the AI would copy its
+    mistakes, and the check against that same text would then find nothing wrong."""
+    has_own_text = page.source == "file" and has_usable_text([page.text])
+    return PageInput(page.text if has_own_text else None, image)
 
 
 @dataclass(frozen=True)
@@ -134,11 +150,14 @@ def first_request(ai: Ai, doc_type: str, pages: Sequence[PageInput]) -> LLMReque
     content: list[Text | Image] = []
     for number, page in enumerate(pages, start=1):
         content += [Text(f"Picture of page {number}:"), Image(page.image)]
-        content.append(Text(f'<page number="{number}">\n{_page_text(page.text)}\n</page>'))
+        if page.text is None:
+            content.append(Text(_SCAN.format(number=number)))
+        else:
+            content.append(Text(f'<page number="{number}">\n{_page_text(page.text)}\n</page>'))
     content.append(
         Text(f"The uploader says this is {_NAMES[doc_type]}. Fill in the form for that type.")
     )
-    words = sum(len(page.text.split()) for page in pages)
+    words = sum(SCAN_WORDS if page.text is None else len(page.text.split()) for page in pages)
     return LLMRequest(
         model=ai.model,
         effort=ai.effort,

@@ -244,14 +244,15 @@ def test_ingest_saves_the_text_and_image_of_each_page(queue: Engine) -> None:
     with Session(queue) as db:
         scope_to_org(db, TEST_ORG)
         images = db.scalars(select(DocumentPage.image)).all()
-    assert all(image.startswith(b"\x89PNG") for image in images)
+    # The second page has too little text to be a digital page, so it is kept as a scan.
+    assert sorted(image[:4] for image in images) == [b"\x89PNG", b"\xff\xd8\xff\xe0"]
     assert len(set(images)) == 2
 
 
-def test_a_pdf_without_text_fails_as_no_text_layer(queue: Engine) -> None:
+def test_a_pdf_with_nothing_to_read_fails_as_unreadable(queue: Engine) -> None:
     document = add_upload(queue, make_pdf([""]))
     run_worker(queue)
-    assert state(queue, document) == ("failed", "no_text_layer")
+    assert state(queue, document) == ("failed", "unreadable_scan")
     assert job_of(queue, document).attempts == 1  # trying again wouldn't help
 
 

@@ -82,6 +82,14 @@ for key in ANTHROPIC_API_KEY GEMINI_API_KEY; do
 done
 compose exec -T worker python -c \
   "from mizan.extraction.read import prompt_version; prompt_version()" || fail "no prompt files"
+compose exec -T worker python -c '
+import sys, pymupdf
+from mizan import pdf
+page = pymupdf.open(stream=sys.stdin.buffer.read())[0]
+scan = pymupdf.open()
+scan.new_page().insert_image(page.rect, stream=page.get_pixmap(dpi=200).tobytes("jpeg"))
+read = pdf.read_scan(scan.tobytes(), 1)
+assert read and "UB-7724" in read.text' <eval/datasets/ap_cases/D04/invoice.pdf || fail "OCR"
 ! compose exec -T worker python -c "import tests" 2>/dev/null || fail "test code is in the image"
 
 step "The API and the frontend respond"

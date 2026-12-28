@@ -50,6 +50,7 @@ export const document_ = (
   fields: [field("document_number", "UB-7724"), field("currency", "INR")],
   lines: [],
   unreadable_pages: [],
+  scanned_pages: [],
   check_status: "done",
   version: 4,
   ...changes,

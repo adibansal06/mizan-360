@@ -1,5 +1,6 @@
 """Small PDFs made on the spot, so tests don't depend on dataset files."""
 
+import zlib
 from collections.abc import Sequence
 from typing import Any
 
@@ -50,3 +51,54 @@ def unpacks_to_something_huge() -> bytes:
     pdf.update_stream(content, drawing.replace(b"ET", letters * 200_000 + b"ET"), compress=True)
     data: bytes = pdf.tobytes()
     return data
+
+
+def scanned(data: bytes, *, turned: int = 0, dpi: int = 200) -> bytes:
+    """The same pages as pictures only, as a scanner makes them. `turned`: put in sideways."""
+    scan = fitz.open()
+    for page in fitz.open(stream=data):
+        zoom = fitz.Matrix(dpi / 72, dpi / 72).prerotate(turned)
+        picture = page.get_pixmap(matrix=zoom, alpha=False)
+        size = picture.width * 72 / dpi, picture.height * 72 / dpi
+        scan.new_page(width=size[0], height=size[1]).insert_image(
+            (0, 0, *size), stream=picture.tobytes("jpeg", jpg_quality=80)
+        )
+    result: bytes = scan.tobytes()
+    return result
+
+
+def joined(*files: bytes) -> bytes:
+    """One PDF with the pages of all of them."""
+    whole = fitz.open()
+    for data in files:
+        whole.insert_pdf(fitz.open(stream=data))
+    result: bytes = whole.tobytes()
+    return result
+
+
+def photo(data: bytes, kind: str = "jpeg", *, sideways: bool = False) -> bytes:
+    """A picture of the first page. `sideways`: saved lying down, with a note to turn it (EXIF
+    orientation 6), as a phone does when it is held upright."""
+    zoom = fitz.Matrix(2.5, 2.5).prerotate(-90 if sideways else 0)
+    picture = fitz.open(stream=data)[0].get_pixmap(matrix=zoom, alpha=False)
+    taken: bytes = picture.tobytes(kind)
+    if not sideways:
+        return taken
+    # One entry: tag 0x0112, a short, once, with the value 6.
+    note = b"Exif\0\0II*\0\x08\0\0\0\x01\0" + bytes.fromhex("1201030001000000060000000000 0000")
+    return taken[:2] + b"\xff\xe1" + (len(note) + 2).to_bytes(2) + note + taken[2:]
+
+
+def huge_png(side: int = 30_000) -> bytes:
+    """Well under 1 MB on disk, but 900 million pixels."""
+
+    def part(kind: bytes, content: bytes) -> bytes:
+        check = zlib.crc32(kind + content).to_bytes(4)
+        return len(content).to_bytes(4) + kind + content + check
+
+    rows = zlib.compressobj(9)
+    row = bytes(1 + side // 8)
+    packed = b"".join(rows.compress(row) for _ in range(side)) + rows.flush()
+    header = side.to_bytes(4) * 2 + bytes([1, 0, 0, 0, 0])
+    parts = part(b"IHDR", header) + part(b"IDAT", packed) + part(b"IEND", b"")
+    return b"\x89PNG\r\n\x1a\n" + parts

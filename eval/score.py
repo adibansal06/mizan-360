@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from mizan.extraction.check import Checked, CheckedRow, Reading
+from mizan.extraction.fields import critical_cells, critical_header
 
 # right: the gold value, or rightly empty · wrong: another value · missed: printed, but we have
 # nothing · invented: we have a value, the page has none.
@@ -42,7 +43,9 @@ class Score:
     def total(self, result: str) -> int:
         return sum(counts[result] for counts in self.fields.values())
 
-    def _count(self, name: str, where: str, checked: Checked, truth: Mapping[str, Any]) -> None:
+    def _count(
+        self, name: str, where: str, checked: Checked, truth: Mapping[str, Any], is_critical: bool
+    ) -> None:
         result = judge(checked, truth)
         counts = self.fields.setdefault(name, Counter())
         counts[result] += 1
@@ -61,14 +64,28 @@ class Score:
                 self.failures.append(f"{where} {name}: right, but flagged ({checked.problem})")
         elif result in ("wrong", "invented") and checked.confidence == "verified":
             self.flagged["verified_but_wrong"] += 1
+            self.flagged["critical_verified_but_wrong"] += is_critical
 
 
 def score_document(where: str, reading: Reading, truth: Mapping[str, Any]) -> Score:
     score = Score()
+    doc_type = truth["doc_type"]
+    read = {name for name, checked in reading.header.items() if checked.raw_text is not None}
+    printed = {name for name in reading.header if truth[name]["raw_text"] is not None}
+    critical = critical_header(doc_type, read) | critical_header(doc_type, printed)
     for name, checked in reading.header.items():
-        score._count(name, where, checked, truth[name])
-    _score_rows(score, where, "line", reading.lines, truth["lines"])
-    _score_rows(score, where, "charge", reading.charges, truth.get("extra_charges", []))
+        score._count(name, where, checked, truth[name], name in critical)
+    _score_rows(
+        score, where, "line", reading.lines, truth["lines"], critical_cells(doc_type, "line")
+    )
+    _score_rows(
+        score,
+        where,
+        "charge",
+        reading.charges,
+        truth.get("extra_charges", []),
+        critical_cells(doc_type, "charge"),
+    )
     return score
 
 
@@ -80,7 +97,12 @@ def _same_cells(row: CheckedRow, truth: Mapping[str, Any]) -> int:
 
 
 def _score_rows(
-    score: Score, where: str, kind: str, rows: Sequence[CheckedRow], truths: Sequence[Any]
+    score: Score,
+    where: str,
+    kind: str,
+    rows: Sequence[CheckedRow],
+    truths: Sequence[Any],
+    critical: frozenset[str],
 ) -> None:
     """Pairs each printed row with the row we read that has the most cells in common."""
     pairs = sorted(
@@ -99,7 +121,9 @@ def _score_rows(
     for t, truth in enumerate(truths):
         if t in read_as:
             for name, cell in rows[read_as[t]].cells.items():
-                score._count(f"{kind}.{name}", f"{where} row {t + 1}", cell, truth[name])
+                score._count(
+                    f"{kind}.{name}", f"{where} row {t + 1}", cell, truth[name], name in critical
+                )
         else:
             score.failures.append(f"{where} {kind} {t + 1}: not found")
     for r in set(range(len(rows))) - set(read_as.values()):

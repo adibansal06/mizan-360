@@ -355,13 +355,13 @@ Each feature covers: **Purpose · Architecture & flow · Technologies · Alterna
 ### F1. Document ingestion and storage
 
 - **Flow:** `POST /documents` (multipart) → validate → store bytes → create `documents` row + `ingest` job in one transaction → 202.
-- **Validation:** check magic bytes (`%PDF-`, JPEG, PNG, TIFF); size ≤ 15 MB; pages ≤ 20; reject PDFs that need a password to open; set Pillow `MAX_IMAGE_PIXELS`; render at a fixed DPI (150 for display, 300 for OCR); never use the client filename as a path.
+- **Validation:** check magic bytes (`%PDF-`, JPEG, PNG); size ≤ 15 MB; pages ≤ 20; photos ≤ 50 megapixels, read from the header before anything is unpacked (`mizan/pictures.py`); reject PDFs that need a password to open; render at a fixed DPI (150 for display, 300 for OCR); never use the client filename as a path.
 - **Storage [D]:** original bytes in a `document_blobs` table (bytea, separate from metadata so list queries stay light). Rendered page images are cached in `document_pages.image`.
   - *Alternative:* object storage (S3/R2). Better past ~1 GB and for CDN delivery, but it adds a second consistency boundary.
   - **[C]** Fine for hundreds of documents. Upgrade path: a storage adapter interface (`BlobStore`) from day one, so moving to S3 is a config change.
 - **Duplicates:** an identical file (same sha256) is not processed again and creates no new document; the answer returns the existing one. Same type: "already uploaded". Different type: the existing document with a `type_mismatch` flag, and the person chooses. If the file was withdrawn, the answer offers Restore (ADR-031). Business duplicates (same invoice number, different file) are caught later in validation.
 - **Document type:** the user picks it at upload (invoice/PO/GRN/policy). The extractor also classifies the type, and a mismatch is flagged rather than overridden.
-- **Failure:** a damaged or password-protected file is refused at upload with its own error code, and nothing is saved. A PDF without usable text → `failed` (`no_text_layer`). Worker crash mid-ingest → job retried; idempotent by document_id.
+- **Failure:** a damaged or password-protected file is refused at upload with its own error code, and nothing is saved. No readable page, also after OCR → `failed` (`unreadable_scan`). OCR too slow or crashed → `failed` (`scan_failed`). `no_text_layer` is only on scans from before 28 Dec; Retry reads them. Worker crash mid-ingest → job retried; idempotent by document_id.
 - **Damaged files:** PyMuPDF repairs a cut-off PDF and opens it with content missing. So a file that needed a repair and has no end marker is refused.
 - **Text saved twice:** `document_pages.text` is sorted by position, so a table row stays on one line. That breaks a cell that wraps onto a second line, so `words` keeps each word in the file's own order, with its position. Evidence is checked against `words`; the positions also serve highlighting (Day 4).
 - **Memory:** the process that opens a PDF may use 512 MB, and the API opens one at a time.
@@ -378,7 +378,8 @@ Each feature covers: **Purpose · Architecture & flow · Technologies · Alterna
   2. RAG must index text that wasn't written by the LLM. If the LLM transcribes a page and hallucinates, the hallucination ends up in the index.
   - *Cost:* about 30 MB in the image and CPU time per scanned page.
   - **[C]** Tesseract struggles on very poor scans; such fields fall to "plausible/low" confidence and go to human review.
-- **LLM call:** one call per document, up to the limit of 20 pages (owner, 27 Dec; no batches). If the answer to a long document is cut off, it is asked once more; if that is cut off too, the document fails visibly (`schema`). A part of an answer is never saved as the document's values. Input: page images plus the page text layer, each marked with its page number. Output: a Pydantic schema:
+- **Scans as built (28 Dec, ADR-005):** the AI gets the picture of a scanned page and **never its OCR text**, so the two readings are independent. `document_pages.text_source` says where a page's text comes from. OCR runs page by page, 30 s at most for each, and the job's lease is renewed before every page. OCR text must contain common business words, or the page counts as unreadable.
+- **LLM call:** one call per document, up to the limit of 20 pages (owner, 27 Dec; no batches). If the answer to a long document is cut off, it is asked once more; if that is cut off too, the document fails visibly (`schema`). A part of an answer is never saved as the document's values. Input: page images plus the text of digital pages, each marked with its page number. Output: a Pydantic schema:
 
 ```python
 class Field(BaseModel, Generic[T]):
@@ -405,7 +406,7 @@ class InvoiceExtraction(BaseModel):
 - **Alternatives:**
   - Template/regex extraction: brittle across layouts. This is the answer to the interview question "why AI?"
   - Textract AnalyzeExpense / Azure invoice model: strong, but another vendor, less control over the schema, and its own cost. **[C]** It can become an eval comparison later.
-  - OCR → text-only LLM: loses layout cues. We give the model both image and text.
+  - OCR → text-only LLM: loses layout cues. We give the model both image and text (of a scan, only the image).
 - **As built (Day 3, `mizan/extraction/`):**
   - The AI returns only `raw_text`, page, evidence and a reason for an empty value. Our code turns `raw_text` into the value and decides the confidence.
   - Digits must match the page exactly; only words may differ a little. A table row has one quote, and its quantity, price and amount must stand on that row's own printed line, beside its item code or description, in the same column as in the other rows.

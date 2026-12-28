@@ -120,12 +120,12 @@ export interface paths {
         get: operations["list_documents_api_v1_documents_get"];
         put?: never;
         /**
-         * Upload a PDF
+         * Upload a PDF or a photo
          * @description Saves the file and starts reading it. Poll `GET /documents/{id}` for the result.
          *
          *     The same file is never saved twice: sending it again returns the existing document with 200.
          *
-         *     Refusals: 413 `too_large` · 415 `not_a_pdf`, `image_not_supported` · 422 `too_many_pages`,
+         *     Refusals: 413 `too_large` · 415 `unsupported_file` · 422 `too_many_pages`, `too_many_pixels`,
          *     `password_protected`, `damaged_file`, `credit_note_not_supported`.
          */
         post: operations["upload_document_api_v1_documents_post"];
@@ -444,7 +444,7 @@ export interface components {
             /**
              * File
              * Format: binary
-             * @description One PDF, up to 15 MB and 20 pages
+             * @description One PDF, JPG or PNG, up to 15 MB. A PDF has at most 20 pages, a photo at most 50 megapixels.
              */
             file: string;
             /** @description What the document is. `credit_note` is refused for now. */
@@ -655,7 +655,7 @@ export interface components {
             id: string;
             doc_type: components["schemas"]["DocumentType"];
             status: components["schemas"]["DocumentStatus"];
-            /** @description Set only when the status is `failed`. `no_text_layer`: a scan without text, which can't be read yet. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again. */
+            /** @description Set only when the status is `failed`. `unreadable_scan`: no page is clear enough to read. `scan_failed`: reading a scanned page took too long or crashed. `no_text_layer`: a scan from before Mizan could read them; retry it. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again. */
             failure_reason: components["schemas"]["FailureReason"] | null;
             /**
              * File Name
@@ -695,9 +695,14 @@ export interface components {
             lines: components["schemas"]["LineOut"][];
             /**
              * Unreadable Pages
-             * @description Pages without text, such as scans. Nothing on them can be verified yet.
+             * @description Pages that are too unclear to read. Nothing on them can be verified.
              */
             unreadable_pages: number[];
+            /**
+             * Scanned Pages
+             * @description Pages without text of their own, which were read from their picture (OCR). Expect more values that a person must check.
+             */
+            scanned_pages: number[];
             /** @description Matching the invoices of this document's order, whichever document caused it. Null: not started. `failed`: the document is fine, and `POST /documents/{id}/retry` tries again. */
             check_status: components["schemas"]["CheckStatus"] | null;
             /**
@@ -725,7 +730,7 @@ export interface components {
             id: string;
             doc_type: components["schemas"]["DocumentType"];
             status: components["schemas"]["DocumentStatus"];
-            /** @description Set only when the status is `failed`. `no_text_layer`: a scan without text, which can't be read yet. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again. */
+            /** @description Set only when the status is `failed`. `unreadable_scan`: no page is clear enough to read. `scan_failed`: reading a scanned page took too long or crashed. `no_text_layer`: a scan from before Mizan could read them; retry it. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again. */
             failure_reason: components["schemas"]["FailureReason"] | null;
             /**
              * File Name
@@ -844,7 +849,7 @@ export interface components {
          * @description Why a document is `failed`. Fixed codes, which the screens turn into sentences.
          * @enum {string}
          */
-        FailureReason: "no_text_layer" | "damaged_file" | "ai_not_configured" | "ai_unavailable" | "budget_exceeded" | "schema" | "worker_crashed" | "internal_error";
+        FailureReason: "no_text_layer" | "unreadable_scan" | "scan_failed" | "damaged_file" | "ai_not_configured" | "ai_unavailable" | "budget_exceeded" | "schema" | "worker_crashed" | "internal_error";
         /** FieldOut */
         FieldOut: {
             /**
@@ -1652,6 +1657,8 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
                 };
             };
             /** @description Unauthorized */
@@ -1711,6 +1718,7 @@ export interface operations {
                 };
                 content: {
                     "image/png": string;
+                    "image/jpeg": string;
                 };
             };
             /** @description Unauthorized */

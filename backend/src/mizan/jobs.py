@@ -224,6 +224,20 @@ def hold(db: Session, job: ClaimedJob) -> None:
         raise JobLost
 
 
+def renew(db: Session, job: ClaimedJob, lease: timedelta) -> None:
+    """For a job of many slow steps, before each one: the lease starts again, so it only has to be
+    longer than one step. Raises JobLost if another worker has the job."""
+    renewed = (
+        update(Job)
+        .where(Job.id == job.id, Job.status == "running", Job.attempts == job.attempts)
+        .values(locked_until=func.now() + lease)
+        .returning(Job.id)
+        .execution_options(synchronize_session=False)
+    )
+    if db.scalar(renewed) is None:
+        raise JobLost
+
+
 def complete(db: Session, job: ClaimedJob) -> bool:
     """Mark the job done in the handler's transaction. False means the job is no longer ours."""
     return _update_if_ours(db, job, status="done", last_error=None)

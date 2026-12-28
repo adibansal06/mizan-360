@@ -94,7 +94,7 @@ test("a correction needs a reason, and shows what was read, who, when and why", 
   expect(total.getByText(/Read before: 1,180.00/)).toBeTruthy();
   expect(total.getByText(/Asha Clerk, 27 Dec 2026/)).toBeTruthy();
   expect(total.getByText(/The 8 is a 3/)).toBeTruthy();
-  expect(total.getByText(/not found on the page/)).toBeTruthy();
+  expect(total.getByText(/not found in the page/)).toBeTruthy();
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(await sent()).toEqual({
     version: 4,

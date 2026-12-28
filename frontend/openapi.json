@@ -245,8 +245,8 @@
         "tags": [
           "documents"
         ],
-        "summary": "Upload a PDF",
-        "description": "Saves the file and starts reading it. Poll `GET /documents/{id}` for the result.\n\nThe same file is never saved twice: sending it again returns the existing document with 200.\n\nRefusals: 413 `too_large` · 415 `not_a_pdf`, `image_not_supported` · 422 `too_many_pages`,\n`password_protected`, `damaged_file`, `credit_note_not_supported`.",
+        "summary": "Upload a PDF or a photo",
+        "description": "Saves the file and starts reading it. Poll `GET /documents/{id}` for the result.\n\nThe same file is never saved twice: sending it again returns the existing document with 200.\n\nRefusals: 413 `too_large` · 415 `unsupported_file` · 422 `too_many_pages`, `too_many_pixels`,\n`password_protected`, `damaged_file`, `credit_note_not_supported`.",
         "operationId": "upload_document_api_v1_documents_post",
         "requestBody": {
           "required": true,
@@ -562,6 +562,18 @@
                   "type": "string",
                   "format": "binary"
                 }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             }
           },
@@ -644,6 +656,12 @@
             "description": "The file",
             "content": {
               "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
                 "schema": {
                   "type": "string",
                   "format": "binary"
@@ -1544,7 +1562,7 @@
             "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
-            "description": "One PDF, up to 15 MB and 20 pages"
+            "description": "One PDF, JPG or PNG, up to 15 MB. A PDF has at most 20 pages, a photo at most 50 megapixels."
           },
           "doc_type": {
             "$ref": "#/components/schemas/DocumentType",
@@ -2046,7 +2064,7 @@
                 "type": "null"
               }
             ],
-            "description": "Set only when the status is `failed`. `no_text_layer`: a scan without text, which can't be read yet. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again."
+            "description": "Set only when the status is `failed`. `unreadable_scan`: no page is clear enough to read. `scan_failed`: reading a scanned page took too long or crashed. `no_text_layer`: a scan from before Mizan could read them; retry it. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again."
           },
           "file_name": {
             "type": "string",
@@ -2123,7 +2141,15 @@
             },
             "type": "array",
             "title": "Unreadable Pages",
-            "description": "Pages without text, such as scans. Nothing on them can be verified yet."
+            "description": "Pages that are too unclear to read. Nothing on them can be verified."
+          },
+          "scanned_pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Scanned Pages",
+            "description": "Pages without text of their own, which were read from their picture (OCR). Expect more values that a person must check."
           },
           "check_status": {
             "anyOf": [
@@ -2158,6 +2184,7 @@
           "fields",
           "lines",
           "unreadable_pages",
+          "scanned_pages",
           "check_status",
           "version"
         ],
@@ -2214,7 +2241,7 @@
                 "type": "null"
               }
             ],
-            "description": "Set only when the status is `failed`. `no_text_layer`: a scan without text, which can't be read yet. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again."
+            "description": "Set only when the status is `failed`. `unreadable_scan`: no page is clear enough to read. `scan_failed`: reading a scanned page took too long or crashed. `no_text_layer`: a scan from before Mizan could read them; retry it. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again."
           },
           "file_name": {
             "type": "string",
@@ -2518,6 +2545,8 @@
         "type": "string",
         "enum": [
           "no_text_layer",
+          "unreadable_scan",
+          "scan_failed",
           "damaged_file",
           "ai_not_configured",
           "ai_unavailable",

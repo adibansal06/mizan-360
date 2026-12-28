@@ -32,7 +32,7 @@ pytestmark = pytest.mark.usefixtures("users")
 
 @pytest.fixture(autouse=True)
 def small_pictures(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(pdf, "page_image", lambda data, page_no: b"\x89PNG" + bytes(20))
+    monkeypatch.setattr(pdf, "page_image", lambda data, page_no, kind="png": b"\x89PNG" + bytes(20))
 
 
 def work(app: FastAPI, ai: Ai) -> None:
