@@ -33,6 +33,7 @@ def test_the_dataset_is_unchanged() -> None:
 def test_the_same_typed_values_give_the_same_files(tmp_path: Path) -> None:
     build_practice(tmp_path)
     files = {p.relative_to(PRACTICE).as_posix() for p in PRACTICE.rglob("*") if p.is_file()}
+    files = {name for name in files if not name.startswith("scans/")}  # test_practice_scans.py
     assert files == {p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*") if p.is_file()}
     assert len(files) == 37
     for name in files:

@@ -1,4 +1,4 @@
-"""The extraction suite: every PDF of a split through the worker's own reading code."""
+"""The extraction suite: every document of a split through the worker's own reading code."""
 
 import hashlib
 import json
@@ -34,6 +34,7 @@ from mizan.prices import PRICES_VERSION, cost
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ROOT / "eval" / "datasets" / "ap_cases"
 PRACTICE = ROOT / "eval" / "datasets" / "practice"
+SCANS = PRACTICE / "scans"  # S01-S08
 PRACTICE_SPLITS = ("practice", "practice-exam")  # H01-H04, and H05-H06
 
 
@@ -46,7 +47,7 @@ class Upload:
 
     @property
     def where(self) -> str:
-        return f"{self.case}/{self.file.removesuffix('.pdf')}"
+        return f"{self.case}/{Path(self.file).stem}"
 
     @property
     def right_type(self) -> bool:
@@ -59,7 +60,7 @@ def manifest(root: Path = CASES) -> dict[str, Any]:
 
 
 def folder_of(case: str) -> Path:
-    return (PRACTICE if case.startswith("H") else CASES) / case
+    return {"H": PRACTICE, "S": SCANS}.get(case[0], CASES) / case
 
 
 def dataset_hash(cases: Iterable[dict[str, Any]]) -> str:
@@ -84,7 +85,11 @@ def gold_hash(cases: Iterable[dict[str, Any]]) -> str:
 
 
 def cases_of(split: str, only: tuple[str, str] | None = None) -> list[dict[str, Any]]:
-    root = PRACTICE if split in PRACTICE_SPLITS else CASES
+    root = CASES
+    if split in PRACTICE_SPLITS:
+        root = PRACTICE
+    elif split == "practice-scans":
+        root = SCANS
     return [
         case for case in manifest(root)["cases"]
         if case["split"] == split and (only is None or only[0] <= case["id"] <= only[1])
@@ -97,7 +102,7 @@ def uploads_of(cases: Iterable[dict[str, Any]]) -> Iterator[Upload]:
     for case in cases:
         folder = folder_of(case["id"])
         for file in case["files"]:
-            if file["name"].endswith(".pdf"):
+            if file["name"].endswith((".pdf", ".jpg")):
                 truth = _gold(folder, file["name"])
                 if truth["doc_type"] in SPECS:
                     yield Upload(case["id"], file["name"], truth["doc_type"], truth)
@@ -108,7 +113,7 @@ def uploads_of(cases: Iterable[dict[str, Any]]) -> Iterator[Upload]:
 
 
 def _gold(folder: Path, name: str) -> dict[str, Any]:
-    path = folder / name.replace(".pdf", ".gold.json")
+    path = folder / f"{Path(name).stem}.gold.json"
     result: dict[str, Any] = json.loads(path.read_text("utf-8"))
     return result
 
@@ -327,7 +332,7 @@ def report(result: Run, ai: Ai, cases: list[dict[str, Any]], tag: str) -> dict[s
     spent = sum((d.cost_usd for d in documents), Decimal(0))
     calls = [call for d in documents for call in d.calls]
     new = [d for d in documents if not any(call["stored"] for call in d.calls)]
-    may_show = all(case["split"] in ("dev", "practice") for case in cases)
+    may_show = all(case["split"] in ("dev", "practice", "practice-scans") for case in cases)
     return {
         "suite": "extraction",
         "tag": tag,
@@ -378,7 +383,8 @@ def as_text(found: dict[str, Any]) -> str:
         f" {rows.get('extra', 0)}",
         f"flags {flags.get('flagged', 0)}, of which on right values"
         f" {flags.get('flagged_but_right', 0)} · verified but wrong"
-        f" {flags.get('verified_but_wrong', 0)}, in rows that aren't printed"
+        f" {flags.get('verified_but_wrong', 0)}, of which critical"
+        f" {flags.get('critical_verified_but_wrong', 0)}, in rows that aren't printed"
         f" {flags.get('verified_in_extra_rows', 0)}",
         f"types {found['types']}",
         f"cost ${found['cost_usd']} · seconds p50 {found['seconds_p50']:.1f}, p95"
