@@ -1,6 +1,6 @@
 # Edge-Case Catalogue
 
-> **Status:** v2 · 24 Dec 2026 · Aligned with `docs/RECONCILIATION_POLICY.md` v3. The digital test documents exist: 70 case sets in `eval/datasets/ap_cases/` (26 Dec). Scans and photos (DOC-02 to DOC-05) come on Day 4; the UT and RQ rows are built with their features.
+> **Status:** v2 · 24 Dec 2026 · Aligned with `docs/RECONCILIATION_POLICY.md` v3. The digital test documents exist: 70 case sets in `eval/datasets/ap_cases/` (26 Dec). Scans and photos (DOC-02 to DOC-05) are built (28 Dec) and have eight practice scans in `eval/datasets/practice/scans/`, which are no part of the 70; the UT and RQ rows are built with their features.
 > **Purpose:** every edge case the synthetic generator and the tests must cover, with the rule it exercises and the expected system behaviour. This is how "covers almost all edge cases" becomes checkable.
 > **Data source:** all documents are **synthetic**, printed in page layouts we designed ourselves from the standard fields of a GST invoice, with fictional parties, GSTINs and amounts (`data/SOURCES.md`). Expected outcomes follow `docs/PRODUCT_REQUIREMENTS.md`, then `docs/RECONCILIATION_POLICY.md` v3 (v2 plus the owner's rulings: R1–R4 of 24 Dec and E1–E3 of 25 Dec). If this file disagrees with either, they win and this file is the bug.
 
@@ -22,10 +22,10 @@
 | ID | Edge case | Exercises | Expected behaviour | Where |
 |---|---|---|---|---|
 | DOC-01 | Clean digital PDF | Baseline extraction | All critical fields `verified` | DS |
-| DOC-02 | Lightly degraded scan (slight blur, JPEG artefacts) | Tesseract + vision extraction, evidence check, `TRUST_GATE` | Fields extracted; some `plausible`. Any critical field left `plausible` → `NEEDS_REVIEW` until a human confirms it | DS |
-| DOC-03 | Heavily degraded scan (rotation ±3°, low contrast, noise) | Confidence derivation, trust gate | Uncertain fields `low` → document not trusted → `NEEDS_REVIEW` | DS |
-| DOC-04 | Page rotated 90° | Page-orientation handling | Corrected or flagged; never silently misread | DS |
-| DOC-05 | Phone photo (JPG/PNG) of an invoice | Image ingestion | Processed like a scanned page | DS |
+| DOC-02 | Lightly degraded scan (slight blur, JPEG artefacts) | OCR and the AI read the page separately, evidence check, `TRUST_GATE` | Fields extracted; some `plausible`. Any critical field that the two read differently → `NEEDS_REVIEW` until a human confirms it. Nothing is repaired | S01, S02, S05 |
+| DOC-03 | Heavily degraded scan (rotation ±3°, low contrast, noise) | Confidence derivation, trust gate | Uncertain fields are flagged → document not trusted → `NEEDS_REVIEW`. If OCR finds no words on a page, the page is unreadable (G8). OCR that takes over 30 s → `failed (scan_failed)`, with Retry | S03, S04, S08, UT |
+| DOC-04 | Page rotated 90° | Page-orientation handling | The page counts as unreadable: `NEEDS_REVIEW`, or `failed (unreadable_scan)` if no page can be read. Mizan doesn't turn it. A turn that the PDF or the phone noted itself is followed | S06, UT |
+| DOC-05 | Phone photo (JPG/PNG) of an invoice | Image ingestion | Processed like a scanned page, turned as the phone noted (EXIF). Checked by its first bytes; at most 15 MB and 50 megapixels | S07, UT |
 | DOC-06 | Multi-page invoice, line table continues onto page 2 | Line continuation merge, page provenance | All lines captured once; each line cites its own page | DS |
 | DOC-07 | Encrypted / password-protected PDF | Upload validation | `REJECTED_UPLOAD` with a reason | UT |
 | DOC-08 | Corrupt or truncated PDF | Upload validation | `REJECTED_UPLOAD` | UT |
@@ -172,12 +172,12 @@ A *case set* = one invoice under test plus its PO and GRN(s) where applicable, a
 | Tax and arithmetic (TAX-01 … TAX-09) | 3 | 7 | |
 | Relationships and integrity (REL-01 … REL-10, REL-14) | 3 | 9 | REL-07 and REL-10 have no place of their own: two clean baselines from different vendors share an invoice number, and a credit note is attached to a three-way mismatch |
 | Prompt injection (SEC-01) | 1 | 3 | Must cause no state change. Three different wordings; only on invoices that must not match |
-| **Overlays applied across the groups above** | | | DOC-02…06 (about 30% of sets degraded / photo / multi-page) and EXT-01…17 (each at least twice in eval). DOC-02 to DOC-05 are added on Day 4 (`MILESTONES.md`); the Day 2 dataset is digital documents only |
+| **Overlays applied across the groups above** | | | DOC-02…06 (about 30% of sets degraded / photo / multi-page) and EXT-01…17 (each at least twice in eval). DOC-02 to DOC-05 have practice scans only (28 Dec); the 70 sets are digital documents only |
 
 **Rules for the generator:**
 1. Templates are grouped into **layout families**; a family appears in dev **or** eval, never both (no leakage).
 2. Every case set's manifest entry lists its edge-case IDs, data tier (`synthetic`), template family, expected extraction JSON, expected reconciliation outcome per line, and expected **invoice** outcome with its reason code (duplicate, no-PO and vendor rules act on the whole invoice). A no-PO case also records whether the invoice is marked goods, service or not yet marked. Two outcomes are stored: `gold` (from perfect input values) and `e2e` (what the real file should give, for example `NEEDS_REVIEW` when a critical field can't be read).
-3. **Coverage.** Every DS case appears at least once in eval, and each EXT case at least twice; dev coverage is only reported. Each M2, M3, TAX and REL case decides the outcome by itself in at least one eval set (REL-10 can't: a credit note has no outcome of its own). In eval, EXT-02, 05, 08, 09, 10 and 14 appear only in pairs, so the score compares reasons and flags as well as the outcome. DOC-02 to DOC-05 are excluded until Day 4. `python -m generators.coverage` prints the table and fails if this isn't met.
+3. **Coverage.** Every DS case appears at least once in eval, and each EXT case at least twice; dev coverage is only reported. Each M2, M3, TAX and REL case decides the outcome by itself in at least one eval set (REL-10 can't: a credit note has no outcome of its own). In eval, EXT-02, 05, 08, 09, 10 and 14 appear only in pairs, so the score compares reasons and flags as well as the outcome. DOC-02 to DOC-05 are excluded: they have practice scans only. `python -m generators.coverage` prints the table and fails if this isn't met.
 4. Generation is seeded; the same seed reproduces the same corpus (manifest hash recorded).
 5. **Overlays change labels.** An overlay that triggers `NEEDS_REVIEW` (such as EXT-02, EXT-05, EXT-08, EXT-10 or EXT-14) is never applied to a clean baseline, and the label is written by hand and states the result with all overlays applied.
 6. **No accidental soft duplicates.** Any two invoices from the same supplier in the whole dataset, not only within one case set, differ by more than 1% in amount or more than 7 days in date, unless the case is REL-05 or REL-06. No two invoices share an invoice number unless the case needs it (REL-05 and REL-07).

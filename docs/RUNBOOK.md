@@ -114,6 +114,10 @@ The first also runs the migrations. Until the second has finished, the old api r
 
 **For the Day 4 version (vendors), stop the worker first:** `docker compose stop worker`, then the `up` line above. The migration queues every document that was already read, to find its vendor. An old worker would use up those jobs without linking anything.
 
+**For the version that reads scans (Day 4), stop the worker first,** also for its migration 0011: an old worker can't save pages on the new database. Scans that failed before can then be read with **Retry**.
+
+**Not measured on the server yet: the memory and the time that OCR needs for a page.** On a normal computer, one A4 page took 1 to 2 seconds and about 190 MB. A 50 megapixel photo needed 470 MB in the Linux image, of the 512 MB that the process may use (the worker's container has 700 MB). After the update, upload one scan of made-up data, watch `docker stats`, and write both numbers here. A page may take 30 seconds (`OCR_SECONDS` in `mizan/pdf.py`); then the document fails with "Reading this scan took too long", and Retry reads on from that page.
+
 Old images fill the disk: check with `df -h`, and clean up with `docker image prune`.
 
 ## Backup

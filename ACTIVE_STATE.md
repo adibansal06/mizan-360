@@ -2,7 +2,7 @@
 
 > Hand-off note for the next work session. Update at the end of every session.
 
-**Updated:** 2026-12-28 · **Live:** https://mizan.abansal.dev · **Day:** 4 in progress: the policy documents are merged (PR #8, `1659fc4`); part 2, vendor linking, is merged (PR #9, `3ddc886`); part 3, corrections, is merged (PR #10, `34fdd1c`); part 4, fewer needless flags, is on branch `day-4-needless-flags`, waiting for the owner's review; scans and document indexing are next; Day 3 is merged, with three items still open (below); Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`; Day 3 in PR #7, `0254936`) · **Deadline:** 2 Jan 2027
+**Updated:** 2026-12-28 · **Live:** https://mizan.abansal.dev · **Day:** 4 in progress: the policy documents are merged (PR #8, `1659fc4`); part 2, vendor linking, is merged (PR #9, `3ddc886`); part 3, corrections, is merged (PR #10, `34fdd1c`); part 4, fewer needless flags, is merged (PR #11, `06b4ace`); part 5, scans and photos, is on branch `day-4-scans`, waiting for the owner's review; document indexing is next; Day 3 is merged, with three items still open (below); Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`; Day 3 in PR #7, `0254936`) · **Deadline:** 2 Jan 2027
 **Design baseline:** Technical Design v0.4.1 plus the v0.6 addendum (API-first, 24 Dec; the addendum wins), `docs/ARCHITECTURE.md`
 **Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
@@ -82,10 +82,22 @@
   - **Approved by the owner (28 Dec),** with two more rules: an item code printed elsewhere, or a cut description that fits several rows, proves nothing. Exchanged rows are in `test_damage.py`; none passes.
   - **E01–E50 replayed once** with the new checks: 60 → 11 of 138 documents need a person (see "Latest eval results").
 
+- **Day 4, part 5 (scans and photos; 10 Gemini calls, no new Python package in the app):** migration 0011 (`document_pages.text_source`), OCR in `mizan/pdf.py`, `mizan/pictures.py`, photo upload, and the notices on the document page. Why it is built this way: ADR-005.
+  - **The AI never gets the OCR text.** `page_input()` in `mizan/extraction/read.py` is the only way to make its input. Keep it so, also for the search.
+  - New failure reasons: `unreadable_scan` (G8's sentence, no Retry button) and `scan_failed` (with Retry). `no_text_layer` stays for older scans, with Retry.
+  - `jobs.renew()` starts a job's lease again before each page. Pages that are saved aren't read twice.
+  - Practice scans: `uv run --project ../backend python -m generators.scans` (from `data/`) redraws them. Eval split and tag `practice-scans`; the report now counts `critical_verified_but_wrong`. The generator uses Pillow, which comes with reportlab and isn't in our own list of development packages.
+  - Not clicked through in a browser yet. Run `alembic upgrade head` with the worker stopped, then start the new worker and api.
+
 ## Known limits
+- **A scan needs much more checking than a digital document.** That is intended.
+- **A GSTIN that OCR misreads can't lead to a new vendor,** also after a person corrected it, because it isn't in the page's text. The same rule as for digital pages.
+- **A page turned by 90 or 180 degrees isn't turned by Mizan;** the uploader must scan it again.
+- **A blank page in a scanned PDF counts as unreadable,** so its document stays in review.
+- **Digital PDFs with a scanned page that were read before 28 Dec** keep that page as unreadable. Retry isn't offered for them.
+- iPhone photos in HEIC format are refused; JPG and PNG work.
 - **A row can't be added or deleted.** If one is missing, a Finance Manager must put the invoice on hold. Mizan doesn't notice it by itself until `TOTALS` exists (Day 5).
 - **A misread supplier name already saved beside a GSTIN can't be deleted.** It can cause a wrong suggestion, never a link.
-- **G8 is only for a document where some pages can't be read.** A document without any text still fails as a scan, until scans are built.
 - **A supplier without a GSTIN can't become a vendor yet,** so its invoices stay in `NEEDS_REVIEW`.
 - The document list shows the name as printed. The search also finds the linked vendor's name, so a row can be found by a name that it doesn't show.
 
@@ -127,7 +139,7 @@ The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
 
    A role-played session doesn't count, so they would stay assumptions.
 3. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
-4. Owner: review `day-4-needless-flags`. Try D01 and D04 with real readings. Then the rest of "Still open in Day 3".
+4. Owner: review `day-4-scans`. Try D01 and D04 with real readings. Then the rest of "Still open in Day 3".
    - **Day 5, test first:** `LINE_ARITHMETIC` (quantity times price) must catch the row's total with tax read as the amount in **every** row. The page check can't (ADR-006a, accepted until then). Show it on a new practice layout, not on H05 or H06.
    - **Day 5:** when a new check gives `MATCHED`, a case that is open only because of `vendor_unconfirmed` or `checks_not_built` must close by itself. Today nothing closes it.
    - **Day 5:** the outcome scorer must compare **reasons and flags** as well as outcomes, because some cases have two problems with the same outcome. Also add the other triggers for a new check, including **after a reject**: today other invoices on the order are only checked again when the next document arrives.
@@ -157,6 +169,16 @@ The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
 
 ## Latest eval results
 **Practice sets only, not Mizan's accuracy.** Extraction, D01–D20, `gemini-3.5-flash-lite`, prompt v1, 27 Dec: `eval/results/extraction/gemini-flash-lite-d01-d20.json`. 56 documents: all read, 5 need review (2 rightly, 3 without need), 0 failed. All 2373 printed values right and all 203 rows found; 0 wrong, missed or invented, so none wrong but marked verified. The first run (D01–D10, before the fixes) is in `gemini-flash-lite-d01-d10.json`.
+
+**Practice scans S01–S08 (28 Dec), apart from the digital documents, never Mizan's accuracy:** `eval/results/extraction/practice-scans.json`, `gemini-3.5-flash-lite`, one run.
+
+| | |
+|---|---|
+| Documents | 8: 1 read without a check, 6 need review, 1 refused as unreadable (turned by 90 degrees) |
+| Values | 570: 569 right, 0 wrong, 1 missed (a misread GSTIN, flagged), 0 invented |
+| Table rows | 45 of 45 found, 0 extra |
+| Flagged | 51, of which 50 on right values |
+| Wrong values marked verified | 0 critical, 0 others |
 
 **Baseline v1, extraction, E01–E50**, `gemini-3.5-flash-lite`, prompt v1, 27 Dec: `eval/results/extraction/v1.json`. **One run on synthetic digital PDFs with no scans; not real-world accuracy.**
 

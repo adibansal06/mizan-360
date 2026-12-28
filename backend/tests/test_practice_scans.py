@@ -5,18 +5,22 @@ import json
 from pathlib import Path
 
 import pytest
+from eval import __main__ as command
 from eval import extraction
 from eval.score import score_document
 from generators.scans import PRACTICE_SCANS, build_scans
 
 from mizan import pictures
+from mizan.ai import Ai
 from mizan.extraction.answer import parse_answer
 from mizan.extraction.check import check
 from mizan.extraction.evidence import Page
+from mizan.llm import ReplayProvider
 from tests.gold import CASES, gold, page_texts, perfect_answer
 from tests.pdfs import fitz
 
 SCANS = extraction.SCANS
+MODEL = "gemini-3.5-flash-lite"
 
 
 def test_they_are_listed_with_their_hash_and_the_originals_answers() -> None:
@@ -69,3 +73,16 @@ def test_wrong_critical_values_marked_verified_are_counted_apart(field: str, cri
     )
     flags = score_document(name, reading, gold(name)).flagged
     assert (flags["verified_but_wrong"], flags["critical_verified_but_wrong"]) == (1, critical)
+
+
+def test_no_wrong_critical_value_was_marked_verified() -> None:
+    """The answers stored on 28 Dec, checked again with today's rules. OCR can differ a little
+    between systems, so the other numbers are only in the report."""
+    uploads = extraction.uploads_of(extraction.cases_of("practice-scans"))
+    ai = Ai(provider=ReplayProvider(command.ANSWERS / "practice-scans"), model=MODEL)
+    result = extraction.run(uploads, ai, max_cost=Ai().daily_budget)
+    assert result.stopped is None and len(result.documents) == 8
+    assert result.score.flagged["critical_verified_but_wrong"] == 0
+    assert result.score.flagged["verified_in_extra_rows"] == 0
+    status = {document.where: document.status for document in result.documents}
+    assert status["S06/invoice"] == "unreadable_scan"  # turned by 90 degrees
