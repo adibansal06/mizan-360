@@ -64,7 +64,49 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 - **Other limits:** 15 requests and 250,000 input tokens per minute, 500 requests per day (from the owner's Google page, 27 Dec), for the whole project and not per client. At the daily limit, documents fail with "couldn't read this automatically" until it resets at midnight Pacific time.
 - **Switching back:** set `LLM_PROVIDER=anthropic`, `LLM_MODEL` to a Claude model and `ANTHROPIC_API_KEY`, then restart the worker. Run the extraction eval again before trusting the result.
   - **On Sonnet 5.6 the longest documents don't fit the $0.10 budget per document.** The room for an answer was raised on 27 Dec (18 tokens per word instead of 6). At Sonnet's price, one try on D02's order, invoice or receipt could cost $0.13 to $0.17, so they would end as `budget_exceeded` without a call. Look at the budget and the room again before switching to it. Haiku 5.5 fits.
-- **Not known yet:** scans, real documents, why the baseline flags so many right values, and how much answers vary over several runs.
+- **Why right values were flagged** (28 Dec 2026, Day 4 part 4; no new prompt). D01–D20 have too few such flags to learn from, so six practice sets were added: H01–H06 (`eval/datasets/practice/`, 18 documents, every printed value typed by hand, 18 calls, tag `practice-h`). E01–E50 weren't opened, and weren't run until the checks were finished.
+
+  | Cause | Needless flags | State |
+  |---|---|---|
+  | The item code stands under the description, so its place in the quote looked foreign | 12 (H01's order) | fixed |
+  | The AI added a batch note to the description, so the row lost its only proof | 12 (H03's invoice) | fixed |
+  | `₹` was misread in the quote of a total | 6 (orders of D05 and D16) | fixed |
+  | The end of a wrapped description was stuck to the amount | 3 (D03's invoice) | fixed |
+  | A PDF that prints the second line of a description after the numbers | none here; shown with a made-up page in a test | fixed |
+
+  They had one thing in common: one difference in the quoted row flagged **every** number in it.
+- **What proves a value now:** in a table, the page: the row's line, its item code or its whole printed description beside it, the column, and the column's heading. A misread word or sign in the quote is forgiven. Other digits, a minus, another currency or anything from another row is not. Outside the table only a misread rupee sign or a small difference in a word is forgiven. A description is verified only if it is the whole printed cell, otherwise it says "may be incomplete" or "also contains the item code". That never holds up a document.
+- **Before and after**, by replay of the stored answers. H01–H04 were tuned on. H05–H06 were kept as a small exam and measured once, after the change. **All are practice sets, never Mizan's accuracy.**
+
+  | | D01–D20 | H01–H04 | H05–H06 (exam) |
+  |---|---|---|---|
+  | Documents that need a person | 5 → 2 of 56 | 2 → 0 of 12 | 0 → 0 of 6 |
+  | Right values flagged without need | 9 → 0 | 24 → 0 | 0 → 0 |
+  | Wrong critical values marked verified | 0 → 0 | 1 → 1 | 1 → 1 |
+  | Other wrong values marked verified | 0 → 0 | 8 → 0 | 18 → 4 |
+  | Right descriptions that say "may be incomplete" | 0 of 202 | 0 of 27 | 0 of 10 |
+
+  - The exam had no needless flag before either, so **it doesn't prove that people are asked less often**. It shows that the check of descriptions works on layouts it wasn't made for.
+  - **Not fixed:** on H04's and H06's invoices only IGST is printed, and the AI also gave it as the total tax. The amount is right, but no such line is printed. The other 4 are two descriptions with a serial number in the same cell (H06), and the CGST and SGST rates, which are printed in the rows but not beside the totals (H05).
+- **Safety:** `backend/tests/test_damage.py` damages every row of D01–D20 and H01–H04, written and counted before the change. Digits changed, numbers from another row, numbers that aren't printed, double rows and rows that don't exist: none passes. Known limits, old → new, D01–D20 and H01–H04: a wrong column in **every** row 2646 → 18 and 532 → 24, a wrong column in a one-row table 156 → 0 and 69 → 0, quantity and price swapped in a one-row table 48 → 48 and 12 → 12.
+- **One limit grew on the exam:** counted once on H05–H06 after the change, a wrong column in every row fell from 332 to 60 in total, but rose from 15 to 30 on H05's invoice. There the row's "Total" with tax, read as another number in every row, passes. The old check let it pass too, but only when the quote left out the description; with the full quote it flagged every row there, right or wrong. Not changed, because H05–H06 aren't for tuning. **Accepted by the owner until Day 5**, when `LINE_ARITHMETIC` (quantity times price) must catch it.
+- **Other known limits:** a subtotal given as the grand total, with the subtotal's own line as its quote, still passes (`TOTALS`, Day 5). 
+- **Two more rules after the owner's review (28 Dec 2026).** The review exchanged all numbers of two rows, cut their descriptions to two words and used the other row's quote. The first check let 440 of 7840 such critical cells pass on D01–D20, and the version above 488. Now none passes, there or on H01–H04 (3584), with or without the item code. The needless flags stay at 0.
+  - If the row's item code is printed on the page, but not on this line or in its description's cell, the numbers aren't proven.
+  - A description that isn't the whole printed cell proves a row only if it fits one printed row.
+- **E01–E50 with the new checks** (28 Dec 2026, one replay at `d398533`; `eval/results/extraction/v1-answers-new-checks.json`). **The AI's answers are the stored ones of baseline v1; only our checks changed,** so the values read are the same. Totals only, and nothing was changed because of them. Synthetic digital PDFs, no scans.
+
+  | | Baseline v1 | New checks |
+  |---|---|---|
+  | Documents that need a person | 60 of 138 (43%) | 11 of 138 (8%) |
+  | Right values flagged without need | 535 | 1 |
+  | All flags | 551 | 17 |
+  | Wrong critical values marked verified | 0 | 0 |
+  | Other wrong values marked verified | 37 | 16 |
+
+  - All 37 wrong values are still line descriptions; 16 of them are still marked verified. The totals don't say why. The other 16 flags are on values that weren't read or that can't be decided.
+  - E01–E50 has now been used twice. The checks weren't made with it, but it must not be used to choose between versions.
+- **Not known yet:** scans, real documents, and how much answers vary over several runs.
 
 ### ADR-007 · Google OAuth with `drive.file` + `gmail.send`, Testing mode — Accepted (pending Day 0 verification)
 - **Context:** need an authenticated integration with systems the customer uses.

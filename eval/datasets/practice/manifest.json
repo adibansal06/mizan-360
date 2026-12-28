@@ -1,0 +1,190 @@
+{
+  "cases": [
+    {
+      "id": "H01",
+      "split": "practice",
+      "tier": "synthetic",
+      "files": [
+        {
+          "name": "po.pdf",
+          "sha256": "a707eaf611bfdacea14dfd29d05a1b367f7ec2353a0f411f4608c2b3721ca335"
+        },
+        {
+          "name": "po.gold.json",
+          "sha256": "188bc907cdf6eff7c3151fd12d1712ade352ff366fa50e235447d34e89244aab"
+        },
+        {
+          "name": "grn-1.pdf",
+          "sha256": "8fc0a273350526a2fc3ccda754ed205b0e06ade3fce64c9bc26210b329c4de72"
+        },
+        {
+          "name": "grn-1.gold.json",
+          "sha256": "40656dd64a3c016fdcad3ad4af52f9a8b4c1b7257cc0bbe8887e7d3b5fc0eaaa"
+        },
+        {
+          "name": "invoice.pdf",
+          "sha256": "d8a53675e0893d6064488cd42ce448208e36db0d1841a5e318f840da4f20a2a1"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "00dafcbb0158ad0ea68915b7996d8d4322ebc77189bc2e2ad551a26e86789860"
+        }
+      ]
+    },
+    {
+      "id": "H02",
+      "split": "practice",
+      "tier": "synthetic",
+      "files": [
+        {
+          "name": "po.pdf",
+          "sha256": "df5c76eb4d34af2b66e94ad65fb4172002f5b7cc5e52f4fc26425d44348771dc"
+        },
+        {
+          "name": "po.gold.json",
+          "sha256": "5d8928c5907eae8fe94ba98fbbfc9501821af9d38ddf7942fe2ea5f1b8ba5860"
+        },
+        {
+          "name": "grn-1.pdf",
+          "sha256": "69d1b3feb663ad13824828c1b045bf908cd9becfd7950187d71c80aba5c9dcc9"
+        },
+        {
+          "name": "grn-1.gold.json",
+          "sha256": "c1ec7fa62b015aefa01a125c5bb4722d57bdbf56a97b799e8eef76d262e3912b"
+        },
+        {
+          "name": "invoice.pdf",
+          "sha256": "08178ee8f8d48da20eacd4fd8078251108d3b8446ca8b45b81ef8d9f0555e238"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "e40a70f60950ac58b179c78f08f40426fcab2a2222c58d62125a6b0a1815faa0"
+        }
+      ]
+    },
+    {
+      "id": "H03",
+      "split": "practice",
+      "tier": "synthetic",
+      "files": [
+        {
+          "name": "po.pdf",
+          "sha256": "61b93010299ba45d9b416b75b0d065a3d809ac8ca6c78514d638b623e467de97"
+        },
+        {
+          "name": "po.gold.json",
+          "sha256": "6dfd5d5eb2bbbbc027ca6afe31164a98f989b7b908ede5ffdf23a0b54168530f"
+        },
+        {
+          "name": "grn-1.pdf",
+          "sha256": "e5805a1e41c9fbb523753880fba82cb559ce1c96f61516b7ff02132b77a3b474"
+        },
+        {
+          "name": "grn-1.gold.json",
+          "sha256": "60b9aa071001e6d5df814c0f2982fa36c3b1a714da1fdbb4874e02e1a60cbaac"
+        },
+        {
+          "name": "invoice.pdf",
+          "sha256": "ad514c60b73c7068154a9fa80953b7708cf483075f3225b6bd0a552780360cf1"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "6b4c5795cf4059caea385d6a3ac5b92e234a7364c8c1cee346f1956a0829c97c"
+        }
+      ]
+    },
+    {
+      "id": "H04",
+      "split": "practice",
+      "tier": "synthetic",
+      "files": [
+        {
+          "name": "po.pdf",
+          "sha256": "0b02e4620a8b365f8c11346d02c69d2ae1d23c3c31b12dc2eb4fd00e76ee3889"
+        },
+        {
+          "name": "po.gold.json",
+          "sha256": "0b875c7de1742a23e7f9de904ddde5ce960b47e9394236418a5b1bf9c08c1a6d"
+        },
+        {
+          "name": "grn-1.pdf",
+          "sha256": "8472dd0f34ccad0d9334d2bece9b1221def025649555dd77655eb65abb7d4abd"
+        },
+        {
+          "name": "grn-1.gold.json",
+          "sha256": "687a52329c14a5769035a326d6a9ab3dfb276f40897f13a7ee9c75f189c831fe"
+        },
+        {
+          "name": "invoice.pdf",
+          "sha256": "ee303ad88880eff5088b305967f24bfc0e533be21df55b8ae7baa282580cd596"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "7a6253a97da06c0f56e29f9ccff58d2e1418eba8114f403077621e9980b1127b"
+        }
+      ]
+    },
+    {
+      "id": "H05",
+      "split": "practice-exam",
+      "tier": "synthetic",
+      "files": [
+        {
+          "name": "po.pdf",
+          "sha256": "834cdd39eac3ce4080cebb6c88e7dead907febcfcee4e1dc70d6fc8da3b60a2c"
+        },
+        {
+          "name": "po.gold.json",
+          "sha256": "719ce03e7fa9021c7c7a62492089230b14e51e813e04abee4adc1cb5cd6e8cb8"
+        },
+        {
+          "name": "grn-1.pdf",
+          "sha256": "0cd48c9e7a8d679429ba0b46937abdfaf35e92a106ff73aa07bc62b531c5086f"
+        },
+        {
+          "name": "grn-1.gold.json",
+          "sha256": "f3dce71ee43a46fe06b8bbc6d967172af473be67117e5ce2799292b22db97860"
+        },
+        {
+          "name": "invoice.pdf",
+          "sha256": "a2161f5e0b1717d2e70e777cad8f687b307cece06bf24541f56d475fcf0f89f6"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "b181d9aa072c653b314412ff822386f8ce15b1cceda0b3519e06d9f19d0eeb74"
+        }
+      ]
+    },
+    {
+      "id": "H06",
+      "split": "practice-exam",
+      "tier": "synthetic",
+      "files": [
+        {
+          "name": "po.pdf",
+          "sha256": "858f2a0af5bd232e8e90678f009337a2a4ac8746b30957f4f47605a75e19ceb1"
+        },
+        {
+          "name": "po.gold.json",
+          "sha256": "646dcd696705a5c2a464a43a52446fc100904cf8f382368a5c1714a63dda75d8"
+        },
+        {
+          "name": "grn-1.pdf",
+          "sha256": "8630ffc222bfe59373e8318153c6f43fdaabf097088dcada272f71c23975c361"
+        },
+        {
+          "name": "grn-1.gold.json",
+          "sha256": "91c0dba8082906050f0231c7a9e6caf2c658aee546c4dd5093c7ef76cc0a7828"
+        },
+        {
+          "name": "invoice.pdf",
+          "sha256": "d76dfbc12f21210f707c6212154edc3379114dfb8389e0604fd916a654588cdd"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "2f1e3237789d187d961a7c272bdc37cbcb6728be3535e41351d4b66c9aff5a0e"
+        }
+      ]
+    }
+  ]
+}

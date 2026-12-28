@@ -2,7 +2,7 @@
 
 > Hand-off note for the next work session. Update at the end of every session.
 
-**Updated:** 2026-12-27 · **Live:** https://mizan.abansal.dev · **Day:** 4 in progress: the policy documents are merged (PR #8, `1659fc4`); part 2, vendor linking, is merged (PR #9, `3ddc886`); part 3, corrections, is on branch `day-4-corrections`, waiting for the owner's review; scans and document indexing are next; Day 3 is merged, with three items still open (below); Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`; Day 3 in PR #7, `0254936`) · **Deadline:** 2 Jan 2027
+**Updated:** 2026-12-28 · **Live:** https://mizan.abansal.dev · **Day:** 4 in progress: the policy documents are merged (PR #8, `1659fc4`); part 2, vendor linking, is merged (PR #9, `3ddc886`); part 3, corrections, is merged (PR #10, `34fdd1c`); part 4, fewer needless flags, is on branch `day-4-needless-flags`, waiting for the owner's review; scans and document indexing are next; Day 3 is merged, with three items still open (below); Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`; Day 3 in PR #7, `0254936`) · **Deadline:** 2 Jan 2027
 **Design baseline:** Technical Design v0.4.1 plus the v0.6 addendum (API-first, 24 Dec; the addendum wins), `docs/ARCHITECTURE.md`
 **Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
@@ -76,6 +76,12 @@
   - `records.who_settled_critical_fields()` is ready for Day 6: those people may not clear or approve that invoice.
   - Clicked through in Chrome at desktop and phone size, on a separate database. Run `alembic upgrade head` with the worker stopped, then start the new api and worker.
 
+- **Day 4, part 4 (fewer needless flags; 18 Gemini calls, no new dependency, prompt unchanged):** a table row is proven by the page, not by the wording of the AI's quote; a description must be the whole printed cell; a number under the heading of another column is flagged. Causes and numbers: ADR-006a.
+  - Practice sets H01–H06: `uv run --project ../backend python -m generators.practice` (from `data/`) redraws them. Eval splits `practice` (H01–H04) and `practice-exam` (H05–H06, totals only), tag `practice-h`, and `--max-calls`.
+  - `test_damage.py` holds the known limits as numbers. They may go down, never up. It takes about 3 minutes.
+  - **Approved by the owner (28 Dec),** with two more rules: an item code printed elsewhere, or a cut description that fits several rows, proves nothing. Exchanged rows are in `test_damage.py`; none passes.
+  - **E01–E50 replayed once** with the new checks: 60 → 11 of 138 documents need a person (see "Latest eval results").
+
 ## Known limits
 - **A row can't be added or deleted.** If one is missing, a Finance Manager must put the invoice on hold. Mizan doesn't notice it by itself until `TOTALS` exists (Day 5).
 - **A misread supplier name already saved beside a GSTIN can't be deleted.** It can cause a wrong suggestion, never a link.
@@ -84,9 +90,9 @@
 - The document list shows the name as printed. The search also finds the linked vendor's name, so a row can be found by a name that it doesn't show.
 
 ## Found in the scores, not fixed (owner, 27 Dec: leave the rupee sign alone)
-- **The baseline flags too many right values** (535; 60 of 138 documents need a person) **and marks wrong line descriptions as verified** (37). Look for the causes on D01–D20 only, or on new dev documents: never in E01–E50. D01–D20 shows only 9 such flags and no wrong value, so it may be too easy to show the causes.
-- **`₹` on the orders of D05 and D16:** Gemini quotes the sign as another character (`†` or `•`), so the totals aren't found on the page and a person must check three right values. That is safe.
-- **D03's invoice, row 2:** Gemini put the second line of a wrapped description at the end of its quote, joined to the amount (`5,200.00pressure gauge`), so three right values were flagged. Safe too. It didn't happen in the first run.
+- **The baseline flags too many right values** (535; 60 of 138 documents need a person) **and marks wrong line descriptions as verified** (37). **Mostly fixed (Day 4 part 4):** 1 needless flag and 16 such descriptions are left, with the same answers. Don't look for them in E01–E50.
+- **If only IGST is printed, the AI also gives it as the total tax,** and it is marked verified (H04, H06). The amount is right. Not fixed.
+- **A serial number printed in the description's own cell** becomes part of the description and is marked verified (H06). Not a critical field.
 
 ## Found while checking the screens, not fixed
 - **A file uploaded under the wrong type can't be changed by uploading it again.** The API lets a person choose the type only when the AI saw a different type. Otherwise the screen says how it was saved and links to it. **Owner, 27 Dec: leave it. Withdraw (Day 5) must allow the same file to be uploaded again under another type.**
@@ -121,7 +127,8 @@ The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
 
    A role-played session doesn't count, so they would stay assumptions.
 3. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
-4. Owner: review `day-4-corrections`. Try D01 and D04 with real readings. Then the rest of "Still open in Day 3".
+4. Owner: review `day-4-needless-flags`. Try D01 and D04 with real readings. Then the rest of "Still open in Day 3".
+   - **Day 5, test first:** `LINE_ARITHMETIC` (quantity times price) must catch the row's total with tax read as the amount in **every** row. The page check can't (ADR-006a, accepted until then). Show it on a new practice layout, not on H05 or H06.
    - **Day 5:** when a new check gives `MATCHED`, a case that is open only because of `vendor_unconfirmed` or `checks_not_built` must close by itself. Today nothing closes it.
    - **Day 5:** the outcome scorer must compare **reasons and flags** as well as outcomes, because some cases have two problems with the same outcome. Also add the other triggers for a new check, including **after a reject**: today other invoices on the order are only checked again when the next document arrives.
    - **Day 6, test first:** once an invoice is cleared or approved, its order and receipts can't be corrected (409 `already_decided`), under the old or the new order number. A rejected invoice doesn't block it. The rule is written (`runs.keeps_from_correcting`), but has no test for cleared or approved, because neither exists yet.
@@ -160,3 +167,12 @@ The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
 | Table rows | 498 of 498 found, 0 extra |
 | Right values flagged without need | 535 |
 | Wrong values marked verified | 37, all line descriptions (not a critical field, not used in matching) |
+
+**The same answers with the new checks (28 Dec, one replay, no AI call):** `eval/results/extraction/v1-answers-new-checks.json`. The AI's answers are the same; only our checks changed. Still synthetic digital PDFs with no scans.
+
+| | Baseline v1 | New checks |
+|---|---|---|
+| Documents that need a person | 60 of 138 | 11 of 138 |
+| Right values flagged without need | 535 | 1 |
+| Wrong critical values marked verified | 0 | 0 |
+| Other wrong values marked verified (all line descriptions) | 37 | 16 |

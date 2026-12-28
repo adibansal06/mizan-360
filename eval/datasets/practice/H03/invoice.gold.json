@@ -1,0 +1,381 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Chitrakatha Abrasives Pvt. Ltd.",
+    "raw_text": "Chitrakatha Abrasives Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "06ZQECC0000E1Z2",
+    "raw_text": "06ZQECC0000E1Z2",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "CA/0457",
+    "raw_text": "CA/0457",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-07-31",
+    "raw_text": "31.07.2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2026-08-30",
+    "raw_text": "30.08.2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-7103",
+    "raw_text": "NIS-PO-7103",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab, 03",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "INR",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "52990.00",
+    "raw_text": "52,990.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "grand_total": {
+    "value": "62528.20",
+    "raw_text": "62,528.20",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "cgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst_rate": {
+    "value": "18",
+    "raw_text": "18%",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst": {
+    "value": "9538.20",
+    "raw_text": "9,538.20",
+    "page": 1,
+    "null_reason": null
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "description": {
+        "value": "Flap disc 125 mm, zirconia, grit 60, for stainless steel",
+        "raw_text": "Flap disc 125 mm, zirconia, grit 60, for stainless steel",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "68052090",
+        "raw_text": "68052090",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "150",
+        "raw_text": "150",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "92.00",
+        "raw_text": "92.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "13800.00",
+        "raw_text": "13,800.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "description": {
+        "value": "Cut-off wheel 355 x 3 x 25.4 mm for chop saw, reinforced",
+        "raw_text": "Cut-off wheel 355 x 3 x 25.4 mm for chop saw, reinforced",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "68042290",
+        "raw_text": "68042290",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "100",
+        "raw_text": "100",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "148.50",
+        "raw_text": "148.50",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "14850.00",
+        "raw_text": "14,850.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "description": {
+        "value": "Abrasive belt 50 x 2000 mm, aluminium oxide, grit 120",
+        "raw_text": "Abrasive belt 50 x 2000 mm, aluminium oxide, grit 120",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "68053000",
+        "raw_text": "68053000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "80",
+        "raw_text": "80",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "118.00",
+        "raw_text": "118.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "9440.00",
+        "raw_text": "9,440.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "description": {
+        "value": "Straight grinder, pneumatic, 6 mm collet, 22000 rpm",
+        "raw_text": "Straight grinder, pneumatic, 6 mm collet, 22000 rpm",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84671190",
+        "raw_text": "84671190",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "7450.00",
+        "raw_text": "7,450.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "14900.00",
+        "raw_text": "14,900.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

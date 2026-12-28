@@ -133,6 +133,8 @@ const PROBLEM: Record<string, string> = {
   page_unreadable: "The page couldn't be read, so this isn't verified.",
   wrong_row: "On the page this belongs to another row.",
   wrong_column: "On the page this stands in another column.",
+  may_be_incomplete: "This may be incomplete. More is printed in the same place.",
+  holds_another_cell: "This also contains the item code or the HSN code.",
   ambiguous_amount: "This amount could be read in two ways.",
   invalid_amount: "This isn't a valid amount.",
   invalid_quantity: "This isn't a valid quantity.",

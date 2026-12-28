@@ -28,14 +28,16 @@ def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="eval")
     run = parser.add_subparsers(required=True).add_parser("run")
     run.add_argument("--suite", choices=["extraction"], required=True)
-    run.add_argument("--split", choices=["dev", "eval"], default="dev")
+    run.add_argument("--split", choices=["dev", "practice", "practice-exam", "eval"], default="dev")
     run.add_argument("--cases", type=_case_range, help="such as D01-D10")
     run.add_argument("--model", choices=sorted(PRICES), help="default: LLM_MODEL")
     run.add_argument("--effort", choices=["low", "medium", "high"], default="low")
     run.add_argument("--tag", required=True, help="names the result and the stored answers")
     run.add_argument("--max-cost", type=Decimal, default=Decimal("1.00"), help="US dollars")
+    run.add_argument("--max-calls", type=int, help="real calls, failed ones too")
     run.add_argument("--pause", type=float, default=5, help="seconds between real calls")
     run.add_argument("--replay", action="store_true", help="use the stored answers; no calls")
+    run.add_argument("--save-as", help="with --replay: save the result under this new name")
     run.add_argument("--estimate", action="store_true", help="print the highest cost and stop")
     return parser.parse_args()
 
@@ -44,7 +46,9 @@ def main() -> int:
     args = _arguments()
     if args.split == "eval" and args.cases:
         sys.exit("The scoring half is always run whole")
-    result_file = RESULTS / f"{args.tag}.json"
+    if args.save_as and (not args.replay or (RESULTS / f"{args.save_as}.json").exists()):
+        sys.exit("--save-as needs --replay and a name that isn't used yet")
+    result_file = RESULTS / f"{args.save_as or args.tag}.json"
     if not args.replay and not args.estimate and result_file.exists():
         if not json.loads(result_file.read_text("utf-8"))["stopped"]:
             sys.exit(f"{result_file.name} exists. Use another --tag")
@@ -69,13 +73,20 @@ def main() -> int:
     else:
         ai = replace(ai, provider=RecordingProvider(ai.provider, ANSWERS / args.tag))
 
+    collecting = args.split == "practice-exam" and not args.replay
     result = extraction.run(
-        uploads, ai, args.max_cost, pause=args.pause,
-        progress=lambda d: print(f"{d.where} {d.status} ${d.cost_usd:.5f} {d.seconds:.1f}s"),
+        uploads, ai, args.max_cost, pause=args.pause, max_calls=args.max_calls,
+        progress=lambda d: print(
+            d.where if collecting else f"{d.where} {d.status} ${d.cost_usd:.5f} {d.seconds:.1f}s"
+        ),
     )  # fmt: skip
-    found = extraction.report(result, ai, cases, args.tag)
+    if collecting:  # its flags are looked at once, by --replay, when the checks are finished
+        calls = sum(not call["stored"] for d in result.documents for call in d.calls)
+        print(f"{len(result.documents)} answers stored, {calls} calls. {result.stopped or ''}")
+        return 1 if result.stopped else 0
+    found = extraction.report(result, ai, cases, args.save_as or args.tag)
     print(extraction.as_text(found))
-    if not args.replay:
+    if not args.replay or args.save_as:
         RESULTS.mkdir(parents=True, exist_ok=True)
         text = json.dumps(found, indent=1, ensure_ascii=False, default=str) + "\n"
         result_file.write_text(text, "utf-8", newline="\n")

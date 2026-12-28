@@ -1,0 +1,344 @@
+{
+  "doc_type": "purchase_order",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Udaharan Bearings Pvt. Ltd.",
+    "raw_text": "Udaharan Bearings Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "06ZQDCU0000D1ZN",
+    "raw_text": "06ZQDCU0000D1ZN",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "NIS-PO-7102",
+    "raw_text": "NIS-PO-7102",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-08-18",
+    "raw_text": "18 Aug 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "INR",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "50587.50",
+    "raw_text": "₹50,587.50",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "9105.75",
+    "raw_text": "₹9,105.75",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "59693.25",
+    "raw_text": "₹59,693.25",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "UB-6308-ZZ",
+        "raw_text": "UB-6308-ZZ",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Deep groove ball bearing, shielded on both sides, C3 clearance",
+        "raw_text": "Deep groove ball bearing, shielded on both sides, C3 clearance",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84821011",
+        "raw_text": "84821011",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "24",
+        "raw_text": "24",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "PCS",
+        "raw_text": "PCS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "685.00",
+        "raw_text": "₹685.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": "822.00",
+        "raw_text": "₹822.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "15618.00",
+        "raw_text": "₹15,618.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "UB-22212-E",
+        "raw_text": "UB-22212-E",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Spherical roller bearing, cylindrical bore",
+        "raw_text": "Spherical roller bearing, cylindrical bore",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84823000",
+        "raw_text": "84823000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "PCS",
+        "raw_text": "PCS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "3240.00",
+        "raw_text": "₹3,240.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": "972.00",
+        "raw_text": "₹972.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "18468.00",
+        "raw_text": "₹18,468.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      }
+    },
+    {
+      "line_no": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "UB-SNL-512",
+        "raw_text": "UB-SNL-512",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Plummer block housing, cast iron, with two locating rings and felt seals",
+        "raw_text": "Plummer block housing, cast iron, with two locating rings and felt seals",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84833000",
+        "raw_text": "84833000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "SET",
+        "raw_text": "SET",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "1975.00",
+        "raw_text": "₹1,975.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": "592.50",
+        "raw_text": "₹592.50",
+        "page": 1,
+        "null_reason": null
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "11257.50",
+        "raw_text": "₹11,257.50",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      }
+    },
+    {
+      "line_no": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "UB-GR-3",
+        "raw_text": "UB-GR-3",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Bearing grease, 1 kg can",
+        "raw_text": "Bearing grease, 1 kg can",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "27101990",
+        "raw_text": "27101990",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "12",
+        "raw_text": "12",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "PCS",
+        "raw_text": "PCS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "460.00",
+        "raw_text": "₹460.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": "276.00",
+        "raw_text": "₹276.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "5244.00",
+        "raw_text": "₹5,244.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "goods_or_service": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      }
+    }
+  ]
+}

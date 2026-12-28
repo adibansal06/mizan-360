@@ -1,0 +1,381 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Swapnalok Hydraulics Pvt. Ltd.",
+    "raw_text": "Swapnalok Hydraulics Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "24ZQGCS0000G1ZI",
+    "raw_text": "24ZQGCS0000G1ZI",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "SHPL/E/0672",
+    "raw_text": "SHPL/E/0672",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-09-25",
+    "raw_text": "25 Sep 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "po_reference": {
+    "value": "NIS-PO-7106",
+    "raw_text": "NIS-PO-7106",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (Code 03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "INR",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "65065.50",
+    "raw_text": "₹ 65,065.50",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "grand_total": {
+    "value": "76777.29",
+    "raw_text": "₹ 76,777.29",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "cgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst_rate": {
+    "value": "18",
+    "raw_text": "18%",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst": {
+    "value": "11711.79",
+    "raw_text": "₹ 11,711.79",
+    "page": 1,
+    "null_reason": null
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "item_code": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "description": {
+        "value": "Hydraulic gear pump, 16 cc per revolution, flange mounted, clockwise rotation",
+        "raw_text": "Hydraulic gear pump, 16 cc per revolution, flange mounted, clockwise rotation",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84136010",
+        "raw_text": "84136010",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "Nos",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "11400.00",
+        "raw_text": "₹ 11,400.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": "1140.00",
+        "raw_text": "₹ 1,140.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "21660.00",
+        "raw_text": "₹ 21,660.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "item_code": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "description": {
+        "value": "Directional control valve, solenoid operated, 24 V DC, size NG6",
+        "raw_text": "Directional control valve, solenoid operated, 24 V DC, size NG6",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84812000",
+        "raw_text": "84812000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "Nos",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "6250.00",
+        "raw_text": "₹ 6,250.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": "1250.00",
+        "raw_text": "₹ 1,250.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "23750.00",
+        "raw_text": "₹ 23,750.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "item_code": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "description": {
+        "value": "Hydraulic hose assembly 1.5 m, two wire braid, with crimped ends",
+        "raw_text": "Hydraulic hose assembly 1.5 m, two wire braid, with crimped ends",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "40092100",
+        "raw_text": "40092100",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "16",
+        "raw_text": "16",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "Nos",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "890.00",
+        "raw_text": "₹ 890.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": "712.00",
+        "raw_text": "₹ 712.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "13528.00",
+        "raw_text": "₹ 13,528.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "item_code": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "description": {
+        "value": "Pressure gauge 0 to 250 bar, 63 mm dial, glycerine filled, bottom entry",
+        "raw_text": "Pressure gauge 0 to 250 bar, 63 mm dial, glycerine filled, bottom entry",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "90262000",
+        "raw_text": "90262000",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "Nos",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "1075.00",
+        "raw_text": "₹ 1,075.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": "322.50",
+        "raw_text": "₹ 322.50",
+        "page": 1,
+        "null_reason": null
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "6127.50",
+        "raw_text": "₹ 6,127.50",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

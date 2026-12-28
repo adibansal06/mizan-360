@@ -1,0 +1,552 @@
+"""Practice sets H01 to H06. Every printed value is typed by hand, amounts and totals too.
+
+Nothing here is worked out. backend/tests/test_practice.py checks the sums. H01 to H04 are for
+finding causes. H05 and H06 are a small exam: their flags aren't looked at while the checks are
+changed. All six are practice, so their numbers are never Mizan's accuracy.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+Printed = Mapping[str, str]
+
+
+@dataclass(frozen=True)
+class PracticeSet:
+    id: str
+    vendor: Printed  # with the address and phone, which aren't asked for
+    order: Printed  # dates as (printed) and "<name>_iso"
+    receipt: Printed
+    invoice: Printed
+    totals: Printed  # the same on the order and the invoice
+    rows: tuple[Printed, ...]  # as on the order and the invoice
+    received: tuple[tuple[int, str, str, str], ...]  # row, received, rejected, accepted
+
+
+BUYER = {
+    "buyer_name": "Northline Industrial Supplies Pvt. Ltd.",
+    "buyer_gstin": "03ZQXCN0000K1Z1",
+    "buyer_address": "Warehouse 7, Example Focal Point, Ludhiana, Punjab",
+}
+
+
+H01 = PracticeSet(
+    id="H01",
+    vendor={
+        "vendor_name": "Kalpanik Fasteners Pvt. Ltd.",
+        "vendor_gstin": "03ZQACK0000A1ZC",
+        "address": "Plot 14, Example Industrial Area, Ludhiana, Punjab",
+        "phone": "000-4417203",
+    },
+    order={
+        "document_number": "NIS-PO-7101",
+        "document_date": "24 Aug 2026",
+        "document_date_iso": "2026-08-24",
+        "currency": "INR",
+    },
+    receipt={
+        "document_number": "GRN-7101",
+        "document_date": "02-Sep-2026",
+        "document_date_iso": "2026-09-02",
+    },
+    invoice={
+        "document_number": "KFPL/26-27/1184",
+        "document_date": "31-Aug-2026",
+        "document_date_iso": "2026-08-31",
+        "due_date": "30-Sep-2026",
+        "due_date_iso": "2026-09-30",
+        "currency": "INR",
+        "place_of_supply": "Punjab (03)",
+        "cgst_rate": "9%",
+        "cgst": "1,337.40",
+        "sgst_rate": "9%",
+        "sgst": "1,337.40",
+    },
+    totals={"subtotal": "14,860.00", "tax_total": "2,674.80", "grand_total": "17,534.80"},
+    rows=(
+        {
+            "line_no": "1",
+            "item_code": "KF-HB-M12X80",
+            "description": "Hex bolt M12 x 80 mm, grade 8.8, hot dip galvanised, part threaded",
+            "hsn_sac": "73181500",
+            "qty": "400",
+            "unit": "NOS",
+            "unit_price": "18.50",
+            "tax_rate": "18%",
+            "amount": "7,400.00",
+            "goods_or_service": "Goods",
+        },
+        {
+            "line_no": "2",
+            "item_code": "KF-NN-M12",
+            "description": "Nyloc nut M12, grade 8, zinc plated, blue passivated",
+            "hsn_sac": "73181600",
+            "qty": "400",
+            "unit": "NOS",
+            "unit_price": "6.25",
+            "tax_rate": "18%",
+            "amount": "2,500.00",
+            "goods_or_service": "Goods",
+        },
+        {
+            "line_no": "3",
+            "item_code": "KF-WS-M12",
+            "description": "Flat washer M12, zinc plated, form A",
+            "hsn_sac": "73182200",
+            "qty": "800",
+            "unit": "NOS",
+            "unit_price": "1.40",
+            "tax_rate": "18%",
+            "amount": "1,120.00",
+            "goods_or_service": "Goods",
+        },
+        {
+            "line_no": "4",
+            "item_code": "KF-AN-M16",
+            "description": "Anchor bolt M16 x 125 mm with nut and washer, sleeve type for concrete",
+            "hsn_sac": "73181500",
+            "qty": "60",
+            "unit": "NOS",
+            "unit_price": "64.00",
+            "tax_rate": "18%",
+            "amount": "3,840.00",
+            "goods_or_service": "Goods",
+        },
+    ),
+    received=(
+        (1, "400", "0", "400"),
+        (2, "400", "0", "400"),
+        (3, "800", "0", "800"),
+        (4, "60", "0", "60"),
+    ),
+)
+
+H02 = PracticeSet(
+    id="H02",
+    vendor={
+        "vendor_name": "Udaharan Bearings Pvt. Ltd.",
+        "vendor_gstin": "06ZQDCU0000D1ZN",
+        "address": "Plot 88, Sample Sector, Faridabad, Haryana",
+        "phone": "000-6620918",
+    },
+    order={
+        "document_number": "NIS-PO-7102",
+        "document_date": "18 Aug 2026",
+        "document_date_iso": "2026-08-18",
+        "currency": "INR",
+    },
+    receipt={
+        "document_number": "GRN-7102",
+        "document_date": "28-Aug-2026",
+        "document_date_iso": "2026-08-28",
+    },
+    invoice={
+        "document_number": "UBL-2026-0931",
+        "document_date": "26 August 2026",
+        "document_date_iso": "2026-08-26",
+        "currency": "₹",
+        "place_of_supply": "03-Punjab",
+        "igst_rate": "18%",
+        "igst": "₹9,105.75",
+    },
+    totals={"subtotal": "₹50,587.50", "tax_total": "₹9,105.75", "grand_total": "₹59,693.25"},
+    rows=(
+        {
+            "line_no": "1",
+            "item_code": "UB-6308-ZZ",
+            "description": "Deep groove ball bearing, shielded on both sides, C3 clearance",
+            "hsn_sac": "84821011",
+            "qty": "24",
+            "unit": "PCS",
+            "unit_price": "₹685.00",
+            "discount": "₹822.00",
+            "tax_rate": "18%",
+            "amount": "₹15,618.00",
+        },
+        {
+            "line_no": "2",
+            "item_code": "UB-22212-E",
+            "description": "Spherical roller bearing, cylindrical bore",
+            "hsn_sac": "84823000",
+            "qty": "6",
+            "unit": "PCS",
+            "unit_price": "₹3,240.00",
+            "discount": "₹972.00",
+            "tax_rate": "18%",
+            "amount": "₹18,468.00",
+        },
+        {
+            "line_no": "3",
+            "item_code": "UB-SNL-512",
+            "description": "Plummer block housing, cast iron, with two locating rings "
+            "and felt seals",
+            "hsn_sac": "84833000",
+            "qty": "6",
+            "unit": "SET",
+            "unit_price": "₹1,975.00",
+            "discount": "₹592.50",
+            "tax_rate": "18%",
+            "amount": "₹11,257.50",
+        },
+        {
+            "line_no": "4",
+            "item_code": "UB-GR-3",
+            "description": "Bearing grease, 1 kg can",
+            "hsn_sac": "27101990",
+            "qty": "12",
+            "unit": "PCS",
+            "unit_price": "₹460.00",
+            "discount": "₹276.00",
+            "tax_rate": "18%",
+            "amount": "₹5,244.00",
+        },
+    ),
+    received=(
+        (1, "24", "0", "24"),
+        (2, "6", "0", "6"),
+        (3, "6", "0", "6"),
+        (4, "12", "0", "12"),
+    ),
+)
+
+H03 = PracticeSet(
+    id="H03",
+    vendor={
+        "vendor_name": "Chitrakatha Abrasives Pvt. Ltd.",
+        "vendor_gstin": "06ZQECC0000E1Z2",
+        "address": "Gala 5, Example Udyog Vihar, Gurugram, Haryana",
+        "phone": "000-3094471",
+    },
+    order={
+        "document_number": "NIS-PO-7103",
+        "document_date": "20 Jul 2026",
+        "document_date_iso": "2026-07-20",
+        "currency": "INR",
+    },
+    receipt={
+        "document_number": "GRN-7103",
+        "document_date": "05-Aug-2026",
+        "document_date_iso": "2026-08-05",
+    },
+    invoice={
+        "document_number": "CA/0457",
+        "document_date": "31.07.2026",
+        "document_date_iso": "2026-07-31",
+        "due_date": "30.08.2026",
+        "due_date_iso": "2026-08-30",
+        "currency": "INR",
+        "place_of_supply": "Punjab, 03",
+        "igst_rate": "18%",
+        "igst": "9,538.20",
+    },
+    totals={"subtotal": "52,990.00", "tax_total": "9,538.20", "grand_total": "62,528.20"},
+    rows=(
+        {
+            "line_no": "1",
+            "description": "Flap disc 125 mm, zirconia, grit 60, for stainless steel",
+            "hsn_sac": "68052090",
+            "qty": "150",
+            "unit": "NOS",
+            "unit_price": "92.00",
+            "tax_rate": "18%",
+            "amount": "13,800.00",
+            "row_tax": "2,484.00",
+            "row_total": "16,284.00",
+            "note": "Batch: CA-2607-B14   Mfg: Jul 2026",
+        },
+        {
+            "line_no": "2",
+            "description": "Cut-off wheel 355 x 3 x 25.4 mm for chop saw, reinforced",
+            "hsn_sac": "68042290",
+            "qty": "100",
+            "unit": "NOS",
+            "unit_price": "148.50",
+            "tax_rate": "18%",
+            "amount": "14,850.00",
+            "row_tax": "2,673.00",
+            "row_total": "17,523.00",
+            "note": "Batch: CA-2606-C02   Expiry: Jun 2029",
+        },
+        {
+            "line_no": "3",
+            "description": "Abrasive belt 50 x 2000 mm, aluminium oxide, grit 120",
+            "hsn_sac": "68053000",
+            "qty": "80",
+            "unit": "NOS",
+            "unit_price": "118.00",
+            "tax_rate": "18%",
+            "amount": "9,440.00",
+            "row_tax": "1,699.20",
+            "row_total": "11,139.20",
+            "note": "Batch: CA-2607-D31",
+        },
+        {
+            "line_no": "4",
+            "description": "Straight grinder, pneumatic, 6 mm collet, 22000 rpm",
+            "hsn_sac": "84671190",
+            "qty": "2",
+            "unit": "NOS",
+            "unit_price": "7,450.00",
+            "tax_rate": "18%",
+            "amount": "14,900.00",
+            "row_tax": "2,682.00",
+            "row_total": "17,582.00",
+            "note": "Serial No.: SG22-10458, SG22-10459",
+        },
+    ),
+    received=(
+        (1, "150", "0", "150"),
+        (2, "100", "0", "100"),
+        (3, "80", "0", "80"),
+        (4, "2", "0", "2"),
+    ),
+)
+
+H04 = PracticeSet(
+    id="H04",
+    vendor={
+        "vendor_name": "Kahani Safety Products LLP",
+        "vendor_gstin": "07ZQFFK0000F1ZJ",
+        "address": "Block C, Specimen Industrial Area, New Delhi, Delhi",
+        "phone": "000-7715026",
+    },
+    order={
+        "document_number": "NIS-PO-7104",
+        "document_date": "03 Sep 2026",
+        "document_date_iso": "2026-09-03",
+        "currency": "INR",
+    },
+    receipt={
+        "document_number": "GRN-7104",
+        "document_date": "17-Sep-2026",
+        "document_date_iso": "2026-09-17",
+    },
+    invoice={
+        "document_number": "KSP-26-0288",
+        "document_date": "15/09/2026",
+        "document_date_iso": "2026-09-15",
+        "due_date": "15/10/2026",
+        "due_date_iso": "2026-10-15",
+        "currency": "₹",
+        "place_of_supply": "Punjab (03)",
+        "igst_rate": "18%",
+        "igst": "₹ 9,319.50",
+    },
+    totals={"subtotal": "₹ 51,775.00", "tax_total": "₹ 9,319.50", "grand_total": "₹ 61,094.50"},
+    rows=(
+        {
+            "line_no": "1",
+            "description": "Full body safety harness with double lanyard, shock absorber and "
+            "scaffold hooks, polyester webbing, universal size, class L",
+            "hsn_sac": "63079090",
+            "qty": "25",
+            "unit": "NOS",
+            "unit_price": "₹ 2,180.00",
+            "discount": "₹ 2,725.00",
+            "tax_rate": "18%",
+            "amount": "₹ 51,775.00",
+        },
+    ),
+    received=((1, "25", "0", "25"),),
+)
+
+H05 = PracticeSet(
+    id="H05",
+    vendor={
+        "vendor_name": "Paheli Machine Care LLP",
+        "vendor_gstin": "03ZQHFP0000H1ZG",
+        "address": "Shop 3, Sample Market, Amritsar, Punjab",
+        "phone": "000-2258840",
+    },
+    order={
+        "document_number": "NIS-PO-7105",
+        "document_date": "10 Aug 2026",
+        "document_date_iso": "2026-08-10",
+        "currency": "INR",
+    },
+    receipt={
+        "document_number": "GRN-7105",
+        "document_date": "21-Aug-2026",
+        "document_date_iso": "2026-08-21",
+    },
+    invoice={
+        "document_number": "PMC-1907",
+        "document_date": "19 Aug 2026",
+        "document_date_iso": "2026-08-19",
+        "due_date": "18 Sep 2026",
+        "due_date_iso": "2026-09-18",
+        "currency": "INR",
+        "place_of_supply": "03 - Punjab",
+        "cgst": "12,670.20",
+        "sgst": "12,670.20",
+    },
+    totals={"subtotal": "1,40,780.00", "tax_total": "25,340.40", "grand_total": "1,66,120.40"},
+    rows=(
+        {
+            "line_no": "1",
+            "item_code": "PM-HYD-68",
+            "description": "Hydraulic oil ISO VG 68, anti-wear, 210 litre drum",
+            "hsn_sac": "27101980",
+            "qty": "3",
+            "unit": "DRM",
+            "unit_price": "24,500.00",
+            "amount": "73,500.00",
+            "tax_rate": "18%",
+            "half_rate": "9%",
+            "half_tax": "6,615.00",
+            "row_total": "86,730.00",
+            "goods_or_service": "Goods",
+        },
+        {
+            "line_no": "2",
+            "item_code": "PM-GRS-EP2",
+            "description": "Lithium complex grease EP 2, 18 kg pail",
+            "hsn_sac": "34031900",
+            "qty": "5",
+            "unit": "PAIL",
+            "unit_price": "5,860.00",
+            "amount": "29,300.00",
+            "tax_rate": "18%",
+            "half_rate": "9%",
+            "half_tax": "2,637.00",
+            "row_total": "34,574.00",
+            "goods_or_service": "Goods",
+        },
+        {
+            "line_no": "3",
+            "item_code": "PM-FLT-10M",
+            "description": "Return line filter element, 10 micron, glass fibre, spin-on",
+            "hsn_sac": "84212300",
+            "qty": "14",
+            "unit": "NOS",
+            "unit_price": "1,320.00",
+            "amount": "18,480.00",
+            "tax_rate": "18%",
+            "half_rate": "9%",
+            "half_tax": "1,663.20",
+            "row_total": "21,806.40",
+            "goods_or_service": "Goods",
+        },
+        {
+            "line_no": "4",
+            "item_code": "PM-CLN-5L",
+            "description": "Industrial degreaser concentrate, water based, 5 litre can",
+            "hsn_sac": "34023900",
+            "qty": "20",
+            "unit": "CAN",
+            "unit_price": "745.00",
+            "amount": "14,900.00",
+            "tax_rate": "18%",
+            "half_rate": "9%",
+            "half_tax": "1,341.00",
+            "row_total": "17,582.00",
+            "goods_or_service": "Goods",
+        },
+        {
+            "line_no": "5",
+            "item_code": "PM-SVC-OIL",
+            "description": "Oil condition test, laboratory report per sample",
+            "hsn_sac": "998346",
+            "qty": "4",
+            "unit": "NOS",
+            "unit_price": "1,150.00",
+            "amount": "4,600.00",
+            "tax_rate": "18%",
+            "half_rate": "9%",
+            "half_tax": "414.00",
+            "row_total": "5,428.00",
+            "goods_or_service": "Service",
+        },
+    ),
+    received=(
+        (1, "3", "0", "3"),
+        (2, "5", "0", "5"),
+        (3, "14", "0", "14"),
+        (4, "20", "0", "20"),
+    ),
+)
+
+H06 = PracticeSet(
+    id="H06",
+    vendor={
+        "vendor_name": "Swapnalok Hydraulics Pvt. Ltd.",
+        "vendor_gstin": "24ZQGCS0000G1ZI",
+        "address": "Plot 301, Example GIDC, Ahmedabad, Gujarat",
+        "phone": "000-9041175",
+    },
+    order={
+        "document_number": "NIS-PO-7106",
+        "document_date": "12 Sep 2026",
+        "document_date_iso": "2026-09-12",
+        "currency": "INR",
+    },
+    receipt={
+        "document_number": "GRN-7106",
+        "document_date": "30-Sep-2026",
+        "document_date_iso": "2026-09-30",
+    },
+    invoice={
+        "document_number": "SHPL/E/0672",
+        "document_date": "25 Sep 2026",
+        "document_date_iso": "2026-09-25",
+        "currency": "INR",
+        "place_of_supply": "Punjab (Code 03)",
+        "igst_rate": "18%",
+        "igst": "₹ 11,711.79",
+    },
+    totals={"subtotal": "₹ 65,065.50", "tax_total": "₹ 11,711.79", "grand_total": "₹ 76,777.29"},
+    rows=(
+        {
+            "description": "Hydraulic gear pump, 16 cc per revolution, flange mounted, "
+            "clockwise rotation",
+            "hsn_sac": "84136010",
+            "qty": "2",
+            "unit": "Nos",
+            "unit_price": "₹ 11,400.00",
+            "discount": "₹ 1,140.00",
+            "tax_rate": "18%",
+            "amount": "₹ 21,660.00",
+            "note": "S/N GP16-00731, GP16-00732",
+        },
+        {
+            "description": "Directional control valve, solenoid operated, 24 V DC, size NG6",
+            "hsn_sac": "84812000",
+            "qty": "4",
+            "unit": "Nos",
+            "unit_price": "₹ 6,250.00",
+            "discount": "₹ 1,250.00",
+            "tax_rate": "18%",
+            "amount": "₹ 23,750.00",
+            "note": "S/N DV6-20418 to DV6-20421",
+        },
+        {
+            "description": "Hydraulic hose assembly 1.5 m, two wire braid, with crimped ends",
+            "hsn_sac": "40092100",
+            "qty": "16",
+            "unit": "Nos",
+            "unit_price": "₹ 890.00",
+            "discount": "₹ 712.00",
+            "tax_rate": "18%",
+            "amount": "₹ 13,528.00",
+        },
+        {
+            "description": "Pressure gauge 0 to 250 bar, 63 mm dial, glycerine filled, "
+            "bottom entry",
+            "hsn_sac": "90262000",
+            "qty": "6",
+            "unit": "Nos",
+            "unit_price": "₹ 1,075.00",
+            "discount": "₹ 322.50",
+            "tax_rate": "18%",
+            "amount": "₹ 6,127.50",
+        },
+    ),
+    received=(
+        (1, "2", "0", "2"),
+        (2, "4", "0", "4"),
+        (3, "16", "0", "16"),
+        (4, "6", "0", "6"),
+    ),
+)
+
+PRACTICE_SETS = (H01, H02, H03, H04, H05, H06)

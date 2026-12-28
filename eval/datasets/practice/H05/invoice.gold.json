@@ -1,0 +1,443 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Paheli Machine Care LLP",
+    "raw_text": "Paheli Machine Care LLP",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQHFP0000H1ZG",
+    "raw_text": "03ZQHFP0000H1ZG",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "PMC-1907",
+    "raw_text": "PMC-1907",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-08-19",
+    "raw_text": "19 Aug 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2026-09-18",
+    "raw_text": "18 Sep 2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-7105",
+    "raw_text": "NIS-PO-7105",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "03 - Punjab",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "INR",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "140780.00",
+    "raw_text": "1,40,780.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "25340.40",
+    "raw_text": "25,340.40",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "166120.40",
+    "raw_text": "1,66,120.40",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "cgst": {
+    "value": "12670.20",
+    "raw_text": "12,670.20",
+    "page": 1,
+    "null_reason": null
+  },
+  "sgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst": {
+    "value": "12670.20",
+    "raw_text": "12,670.20",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PM-HYD-68",
+        "raw_text": "PM-HYD-68",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Hydraulic oil ISO VG 68, anti-wear, 210 litre drum",
+        "raw_text": "Hydraulic oil ISO VG 68, anti-wear, 210 litre drum",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "27101980",
+        "raw_text": "27101980",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "DRM",
+        "raw_text": "DRM",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "24500.00",
+        "raw_text": "24,500.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "amount": {
+        "value": "73500.00",
+        "raw_text": "73,500.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PM-GRS-EP2",
+        "raw_text": "PM-GRS-EP2",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Lithium complex grease EP 2, 18 kg pail",
+        "raw_text": "Lithium complex grease EP 2, 18 kg pail",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "34031900",
+        "raw_text": "34031900",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "5",
+        "raw_text": "5",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "PAIL",
+        "raw_text": "PAIL",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "5860.00",
+        "raw_text": "5,860.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "amount": {
+        "value": "29300.00",
+        "raw_text": "29,300.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PM-FLT-10M",
+        "raw_text": "PM-FLT-10M",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Return line filter element, 10 micron, glass fibre, spin-on",
+        "raw_text": "Return line filter element, 10 micron, glass fibre, spin-on",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "84212300",
+        "raw_text": "84212300",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "14",
+        "raw_text": "14",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "1320.00",
+        "raw_text": "1,320.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "amount": {
+        "value": "18480.00",
+        "raw_text": "18,480.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PM-CLN-5L",
+        "raw_text": "PM-CLN-5L",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Industrial degreaser concentrate, water based, 5 litre can",
+        "raw_text": "Industrial degreaser concentrate, water based, 5 litre can",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "34023900",
+        "raw_text": "34023900",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "CAN",
+        "raw_text": "CAN",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "745.00",
+        "raw_text": "745.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "amount": {
+        "value": "14900.00",
+        "raw_text": "14,900.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "5",
+        "raw_text": "5",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PM-SVC-OIL",
+        "raw_text": "PM-SVC-OIL",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Oil condition test, laboratory report per sample",
+        "raw_text": "Oil condition test, laboratory report per sample",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "998346",
+        "raw_text": "998346",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "1150.00",
+        "raw_text": "1,150.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "amount": {
+        "value": "4600.00",
+        "raw_text": "4,600.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

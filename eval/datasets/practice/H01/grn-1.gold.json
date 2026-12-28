@@ -1,0 +1,212 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Kalpanik Fasteners Pvt. Ltd.",
+    "raw_text": "Kalpanik Fasteners Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQACK0000A1ZC",
+    "raw_text": "03ZQACK0000A1ZC",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-7101",
+    "raw_text": "GRN-7101",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-09-02",
+    "raw_text": "02-Sep-2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-7101",
+    "raw_text": "NIS-PO-7101",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "KF-HB-M12X80",
+        "raw_text": "KF-HB-M12X80",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Hex bolt M12 x 80 mm, grade 8.8, hot dip galvanised, part threaded",
+        "raw_text": "Hex bolt M12 x 80 mm, grade 8.8, hot dip galvanised, part threaded",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "400",
+        "raw_text": "400",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "400",
+        "raw_text": "400",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "KF-NN-M12",
+        "raw_text": "KF-NN-M12",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Nyloc nut M12, grade 8, zinc plated, blue passivated",
+        "raw_text": "Nyloc nut M12, grade 8, zinc plated, blue passivated",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "400",
+        "raw_text": "400",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "400",
+        "raw_text": "400",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "KF-WS-M12",
+        "raw_text": "KF-WS-M12",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Flat washer M12, zinc plated, form A",
+        "raw_text": "Flat washer M12, zinc plated, form A",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "800",
+        "raw_text": "800",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "800",
+        "raw_text": "800",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "KF-AN-M16",
+        "raw_text": "KF-AN-M16",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Anchor bolt M16 x 125 mm with nut and washer, sleeve type for concrete",
+        "raw_text": "Anchor bolt M16 x 125 mm with nut and washer, sleeve type for concrete",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "60",
+        "raw_text": "60",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "60",
+        "raw_text": "60",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

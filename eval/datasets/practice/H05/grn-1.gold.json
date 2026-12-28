@@ -1,0 +1,212 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Paheli Machine Care LLP",
+    "raw_text": "Paheli Machine Care LLP",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQHFP0000H1ZG",
+    "raw_text": "03ZQHFP0000H1ZG",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-7105",
+    "raw_text": "GRN-7105",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-08-21",
+    "raw_text": "21-Aug-2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-7105",
+    "raw_text": "NIS-PO-7105",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PM-HYD-68",
+        "raw_text": "PM-HYD-68",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Hydraulic oil ISO VG 68, anti-wear, 210 litre drum",
+        "raw_text": "Hydraulic oil ISO VG 68, anti-wear, 210 litre drum",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "DRM",
+        "raw_text": "DRM",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PM-GRS-EP2",
+        "raw_text": "PM-GRS-EP2",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Lithium complex grease EP 2, 18 kg pail",
+        "raw_text": "Lithium complex grease EP 2, 18 kg pail",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "PAIL",
+        "raw_text": "PAIL",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "5",
+        "raw_text": "5",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "5",
+        "raw_text": "5",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PM-FLT-10M",
+        "raw_text": "PM-FLT-10M",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Return line filter element, 10 micron, glass fibre, spin-on",
+        "raw_text": "Return line filter element, 10 micron, glass fibre, spin-on",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "14",
+        "raw_text": "14",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "14",
+        "raw_text": "14",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "PM-CLN-5L",
+        "raw_text": "PM-CLN-5L",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Industrial degreaser concentrate, water based, 5 litre can",
+        "raw_text": "Industrial degreaser concentrate, water based, 5 litre can",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "CAN",
+        "raw_text": "CAN",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "20",
+        "raw_text": "20",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}
