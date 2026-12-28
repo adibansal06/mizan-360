@@ -289,6 +289,30 @@ def _link(column: str, table: str) -> ForeignKeyConstraint:
     return ForeignKeyConstraint(["org_id", column], [f"{table}.org_id", f"{table}.id"])
 
 
+class BlankPage(Base):
+    """A Finance Manager has seen the picture of this page, and says that nothing is on it. Never
+    changed or deleted."""
+
+    __tablename__ = "blank_pages"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["org_id", "document_id", "page_no"],
+            ["document_pages.org_id", "document_pages.document_id", "document_pages.page_no"],
+            name="fk_blank_pages_page",
+        ),
+        _link("marked_by", "users"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "document_id", "page_no"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    document_id: Mapped[UUID]
+    page_no: Mapped[int]
+    marked_by: Mapped[UUID]
+    created_at: Mapped[datetime] = _now()
+
+
 def _text() -> Mapped[str | None]:
     return mapped_column(Text)
 

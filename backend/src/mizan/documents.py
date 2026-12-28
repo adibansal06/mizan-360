@@ -184,11 +184,20 @@ class CheckStatus(StrEnum):
     FAILED = "failed"
 
 
+class BlankPageOut(BaseModel):
+    page_no: int
+    by: str
+    at: datetime
+
+
 class DocumentDetail(DocumentOut):
     fields: list[FieldOut] = Field(description="Empty until the document has been read.")
     lines: list[LineOut]
     unreadable_pages: list[int] = Field(
         description="Pages that are too unclear to read. Nothing on them can be verified."
+    )
+    blank_pages: list[BlankPageOut] = Field(
+        description="Pages without readable text that a Finance Manager has marked as blank."
     )
     scanned_pages: list[int] = Field(
         description="Pages without text of their own, which were read from their picture (OCR)."
@@ -540,12 +549,9 @@ def get_document(db: Db, document_id: UUID) -> DocumentDetail:
 def show_document(db: Session, document: Document) -> DocumentDetail:
     run = records.run_of(db, document)
     values = records.values_of(db, run.id) if run else None
-    people = names_of(
-        db,
-        [each.correction.corrected_by for each in values.everything() if each.correction]
-        if values
-        else [],
-    )
+    blank = records.blank_pages(db, document.id)
+    made = [each.correction for each in values.everything() if each.correction] if values else []
+    people = names_of(db, [*(c.corrected_by for c in made), *(page.marked_by for page in blank)])
     return DocumentDetail(
         **DocumentOut.model_validate(document).model_dump(),
         fields=[
@@ -565,6 +571,10 @@ def show_document(db: Session, document: Document) -> DocumentDetail:
             for row in (values.rows if values else ())
         ],
         unreadable_pages=records.unreadable_pages(db, document.id),
+        blank_pages=[
+            BlankPageOut(page_no=page.page_no, by=people[page.marked_by], at=page.created_at)
+            for page in blank
+        ],
         scanned_pages=records.scanned_pages(db, document.id),
         check_status=_check_status(db, document),
         version=document.version,

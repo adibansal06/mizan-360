@@ -1002,6 +1002,111 @@
         }
       }
     },
+    "/api/v1/documents/{document_id}/pages/{page_no}/blank": {
+      "post": {
+        "tags": [
+          "corrections"
+        ],
+        "summary": "Say that an unreadable page is blank",
+        "description": "Only a logged-in Finance Manager, after looking at `GET .../pages/{page_no}/image`. Scanners\noften add an empty back page, and a page that nobody can read keeps the document in review.\nThis can't be undone. Every undecided invoice that depends on the document is checked again.\n\n409: `page_has_text` · `already_blank` · `whole_document` (no page has readable text) ·\n`document_changed` (load it again first) · `type_in_question` · `not_read_yet` ·\n`already_decided`.",
+        "operationId": "mark_blank_api_v1_documents__document_id__pages__page_no__blank_post",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "page_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Page No"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlankIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
     "/api/v1/documents/{document_id}/result": {
       "get": {
         "tags": [
@@ -1572,6 +1677,45 @@
           "similar_name"
         ],
         "title": "Because"
+      },
+      "BlankIn": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "`version` of the document as you see it."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "BlankIn"
+      },
+      "BlankPageOut": {
+        "properties": {
+          "page_no": {
+            "type": "integer",
+            "title": "Page No"
+          },
+          "by": {
+            "type": "string",
+            "title": "By"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_no",
+          "by",
+          "at"
+        ],
+        "title": "BlankPageOut"
       },
       "Body_upload_document_api_v1_documents_post": {
         "properties": {
@@ -2289,6 +2433,14 @@
             "title": "Unreadable Pages",
             "description": "Pages that are too unclear to read. Nothing on them can be verified."
           },
+          "blank_pages": {
+            "items": {
+              "$ref": "#/components/schemas/BlankPageOut"
+            },
+            "type": "array",
+            "title": "Blank Pages",
+            "description": "Pages without readable text that a Finance Manager has marked as blank."
+          },
           "scanned_pages": {
             "items": {
               "type": "integer"
@@ -2330,6 +2482,7 @@
           "fields",
           "lines",
           "unreadable_pages",
+          "blank_pages",
           "scanned_pages",
           "check_status",
           "version"

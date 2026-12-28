@@ -59,7 +59,7 @@ export function DocumentNotices({ document, me }: { document: Document; me: Me }
           </p>
           <p>
             A row on that page could be missing, so this stays in review even when every value is
-            checked.
+            checked. If nothing is on it, a Finance Manager can mark it as blank, under its picture.
           </p>
         </Notice>
       )}

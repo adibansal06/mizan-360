@@ -270,6 +270,32 @@ export interface paths {
         patch: operations["correct_fields_api_v1_documents__document_id__fields_patch"];
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/pages/{page_no}/blank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that an unreadable page is blank
+         * @description Only a logged-in Finance Manager, after looking at `GET .../pages/{page_no}/image`. Scanners
+         *     often add an empty back page, and a page that nobody can read keeps the document in review.
+         *     This can't be undone. Every undecided invoice that depends on the document is checked again.
+         *
+         *     409: `page_has_text` · `already_blank` · `whole_document` (no page has readable text) ·
+         *     `document_changed` (load it again first) · `type_in_question` · `not_read_yet` ·
+         *     `already_decided`.
+         */
+        post: operations["mark_blank_api_v1_documents__document_id__pages__page_no__blank_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/result": {
         parameters: {
             query?: never;
@@ -446,6 +472,26 @@ export interface components {
          * @enum {string}
          */
         Because: "same_pan" | "similar_name";
+        /** BlankIn */
+        BlankIn: {
+            /**
+             * Version
+             * @description `version` of the document as you see it.
+             */
+            version: number;
+        };
+        /** BlankPageOut */
+        BlankPageOut: {
+            /** Page No */
+            page_no: number;
+            /** By */
+            by: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
         /** Body_upload_document_api_v1_documents_post */
         Body_upload_document_api_v1_documents_post: {
             /**
@@ -747,6 +793,11 @@ export interface components {
              * @description Pages that are too unclear to read. Nothing on them can be verified.
              */
             unreadable_pages: number[];
+            /**
+             * Blank Pages
+             * @description Pages without readable text that a Finance Manager has marked as blank.
+             */
+            blank_pages: components["schemas"]["BlankPageOut"][];
             /**
              * Scanned Pages
              * @description Pages without text of their own, which were read from their picture (OCR). Expect more values that a person must check.
@@ -2053,6 +2104,78 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CorrectionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    mark_blank_api_v1_documents__document_id__pages__page_no__blank_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                page_no: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlankIn"];
             };
         };
         responses: {

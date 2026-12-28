@@ -20,6 +20,7 @@ from mizan import jobs
 from mizan.extraction.check import Reading
 from mizan.extraction.fields import NUMERIC, SPECS, critical_cells, critical_header
 from mizan.models import (
+    BlankPage,
     Document,
     DocumentPage,
     ExtractedField,
@@ -273,14 +274,21 @@ def who_changed_the_result(db: Session, record: Record) -> set[UUID]:
 
 
 def unreadable_pages(db: Session, document_id: UUID) -> list[int]:
-    """Pages without text, also after OCR. A row on one could be missing, so nothing that a person
-    confirms makes up for it."""
+    """Pages without text, also after OCR. A row on one could be missing, so no value that a person
+    confirms makes up for it. Only a Finance Manager who says that the page is blank does."""
+    blank = {page.page_no for page in blank_pages(db, document_id)}
     pages = db.execute(
         select(DocumentPage.page_no, DocumentPage.text)
         .where(DocumentPage.document_id == document_id)
         .order_by(DocumentPage.page_no)
     )
-    return [number for number, page in pages if not has_usable_text([page])]
+    return [n for n, page in pages if n not in blank and not has_usable_text([page])]
+
+
+def blank_pages(db: Session, document_id: UUID) -> Sequence[BlankPage]:
+    return db.scalars(
+        select(BlankPage).where(BlankPage.document_id == document_id).order_by(BlankPage.page_no)
+    ).all()
 
 
 def scanned_pages(db: Session, document_id: UUID) -> list[int]:
