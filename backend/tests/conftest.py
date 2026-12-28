@@ -108,8 +108,12 @@ def make_settings() -> Callable[..., Settings]:
 
 
 @pytest.fixture
-def app(make_settings: Callable[..., Settings], app_url: str) -> FastAPI:
-    return create_app(make_settings(database_url=app_url))
+def app(make_settings: Callable[..., Settings], app_url: str) -> Iterator[FastAPI]:
+    """Closes its connections itself: a TestClient that isn't entered never runs the app's own
+    shutdown, and each test would leave a connection open."""
+    app = create_app(make_settings(database_url=app_url))
+    yield app
+    app.state.engine.dispose()
 
 
 @pytest.fixture

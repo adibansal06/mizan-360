@@ -89,13 +89,15 @@ def test_the_api_refuses_the_owner(make_settings: MakeSettings, owner_url: str) 
     app = create_app(make_settings(database_url=owner_url))
     with pytest.raises(UnsafeDatabaseRole) as error, TestClient(app):
         pass
+    app.state.engine.dispose()  # it never started, so it never shuts down either
     assert "postgresql" not in str(error.value)
     assert "mizan:" not in str(error.value)
 
 
 def test_readyz_reports_an_unsafe_role(make_settings: MakeSettings, owner_url: str) -> None:
-    client = TestClient(create_app(make_settings(database_url=owner_url)))  # startup not run
-    response = client.get("/readyz")
+    app = create_app(make_settings(database_url=owner_url))
+    response = TestClient(app).get("/readyz")  # startup not run
+    app.state.engine.dispose()
     assert response.status_code == 503
     assert response.json()["checks"] == {
         "database": "ok",
@@ -150,6 +152,7 @@ def test_recording_an_error_never_raises_even_with_an_unsafe_role(
     record_error(
         app.state.engine, RuntimeError(), source="api", request_id=None, route=None, org_id=None
     )
+    app.state.engine.dispose()
     assert "error_event_not_saved" in capsys.readouterr().out
 
 
