@@ -24,6 +24,7 @@ DEV_FILES = [
 
 # H01 to H04. H05 and H06 are the exam (generators/cases_practice.py).
 PRACTICE_FILES = [f"H{n:02}/{name}" for n in range(1, 5) for name in ("grn-1", "invoice", "po")]
+SUMS_FILES = [f"H07/{name}" for name in ("grn-1", "invoice", "po")]  # only for LINE_ARITHMETIC
 EXAM_FILES = [f"H{n:02}/{name}" for n in (5, 6) for name in ("grn-1", "invoice", "po")]
 
 

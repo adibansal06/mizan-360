@@ -41,7 +41,7 @@ from tests.test_documents import (  # noqa: F401 - fixtures
     error_code,
     stranger,
 )
-from tests.test_runs import add_policy, can_match  # noqa: F401 - a fixture
+from tests.test_runs import add_policy, vendor_confirmed  # noqa: F401 - a fixture
 
 pytestmark = pytest.mark.usefixtures("users")
 # ruff: noqa: F811 - fixtures of other modules
@@ -150,14 +150,14 @@ def test_a_corrected_quantity_changes_the_result_and_keeps_what_was_read(
 
 
 def test_a_wrong_correction_is_still_checked_by_the_rules(
-    app: FastAPI, org: UUID, clerk: TestClient, can_match: None
+    app: FastAPI, org: UUID, clerk: TestClient, vendor_confirmed: None
 ) -> None:
     invoice = read(app, org, "D01/po", "D01/grn-1", "D01/invoice")
     assert result(clerk, invoice)["run"]["outcome"] == "MATCHED"
     price = opened(clerk, invoice)["lines"][0]["cells"]["unit_price"]["value"]
     saved(app, clerk, invoice, change("unit_price", f"9{price}", row=1))
     assert result(clerk, invoice)["run"]["outcome"] == "MISMATCH"
-    assert why(clerk, invoice) == ["PRICE_VARIANCE"]
+    assert why(clerk, invoice) == ["LINE_ARITHMETIC", "PRICE_VARIANCE"]
     saved(app, clerk, invoice, change("unit_price", price, row=1))
     assert result(clerk, invoice)["run"]["outcome"] == "MATCHED"  # the latest correction counts
 
@@ -166,7 +166,7 @@ def test_a_wrong_correction_is_still_checked_by_the_rules(
 
 
 def test_only_the_last_marked_field_lifts_the_trust_gate(
-    app: FastAPI, org: UUID, clerk: TestClient, can_match: None
+    app: FastAPI, org: UUID, clerk: TestClient, vendor_confirmed: None
 ) -> None:
     read(app, org, "D01/po", "D01/grn-1")
     answer = doubtful("D01/invoice", "document_number", "grand_total")
@@ -198,7 +198,7 @@ def test_a_confirmation_never_hides_a_worse_outcome_or_the_missing_checks(
     other = add(app, org, "D01/invoice", doubtful("D01/invoice", "grand_total"))
     saved(app, clerk, other, change("grand_total"))
     assert result(clerk, other)["run"]["outcome"] == "NEEDS_REVIEW"
-    assert "checks_not_built" in why(clerk, other)
+    assert why(clerk, other) == ["vendor_unconfirmed"]
 
 
 def test_an_unreadable_page_keeps_the_document_in_review(
@@ -223,7 +223,7 @@ def test_an_unreadable_page_keeps_the_document_in_review(
 
 
 def test_an_unsure_item_code_can_be_confirmed(
-    app: FastAPI, org: UUID, clerk: TestClient, can_match: None
+    app: FastAPI, org: UUID, clerk: TestClient, vendor_confirmed: None
 ) -> None:
     """It isn't marked, but a line without a sure item code can't be paired."""
     read(app, org, "D01/po", "D01/grn-1")

@@ -13,7 +13,6 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-from eval.extraction import cases_of
 from sqlalchemy import Engine, func, select, text
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session
@@ -34,13 +33,16 @@ from mizan.models import (
 )
 from mizan.policy_config import DEFAULT_POLICY, active_policy, add_default_policy
 from mizan.reconciliation import runs
-from mizan.reconciliation.engine import NOT_BUILT, VERSION, ReconInput, RuleConfig, reconcile
+from mizan.reconciliation.engine import VERSION, ReconInput, RuleConfig, reconcile
 from tests.ai import make_ai, perfect
 from tests.conftest import TEST_ORG
 from tests.gold import pdf_bytes, perfect_answer
 from tests.reading import add_read, check_all
 from tests.test_isolation import add_org, add_user
 from tests.test_jobs import get_errors
+
+# In the dataset these are flags beside the reason, not its code.
+FLAGS = {"wrong_tax_head", "tax_rate_mismatch"}
 
 
 def add_policy(engine: Engine, org: UUID, **changes: str) -> None:
@@ -69,17 +71,8 @@ def org(queue: Engine, owner_engine: Engine) -> UUID:
 @pytest.fixture
 def vendor_confirmed(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every vendor counts as confirmed. The real way is in test_vendors.py."""
-    _change_snapshots(monkeypatch, vendor_confirmed=True)
-
-
-@pytest.fixture
-def can_match(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Also as if every check existed. Until Day 5 only tests can see a match."""
-    _change_snapshots(monkeypatch, vendor_confirmed=True, not_built=[])
-
-
-def _change_snapshots(monkeypatch: pytest.MonkeyPatch, **changes: Any) -> None:
     real = runs.load
+    changes = {"vendor_confirmed": True}
     monkeypatch.setattr(
         runs, "load", lambda db, invoice: real(db, invoice).model_copy(update=changes)
     )
@@ -111,7 +104,8 @@ def result(engine: Engine, document: UUID, org: UUID = TEST_ORG) -> dict[str, An
         return {
             "outcome": run.outcome,
             "reasons": [
-                (r.outcome, r.rule_id, r.code, r.line, r.difference) for r in reasons
+                (r.outcome, r.rule_id, None if r.code in FLAGS else r.code, r.line, r.difference)
+                for r in reasons
             ],
             "lines": [
                 (x.line, x.po_line, x.mode, x.outcome,
@@ -121,70 +115,20 @@ def result(engine: Engine, document: UUID, org: UUID = TEST_ORG) -> dict[str, An
         }  # fmt: skip
 
 
-def expected(case: str, gold: dict[str, Any]) -> dict[str, Any]:
-    def number(name: str) -> str:
-        found: str = perfect_answer(f"{case}/{name.removesuffix('.pdf')}")["document_number"][
-            "raw_text"
-        ]
-        return found
-
-    reasons = [r for r in gold["reasons"] if r["rule"] not in NOT_BUILT]
-    return {
-        "reasons": [
-            (r["outcome"], r["rule"], r["code"], r["line"],
-             None if r["difference"] is None else Decimal(r["difference"]))
-            for r in reasons
-        ],
-        "lines": [
-            (x["line"], None if x["po_line"] is None else str(x["po_line"]), x["mode"],
-             x["outcome"], sorted(number(name) for name in x["grns"]))
-            for x in gold["lines"]
-        ],
-        "outcome": gold["outcome"] if len(reasons) == len(gold["reasons"]) else "MATCHED",
-    }  # fmt: skip
-
-
-# ---- The dev sets ----
-
-STEPS = [
-    pytest.param(case["id"], step, id=f"{case['id']}-{step['step']}")
-    for case in cases_of("dev")
-    for step in case["steps"]
-    if step["marked_as"] == "not_marked"  # marking as goods or service comes on Day 5
-]
-
-
-@pytest.mark.usefixtures("org", "can_match")
-@pytest.mark.parametrize(("case", "step"), STEPS)
-def test_dev_sets_give_the_expected_outcome_lines_and_reasons(
-    queue: Engine, case: str, step: dict[str, Any]
-) -> None:
-    """All dev sets. Where the only expected reason is a rule of Day 5, today's rules find
-    nothing (D09 and D15 to D18)."""
-    documents = {
-        name: add_read(queue, f"{case}/{name.removesuffix('.pdf')}", TEST_ORG)
-        for name in step["documents"]
-    }
-    check_all(queue)
-    found = result(queue, documents[step["invoice"]])
-    # po_line in the dataset is the order's position; every dev order prints 1, 2, 3...
-    assert found == expected(case, step["gold"])
-
-
 @pytest.mark.usefixtures("org")
 def test_without_a_confirmed_vendor_no_invoice_can_match(queue: Engine) -> None:
     documents = [add_read(queue, f"D01/{n}", TEST_ORG) for n in ("po", "grn-1", "invoice")]
     check_all(queue)
     found = result(queue, documents[-1])
     assert found["outcome"] == "NEEDS_REVIEW"
-    assert [r[2] for r in found["reasons"]] == ["checks_not_built", "vendor_unconfirmed"]
+    assert [r[2] for r in found["reasons"]] == ["vendor_unconfirmed"]
     assert len(all_rows(queue, Case)) == 1
 
 
 # ---- What a run stores ----
 
 
-@pytest.mark.usefixtures("org", "can_match")
+@pytest.mark.usefixtures("org", "vendor_confirmed")
 def test_a_run_stores_everything_it_used(queue: Engine) -> None:
     for name in ("po", "grn-1"):
         add_read(queue, f"D04/{name}", TEST_ORG)
@@ -192,7 +136,7 @@ def test_a_run_stores_everything_it_used(queue: Engine) -> None:
     [policy] = all_rows(queue, RuleConfigVersion)
     assert run.rule_config_id == policy.id
     assert run.limits == policy.params == DEFAULT_POLICY
-    assert run.not_checked == []  # `can_match` says that every check exists
+    assert run.not_checked == []
     assert len(run.snapshot_hash) == 64
     [reason] = all_rows(queue, Discrepancy)
     assert (reason.rule_id, reason.rule_version, reason.difference) == (
@@ -213,7 +157,7 @@ def latest_after(engine: Engine, document: UUID) -> ReconciliationRun:
     return latest(engine, document)
 
 
-@pytest.mark.usefixtures("org", "can_match")
+@pytest.mark.usefixtures("org", "vendor_confirmed")
 def test_replaying_a_stored_snapshot_gives_the_stored_result(queue: Engine) -> None:
     documents = [add_read(queue, f"D04/{n}", TEST_ORG) for n in ("po", "grn-1", "invoice")]
     check_all(queue)
@@ -234,7 +178,7 @@ def test_replaying_a_stored_snapshot_gives_the_stored_result(queue: Engine) -> N
     assert runs.hash_of(run.snapshot) == run.snapshot_hash
 
 
-@pytest.mark.usefixtures("org", "can_match")
+@pytest.mark.usefixtures("org", "vendor_confirmed")
 def test_the_same_documents_under_two_policy_versions(queue: Engine) -> None:
     """D08: the price is 425.00 (5%) above the order."""
     add_read(queue, "D08/po", TEST_ORG)
@@ -260,7 +204,7 @@ def check_again(engine: Engine, document: UUID) -> None:
     check_all(engine)
 
 
-@pytest.mark.usefixtures("org", "can_match")
+@pytest.mark.usefixtures("org", "vendor_confirmed")
 def test_two_clients_can_have_different_limits(queue: Engine, owner_engine: Engine) -> None:
     other = add_org(owner_engine, "Other")
     add_user(owner_engine, other, "other")
@@ -274,7 +218,7 @@ def test_two_clients_can_have_different_limits(queue: Engine, owner_engine: Engi
     assert outcomes == {TEST_ORG: "MISMATCH", other: "MATCHED_WITHIN_TOLERANCE"}
 
 
-@pytest.mark.usefixtures("can_match")
+@pytest.mark.usefixtures("vendor_confirmed")
 def test_a_client_without_a_policy_gets_an_error_not_a_guess(queue: Engine) -> None:
     add_read(queue, "D08/invoice", TEST_ORG)
     check_all(queue)
@@ -285,7 +229,7 @@ def test_a_client_without_a_policy_gets_an_error_not_a_guess(queue: Engine) -> N
 # ---- When to check, and in which order files arrive ----
 
 
-@pytest.mark.usefixtures("org", "can_match")
+@pytest.mark.usefixtures("org", "vendor_confirmed")
 @pytest.mark.parametrize("check_between", [True, False])
 def test_every_upload_order_ends_the_same(
     queue: Engine, owner_engine: Engine, check_between: bool
@@ -307,7 +251,7 @@ def test_every_upload_order_ends_the_same(
     assert end.index("'MATCHED'") < end.index("'MISMATCH'")
 
 
-@pytest.mark.usefixtures("org", "can_match")
+@pytest.mark.usefixtures("org", "vendor_confirmed")
 def test_a_receipt_that_arrives_later_starts_a_new_check_and_keeps_the_old_result(
     queue: Engine,
 ) -> None:
@@ -323,7 +267,7 @@ def test_a_receipt_that_arrives_later_starts_a_new_check_and_keeps_the_old_resul
     assert case.status == "open"
 
 
-@pytest.mark.usefixtures("org", "can_match")
+@pytest.mark.usefixtures("org", "vendor_confirmed")
 def test_a_matched_invoice_opens_no_case(queue: Engine) -> None:
     for name in ("po", "grn-1", "invoice"):
         add_read(queue, f"D01/{name}", TEST_ORG)
@@ -365,7 +309,7 @@ def test_a_document_whose_type_is_in_question_takes_no_part(queue: Engine) -> No
     assert run.outcome == "HOLD"
 
 
-@pytest.mark.usefixtures("org", "can_match")
+@pytest.mark.usefixtures("org", "vendor_confirmed")
 def test_the_whole_way_through_the_queue(queue: Engine, monkeypatch: pytest.MonkeyPatch) -> None:
     from mizan import pdf
     from tests.test_reading import add
@@ -382,7 +326,7 @@ def test_the_whole_way_through_the_queue(queue: Engine, monkeypatch: pytest.Monk
 # ---- Trust ----
 
 
-@pytest.mark.usefixtures("org", "can_match")
+@pytest.mark.usefixtures("org", "vendor_confirmed")
 @pytest.mark.parametrize(
     ("file", "where", "name"),
     [
@@ -412,7 +356,7 @@ def test_an_unverified_critical_field_never_matches(
     assert {r[1] for r in found["reasons"]} == {"TRUST_GATE"}
 
 
-@pytest.mark.usefixtures("org", "can_match")
+@pytest.mark.usefixtures("org", "vendor_confirmed")
 @pytest.mark.parametrize(
     ("name", "code"),
     [("item_code", "line_unpaired"), ("goods_or_service", "goods_or_service_unknown")],
@@ -431,10 +375,38 @@ def test_a_guessed_item_code_or_goods_or_service_is_not_used(
     assert found["outcome"] != "MATCHED"
 
 
+# ---- The total with tax read as the amount, in every row (H07) ----
+
+
+@pytest.mark.usefixtures("org", "vendor_confirmed")
+@pytest.mark.parametrize("with_tax", [False, True])
+def test_the_total_with_tax_as_the_amount_is_caught_in_every_row(
+    queue: Engine, with_tax: bool
+) -> None:
+    """The page check can't see it: both numbers stand in every row, and the one with tax is below
+    the word "Amount"."""
+    answer = perfect_answer("H07/invoice")
+    for row, total in zip(answer["lines"], ("4,956.00", "4,248.00"), strict=True):
+        row["evidence"] = row["evidence"].replace(row["amount"], total)
+        row["amount"] = total if with_tax else row["amount"]
+    for name in ("po", "grn-1"):
+        add_read(queue, f"H07/{name}", TEST_ORG)
+    invoice = add_read(queue, "H07/invoice", TEST_ORG, answer if with_tax else None)
+    check_all(queue)
+    found = result(queue, invoice)
+    if not with_tax:
+        assert (found["outcome"], found["reasons"]) == ("MATCHED", [])
+        return
+    assert found["outcome"] == "MISMATCH"
+    assert [r[1:] for r in found["reasons"] if r[1] == "LINE_ARITHMETIC"] == [
+        ("LINE_ARITHMETIC", None, 1, Decimal("756")), ("LINE_ARITHMETIC", None, 2, Decimal("648")),
+    ]  # fmt: skip
+
+
 # ---- Two at the same time ----
 
 
-@pytest.mark.usefixtures("org", "can_match")
+@pytest.mark.usefixtures("org", "vendor_confirmed")
 def test_checks_of_one_order_wait_for_each_other(
     queue: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -9,7 +9,16 @@ import { Empty, ErrorText, Loaded } from "../components/states";
 import { Badge, Button, ButtonLink, Card, INPUT, LINK, Notice, Page, Table, Td, Th } from "../components/ui";
 import { canDecide, isBusy, useDecide, useDocument, useResult, type Document } from "../documents";
 import { moment, money, quantity, shownAs } from "../format";
-import { fieldWords, inSentence, LINE_OUTCOME, MARK, OUTCOME, ruleWords, TYPE } from "../words";
+import {
+  fieldWords,
+  inSentence,
+  LINE_OUTCOME,
+  MARK,
+  OUTCOME,
+  ruleWords,
+  TYPE,
+  WAITED_FOR,
+} from "../words";
 
 type Schemas = components["schemas"];
 type Run = Schemas["RunOut"];
@@ -46,7 +55,7 @@ function Compared({ document, me }: { document: Document; me: Me }) {
       {(result) =>
         result.run ? (
           <>
-            <Outcome run={result.run} />
+            <Outcome run={result.run} closed={result.case?.closed_because ?? null} />
             <ByPeople items={result.by_people} currency={result.run.currency} />
             {vendor}
             <Lines run={result.run} />
@@ -75,7 +84,7 @@ function Compared({ document, me }: { document: Document; me: Me }) {
   );
 }
 
-function Outcome({ run }: { run: Run }) {
+function Outcome({ run, closed }: { run: Run; closed: string[] | null }) {
   // Not a problem of this invoice, so it never stands in front of one.
   const unbuilt = run.reasons.find((reason) => reason.code === "checks_not_built");
   const reasons = run.reasons.filter((reason) => reason !== unbuilt);
@@ -99,11 +108,28 @@ function Outcome({ run }: { run: Run }) {
             <span className="shrink-0">
               <Badge {...LINE_OUTCOME[reason.outcome]} />
             </span>
-            <span className="min-w-0 break-words">{reason.sentence}</span>
+            <span className="min-w-0 break-words">
+              {reason.sentence}
+              {reason.other_invoice && (
+                <>
+                  {" "}
+                  <Link to={`/documents/${reason.other_invoice.document_id}`} className={LINK}>
+                    See invoice {reason.other_invoice.number ?? "without a number"}
+                  </Link>
+                </>
+              )}
+            </span>
           </li>
         ))}
       </ul>
       {reasons.length === 0 && <p className="mt-3">Everything that was checked agrees.</p>}
+      {closed && (
+        <p className="mt-3">
+          Its case closed by itself, because it was open only for this:{" "}
+          {closed.map((code) => WAITED_FOR[code] ?? "another check").join(", ")}. Nobody has
+          cleared it yet.
+        </p>
+      )}
       {unbuilt && <p className="mt-3 text-sm text-slate-600">{unbuilt.sentence}</p>}
     </Card>
   );

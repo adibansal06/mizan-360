@@ -23,7 +23,7 @@ from mizan.documents import fail_document
 from mizan.ingest import LEASE, ingest
 from mizan.jobs import ClaimedJob, OnFailed, UnknownJobType
 from mizan.logging import configure_logging
-from mizan.reconciliation.runs import check_invoices
+from mizan.reconciliation.runs import check_invoices, check_old_results
 
 log = structlog.get_logger(__name__)
 
@@ -96,12 +96,14 @@ def run_forever(
     job_types: Mapping[str, JobType],
     stop: StopSignal,
     sleep: Callable[[float], None] = time.sleep,
+    on_start: Callable[[Engine], object] = lambda _: None,
 ) -> None:
     role_checked = False
     while not stop.requested:
         try:
             if not role_checked:  # claim nothing until the database has answered this
                 check_database_role(engine)
+                on_start(engine)
                 role_checked = True
             worked = run_once(engine, job_types)
         except SQLAlchemyError:  # the database is down; an unfinished job's lease will expire
@@ -109,6 +111,11 @@ def run_forever(
             worked = False
         if not worked:
             sleep(IDLE_SECONDS)
+
+
+def _after_an_update(engine: Engine) -> None:
+    if queued := check_old_results(engine):
+        log.info("old_results_queued", count=queued)
 
 
 def main() -> None:
@@ -125,7 +132,7 @@ def main() -> None:
         planned_fault=ai.fault,
     )  # fmt: skip
     try:
-        run_forever(engine, types, stop)
+        run_forever(engine, types, stop, on_start=_after_an_update)
     except UnsafeDatabaseRole as exc:
         raise SystemExit(str(exc)) from None
     finally:

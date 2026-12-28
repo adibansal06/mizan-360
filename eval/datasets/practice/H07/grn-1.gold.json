@@ -1,0 +1,124 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Chitrakatha Abrasives Pvt. Ltd.",
+    "raw_text": "Chitrakatha Abrasives Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "06ZQECC0000E1Z2",
+    "raw_text": "06ZQECC0000E1Z2",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-7107",
+    "raw_text": "GRN-7107",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-10-16",
+    "raw_text": "16-Oct-2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-7107",
+    "raw_text": "NIS-PO-7107",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "AB-GW-100",
+        "raw_text": "AB-GW-100",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Grinding wheel 100 x 6 mm",
+        "raw_text": "Grinding wheel 100 x 6 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "50",
+        "raw_text": "50",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "50",
+        "raw_text": "50",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "AB-WB-075",
+        "raw_text": "AB-WB-075",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Wire cup brush 75 mm",
+        "raw_text": "Wire cup brush 75 mm",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "30",
+        "raw_text": "30",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "30",
+        "raw_text": "30",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-"""Draws the practice sets H01 to H06 into eval/datasets/practice/. Touches no other dataset.
+"""Draws the practice sets H01 to H07 into eval/datasets/practice/. Touches no other dataset.
 
 From data/: uv run --project ../backend python -m generators.practice
 """
@@ -15,7 +15,7 @@ from .render import register_fonts, write_pdf
 
 PRACTICE = Path(__file__).resolve().parents[2] / "eval" / "datasets" / "practice"
 FILES = {"po": "purchase_order", "grn-1": "goods_receipt", "invoice": "invoice"}
-EXAM = ("H05", "H06")
+SPLITS = {"H05": "practice-exam", "H06": "practice-exam", "H07": "practice-sums"}
 
 
 def build_practice(root: Path) -> None:
@@ -40,7 +40,7 @@ def build_practice(root: Path) -> None:
             for written in (f"{name}.pdf", f"{name}.gold.json"):
                 digest = hashlib.sha256((folder / written).read_bytes()).hexdigest()
                 files.append({"name": written, "sha256": digest})
-        split = "practice-exam" if case.id in EXAM else "practice"
+        split = SPLITS.get(case.id, "practice")
         cases.append({"id": case.id, "split": split, "tier": "synthetic", "files": files})
     write_json(root / "manifest.json", {"cases": cases})
 

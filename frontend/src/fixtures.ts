@@ -17,7 +17,9 @@ const LISTED: Schemas["DocumentOut"] = {
   created_at: "2026-12-27T04:30:00Z",
 };
 
-export const listed = (changes: Partial<Schemas["DocumentOut"]> = {}) => ({ ...LISTED, ...changes });
+export const listed = (
+  changes: Partial<Schemas["ListedDocument"]> = {},
+): Schemas["ListedDocument"] => ({ ...LISTED, outcome: "NEEDS_REVIEW", ...changes });
 
 export function field(
   name: string,
@@ -110,6 +112,7 @@ export const reason = (
   sentence,
   difference: null,
   limits: {},
+  other_invoice: null,
   ...changes,
 });
 
@@ -147,7 +150,12 @@ export const run = (changes: Partial<Schemas["RunOut"]> = {}): Schemas["RunOut"]
 
 export const result = (changes: Partial<Schemas["ResultOut"]> = {}): Schemas["ResultOut"] => ({
   run: run(),
-  case: { status: "open", created_at: "2026-12-27T04:31:00Z" },
+  case: {
+    status: "open",
+    closed_because: null,
+    created_at: "2026-12-27T04:31:00Z",
+    updated_at: "2026-12-27T04:31:00Z",
+  },
   decisions: [],
   by_people: [],
   ...changes,

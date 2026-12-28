@@ -5,10 +5,11 @@ import { Empty, Loaded } from "../components/states";
 import { Badge, Button, ButtonLink, Card, INPUT, LINK, Page, Table, Td, Th } from "../components/ui";
 import { canWork, useDocuments, type Filters } from "../documents";
 import { moment } from "../format";
-import { READABLE, STATUS, TYPE } from "../words";
+import { OUTCOME, READABLE, STATUS, TYPE } from "../words";
 
 type Status = keyof typeof STATUS;
 const STATUSES = Object.keys(STATUS) as Status[];
+const OUTCOMES = Object.keys(OUTCOME) as (keyof typeof OUTCOME)[];
 
 /** The search, the filters and the page are in the address, so Back and a shared link work. */
 export function Documents({ me }: { me: Me }) {
@@ -20,6 +21,7 @@ export function Documents({ me }: { me: Me }) {
     q: params.get("q") || undefined,
     doc_type: READABLE.find((type) => type === params.get("type")),
     status: STATUSES.find((status) => status === params.get("status")),
+    outcome: OUTCOMES.find((outcome) => outcome === params.get("outcome")),
   };
   const query = useDocuments({ ...filters, cursor: cursor || undefined });
   const filtered = Object.values(filters).some(Boolean);
@@ -79,6 +81,17 @@ export function Documents({ me }: { me: Me }) {
             {STATUSES.map((status) => (
               <option key={status} value={status}>
                 {STATUS[status].label}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="Result"
+            value={filters.outcome}
+            onChange={(value) => change("outcome", value)}
+          >
+            {OUTCOMES.map((outcome) => (
+              <option key={outcome} value={outcome}>
+                {OUTCOME[outcome].label}
               </option>
             ))}
           </Select>
@@ -146,6 +159,7 @@ function Rows({ items }: { items: Item[] }) {
     <>
       <Th>Number</Th>
       <Th>Status</Th>
+      <Th>Result</Th>
       <Th>Type</Th>
       <Th>Vendor, as printed</Th>
       <Th>Uploaded</Th>
@@ -165,6 +179,7 @@ function Rows({ items }: { items: Item[] }) {
             <Badge {...STATUS[item.status]} />
             {item.type_mismatch && <Badge label="Which type is it?" tone="amber" />}
           </Td>
+          <Td>{item.outcome ? <Badge {...OUTCOME[item.outcome]} /> : "—"}</Td>
           <Td>{TYPE[item.doc_type]}</Td>
           <Td>{item.vendor_name ?? "—"}</Td>
           <Td>{moment(item.created_at)}</Td>

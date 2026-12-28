@@ -1,6 +1,7 @@
 """The result of matching an invoice, and what a person decides about it."""
 
 from collections.abc import Mapping
+from datetime import date as date_
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -15,7 +16,15 @@ from sqlalchemy.orm import Session
 from mizan import audit, records
 from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
-from mizan.documents import UPLOAD_PATH, DocumentType, LineKind, can_read, find_document, names_of
+from mizan.documents import (
+    UPLOAD_PATH,
+    DocumentType,
+    LineKind,
+    Outcome,
+    can_read,
+    find_document,
+    names_of,
+)
 from mizan.errors import ApiError, error_responses
 from mizan.extraction.fields import SPECS, critical_cells
 from mizan.models import (
@@ -34,15 +43,6 @@ from mizan.reconciliation import runs
 router = APIRouter(prefix=UPLOAD_PATH, tags=["results"])
 
 
-class Outcome(StrEnum):
-    MATCHED = "MATCHED"
-    MATCHED_WITHIN_TOLERANCE = "MATCHED_WITHIN_TOLERANCE"
-    NEEDS_REVIEW = "NEEDS_REVIEW"
-    INCOMPLETE = "INCOMPLETE"
-    MISMATCH = "MISMATCH"
-    HOLD = "HOLD"
-
-
 class Mode(StrEnum):
     THREE_WAY = "three_way"
     TWO_WAY = "two_way"
@@ -51,6 +51,13 @@ class Mode(StrEnum):
 class SourceOut(BaseModel):
     document_id: UUID
     number: str | None
+
+
+class OtherInvoiceOut(BaseModel):
+    document_id: UUID
+    number: str | None
+    date: date_ | None
+    amount: Decimal | None
 
 
 class ReasonOut(BaseModel):
@@ -63,6 +70,9 @@ class ReasonOut(BaseModel):
     sentence: str = Field(description="The reason in words, written by code, never by the AI.")
     difference: Decimal | None
     limits: dict[str, str] = Field(description="The limits of the policy that were applied.")
+    other_invoice: OtherInvoiceOut | None = Field(
+        description="The invoice that this one duplicates, or may duplicate."
+    )
 
 
 class LineResultOut(BaseModel):
@@ -100,14 +110,22 @@ class RunOut(BaseModel):
 
 class CaseStatus(StrEnum):
     OPEN = "open"
+    CLOSED = "closed"
     DECIDED = "decided"
 
 
 class CaseOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    status: CaseStatus
+    status: CaseStatus = Field(
+        description="`closed`: by itself, because the invoice matches now. Nobody has cleared or"
+        " approved it. It opens again if a later result doesn't match."
+    )
+    closed_because: list[str] | None = Field(
+        description="Only when `closed`: the codes of the reasons it was open for."
+    )
     created_at: datetime
+    updated_at: datetime
 
 
 class Decision(StrEnum):
@@ -288,6 +306,8 @@ def _run(db: Session, run: ReconciliationRun) -> RunOut:
             ReasonOut(
                 outcome=Outcome(row.outcome), rule=row.rule_id, code=row.code, line=row.line,
                 sentence=row.sentence, difference=row.difference, limits=row.limits,
+                other_invoice=OtherInvoiceOut.model_validate(row.values)
+                if row.rule_id in ("DUPLICATE_HARD", "DUPLICATE_SOFT") else None,
             )
             for row in runs.reasons_of(db, run.id)
         ],
@@ -370,7 +390,7 @@ def decide(
         raise _waiting()
     case = db.scalar(select(Case).where(Case.invoice_id == invoice.id))
     run = runs.current(db, invoice.id)
-    if case is None or run is None:
+    if case is None or run is None or case.status == CaseStatus.CLOSED:
         raise ApiError(409, "no_open_case", "This invoice has no open case")
     last = db.scalar(
         select(Approval)

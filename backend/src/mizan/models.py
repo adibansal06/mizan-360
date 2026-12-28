@@ -780,12 +780,16 @@ class Discrepancy(Base):
 
 
 class Case(Base):
-    """The exception of an invoice that didn't match. One per invoice, whatever later runs say."""
+    """The exception of an invoice that didn't match. One per invoice. `closed`: by itself, because
+    the invoice matches now. That is no decision: nobody has cleared or approved it."""
 
     __tablename__ = "cases"
     __table_args__ = (
         _link("invoice_id", "invoices"),
-        CheckConstraint("status IN ('open', 'decided')", name="status"),
+        CheckConstraint("status IN ('open', 'closed', 'decided')", name="status"),
+        CheckConstraint(
+            "(status = 'closed') = (closed_because IS NOT NULL)", name="closed_because"
+        ),
         UniqueConstraint("org_id", "id"),
         UniqueConstraint("org_id", "invoice_id"),
     )
@@ -794,6 +798,8 @@ class Case(Base):
     org_id: Mapped[UUID] = _org()
     invoice_id: Mapped[UUID]
     status: Mapped[str] = mapped_column(Text, server_default="open")
+    # The codes of the reasons it was open for, when it closed by itself.
+    closed_because: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = _now()
 

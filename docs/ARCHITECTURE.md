@@ -443,7 +443,7 @@ class InvoiceExtraction(BaseModel):
   - Locks: the client's vendors, then the old and the new order in sorted order. The version is checked before and after.
   - A check that waited for a lock while its order number was corrected stops, because the correction queued new ones. One job is always queued for the document itself.
   - `check_status`, Retry and the refusal to decide look at every check of the order, because each one covers all its invoices.
-  - The document-level validators above (totals, tax heads) come with the rules of Day 5.
+  - The document-level checks above (totals, tax heads) are rules of the engine since Day 5.
 - **Tests:** Hypothesis properties (parse(format(x)) == x for amounts; normalisation never yields float); boundary tests on tolerances; an unverified critical field can never give `MATCHED`; a correction triggers re-reconciliation.
 - **Explain:** the difference between extracted, normalised, validated and trusted; why ambiguity becomes a flag instead of a guess.
 
@@ -507,8 +507,10 @@ class InvoiceExtraction(BaseModel):
 - **Config:** `rule_configs` rows are immutable; activating a new version only affects new runs. The engine code contains no limit; it uses only the `config` it receives (from Day 3, policy §5). Precedence: org default → (stretch) supplier override → never per-run overrides in the MVP.
 - **Re-evaluation triggers [D]** (missed so far): a new GRN linked, a PO changed, an invoice corrected, the vendor confirmed, an invoice marked as goods or service, a document withdrawn or restored (ADR-031), or a rule config activated → enqueue reconcile for affected invoices. New runs supersede old ones; **if a case was already decided on a superseded run, it's flagged `decision_on_stale_run` for review**, never silently changed.
 - **As built (Day 3, `mizan/reconciliation/`):**
-  - Rules so far: `PRICE_VARIANCE`, `QTY_VS_RECEIVED`, `QTY_VS_ORDERED`, `TRUST_GATE`, `VENDOR_CONSISTENCY`, `awaiting_receipt`, `vendor_unconfirmed`, `awaiting_classification`. Every run stores the rules that did not run (`not_checked`).
+  - All 16 rules of the policy's table, plus `awaiting_receipt`, `vendor_unconfirmed` and `awaiting_classification`. Every run stores the rules that did not run (`not_checked`).
   - Engine version 2 (Day 4) adds `VENDOR_CONSISTENCY` and `checks_not_built`. The snapshot holds the vendors and the rules that aren't built; both have defaults, so version 1 snapshots replay to the same answer.
+  - Engine version 3 (Day 5) adds the last ten rules. `backend/tests/old_results.json` holds results that versions 1 and 2 really gave; they replay to the same answer. When the worker starts, it queues one check of every undecided invoice whose result comes from an older version.
+  - **Duplicates are looked for in the whole client, not only on one order,** so the checks of one client wait for each other (the lock of its vendors, taken before the order's). When an invoice arrives or changes, every invoice whose possible duplicates changed is checked again.
   - Every order, receipt or invoice that is read starts its own `reconcile` job, which checks all undecided invoices with that order number. A check that changes nothing adds no run.
   - "Earlier" invoices are ordered by date, then number, then upload, so the upload order doesn't matter. One without a date comes last.
   - The lock is on the client and the order **number**, because the order itself may not be uploaded yet. A decision takes the same lock.

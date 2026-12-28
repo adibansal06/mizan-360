@@ -28,7 +28,9 @@ PASSWORD = "correct horse battery"
 PASSWORD_HASH = hash_password(PASSWORD)  # hashing is slow on purpose, so do it once
 API_KEY = "key-for-tests-only"  # works only in tests that call `use_key`
 TEST_ORG = UUID("00000000-0000-4000-8000-000000000001")  # exists in every `queue` test
-TEST_DB = "mizan_test"  # dropped and recreated on every run; never the development database
+# Dropped and recreated on every run; never the development database. Two runs at the same time need
+# two names: TEST_DB_SUFFIX=_2 uses mizan_test_2.
+TEST_DB = "mizan_test" + os.environ.get("TEST_DB_SUFFIX", "")
 UNREACHABLE_URL = "postgresql+psycopg://nobody:nothing@127.0.0.1:1/none"
 
 

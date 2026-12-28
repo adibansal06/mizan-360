@@ -32,6 +32,26 @@ test("the outcome, every reason, the quantities and the policy version are shown
   expect(text()).not.toMatch(/MISMATCH|QTY_VS|TOTALS|DUPLICATE|vendor_unconfirmed/);
 });
 
+test("a case that closed by itself says why, and nothing reads as approved", async () => {
+  const closed = { ...result().case!, status: "closed" as const, closed_because: ["vendor_unconfirmed"] };
+  show(result({ run: run({ outcome: "MATCHED", reasons: [] }), case: closed }));
+  await screen.findByText(/closed by itself.*the vendor wasn't confirmed.*Nobody has cleared it/);
+  expect(text()).not.toMatch(/approved/i);
+  expect(button("Hold")).toBeNull();
+});
+
+test("a duplicate links to the other invoice", async () => {
+  const other_invoice = {
+    document_id: "inv-0", number: "UB-7790", date: "2026-10-14", amount: "12649.60",
+  };
+  const copy = reason("Invoice UB-7790 has the same number.", {
+    outcome: "HOLD", rule: "DUPLICATE_HARD", code: "duplicate", line: null, other_invoice,
+  });
+  show(result({ run: run({ outcome: "HOLD", reasons: [copy] }) }));
+  const link = await screen.findByRole("link", { name: "See invoice UB-7790" });
+  expect(link.getAttribute("href")).toBe("/documents/inv-0");
+});
+
 test("a large price is shown exactly", async () => {
   const [line] = run().lines;
   show(result({ run: run({ lines: [{ ...line!, invoice_price: "9007199254740993.0100" }] }) }));
@@ -101,7 +121,7 @@ test("clicks faster than the page can switch the button off send one decision", 
 
 test("a rejected invoice can't be decided again", async () => {
   const rejected = decision({ decision: "reject" });
-  show(result({ case: { status: "decided", created_at: "2026-12-27T04:31:00Z" }, decisions: [rejected] }));
+  show(result({ case: { ...result().case!, status: "decided" }, decisions: [rejected] }));
   await screen.findByText(/^Rejected/);
   expect(button("Reject")).toBeNull();
 });

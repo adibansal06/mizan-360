@@ -60,7 +60,7 @@
 
 | ID | Edge case | Exercises | Expected behaviour | Where |
 |---|---|---|---|---|
-| TAX-01 | Line amount differs from qty × unit price − discount by more than ₹1.00 | `LINE_ARITHMETIC` | `MISMATCH` with the computed difference | DS |
+| TAX-01 | Line amount differs from qty × unit price − discount by more than ₹1.00 | `LINE_ARITHMETIC` | `MISMATCH` with the computed difference. Also when the row's total **with tax** was read as the amount in every row (practice set H07) | DS |
 | TAX-02 | Subtotal differs from the sum of lines by more than ₹1.00 | `TOTALS` | `MISMATCH` | DS |
 | TAX-03 | Grand total off by ₹0.60 | `TOTALS` tolerance | `MATCHED_WITHIN_TOLERANCE` | DS |
 | TAX-04 | Grand total off by ₹10 | `TOTALS` tolerance | `MISMATCH` | DS |
@@ -68,7 +68,7 @@
 | TAX-06 | Inter-state supply, IGST correct | Tax-head check | Pass | DS |
 | TAX-07 | IGST charged on an intra-state supply | `GST_HEAD` | `FLAG wrong_tax_head` → `NEEDS_REVIEW` | DS |
 | TAX-08 | Line tax rate differs from the header/summary rate | `GST_RATE` | `FLAG tax_rate_mismatch` → `NEEDS_REVIEW` | DS |
-| TAX-09 | Tax-inclusive prices | Detection | `FLAG tax_inclusive` → `NEEDS_REVIEW`; no back-calculation | DS |
+| TAX-09 | Tax-inclusive prices | Detection | `FLAG tax_inclusive` → `NEEDS_REVIEW`; no back-calculation. **Not built:** the policy has no rule for it, so the sums give `LINE_ARITHMETIC` or `TOTALS` instead of the flag | DS |
 | TAX-10 | Boundary: difference exactly at tolerance, and tolerance + ₹0.01 | Decimal boundaries | At tolerance passes; +0.01 fails | UT |
 | TAX-11 | Rounding at `.005` | Half-up rounding | Rounds up consistently | UT |
 | TAX-12 | Tax rate that is not a valid GST slab (same rate on line and header) | `GST_RATE` | `NEEDS_REVIEW` | UT |
@@ -113,7 +113,7 @@
 | REL-02 | Invoice marked as **goods** quotes a PO number that is not found | Linking, matching mode | `HOLD (no_po_goods)` until procurement identifies the PO; `FLAG po_not_found` | DS |
 | REL-03 | New vendor, not in the master | Entity resolution | Vendor created as `unverified` → `NEEDS_REVIEW (vendor_unconfirmed)` until a human confirms | DS |
 | REL-04 | Same PAN, different GSTIN (same company, another state) | PAN-in-GSTIN logic | Link *suggested* with a note → `NEEDS_REVIEW (vendor_unconfirmed)` until a Finance Manager links it, which also adds the GSTIN | DS |
-| REL-05 | Same supplier + same normalised invoice number + same financial year, no declared supersession | `DUPLICATE_HARD` | `HOLD (duplicate)`; blocked if confirmed; never auto-approved, never deleted | DS |
+| REL-05 | Same supplier + same normalised invoice number + same financial year, no declared supersession | `DUPLICATE_HARD` | `HOLD (duplicate)`; blocked if confirmed; never auto-approved, never deleted. The one that came in later is held, and links to the other one. Two that are checked at the same moment: at least one is stopped | DS |
 | REL-06 | Different but near-identical invoice number, same supplier, same PO, amount within ±1%, invoice dates within 7 days | `DUPLICATE_SOFT` | `NEEDS_REVIEW (possible_duplicate)`; cleared only with a recorded reason | DS |
 | REL-07 | Same invoice number, different vendors | `DUPLICATE_HARD` key scope | **Not** a duplicate; outcome comes from the other rules | DS |
 | REL-08 | No PO, invoice marked as **service** by a user | Matching mode (non-PO service) | `NEEDS_REVIEW (non_po_service)` → Finance Manager decides, and can ask the department head | DS |

@@ -48,6 +48,7 @@ plugins = ["pydantic.mypy"]
 dev = [
     "httpx>=0.29.0",
     "mypy>=2.5.0",
+    "pillow==13.0.0",
     "pytest>=9.2.0",
     "reportlab>=5.2.0",
     "ruff>=0.17.8",

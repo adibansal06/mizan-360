@@ -2,22 +2,25 @@
 
 import ast
 import inspect
+import json
 from collections.abc import Callable
 from decimal import Decimal
 from itertools import permutations
+from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid5
 
 import pytest
 from pydantic import ValidationError
 
-from mizan.reconciliation import engine
+from mizan.reconciliation import engine, gst
 from mizan.reconciliation.engine import (
     Billed,
     EarlierInvoice,
     InvoiceLineIn,
     OrderIn,
     OrderLineIn,
+    Printed,
     ReceiptIn,
     ReceiptLineIn,
     ReconInput,
@@ -38,13 +41,17 @@ def uid(name: str) -> UUID:
 
 
 def billed(code: str | None, qty: Any, price: Any, position: int = 1, **more: Any) -> InvoiceLineIn:
+    """A row whose amount is right, unless another one is given."""
+    right = None if None in (qty, price) else Decimal(qty) * Decimal(price)
+    values = {"unit": "NOS", "tax_rate": "18", "amount": right, **more}
     return InvoiceLineIn(
-        id=uid(f"i{position}"), position=position, item_code=code, qty=qty, unit_price=price, **more
-    )
+        id=uid(f"i{position}"), position=position, item_code=code, qty=qty, unit_price=price,
+        **values,
+    )  # fmt: skip
 
 
 def ordered(code: str | None, qty: Any, price: Any, position: int = 1, **more: Any) -> OrderLineIn:
-    values = {"line_no": str(position), "receipt_required": True, **more}
+    values = {"line_no": str(position), "receipt_required": True, "unit": "NOS", **more}
     return OrderLineIn(
         id=uid(f"o{position}"), position=position, item_code=code, qty=qty, unit_price=price,
         **values,
@@ -62,6 +69,19 @@ def receipt(number: str, *lines: tuple[str | None, Any], **more: Any) -> Receipt
     )  # fmt: skip
 
 
+def printed(lines: list[InvoiceLineIn], **changes: Any) -> Printed:
+    """The right sums for these rows: 18% IGST, from Haryana (06) to Punjab (03)."""
+    subtotal = sum((line.amount or Decimal(0) for line in lines), Decimal(0))
+    tax = engine.cents(subtotal * 18 / 100)
+    values: dict[str, Any] = {
+        "subtotal": subtotal, "tax_total": tax, "igst_rate": "18", "igst": tax,
+        "grand_total": subtotal + tax, "vendor_gstin": "06ZQDCU0000D1ZN",
+        "buyer_gstin": "03ZQXCN0000K1Z1", "place_of_supply": "03",
+        **changes,
+    }  # fmt: skip
+    return Printed(**values)
+
+
 def case(**changes: Any) -> ReconInput:
     """100 of item A ordered at 100.00, received and invoiced. Vendor confirmed."""
     values: dict[str, Any] = {
@@ -72,19 +92,24 @@ def case(**changes: Any) -> ReconInput:
         "lines": [billed("A", 100, "100.00")],
         "vendor_confirmed": True,
         "orders_found": 1,
-        "order": OrderIn(document_id=uid("po"), number="PO-1", lines=[ordered("A", 100, "100.00")]),
+        "order": order(ordered("A", 100, "100.00")),
         "receipts": [receipt("GRN-1", ("A", 100))],
         "earlier": [],
         "not_built": [],
+        "gst_rates": list(gst.RATES),
+        "state_codes": list(gst.STATE_CODES),
+        "document_date": "2026-10-01",
         **changes,
     }
+    values.setdefault("printed", printed(values["lines"]))
     if values["order"] is None and "orders_found" not in changes:
         values["orders_found"] = 0
     return ReconInput(**values)
 
 
 def order(*lines: OrderLineIn, **more: Any) -> OrderIn:
-    return OrderIn(document_id=uid("po"), number="PO-1", lines=list(lines), **more)
+    values = {"currency": "INR", **more}
+    return OrderIn(document_id=uid("po"), number="PO-1", lines=list(lines), **values)
 
 
 def service(price: str = "100.00", qty: Any = 100) -> dict[str, Any]:
@@ -303,8 +328,8 @@ def test_one_order_line_billed_twice_counts_together_and_is_flagged() -> None:
         ({"unchecked": ["grand_total"]}, ("TRUST_GATE", None)),
         ({"unreadable_pages": [2]}, ("TRUST_GATE", None)),
         ({"lines": [billed("A", 100, "100.00", unchecked=["amount"])]}, ("TRUST_GATE", 1)),
-        ({"lines": [billed("A", None, "100.00")]}, ("TRUST_GATE", 1)),
-        ({"lines": [billed("A", 100, None)]}, ("TRUST_GATE", 1)),
+        ({"lines": [billed("A", None, "100.00", amount="10000")]}, ("TRUST_GATE", 1)),
+        ({"lines": [billed("A", 100, None, amount="10000")]}, ("TRUST_GATE", 1)),
         ({"lines": [billed("A", 0, "100.00")]}, ("quantity_not_positive", 1)),
         ({"lines": [billed("A", -5, "100.00")]}, ("quantity_not_positive", 1)),
         ({"lines": []}, ("no_lines", None)),
@@ -448,7 +473,9 @@ def test_a_snapshot_of_version_1_gives_the_same_answer() -> None:
     old = case(vendor_confirmed=False, lines=[billed("A", 120, "100.00")]).model_dump(mode="json")
     for row in (old, old["order"], *old["receipts"]):
         del row["vendor_id"]  # as it was stored then
-    del old["not_built"]
+    for added in ("not_built", "printed", "charges", "unsure", "gst_rates", "state_codes",
+                  "document_date", "copies"):  # fmt: skip
+        del old[added]
     result = reconcile(ReconInput.model_validate(old), CONFIG)
     assert found(result) == [
         ("MISMATCH", "QTY_VS_RECEIVED", 1), ("NEEDS_REVIEW", "vendor_unconfirmed", None),
@@ -457,6 +484,18 @@ def test_a_snapshot_of_version_1_gives_the_same_answer() -> None:
         "LINE_ARITHMETIC", "TOTALS", "EXTRA_CHARGE", "GST_RATE", "GST_HEAD", "GSTIN_VALID",
         "VENDOR_CONSISTENCY", "CURRENCY", "UNIT", "DUPLICATE_HARD", "DUPLICATE_SOFT",
     }  # fmt: skip
+
+
+OLD = json.loads((Path(__file__).parent / "old_results.json").read_text("utf-8"))
+
+
+@pytest.mark.parametrize("old", OLD, ids=[f"{x['case']}-v{x['version']}-{n}"
+                                          for n, x in enumerate(OLD)])  # fmt: skip
+def test_the_results_of_versions_1_and_2_replay_exactly(old: dict[str, Any]) -> None:
+    """Snapshots of dev sets, and what the code of those versions made of them at the time."""
+    snapshot = ReconInput.model_validate(old["snapshot"])
+    again = reconcile(snapshot, CONFIG, version=old["version"])
+    assert again.model_dump(mode="json") == old["result"]
 
 
 def test_line_order_does_not_change_the_result() -> None:
@@ -507,8 +546,12 @@ def test_the_module_has_no_limit_no_clock_and_no_database() -> None:
         for name in node.names
     }  # fmt: skip
     assert imported <= {
-        "collections", "collections.abc", "decimal", "typing", "uuid", "pydantic",
+        "re", "collections", "collections.abc", "datetime", "decimal", "typing", "uuid", "pydantic",
+        "mizan.extraction",  # parse: the check digit of a GSTIN
+        "mizan.reconciliation.invoice_numbers",
     }  # fmt: skip
+    called = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+    assert not called & {"today", "now", "utcnow"}
 
 
 def test_a_snapshot_survives_being_stored() -> None:
