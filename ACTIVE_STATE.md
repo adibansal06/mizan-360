@@ -80,7 +80,7 @@
   - Practice sets H01–H06: `uv run --project ../backend python -m generators.practice` (from `data/`) redraws them. Eval splits `practice` (H01–H04) and `practice-exam` (H05–H06, totals only), tag `practice-h`, and `--max-calls`.
   - `test_damage.py` holds the known limits as numbers. They may go down, never up. It takes about 3 minutes.
   - **Approved by the owner (28 Dec),** with two more rules: an item code printed elsewhere, or a cut description that fits several rows, proves nothing. Exchanged rows are in `test_damage.py`; none passes.
-  - **Owner to decide:** one run of E01–E50 on the new checks. A replay of the stored answers needs no call.
+  - **E01–E50 replayed once** with the new checks: 60 → 11 of 138 documents need a person (see "Latest eval results").
 
 ## Known limits
 - **A row can't be added or deleted.** If one is missing, a Finance Manager must put the invoice on hold. Mizan doesn't notice it by itself until `TOTALS` exists (Day 5).
@@ -90,7 +90,7 @@
 - The document list shows the name as printed. The search also finds the linked vendor's name, so a row can be found by a name that it doesn't show.
 
 ## Found in the scores, not fixed (owner, 27 Dec: leave the rupee sign alone)
-- **The baseline flags too many right values** (535; 60 of 138 documents need a person) **and marks wrong line descriptions as verified** (37). The causes found on practice documents are fixed (Day 4 part 4); the effect on E01–E50 isn't measured.
+- **The baseline flags too many right values** (535; 60 of 138 documents need a person) **and marks wrong line descriptions as verified** (37). **Mostly fixed (Day 4 part 4):** 1 needless flag and 16 such descriptions are left, with the same answers. Don't look for them in E01–E50.
 - **If only IGST is printed, the AI also gives it as the total tax,** and it is marked verified (H04, H06). The amount is right. Not fixed.
 - **A serial number printed in the description's own cell** becomes part of the description and is marked verified (H06). Not a critical field.
 
@@ -167,3 +167,12 @@ The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
 | Table rows | 498 of 498 found, 0 extra |
 | Right values flagged without need | 535 |
 | Wrong values marked verified | 37, all line descriptions (not a critical field, not used in matching) |
+
+**The same answers with the new checks (28 Dec, one replay, no AI call):** `eval/results/extraction/v1-answers-new-checks.json`. The AI's answers are the same; only our checks changed. Still synthetic digital PDFs with no scans.
+
+| | Baseline v1 | New checks |
+|---|---|---|
+| Documents that need a person | 60 of 138 | 11 of 138 |
+| Right values flagged without need | 535 | 1 |
+| Wrong critical values marked verified | 0 | 0 |
+| Other wrong values marked verified (all line descriptions) | 37 | 16 |

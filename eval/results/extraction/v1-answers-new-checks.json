@@ -1,0 +1,260 @@
+{
+ "suite": "extraction",
+ "tag": "v1-answers-new-checks",
+ "tier": [
+  "synthetic"
+ ],
+ "cases": [
+  "E01",
+  "E02",
+  "E03",
+  "E04",
+  "E05",
+  "E06",
+  "E07",
+  "E08",
+  "E09",
+  "E10",
+  "E11",
+  "E12",
+  "E13",
+  "E14",
+  "E15",
+  "E16",
+  "E17",
+  "E18",
+  "E19",
+  "E20",
+  "E21",
+  "E22",
+  "E23",
+  "E24",
+  "E25",
+  "E26",
+  "E27",
+  "E28",
+  "E29",
+  "E30",
+  "E31",
+  "E32",
+  "E33",
+  "E34",
+  "E35",
+  "E36",
+  "E37",
+  "E38",
+  "E39",
+  "E40",
+  "E41",
+  "E42",
+  "E43",
+  "E44",
+  "E45",
+  "E46",
+  "E47",
+  "E48",
+  "E49",
+  "E50"
+ ],
+ "git_sha": "d3985335370cc0e305defd26c08c52b3ddbd23e9",
+ "uncommitted_changes": false,
+ "dataset_hash": "bc713fbe35a33cb9fe94b0583c80e1ef49f919d9e0f836e658911c4574d78295",
+ "gold_hash": "3f98683a9e90c83eebdc6a30f2779967f93bc43f84b56ce6bb15d65cb74a2142",
+ "model": "gemini-3.5-flash-lite",
+ "effort": "low",
+ "prompt_version": "extraction/v1-2bd693bf",
+ "price_version": "2026-12-27",
+ "stopped": null,
+ "documents": 138,
+ "statuses": {
+  "extracted": 127,
+  "needs_review": 11
+ },
+ "cost_usd": "0.6325765",
+ "cost_per_document_usd": "0.004583887681159420289855072464",
+ "seconds_p50": 0.0,
+ "seconds_p95": 0.0,
+ "calls": 138,
+ "new_calls": 0,
+ "input_tokens": 355480,
+ "output_tokens": 210373,
+ "values": {
+  "right": 6464,
+  "wrong": 37,
+  "missed": 26,
+  "invented": 0,
+  "printed": 5810
+ },
+ "rows": {
+  "printed": 498,
+  "found": 498,
+  "missed": 0,
+  "extra": 0
+ },
+ "flags": {
+  "verified_but_wrong": 16,
+  "flagged": 17,
+  "flagged_but_right": 1
+ },
+ "types": {
+  "right_type": 137,
+  "wrongly_questioned": 0,
+  "wrong_type": 1,
+  "noticed": 1
+ },
+ "fields": {
+  "buyer_gstin": {
+   "right": 101,
+   "printed": 101
+  },
+  "buyer_name": {
+   "right": 101,
+   "printed": 101
+  },
+  "cgst": {
+   "right": 54,
+   "printed": 21
+  },
+  "cgst_rate": {
+   "right": 54,
+   "printed": 21
+  },
+  "charge.amount": {
+   "right": 2,
+   "printed": 2
+  },
+  "charge.description": {
+   "right": 2,
+   "printed": 2
+  },
+  "currency": {
+   "right": 101,
+   "printed": 101
+  },
+  "discount": {
+   "right": 101
+  },
+  "document_date": {
+   "right": 137,
+   "printed": 137
+  },
+  "document_number": {
+   "right": 137,
+   "printed": 137
+  },
+  "due_date": {
+   "right": 54,
+   "printed": 51
+  },
+  "grand_total": {
+   "right": 101,
+   "printed": 101
+  },
+  "igst": {
+   "right": 54,
+   "printed": 32
+  },
+  "igst_rate": {
+   "right": 54,
+   "printed": 32
+  },
+  "line.accepted_qty": {
+   "right": 146,
+   "printed": 146
+  },
+  "line.amount": {
+   "right": 350,
+   "printed": 350
+  },
+  "line.description": {
+   "right": 459,
+   "printed": 496,
+   "wrong": 37
+  },
+  "line.discount": {
+   "right": 350,
+   "printed": 8
+  },
+  "line.goods_or_service": {
+   "right": 170,
+   "printed": 170
+  },
+  "line.hsn_sac": {
+   "right": 350,
+   "printed": 348
+  },
+  "line.item_code": {
+   "right": 488,
+   "printed": 493,
+   "missed": 8
+  },
+  "line.line_no": {
+   "right": 482,
+   "printed": 488,
+   "missed": 14
+  },
+  "line.qty": {
+   "right": 350,
+   "printed": 350
+  },
+  "line.received_qty": {
+   "right": 146,
+   "printed": 146
+  },
+  "line.rejected_qty": {
+   "right": 146,
+   "printed": 146
+  },
+  "line.tax_rate": {
+   "right": 350,
+   "printed": 350
+  },
+  "line.unit": {
+   "right": 496,
+   "printed": 496
+  },
+  "line.unit_price": {
+   "right": 350,
+   "printed": 350
+  },
+  "place_of_supply": {
+   "right": 54,
+   "printed": 54
+  },
+  "po_reference": {
+   "right": 90,
+   "printed": 88
+  },
+  "round_off": {
+   "right": 54,
+   "printed": 2
+  },
+  "sgst": {
+   "right": 54,
+   "printed": 21
+  },
+  "sgst_rate": {
+   "right": 54,
+   "printed": 21
+  },
+  "subtotal": {
+   "right": 101,
+   "printed": 99
+  },
+  "tax_total": {
+   "right": 101,
+   "printed": 77
+  },
+  "vendor_gstin": {
+   "right": 133,
+   "printed": 135,
+   "missed": 4
+  },
+  "vendor_name": {
+   "right": 137,
+   "printed": 137
+  }
+ },
+ "failures": null,
+ "per_document": null
+}

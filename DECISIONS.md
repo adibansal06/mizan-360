@@ -64,7 +64,7 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 - **Other limits:** 15 requests and 250,000 input tokens per minute, 500 requests per day (from the owner's Google page, 27 Dec), for the whole project and not per client. At the daily limit, documents fail with "couldn't read this automatically" until it resets at midnight Pacific time.
 - **Switching back:** set `LLM_PROVIDER=anthropic`, `LLM_MODEL` to a Claude model and `ANTHROPIC_API_KEY`, then restart the worker. Run the extraction eval again before trusting the result.
   - **On Sonnet 5.6 the longest documents don't fit the $0.10 budget per document.** The room for an answer was raised on 27 Dec (18 tokens per word instead of 6). At Sonnet's price, one try on D02's order, invoice or receipt could cost $0.13 to $0.17, so they would end as `budget_exceeded` without a call. Look at the budget and the room again before switching to it. Haiku 5.5 fits.
-- **Why right values were flagged** (28 Dec 2026, Day 4 part 4; no new prompt). D01–D20 have too few such flags to learn from, so six practice sets were added: H01–H06 (`eval/datasets/practice/`, 18 documents, every printed value typed by hand, 18 calls, tag `practice-h`). E01–E50 weren't opened or run, so it isn't known how many of their 535 flags these causes explain.
+- **Why right values were flagged** (28 Dec 2026, Day 4 part 4; no new prompt). D01–D20 have too few such flags to learn from, so six practice sets were added: H01–H06 (`eval/datasets/practice/`, 18 documents, every printed value typed by hand, 18 calls, tag `practice-h`). E01–E50 weren't opened, and weren't run until the checks were finished.
 
   | Cause | Needless flags | State |
   |---|---|---|
@@ -94,7 +94,19 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 - **Two more rules after the owner's review (28 Dec 2026).** The review exchanged all numbers of two rows, cut their descriptions to two words and used the other row's quote. The first check let 440 of 7840 such critical cells pass on D01–D20, and the version above 488. Now none passes, there or on H01–H04 (3584), with or without the item code. The needless flags stay at 0.
   - If the row's item code is printed on the page, but not on this line or in its description's cell, the numbers aren't proven.
   - A description that isn't the whole printed cell proves a row only if it fits one printed row.
-- **Not known yet:** scans, real documents, the effect of this change on E01–E50 (the owner decides about one run), and how much answers vary over several runs.
+- **E01–E50 with the new checks** (28 Dec 2026, one replay at `d398533`; `eval/results/extraction/v1-answers-new-checks.json`). **The AI's answers are the stored ones of baseline v1; only our checks changed,** so the values read are the same. Totals only, and nothing was changed because of them. Synthetic digital PDFs, no scans.
+
+  | | Baseline v1 | New checks |
+  |---|---|---|
+  | Documents that need a person | 60 of 138 (43%) | 11 of 138 (8%) |
+  | Right values flagged without need | 535 | 1 |
+  | All flags | 551 | 17 |
+  | Wrong critical values marked verified | 0 | 0 |
+  | Other wrong values marked verified | 37 | 16 |
+
+  - All 37 wrong values are still line descriptions; 16 of them are still marked verified. The totals don't say why. The other 16 flags are on values that weren't read or that can't be decided.
+  - E01–E50 has now been used twice. The checks weren't made with it, but it must not be used to choose between versions.
+- **Not known yet:** scans, real documents, and how much answers vary over several runs.
 
 ### ADR-007 · Google OAuth with `drive.file` + `gmail.send`, Testing mode — Accepted (pending Day 0 verification)
 - **Context:** need an authenticated integration with systems the customer uses.
