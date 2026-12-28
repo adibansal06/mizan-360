@@ -242,10 +242,11 @@ def fail_document(db: Session, job: ClaimedJob, reason: str) -> None:
 
 # ---- Upload ----
 
-_REFUSED_PDF = {
+_REFUSED = {
     "password_protected": "This PDF has a password. Remove it and upload the file again",
     "too_many_pages": f"This PDF has more than {pdf.MAX_PAGES} pages",
-    "damaged_file": "This PDF is damaged or too complex to open. Upload a fresh copy",
+    "damaged_file": "This file is damaged or too complex to open. Upload a fresh copy",
+    "too_many_pixels": "This picture has more than 50 megapixels. Upload a smaller one",
 }
 
 # One at a time: each opens its own process, of up to 512 MB (mizan.pdf). The rest wait here
@@ -253,19 +254,25 @@ _REFUSED_PDF = {
 _pdf_readers = CapacityLimiter(1)
 
 
-def label(file_name: str | None) -> str:
-    """The last part of the name, without control characters. It is shown, never opened."""
+_ENDINGS = {None: (".pdf",), "image/jpeg": (".jpg", ".jpeg"), "image/png": (".png",)}
+
+
+def label(file_name: str | None, kind: str | None = None) -> str:
+    """The last part of the name, without control characters. It is shown, never opened. `kind`:
+    the photo's type, or None for a PDF. A name with another type's ending gets the right one."""
     last = re.split(r"[\\/]", file_name or "")[-1]
     name = "".join(c for c in last if c.isprintable()).strip()[:200]
-    return name if name.removesuffix(".pdf").strip(". ") else "document.pdf"
+    ours = _ENDINGS[kind]
+    ending = next((e for es in _ENDINGS.values() for e in es if name.lower().endswith(e)), "")
+    if not name[: len(name) - len(ending)].strip(". "):
+        return f"document{ours[0]}"
+    return name if ending in ("", *ours) else name + ours[0]
 
 
 def _check_kind(start: bytes) -> None:
     """Looks at the content. The name and the declared type prove nothing."""
-    if start.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")):
-        raise ApiError(415, "image_not_supported", "Images can't be read yet. Upload a PDF")
-    if not start.startswith(b"%PDF-"):
-        raise ApiError(415, "not_a_pdf", "This file isn't a PDF")
+    if not (start.startswith(b"%PDF-") or pictures.media_type(start)):
+        raise ApiError(415, "unsupported_file", "This file isn't a PDF, JPG or PNG")
 
 
 def _save(
@@ -318,7 +325,7 @@ def _audit(
 @router.post(
     "",
     status_code=202,
-    summary="Upload a PDF",
+    summary="Upload a PDF or a photo",
     responses={
         200: {"model": UploadOut, "description": "This file was already uploaded"},
         **error_responses(401, 403, 413, 415, 422),
@@ -328,7 +335,13 @@ async def upload_document(
     response: Response,
     db: Db,
     principal: Uploader,
-    file: Annotated[UploadFile, File(description="One PDF, up to 15 MB and 20 pages")],
+    file: Annotated[
+        UploadFile,
+        File(
+            description="One PDF, JPG or PNG, up to 15 MB. A PDF has at most 20 pages,"
+            " a photo at most 50 megapixels."
+        ),
+    ],
     doc_type: Annotated[
         DocumentType, Form(description="What the document is. `credit_note` is refused for now.")
     ],
@@ -337,7 +350,7 @@ async def upload_document(
 
     The same file is never saved twice: sending it again returns the existing document with 200.
 
-    Refusals: 413 `too_large` · 415 `not_a_pdf`, `image_not_supported` · 422 `too_many_pages`,
+    Refusals: 413 `too_large` · 415 `unsupported_file` · 422 `too_many_pages`, `too_many_pixels`,
     `password_protected`, `damaged_file`, `credit_note_not_supported`.
     """
     if doc_type is DocumentType.CREDIT_NOTE:
@@ -353,10 +366,12 @@ async def upload_document(
         try:
             pages = await to_thread.run_sync(pdf.count_pages, data)
         except UnreadablePdf as exc:
-            raise ApiError(422, exc.code, _REFUSED_PDF[exc.code]) from None
+            raise ApiError(422, exc.code, _REFUSED[exc.code]) from None
 
     def save() -> UploadOut:
-        document, is_new = _save(db, principal, doc_type, label(file.filename), data, pages)
+        document, is_new = _save(
+            db, principal, doc_type, label(file.filename, pictures.media_type(data)), data, pages
+        )
         result = UploadOut(
             document=DocumentOut.model_validate(document),
             already_uploaded=not is_new,
@@ -533,14 +548,18 @@ def _value(value: Current, people: Mapping[UUID, str]) -> dict[str, Any]:
     summary="Download the original file",
     dependencies=[can_read],
     response_class=Response,
-    responses={**_file_response("application/pdf"), **error_responses(401, 403, 404, 422)},
+    responses={
+        **_file_response("application/pdf", "image/jpeg", "image/png"),
+        **error_responses(401, 403, 404, 422),
+    },
 )
 def get_file(db: Db, document_id: UUID) -> Response:
     """Exactly as it was uploaded. Also available when the document couldn't be read."""
     document = find_document(db, document_id)
     disposition = f"attachment; filename*=UTF-8''{quote(document.file_name, safe='')}"
     content = blobs.get(db, document.id)
-    return _private_file(content, "application/pdf", **{"Content-Disposition": disposition})
+    media_type = pictures.media_type(content) or "application/pdf"
+    return _private_file(content, media_type, **{"Content-Disposition": disposition})
 
 
 @router.get(

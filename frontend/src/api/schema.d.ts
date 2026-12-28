@@ -120,12 +120,12 @@ export interface paths {
         get: operations["list_documents_api_v1_documents_get"];
         put?: never;
         /**
-         * Upload a PDF
+         * Upload a PDF or a photo
          * @description Saves the file and starts reading it. Poll `GET /documents/{id}` for the result.
          *
          *     The same file is never saved twice: sending it again returns the existing document with 200.
          *
-         *     Refusals: 413 `too_large` · 415 `not_a_pdf`, `image_not_supported` · 422 `too_many_pages`,
+         *     Refusals: 413 `too_large` · 415 `unsupported_file` · 422 `too_many_pages`, `too_many_pixels`,
          *     `password_protected`, `damaged_file`, `credit_note_not_supported`.
          */
         post: operations["upload_document_api_v1_documents_post"];
@@ -444,7 +444,7 @@ export interface components {
             /**
              * File
              * Format: binary
-             * @description One PDF, up to 15 MB and 20 pages
+             * @description One PDF, JPG or PNG, up to 15 MB. A PDF has at most 20 pages, a photo at most 50 megapixels.
              */
             file: string;
             /** @description What the document is. `credit_note` is refused for now. */
@@ -1657,6 +1657,8 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
                 };
             };
             /** @description Unauthorized */

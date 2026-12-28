@@ -104,7 +104,7 @@ async function chooseFiles(...names: string[]) {
   vi.stubGlobal("FormData", FormOfNames);
   const files = names.map((name) => new File(["%PDF-1.7"], name, { type: "application/pdf" }));
   await userEvent.selectOptions(await screen.findByLabelText("Document type"), "Invoice");
-  await userEvent.upload(screen.getByLabelText("PDF files"), files);
+  await userEvent.upload(screen.getByLabelText("Files (PDF, JPG or PNG)"), files);
 }
 const resultOf = async (name: string) =>
   within((await screen.findByText(name)).closest<HTMLElement>("li")!);
@@ -113,7 +113,7 @@ test("each file gets its own result", async () => {
   reply("GET me", 200, CLERK);
   reply("POST documents", 202, uploaded({ id: "new", file_name: "new.pdf" }));
   reply("POST documents", 200, uploaded({ id: "old", status: "extracted" }, { already_uploaded: true }));
-  refuse("POST documents", 415, "not_a_pdf", "This file isn't a PDF");
+  refuse("POST documents", 415, "unsupported_file", "This file isn't a PDF, JPG or PNG");
   reply("GET new", 200, unread({ id: "new", status: "failed", failure_reason: "ai_not_configured" }));
   open("/upload");
   await chooseFiles("new.pdf", "old.pdf", "fake.pdf");
@@ -124,7 +124,7 @@ test("each file gets its own result", async () => {
   await old.findByText(/Already uploaded/);
   expect(old.getByRole("link").getAttribute("href")).toBe("/documents/old");
   expect((await (await resultOf("fake.pdf")).findByRole("alert")).textContent).toBe(
-    "This file isn't a PDF",
+    "This file isn't a PDF, JPG or PNG",
   );
   const sent = await Promise.all(requests("POST documents").map((request) => request.text()));
   expect(sent).toEqual(

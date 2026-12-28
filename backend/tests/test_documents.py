@@ -120,10 +120,10 @@ def test_nothing_is_saved_if_the_job_cannot_be(
 @pytest.mark.parametrize(
     ("data", "status", "code"),
     [
-        (b"MZ\x90\x00 this program cannot be run in DOS mode", 415, "not_a_pdf"),
-        (b"", 415, "not_a_pdf"),
-        (b"\x89PNG\r\n\x1a\n" + b"0" * 100, 415, "image_not_supported"),
-        (b"\xff\xd8\xff\xe0" + b"0" * 100, 415, "image_not_supported"),
+        (b"MZ\x90\x00 this program cannot be run in DOS mode", 415, "unsupported_file"),
+        (b"", 415, "unsupported_file"),
+        (b"\x89PNG\r\n\x1a\n" + b"0" * 100, 422, "damaged_file"),
+        (b"\xff\xd8\xff\xe0" + b"0" * 100, 422, "damaged_file"),
         (PDF + b" " * (MAX_FILE_BYTES - len(PDF) + 1), 413, "too_large"),
         (make_pdf([INVOICE_TEXT] * 21), 422, "too_many_pages"),
         (locked_pdf("secret"), 422, "password_protected"),

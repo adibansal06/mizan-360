@@ -1,4 +1,4 @@
-"""Opens PDFs, always in a separate process with a time limit.
+"""Opens PDFs and photos, always in a separate process with a time limit.
 
 Files come from strangers, and PyMuPDF is C code: a hostile file can crash it, hang it or use up
 the memory. It also stops every other Python thread while it works, and isn't safe to use from
@@ -22,9 +22,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from mizan import pictures
+
 MAX_PAGES = 20
 DPI = 150
 MAX_PIXELS = 5_000_000  # A4 at 150 DPI is 2.2 million; a page can claim to be 5 metres wide
+MAX_PHOTO_PIXELS = 51_000_000  # a phone's 50 megapixels. It needs 470 MB (28 Dec)
 MAX_TEXT = 1_000_000  # characters in one document; a small file can unpack to gigabytes
 MAX_WORDS = 100_000  # a full page of small print has about 1,000
 # For the separate process (Linux only). Normal files need about 155 MB, and the server has 1.8 GB
@@ -79,8 +82,8 @@ class OcrFailed(Exception):
 
 
 class UnreadablePdf(Exception):
-    """The file can't be used. The code is `password_protected`, `too_many_pages` or
-    `damaged_file`."""
+    """The file can't be used. The code is `password_protected`, `too_many_pages`,
+    `too_many_pixels` or `damaged_file`."""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
@@ -149,6 +152,8 @@ def _run(data: bytes, action: str, seconds: int, *args: str) -> Any:
 
 
 def _open(pymupdf: Any, data: bytes) -> Any:
+    if kind := pictures.media_type(data):
+        return _open_photo(pymupdf, data, kind)
     document = pymupdf.open(stream=data, filetype="pdf")
     if document.needs_pass:
         raise UnreadablePdf("password_protected")
@@ -160,6 +165,16 @@ def _open(pymupdf: Any, data: bytes) -> Any:
     if document.page_count == 0 or cut_off:
         raise UnreadablePdf("damaged_file")
     return document
+
+
+def _open_photo(pymupdf: Any, data: bytes, kind: pictures.MediaType) -> Any:
+    """A document of one page, turned as the phone noted in the file (EXIF)."""
+    size = pictures.size(data)  # before anything is unpacked
+    if size is None:
+        raise UnreadablePdf("damaged_file")
+    if size[0] * size[1] > MAX_PHOTO_PIXELS:
+        raise UnreadablePdf("too_many_pixels")
+    return pymupdf.open(stream=data, filetype=kind.removeprefix("image/"))
 
 
 def _dpi(page: Any, wanted: int, most_pixels: int) -> float:
@@ -224,6 +239,8 @@ def _answer(pymupdf: Any, data: bytes, action: str, args: list[str]) -> dict[str
             return {"result": _image(pymupdf, document[int(args[0]) - 1], args[1])}
         if action == "ocr":
             return {"result": _ocr(pymupdf, document[int(args[0]) - 1])}
+        if action == "count" and pictures.media_type(data):
+            _image(pymupdf, document[0], "jpeg")  # can it be unpacked at all?
         texts = _texts(pymupdf, document)  # opens every page
         return {"result": texts if action == "texts" else len(texts)}
     except UnreadablePdf as exc:

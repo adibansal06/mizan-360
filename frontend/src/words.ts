@@ -98,7 +98,7 @@ export const FAILURE: Record<Schemas["FailureReason"], Failure> = {
   },
   // Trying again wouldn't help with these two.
   unreadable_scan: { words: TOO_UNCLEAR, retry: false },
-  damaged_file: { words: "This PDF is damaged. Upload a fresh copy.", retry: false },
+  damaged_file: { words: "This file is damaged. Upload a fresh copy.", retry: false },
 };
 
 export const OUTCOME: Record<Schemas["Outcome"], Words> = {

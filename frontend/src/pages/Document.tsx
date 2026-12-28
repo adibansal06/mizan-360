@@ -38,7 +38,7 @@ function Opened({ document, me }: { document: Document; me: Me }) {
   const actions = (
     <>
       <Button disabled={download.isPending} onClick={() => download.mutate()}>
-        Download the PDF
+        Download the file
       </Button>
       {document.doc_type === "invoice" && wasRead && (
         <ButtonLink look="main" to={`/documents/${document.id}/result`}>
@@ -144,7 +144,7 @@ function PageImage({
           image ? (
             <Picture image={image} label={`Page ${page} of ${pages}`} />
           ) : (
-            <Empty message="There is no picture of this page. You can download the PDF instead." />
+            <Empty message="There is no picture of this page. You can download the file instead." />
           )
         }
       </Loaded>

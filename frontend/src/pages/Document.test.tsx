@@ -102,7 +102,7 @@ test.each([
   show(unread({ status: "failed", failure_reason }));
   await screen.findByText(new RegExp(words));
   expect(screen.queryAllByRole("button", { name: "Retry" })).toHaveLength(retry ? 1 : 0);
-  expect(screen.getByRole("button", { name: "Download the PDF" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Download the file" })).toBeTruthy();
   expect(document.body.textContent).not.toContain(failure_reason);
 });
 

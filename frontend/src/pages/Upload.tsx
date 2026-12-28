@@ -73,10 +73,10 @@ export function Upload({ me }: { me: Me }) {
           </label>
           <div>
             <label className="block">
-              PDF files
+              Files (PDF, JPG or PNG)
               <input
                 type="file"
-                accept="application/pdf,.pdf"
+                accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png"
                 multiple
                 required={files.length === 0}
                 aria-describedby="file-limits"
@@ -85,7 +85,8 @@ export function Upload({ me }: { me: Me }) {
               />
             </label>
             <p id="file-limits" className="mt-1 text-sm text-slate-600">
-              All of the same type. Up to 15 MB and 20 pages each.
+              All of the same type. Up to 15 MB each. A PDF can have 20 pages. For a
+              photo, lay the page flat and take it upright, one page per photo.
             </p>
           </div>
           <Button type="submit" look="main" disabled={sending}>

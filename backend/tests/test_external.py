@@ -125,7 +125,7 @@ def message(**changes: Any) -> httpx2.Response:
 
 def test_what_is_sent_and_what_comes_back() -> None:
     model, seen = provider(message())
-    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 8 + (1240).to_bytes(4) + (1754).to_bytes(4)
+    png = b"\x89PNG\r\n\x1a\n" + b"\0\0\0\rIHDR" + (1240).to_bytes(4) + (1754).to_bytes(4) + b"IEND"
     schema = {"type": "object"}
     request = LLMRequest(
         "claude-haiku-5-5", "low", "rules", [Text("Page 1"), Image(png)], schema, 4000
@@ -183,7 +183,7 @@ def test_cost_is_exact_and_uses_the_price_of_long_prompts() -> None:
 
 def test_the_worst_case_covers_the_whole_output_and_the_images() -> None:
     size = (1240).to_bytes(4) + (1754).to_bytes(4)
-    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 8 + size
+    png = b"\x89PNG\r\n\x1a\n" + b"\0\0\0\rIHDR" + size + b"IEND"
     without = llm.worst_cost(REQUEST)
     assert without > prices.cost("claude-haiku-5-5", 0, 4000)
     picture = LLMRequest(
