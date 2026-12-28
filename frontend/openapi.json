@@ -3007,6 +3007,57 @@
         ],
         "title": "Mode"
       },
+      "OtherInvoiceOut": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "number",
+          "date",
+          "amount"
+        ],
+        "title": "OtherInvoiceOut"
+      },
       "Outcome": {
         "type": "string",
         "enum": [
@@ -3083,6 +3134,17 @@
             "type": "object",
             "title": "Limits",
             "description": "The limits of the policy that were applied."
+          },
+          "other_invoice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OtherInvoiceOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The invoice that this one duplicates, or may duplicate."
           }
         },
         "type": "object",
@@ -3093,7 +3155,8 @@
           "line",
           "sentence",
           "difference",
-          "limits"
+          "limits",
+          "other_invoice"
         ],
         "title": "ReasonOut"
       },

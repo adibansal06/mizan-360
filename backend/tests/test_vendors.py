@@ -95,7 +95,7 @@ def test_after_confirming_a_perfect_invoice_still_waits_for_the_missing_checks(
     assert outcome(manager, invoice) == "NEEDS_REVIEW"
     [reason] = result(manager, invoice)["run"]["reasons"]
     assert reason["code"] == "checks_not_built"
-    assert "the same invoice sent twice" in reason["sentence"]
+    assert "possible duplicates" in reason["sentence"]
 
 
 # ---- 2. How a document finds its vendor ----

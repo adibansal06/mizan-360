@@ -98,6 +98,7 @@ def case(**changes: Any) -> ReconInput:
         "not_built": [],
         "gst_rates": list(gst.RATES),
         "state_codes": list(gst.STATE_CODES),
+        "document_date": "2026-10-01",
         **changes,
     }
     values.setdefault("printed", printed(values["lines"]))
@@ -472,7 +473,8 @@ def test_a_snapshot_of_version_1_gives_the_same_answer() -> None:
     old = case(vendor_confirmed=False, lines=[billed("A", 120, "100.00")]).model_dump(mode="json")
     for row in (old, old["order"], *old["receipts"]):
         del row["vendor_id"]  # as it was stored then
-    for added in ("not_built", "printed", "charges", "unsure", "gst_rates", "state_codes"):
+    for added in ("not_built", "printed", "charges", "unsure", "gst_rates", "state_codes",
+                  "document_date", "copies"):  # fmt: skip
         del old[added]
     result = reconcile(ReconInput.model_validate(old), CONFIG)
     assert found(result) == [
@@ -544,8 +546,9 @@ def test_the_module_has_no_limit_no_clock_and_no_database() -> None:
         for name in node.names
     }  # fmt: skip
     assert imported <= {
-        "re", "collections", "collections.abc", "decimal", "typing", "uuid", "pydantic",
+        "re", "collections", "collections.abc", "datetime", "decimal", "typing", "uuid", "pydantic",
         "mizan.extraction",  # parse: the check digit of a GSTIN
+        "mizan.reconciliation.invoice_numbers",
     }  # fmt: skip
     called = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
     assert not called & {"today", "now", "utcnow"}

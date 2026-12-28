@@ -14,7 +14,7 @@ from sqlalchemy import ColumnElement, Select, exists, false, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from mizan import records, vendors
+from mizan import jobs, records, vendors
 from mizan.jobs import ClaimedJob
 from mizan.models import (
     Approval,
@@ -43,6 +43,7 @@ from mizan.reconciliation.engine import (
     InvoiceLineIn,
     OrderIn,
     OrderLineIn,
+    OtherInvoice,
     Printed,
     ReceiptIn,
     ReceiptLineIn,
@@ -51,6 +52,7 @@ from mizan.reconciliation.engine import (
     RuleConfig,
     reconcile,
 )
+from mizan.reconciliation.invoice_numbers import is_similar
 from mizan.records import Current, CurrentRow
 
 _MATCHED = ("MATCHED", "MATCHED_WITHIN_TOLERANCE")
@@ -116,19 +118,19 @@ def _lock(db: Session, org_id: UUID, order: str) -> None:
 
 def check_invoices(db: Session, job: ClaimedJob) -> None:
     """The `reconcile` job: finds the vendor of every document of the order, then checks its
-    invoices. Safe to run twice: a check that changes nothing adds no run."""
+    invoices. Safe to run twice: a check that changes nothing adds no run.
+
+    The checks of one client wait for each other. A duplicate can name any order, so with the
+    order's lock alone two copies could each miss the other, or be checked against old values."""
     document_id = UUID(job.payload["document_id"])
     document = db.scalars(select(Document).where(Document.id == document_id)).one()
-    unlinked = _unlinked(db, document)
-    if is_waiting := db.scalar(unlinked.limit(1)) is not None:
-        vendors.lock(db, job.org_id)
+    vendors.lock(db, job.org_id)
     number = order_number(db, document_id)
     lock_orders(db, document, [number])
     if order_number(db, document_id) != number:
         return  # corrected while we waited, so we hold the wrong lock. That queued new checks
-    # Without the vendor lock nothing may be linked. A document that has just appeared has a job.
-    again = unlinked.execution_options(populate_existing=True)
-    for each in db.scalars(again).all() if is_waiting else ():
+    unlinked = _unlinked(db, document).execution_options(populate_existing=True)
+    for each in db.scalars(unlinked).all():
         if each.doc_type != "invoice" or not db.scalar(decided_invoices(db, each)):
             vendors.link_by_gstin(db, each)
     if number is not None:
@@ -138,9 +140,41 @@ def check_invoices(db: Session, job: ClaimedJob) -> None:
     policy = active_policy(db)
     config = RuleConfig.model_validate(policy.params)
     undecided = select(Invoice).where(concerned, ~_rejected()).order_by(Invoice.id)
-    for invoice in db.scalars(undecided).all():
+    checked = db.scalars(undecided).all()
+    for invoice in checked:
         snapshot = load(db, invoice)
         _store(db, invoice, policy.id, snapshot, config)
+    _check_copies(db, job, checked)
+
+
+def _check_copies(db: Session, job: ClaimedJob, checked: Sequence[Invoice]) -> None:
+    """Queues a check of every invoice on another order whose duplicates are no longer those that
+    its result names, because one of these has arrived or changed. That check then stores the new
+    ones, so this ends."""
+    done = {invoice.id for invoice in checked}
+    others: dict[UUID, Invoice] = {}
+    for invoice in checked:
+        naming = select(ReconciliationRun.invoice_id).where(
+            ReconciliationRun.snapshot["copies"].contains([{"invoice_id": str(invoice.id)}])
+        )
+        vendor_id = _vendor_of(db, invoice.document_id)
+        same_vendor = select(Document.id).where(
+            or_(Document.vendor_id == vendor_id, Document.vendor_id.is_(None))
+        )
+        found = select(Invoice).where(
+            or_(Invoice.id.in_(naming), Invoice.document_id.in_(same_vendor)), ~_rejected()
+        )
+        others |= {o.id: o for o in db.scalars(found) if o.id not in done}
+    for other in sorted(others.values(), key=lambda o: o.id):
+        last = current(db, other.id)
+        if last is None:
+            continue  # its first check is in the queue
+        now = [copy.model_dump(mode="json") for copy in _copies(db, other)]
+        if now != last.snapshot.get("copies", []):
+            jobs.enqueue(
+                db, "reconcile", {"document_id": str(other.document_id)}, org_id=job.org_id,
+                key=f"{records.check_prefix(other.document_id)}{job.id}",
+            )  # fmt: skip
 
 
 def _rejected() -> Any:
@@ -364,6 +398,8 @@ def load(db: Session, invoice: Invoice) -> ReconInput:
         ],
         gst_rates=list(gst.RATES),
         state_codes=list(gst.STATE_CODES),
+        document_date=invoice.document_date,
+        copies=_copies(db, invoice),
         **_document(db, invoice),
     )  # fmt: skip
 
@@ -386,6 +422,55 @@ def _earlier(db: Session, invoice: Invoice) -> list[Invoice]:
         )
     )
     return sorted((o for o in others if _sort_key(o) < _sort_key(invoice)), key=_sort_key)
+
+
+def _copies(db: Session, invoice: Invoice) -> list[OtherInvoice]:
+    """The invoices that this one could be a duplicate of: of the same vendor, or of one that is
+    only suggested, with a similar number or the same order.
+
+    Only those that came in before this one, so the original isn't stopped by its copy. The date
+    can't say which one that is, because a copy has the same. From Day 6, one that is cleared or
+    approved counts whenever it came in, or an original that arrives late would be paid again.
+    """
+    document = db.get_one(Document, invoice.document_id)
+    possible = [document.vendor_id] if document.vendor_id else []
+    if not possible and (printed := vendors.printed_on(db, document)):
+        possible = [vendor.id for vendor, _ in vendors.suggestions(db, printed)]
+    if not possible:
+        return []
+    paid = exists().where(
+        Approval.invoice_id == Invoice.id, Approval.decision.not_in(("hold", "reject"))
+    )
+    came_before = or_(
+        Document.created_at < document.created_at,
+        (Document.created_at == document.created_at) & (Document.id < document.id),
+        paid,
+    )
+    rows = db.execute(
+        select(Invoice, _rejected())
+        .join(Document, Document.id == Invoice.document_id)
+        .where(Document.vendor_id.in_(possible), Invoice.id != invoice.id, came_before)
+        .order_by(Document.created_at, Document.id)
+    )
+    ours, order = invoice.document_number or "", invoice.po_reference
+    return [
+        OtherInvoice(
+            invoice_id=other.id, document_id=other.document_id, number=other.document_number,
+            document_date=other.document_date, grand_total=other.grand_total,
+            currency=other.currency, po_reference=other.po_reference, is_rejected=rejected,
+            unsure=_doubts(db, other),
+        )
+        for other, rejected in rows
+        if (order is not None and other.po_reference == order)
+        or is_similar(ours, other.document_number or "")
+    ]  # fmt: skip
+
+
+def _doubts(db: Session, other: Invoice) -> list[str]:
+    header = records.values_of(db, other.run_id).header
+    names = {"number": "document_number", "document_date": "document_date",
+             "grand_total": "grand_total"}  # fmt: skip
+    return [name for name, field in names.items() if not header[field].is_sure]
 
 
 def _document(db: Session, record: Invoice | PurchaseOrder | GoodsReceipt) -> dict[str, Any]:

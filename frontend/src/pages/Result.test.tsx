@@ -32,6 +32,18 @@ test("the outcome, every reason, the quantities and the policy version are shown
   expect(text()).not.toMatch(/MISMATCH|QTY_VS|TOTALS|DUPLICATE|vendor_unconfirmed/);
 });
 
+test("a duplicate links to the other invoice", async () => {
+  const other_invoice = {
+    document_id: "inv-0", number: "UB-7790", date: "2026-10-14", amount: "12649.60",
+  };
+  const copy = reason("Invoice UB-7790 has the same number.", {
+    outcome: "HOLD", rule: "DUPLICATE_HARD", code: "duplicate", line: null, other_invoice,
+  });
+  show(result({ run: run({ outcome: "HOLD", reasons: [copy] }) }));
+  const link = await screen.findByRole("link", { name: "See invoice UB-7790" });
+  expect(link.getAttribute("href")).toBe("/documents/inv-0");
+});
+
 test("a large price is shown exactly", async () => {
   const [line] = run().lines;
   show(result({ run: run({ lines: [{ ...line!, invoice_price: "9007199254740993.0100" }] }) }));

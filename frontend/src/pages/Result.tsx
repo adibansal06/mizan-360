@@ -99,7 +99,17 @@ function Outcome({ run }: { run: Run }) {
             <span className="shrink-0">
               <Badge {...LINE_OUTCOME[reason.outcome]} />
             </span>
-            <span className="min-w-0 break-words">{reason.sentence}</span>
+            <span className="min-w-0 break-words">
+              {reason.sentence}
+              {reason.other_invoice && (
+                <>
+                  {" "}
+                  <Link to={`/documents/${reason.other_invoice.document_id}`} className={LINK}>
+                    See invoice {reason.other_invoice.number ?? "without a number"}
+                  </Link>
+                </>
+              )}
+            </span>
           </li>
         ))}
       </ul>

@@ -1009,6 +1009,20 @@ export interface components {
          * @enum {string}
          */
         Mode: "three_way" | "two_way";
+        /** OtherInvoiceOut */
+        OtherInvoiceOut: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Number */
+            number: string | null;
+            /** Date */
+            date: string | null;
+            /** Amount */
+            amount: string | null;
+        };
         /**
          * Outcome
          * @enum {string}
@@ -1046,6 +1060,8 @@ export interface components {
             limits: {
                 [key: string]: string;
             };
+            /** @description The invoice that this one duplicates, or may duplicate. */
+            other_invoice: components["schemas"]["OtherInvoiceOut"] | null;
         };
         /** ResultOut */
         ResultOut: {

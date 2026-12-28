@@ -54,7 +54,8 @@ def pan_of(gstin: str) -> str:
 
 
 def lock(db: Session, org_id: UUID) -> None:
-    """Until the transaction ends, nobody else adds, confirms or links a vendor of this client."""
+    """Until the transaction ends, nobody else adds, confirms or links a vendor of this client, and
+    no other check of its invoices runs (runs.check_invoices)."""
     key = f"vendors:{org_id}"
     db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": key})
 

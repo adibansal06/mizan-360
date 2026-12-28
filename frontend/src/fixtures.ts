@@ -110,6 +110,7 @@ export const reason = (
   sentence,
   difference: null,
   limits: {},
+  other_invoice: null,
   ...changes,
 });
 

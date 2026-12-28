@@ -267,7 +267,7 @@ def test_what_the_trust_gate_already_names_is_not_said_twice() -> None:
     assert reason.rule == "TRUST_GATE"
     assert reason.sentence == (
         "Grand total on invoice INV-1 must be checked by a person."
-        " Until then Mizan can't check: totals."
+        " Until then Mizan can't check: totals, possible duplicates."
     )
     row = billed("A", 100, "100.00", unchecked=["amount"])
     reason = only(totals([row]))

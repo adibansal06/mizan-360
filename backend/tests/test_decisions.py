@@ -83,7 +83,7 @@ def test_the_result_explains_itself(invoice: str, manager: TestClient) -> None:
     run = found["run"]
     assert (run["outcome"], run["run_no"], run["policy_version"]) == ("MISMATCH", 1, 1)
     assert run["limits"]["price_abs"] == "50.00"
-    assert "DUPLICATE_HARD" in run["not_checked"]
+    assert "DUPLICATE_SOFT" in run["not_checked"]
     assert [(r["outcome"], r["rule"], r["code"], r["line"]) for r in run["reasons"]] == [
         ("MISMATCH", "QTY_VS_RECEIVED", None, 1),
         ("NEEDS_REVIEW", None, "checks_not_built", None),

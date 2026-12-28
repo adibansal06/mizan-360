@@ -163,7 +163,7 @@ STEPS = [
 def test_dev_sets_give_the_expected_outcome_lines_and_reasons(
     queue: Engine, case: str, step: dict[str, Any]
 ) -> None:
-    """All dev sets. Where the only expected reason is a duplicate, nothing is found yet (D18)."""
+    """All dev sets."""
     documents = {
         name: add_read(queue, f"{case}/{name.removesuffix('.pdf')}", TEST_ORG)
         for name in step["documents"]

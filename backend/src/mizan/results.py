@@ -1,6 +1,7 @@
 """The result of matching an invoice, and what a person decides about it."""
 
 from collections.abc import Mapping
+from datetime import date as date_
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -53,6 +54,13 @@ class SourceOut(BaseModel):
     number: str | None
 
 
+class OtherInvoiceOut(BaseModel):
+    document_id: UUID
+    number: str | None
+    date: date_ | None
+    amount: Decimal | None
+
+
 class ReasonOut(BaseModel):
     outcome: Outcome
     rule: str | None = Field(description="A rule of the policy, such as `PRICE_VARIANCE`.")
@@ -63,6 +71,9 @@ class ReasonOut(BaseModel):
     sentence: str = Field(description="The reason in words, written by code, never by the AI.")
     difference: Decimal | None
     limits: dict[str, str] = Field(description="The limits of the policy that were applied.")
+    other_invoice: OtherInvoiceOut | None = Field(
+        description="The invoice that this one duplicates, or may duplicate."
+    )
 
 
 class LineResultOut(BaseModel):
@@ -288,6 +299,8 @@ def _run(db: Session, run: ReconciliationRun) -> RunOut:
             ReasonOut(
                 outcome=Outcome(row.outcome), rule=row.rule_id, code=row.code, line=row.line,
                 sentence=row.sentence, difference=row.difference, limits=row.limits,
+                other_invoice=OtherInvoiceOut.model_validate(row.values)
+                if row.rule_id in ("DUPLICATE_HARD", "DUPLICATE_SOFT") else None,
             )
             for row in runs.reasons_of(db, run.id)
         ],

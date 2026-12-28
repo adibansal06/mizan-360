@@ -8,6 +8,7 @@ missing one is an error. Raise VERSION when a change here could change a result.
 import re
 from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -15,6 +16,7 @@ from uuid import UUID
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from mizan.extraction import parse
+from mizan.reconciliation.invoice_numbers import is_similar, normalised
 
 VERSION = "3"
 
@@ -29,7 +31,8 @@ WORST_FIRST: tuple[Outcome, ...] = (
 
 # Checks of the policy that don't exist yet (Day 5). They go into every snapshot, and while there is
 # one, nothing can be MATCHED: a duplicate, for example, would look ready to clear.
-NOT_BUILT = ("DUPLICATE_HARD", "DUPLICATE_SOFT")
+# Both duplicate rules run already. The last name stays until every rule's test has been listed.
+NOT_BUILT = ("DUPLICATE_SOFT",)
 # The same list in version 1, whose snapshots don't hold it. Never change it.
 _NOT_BUILT_IN_1 = (
     "LINE_ARITHMETIC", "TOTALS", "EXTRA_CHARGE", "GST_RATE", "GST_HEAD", "GSTIN_VALID",
@@ -177,6 +180,21 @@ class EarlierInvoice(_Document):
     lines: list[Billed]
 
 
+class OtherInvoice(_Input):
+    """One of the same vendor that came in before this one, and has the same or a similar number or
+    the same order. Without one of those it can't be a duplicate, whatever the policy says."""
+
+    invoice_id: UUID
+    document_id: UUID
+    number: str | None
+    document_date: date | None
+    grand_total: Decimal | None
+    currency: str | None
+    po_reference: str | None
+    unsure: list[str] = []  # of those: not certain
+    is_rejected: bool
+
+
 class ReconInput(_Document):
     """The invoice, and what it is compared with."""
 
@@ -197,6 +215,8 @@ class ReconInput(_Document):
     charges: list[ChargeIn] = []
     gst_rates: list[Decimal] = []  # that are valid
     state_codes: list[str] = []
+    document_date: date | None = None
+    copies: list[OtherInvoice] = []
 
 
 # ---- The result ----
@@ -521,6 +541,8 @@ def reconcile(snapshot: ReconInput, config: RuleConfig, version: str = VERSION) 
         _totals(case, lines)
         _charges(case)
         _gst(case, lines)
+    if "DUPLICATE_HARD" not in not_built:
+        _duplicates(case)
     case.say_what_waits()
     if snapshot.order is not None:  # the checks above add to the outcome of their line
         results = [
@@ -1077,3 +1099,99 @@ def _same_units(case: _Case, lines: Sequence[InvoiceLineIn], order: OrderIn) -> 
                 " doesn't convert.",
                 line.position, rule="UNIT", values={"invoice": line.unit, "order": target.unit},
             )  # fmt: skip
+
+
+# ---- DUPLICATE_HARD and DUPLICATE_SOFT ----
+
+
+def _financial_year(day: date) -> int:
+    """April to March, named after the year it starts in."""
+    return day.year if day.month > 3 else day.year - 1
+
+
+def _duplicates(case: _Case) -> None:
+    snapshot = case.snapshot
+    ours = {"document_number": snapshot.number, "document_date": snapshot.document_date,
+            "grand_total": snapshot.printed.grand_total}  # fmt: skip
+    for rule, names in (("DUPLICATE_HARD", ("document_number", "document_date")),
+                        ("DUPLICATE_SOFT", tuple(ours))):  # fmt: skip
+        values = {name: ours[name] for name in names}
+        case.needs(rule, values, snapshot.unsure, gated=snapshot.unchecked)
+    doubts = {*snapshot.unsure, *snapshot.unchecked}
+    for other in snapshot.copies:
+        if snapshot.number is None or other.number is None:
+            continue  # no signal but the order, and this invoice is already in review
+        is_same = normalised(snapshot.number) == normalised(other.number) != ""
+        days = snapshot.document_date, other.document_date
+        years = {_financial_year(day) for day in days if day is not None}
+        if is_same and (None in days or len(years) == 1):
+            is_sure = (
+                snapshot.vendor_confirmed and None not in days
+                and not {"document_number", "document_date"} & doubts
+                and not {"number", "document_date"} & set(other.unsure)
+            )  # fmt: skip
+            _is_copy(
+                case,
+                "DUPLICATE_HARD",
+                other,
+                "has the same number",
+                "HOLD" if is_sure else "NEEDS_REVIEW",
+                "duplicate" if is_sure else None,
+            )
+        else:
+            _soft(case, other, is_similar(snapshot.number, other.number), doubts)
+
+
+def _soft(case: _Case, other: OtherInvoice, similar: bool, doubts: Collection[str]) -> None:
+    """Close in amount and date, and a similar number or the same order."""
+    snapshot, config = case.snapshot, case.config
+    same_order = other.po_reference is not None and other.po_reference == snapshot.po_reference
+    if not (similar or same_order):
+        return
+    if None not in (snapshot.currency, other.currency) and snapshot.currency != other.currency:
+        return
+    day = None if "document_date" in doubts else snapshot.document_date
+    total = None if "grand_total" in doubts else snapshot.printed.grand_total
+    their_day = None if "document_date" in other.unsure else other.document_date
+    their_total = None if "grand_total" in other.unsure else other.grand_total
+    if day and their_day and abs((day - their_day).days) > config.dup_days:
+        return
+    if (
+        total is not None and their_total is not None
+        and abs(total - their_total) > abs(their_total) * config.dup_amount_pct / 100
+    ):  # fmt: skip
+        return
+    if day is None or total is None:
+        return  # the trust gate, or `needs`, says so
+    unknown = [name for name, value in (("date", their_day), ("grand total", their_total))
+               if value is None]  # fmt: skip
+    signal = "has a similar number" if similar else "is for the same order"
+    why = f"{signal}, a close amount and a close date"
+    if unknown:
+        why = f"{signal}, and its {' and '.join(unknown)} must be checked before it is ruled out"
+    limits = {"dup_amount_pct": str(config.dup_amount_pct), "dup_days": str(config.dup_days)}
+    _is_copy(case, "DUPLICATE_SOFT", other, why, "NEEDS_REVIEW", None, limits)
+
+
+def _is_copy(
+    case: _Case, rule: str, other: OtherInvoice, why: str, outcome: Outcome, code: str | None,
+    limits: dict[str, str] | None = None,
+) -> None:  # fmt: skip
+    day = other.document_date
+    when = f" of {day.day} {_MONTHS[day.month - 1]} {day.year}" if day else ""
+    amount = (
+        "" if other.grand_total is None else f" over {money(other.grand_total, other.currency)}"
+    )
+    rejected = " It was rejected." if other.is_rejected else ""
+    case.add(
+        outcome, f"Invoice {other.number}{when}{amount} from the same vendor {why}.{rejected}",
+        rule=rule, code=code or "possible_duplicate", limits=limits or {},
+        values={
+            "document_id": str(other.document_id), "number": other.number,
+            "date": day.isoformat() if day else None,
+            "amount": None if other.grand_total is None else str(other.grand_total),
+        },
+    )  # fmt: skip
+
+
+_MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
