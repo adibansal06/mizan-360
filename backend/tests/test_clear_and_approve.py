@@ -12,11 +12,13 @@ from generators.gstin import check_digit
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
+from mizan.extraction.fields import SPECS
 from mizan.models import Approval, AuditEvent
 from mizan.policy import Role
 from tests.conftest import as_app, csrf, log_in
-from tests.reading import check_all
-from tests.test_corrections import change, saved, send
+from tests.gold import perfect_answer
+from tests.reading import add_read, check_all
+from tests.test_corrections import add, change, doubtful, saved, send
 from tests.test_decisions import decide, manager, org, read, result  # noqa: F401 - fixtures
 from tests.test_documents import (  # noqa: F401 - fixtures
     URL,
@@ -210,6 +212,99 @@ def test_an_unconfirmed_vendor_is_never_approved(
 ) -> None:
     invoice = read(app, org, *D01)
     assert refused(pay(manager, invoice, decision)) == (409, "vendor_unconfirmed")
+
+
+def test_a_copy_with_an_uncertain_number_is_never_paid(
+    app: FastAPI, org: UUID, manager: TestClient, second: TestClient, clerk: TestClient,
+    owner_engine: Engine,
+) -> None:  # fmt: skip
+    """Found by the review: 12,649.60 could be approved a second time."""
+    confirmed(app, second, read(app, org, "D18/po", "D18/grn-1"))
+    first = read(app, org, "D18/invoice-1")
+    assert pay(clerk, first, "cleared").status_code == 201
+    copy = add(app, org, "D18/invoice-2", doubtful("D18/invoice-2", "document_number"))
+    assert result(manager, copy)["run"]["outcome"] != "HOLD"
+    for decision in APPROVALS:
+        assert refused(pay(manager, copy, decision)) == (409, "must_be_checked")
+    saved(app, clerk, copy, change("document_number"))
+    assert result(manager, copy)["run"]["outcome"] == "HOLD"
+    for decision in APPROVALS:
+        assert refused(pay(manager, copy, decision)) == (409, "must_be_solved")
+    assert count(owner_engine, "approvals") == 1
+
+
+@pytest.mark.parametrize("decision", APPROVALS)
+def test_a_copy_of_an_invoice_with_an_uncertain_number_is_never_approved(
+    app: FastAPI, org: UUID, manager: TestClient, second: TestClient, decision: str
+) -> None:
+    """The copy itself is certain, so it isn't on HOLD: DUPLICATE_HARD alone must stop it."""
+    confirmed(app, second, read(app, org, "D18/po", "D18/grn-1"))
+    add(app, org, "D18/invoice-1", doubtful("D18/invoice-1", "document_number"))
+    copy = read(app, org, "D18/invoice-2")
+    run = result(manager, copy)["run"]
+    assert run["outcome"] != "HOLD"
+    assert "DUPLICATE_HARD" in [reason["rule"] for reason in run["reasons"]]
+    done = pay(manager, copy, decision)
+    assert refused(done) == (409, "must_be_solved")
+    assert "duplicate" in done.json()["error"]["message"]
+
+
+@pytest.mark.parametrize("name", [*sorted(SPECS["invoice"].critical_header), "igst"])
+def test_nothing_is_approved_while_a_critical_field_is_uncertain(
+    app: FastAPI, org: UUID, manager: TestClient, second: TestClient, clerk: TestClient, name: str
+) -> None:
+    # D04 prints no total tax, so there the IGST is critical instead. D05 prints one.
+    case = "D05" if name == "tax_total" else "D04"
+    confirmed(app, second, read(app, org, f"{case}/po", f"{case}/grn-1"))
+    invoice = add(app, org, f"{case}/invoice", doubtful(f"{case}/invoice", name))
+    for decision in APPROVALS:
+        done = pay(manager, invoice, decision)
+        assert refused(done) == (409, "must_be_checked")
+        message = done.json()["error"]["message"]
+        assert name.replace("_", " ").replace("gstin", "GSTIN") in message
+        assert "Someone must check" in message and "another person must then approve" in message
+    may = options(manager, invoice)
+    assert (may["hold"], may["reject"]) == (None, None)
+    saved(app, clerk, invoice, change(name))
+    if name != "vendor_gstin":  # that one needs the vendor to be linked again too
+        assert pay(manager, invoice, "approve_as_invoiced").status_code == 201
+
+
+def test_nothing_is_approved_while_the_total_is_missing(
+    app: FastAPI, org: UUID, manager: TestClient, second: TestClient
+) -> None:
+    confirmed(app, second, read(app, org, *D04[:2]))
+    answer = perfect_answer(D04[2])
+    answer["grand_total"] = {"raw_text": "", "page": 0, "evidence": "",
+                             "null_reason": "illegible"}  # fmt: skip
+    invoice = add(app, org, D04[2], answer)
+    done = pay(manager, invoice, "approve_with_adjustment")
+    assert refused(done) == (409, "must_be_checked")
+    assert "grand total" in done.json()["error"]["message"]
+
+
+def test_nothing_is_approved_while_a_line_amount_is_uncertain(
+    app: FastAPI, org: UUID, manager: TestClient, second: TestClient
+) -> None:
+    confirmed(app, second, read(app, org, *D04[:2]))
+    answer = perfect_answer(D04[2])
+    answer["lines"][0]["amount"] = "777.77"  # not on the page
+    invoice = add(app, org, D04[2], answer)
+    done = pay(manager, invoice, "approve_as_invoiced")
+    assert refused(done) == (409, "must_be_checked")
+    assert "amount on line 1" in done.json()["error"]["message"]
+    assert pay(manager, invoice, "reject").status_code == 201
+
+
+def test_uncertain_values_on_the_order_can_still_be_approved(
+    app: FastAPI, org: UUID, manager: TestClient, second: TestClient
+) -> None:
+    """The Finance Manager sees them on the result, and gives a reason."""
+    add_read(app.state.engine, D04[0], org, doubtful(D04[0], "grand_total"))
+    invoice = read(app, org, *D04[1:])
+    confirmed(app, second, invoice)
+    assert "TRUST_GATE" in [r["rule"] for r in result(manager, invoice)["run"]["reasons"]]
+    assert pay(manager, invoice, "approve_as_invoiced").status_code == 201
 
 
 # ---- Separation of duties ----

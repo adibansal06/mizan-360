@@ -103,7 +103,9 @@
   - **`manager2`,** a second Finance Manager in Northline Industrial Supplies. The seed also adds this user to a database that has the others.
   - **A blank page in a scan** can be marked by a Finance Manager (`blank_pages`), then the invoice is checked again.
   - **Tests:** the `app` fixture never closed its database connections, so CI ran out of them (`f35b842`). It does now; no test file that was counted leaves one open. If a test makes its own app without entering its `TestClient`, it must call `app.state.engine.dispose()`.
-  - Not built: a second confirmation when the amount differs from the proposal, an idempotency key for decisions (a repeated final decision is refused with 409), and saving the proposed difference.
+  - **An invoice with an uncertain critical field can't be approved** (409 `must_be_checked`), and one with `DUPLICATE_HARD` never, whatever its outcome. The owner's review approved a copy with an uncertain number a second time; that is the first failing test. The same was possible when the *first* invoice's number was uncertain.
+  - The screen asks once before a final decision.
+  - Not built: an idempotency key for decisions (a repeated final decision is refused with 409), and saving the proposed difference.
   - Run `alembic upgrade head` with the worker stopped, run the seed, then start the new worker.
 
 ## Known limits

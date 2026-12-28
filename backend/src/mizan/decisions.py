@@ -114,16 +114,33 @@ def _no_total(invoice: Invoice) -> Refusal | None:
 def _not_approvable(db: Session, invoice: Invoice, run: ReconciliationRun) -> Refusal | None:
     if run.outcome in _MATCHED:
         return Refusal(409, "already_matches", "This invoice matches, so it is cleared instead")
+    reasons = runs.reasons_of(db, run.id)
+    is_copy = any(
+        reason.rule_id == "DUPLICATE_HARD" and reason.code != "value_needed" for reason in reasons
+    )
+    duplicate = Refusal(
+        409, "must_be_solved",
+        "This is a duplicate of another invoice, so nobody can approve it. Reject it, or correct"
+        " the number or date if one was read wrongly",
+    )  # fmt: skip
+    if is_copy and run.outcome == "HOLD":
+        return duplicate
+    # Before the rest: a wrong number hides a duplicate, and a wrong total would be paid.
+    if fields := records.uncertain_critical_fields(db, invoice):
+        return Refusal(
+            409, "must_be_checked",
+            f"Missing or not certain on this invoice: {', '.join(fields)}. Someone must check"
+            f" {'these' if len(fields) > 1 else 'this'} on the document first, and another person"
+            " must then approve",
+        )  # fmt: skip
+    if is_copy:  # not on HOLD, because the other invoice's number or date isn't certain
+        return duplicate
     if run.outcome == "HOLD":
-        codes = {reason.code for reason in runs.reasons_of(db, run.id) if reason.outcome == "HOLD"}
-        why = (
-            "This is a duplicate of another invoice, so nobody can approve it. Reject it, or"
-            " correct its number or date if that was read wrongly"
-            if "duplicate" in codes
-            else "No order was found for this invoice, so nobody can approve it yet. Upload the"
-            " order, or correct the order number"
-        )
-        return Refusal(409, "must_be_solved", why)
+        return Refusal(
+            409, "must_be_solved",
+            "No order was found for this invoice, so nobody can approve it yet. Upload the order,"
+            " or correct the order number",
+        )  # fmt: skip
     if not run.snapshot.get("vendor_confirmed"):
         return Refusal(
             409, "vendor_unconfirmed",

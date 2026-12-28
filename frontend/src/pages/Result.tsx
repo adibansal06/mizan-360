@@ -375,6 +375,50 @@ const WRONG: Record<string, string> = {
   too_much: "is more than the invoice asks for",
 };
 
+const YES: Record<Decision, string> = {
+  cleared: "Yes, clear it",
+  approve_as_invoiced: "Yes, approve it",
+  approve_with_adjustment: "Yes, approve it",
+  hold: "Yes, hold it",
+  reject: "Yes, reject it",
+};
+
+function question(
+  { decision, approved_amount }: Schemas["DecisionIn"],
+  total: string | null | undefined,
+  vendor: string | null,
+  currency: string | null,
+) {
+  const asksFor = total ? money(total, currency) : "an unknown amount";
+  const whom = vendor ?? "this vendor";
+  if (decision === "cleared") return `Clear ${asksFor} for ${whom}?`;
+  if (decision === "reject") return `Reject this invoice of ${asksFor} from ${whom}?`;
+  if (decision === "approve_as_invoiced") return `Approve ${asksFor} for ${whom}, as invoiced?`;
+  return `Approve ${money(approved_amount ?? "", currency)} for ${whom}? The invoice asks for ${asksFor}.`;
+}
+
+function Question(props: {
+  question: string;
+  yes: string;
+  disabled: boolean;
+  onYes: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="mt-3 max-w-xl space-y-3">
+      <p role="alert" className="font-medium break-words">
+        {props.question} This is final.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button look="main" disabled={props.disabled} onClick={props.onYes}>
+          {props.yes}
+        </Button>
+        <Button onClick={props.onCancel}>Cancel</Button>
+      </div>
+    </div>
+  );
+}
+
 function Decide(props: {
   document: Document;
   result: Schemas["ResultOut"];
@@ -389,6 +433,7 @@ function Decide(props: {
   const [amount, setAmount] = useState("");
   const [code, setCode] = useState("");
   const [basis, setBasis] = useState("");
+  const [asked, setAsked] = useState<Schemas["DecisionIn"] | null>(null);
   const check = document.check_status;
   const isOutOfDate = check === "waiting" || check === "failed";
   const disabled = decide.isPending || props.loading || isOutOfDate;
@@ -405,7 +450,9 @@ function Decide(props: {
     const isMissing = !text && decision !== "cleared";
     setProblem(isMissing ? "Write a reason first" : "");
     if (isMissing) return;
-    decide.send({ run_id: run.id, decision, reason: text || null }, () => setReason(""));
+    const body = { run_id: run.id, decision, reason: text || null };
+    if (decision === "hold") decide.send(body, () => setReason(""));
+    else setAsked(body); // final, so ask once
   }
 
   function sendAmount() {
@@ -419,7 +466,7 @@ function Decide(props: {
           : "";
     setProblem(wrong);
     if (wrong) return;
-    decide.send({
+    setAsked({
       run_id: run.id,
       decision: "approve_with_adjustment",
       reason: reason.trim() || null,
@@ -427,6 +474,22 @@ function Decide(props: {
       reason_code: code as Schemas["ReasonCode"],
       basis: basis.trim(),
     });
+  }
+
+  // A newer result needs a new look, so a question about the older one is gone.
+  if (asked?.run_id === run.id) {
+    return (
+      <Question
+        question={question(asked, total, document.vendor_name, run.currency)}
+        yes={YES[asked.decision]}
+        disabled={disabled}
+        onYes={() => {
+          setAsked(null);
+          decide.send(asked);
+        }}
+        onCancel={() => setAsked(null)}
+      />
+    );
   }
 
   return (

@@ -6,7 +6,7 @@ take part in matching until a person has chosen its type.
 """
 
 from collections import defaultdict
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import date
 from decimal import Decimal
@@ -221,6 +221,26 @@ def critical_fields(values: Values) -> frozenset[str]:
     return critical_header(values.doc_type, as_read) | critical_header(
         values.doc_type, _printed(values.header)
     )
+
+
+def uncertain_critical_fields(db: Session, record: Record) -> list[str]:
+    """In words: every critical field that is missing or not certain, in the header, on a line or
+    in another charge. What a person has confirmed, corrected or marked "not printed" is settled."""
+
+    def doubted(cells: Mapping[str, Current], critical: Collection[str]) -> list[str]:
+        return [
+            name.replace("_", " ").replace("gstin", "GSTIN")
+            for name, value in cells.items()
+            if name in critical and (value.needs_check or not value.is_sure)
+        ]
+
+    values = values_of(db, record.run_id)
+    found = doubted(values.header, critical_fields(values))
+    for row in values.rows:
+        where = "line" if row.kind == "line" else "other charge"
+        for name in doubted(row.cells, critical_cells(values.doc_type, row.kind)):
+            found.append(f"{name} on {where} {row.position}")
+    return found
 
 
 # Not critical, but the rules use them, so a wrong one can make an invoice match: it pairs the wrong

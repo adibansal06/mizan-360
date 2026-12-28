@@ -117,7 +117,8 @@ test("an admin sees that the role can't decide", async () => {
 
 test("a clerk clears a matched invoice without a reason, and it no longer says ready to clear", async () => {
   const matched = { run: run({ outcome: "MATCHED" as const, reasons: [] }) };
-  show(result({ ...matched, options: options("cleared") }), CLERK);
+  const doc = document_({ fields: [field("grand_total", "11121.50")], vendor_name: "Kalpanik Fasteners" });
+  show(result({ ...matched, options: options("cleared") }), CLERK, doc);
   await screen.findByText("Matched, ready to clear");
   expect(button("Hold")).toBeNull();
   reply("POST decisions", 201, decision({ decision: "cleared" }));
@@ -127,6 +128,12 @@ test("a clerk clears a matched invoice without a reason, and it no longer says r
   });
   reply("GET result", 200, result({ ...matched, options: [], decisions: [cleared] }));
   await userEvent.click(button("Clear")!);
+  await screen.findByText("Clear ₹11,121.50 for Kalpanik Fasteners? This is final.");
+  await userEvent.click(button("Cancel")!);
+  expect(screen.queryByText(/This is final\.$/, { selector: "[role=alert]" })).toBeNull();
+  await userEvent.click(button("Clear")!);
+  expect(requests("POST decisions")).toHaveLength(0);
+  await userEvent.click(button("Yes, clear it")!);
   await screen.findByText("Cleared");
   expect(await requests("POST decisions")[0]!.json()).toEqual({
     run_id: "run-1", decision: "cleared", reason: null,
@@ -156,6 +163,9 @@ test("the proposed difference is never filled in as the amount", async () => {
   expect(requests("POST decisions")).toHaveLength(0);
   refuse("POST decisions", 422, "invalid_decision", "Nothing was saved. Look at the fields");
   await userEvent.click(button("Approve this amount")!);
+  await screen.findByText(/Approve ₹9,000.50 for .*\? The invoice asks for ₹13,900.00\. This is final\./);
+  expect(requests("POST decisions")).toHaveLength(0);
+  await userEvent.click(button("Yes, approve it")!);
   await waitFor(() => expect(requests("POST decisions")).toHaveLength(1));
   expect(await requests("POST decisions")[0]!.json()).toEqual({
     run_id: "run-1", decision: "approve_with_adjustment", reason: null,
@@ -222,6 +232,8 @@ test("409: a newer result is shown, and the decision isn't sent again by itself"
   reply("GET inv-1", 200, document_());
   const sendNewer = hold("GET result");
   await userEvent.click(button("Reject")!);
+  await screen.findByText(/^Reject this invoice of .* This is final\.$/);
+  await userEvent.click(button("Yes, reject it")!);
 
   await screen.findByText(/was checked again.*Nothing was saved/);
   expect((button("Reject") as HTMLButtonElement).disabled).toBe(true); // until the new one is here
@@ -232,6 +244,7 @@ test("409: a newer result is shown, and the decision isn't sent again by itself"
 
   reply("POST decisions", 201, decision({ decision: "reject", run_id: "run-2" }));
   await userEvent.click(button("Reject")!);
+  await userEvent.click(button("Yes, reject it")!);
   await waitFor(() => expect(requests("POST decisions")).toHaveLength(2));
   expect(await requests("POST decisions")[1]!.json()).toMatchObject({ run_id: "run-2" });
 });
@@ -260,4 +273,20 @@ test("a failed check is explained, and the last result stays", async () => {
   await screen.findByText(/Couldn't compare/);
   await screen.findByText("Line 1: 120 invoiced, but only 100 accepted.");
   expect(button("Try again")).toBeTruthy();
+});
+
+test("a question about an older result goes away when a newer one arrives", async () => {
+  show(result());
+  await userEvent.type(await screen.findByLabelText(/Reason/), "Too many");
+  await userEvent.click(button("Reject")!);
+  await screen.findByRole("button", { name: "Yes, reject it" });
+
+  const newer = run({ id: "run-2", reasons: [reason("Line 1: a new reason.")] });
+  reply("GET inv-1", 200, document_());
+  reply("GET result", 200, result({ run: newer }));
+  act(() => void window.dispatchEvent(new Event("visibilitychange"))); // back to this tab
+  await screen.findByText("Line 1: a new reason.");
+  expect(button("Yes, reject it")).toBeNull();
+  expect(button("Reject")).toBeTruthy();
+  expect(requests("POST decisions")).toHaveLength(0);
 });
