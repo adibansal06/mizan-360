@@ -40,6 +40,34 @@ test("search and filters are sent to the server, and start again on the first pa
   expect([asked().get("q"), asked().get("doc_type")]).toEqual(["bearings", "goods_receipt"]);
 });
 
+test("the newest result is a badge, and it can be filtered", async () => {
+  reply("GET me", 200, CLERK);
+  const order = listed({ id: "po-1", doc_type: "purchase_order", document_number: "PO-1", outcome: null });
+  reply("GET documents", 200, list([listed({ outcome: "MATCHED" }), order]));
+  open("/documents");
+  const row = (number: string) => within(screen.getByText(number).closest("tr")!);
+  await screen.findByText("UB-7724");
+  expect(row("UB-7724").getByText("Matched, ready to clear")).toBeTruthy();
+  expect(row("PO-1").getByText("—")).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/approved/i);
+  reply("GET documents", 200, list([]));
+  await userEvent.selectOptions(screen.getByLabelText("Result"), "Mismatch");
+  await waitFor(() => expect(asked().get("outcome")).toBe("MISMATCH"));
+  expect(browser.url).toBe("/documents?outcome=MISMATCH");
+});
+
+test("the list asks again until a new invoice has its result", async () => {
+  reply("GET me", 200, CLERK);
+  const created_at = new Date().toISOString();
+  reply("GET documents", 200, list([listed({ created_at, outcome: null })]));
+  reply("GET documents", 200, list([listed({ created_at, outcome: "MATCHED" })]));
+  open("/documents");
+  await waitFor(
+    () => expect(screen.getAllByText("Matched, ready to clear")).toHaveLength(2), // and the filter
+    { timeout: 4000 },
+  );
+});
+
 test("paging goes forward and back", async () => {
   reply("GET me", 200, CLERK);
   reply("GET documents", 200, list([listed()], "page-2"));

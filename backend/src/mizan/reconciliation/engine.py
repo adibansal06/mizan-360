@@ -29,10 +29,10 @@ WORST_FIRST: tuple[Outcome, ...] = (
     "HOLD", "MISMATCH", "INCOMPLETE", "NEEDS_REVIEW", "MATCHED_WITHIN_TOLERANCE", "MATCHED",
 )  # fmt: skip
 
-# Checks of the policy that don't exist yet (Day 5). They go into every snapshot, and while there is
-# one, nothing can be MATCHED: a duplicate, for example, would look ready to clear.
-# Both duplicate rules run already. The last name stays until every rule's test has been listed.
-NOT_BUILT = ("DUPLICATE_SOFT",)
+# Checks of the policy that don't exist yet. They go into every snapshot, and while there is one,
+# nothing can be MATCHED. Empty since version 3: tests/test_every_rule.py has a case for each rule
+# of the policy. A new rule goes in here until it is built.
+NOT_BUILT: tuple[str, ...] = ()
 # The same list in version 1, whose snapshots don't hold it. Never change it.
 _NOT_BUILT_IN_1 = (
     "LINE_ARITHMETIC", "TOTALS", "EXTRA_CHARGE", "GST_RATE", "GST_HEAD", "GSTIN_VALID",

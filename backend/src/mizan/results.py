@@ -16,7 +16,15 @@ from sqlalchemy.orm import Session
 from mizan import audit, records
 from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
-from mizan.documents import UPLOAD_PATH, DocumentType, LineKind, can_read, find_document, names_of
+from mizan.documents import (
+    UPLOAD_PATH,
+    DocumentType,
+    LineKind,
+    Outcome,
+    can_read,
+    find_document,
+    names_of,
+)
 from mizan.errors import ApiError, error_responses
 from mizan.extraction.fields import SPECS, critical_cells
 from mizan.models import (
@@ -33,15 +41,6 @@ from mizan.policy import Permission
 from mizan.reconciliation import runs
 
 router = APIRouter(prefix=UPLOAD_PATH, tags=["results"])
-
-
-class Outcome(StrEnum):
-    MATCHED = "MATCHED"
-    MATCHED_WITHIN_TOLERANCE = "MATCHED_WITHIN_TOLERANCE"
-    NEEDS_REVIEW = "NEEDS_REVIEW"
-    INCOMPLETE = "INCOMPLETE"
-    MISMATCH = "MISMATCH"
-    HOLD = "HOLD"
 
 
 class Mode(StrEnum):
@@ -111,14 +110,22 @@ class RunOut(BaseModel):
 
 class CaseStatus(StrEnum):
     OPEN = "open"
+    CLOSED = "closed"
     DECIDED = "decided"
 
 
 class CaseOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    status: CaseStatus
+    status: CaseStatus = Field(
+        description="`closed`: by itself, because the invoice matches now. Nobody has cleared or"
+        " approved it. It opens again if a later result doesn't match."
+    )
+    closed_because: list[str] | None = Field(
+        description="Only when `closed`: the codes of the reasons it was open for."
+    )
     created_at: datetime
+    updated_at: datetime
 
 
 class Decision(StrEnum):
@@ -383,7 +390,7 @@ def decide(
         raise _waiting()
     case = db.scalar(select(Case).where(Case.invoice_id == invoice.id))
     run = runs.current(db, invoice.id)
-    if case is None or run is None:
+    if case is None or run is None or case.status == CaseStatus.CLOSED:
         raise ApiError(409, "no_open_case", "This invoice has no open case")
     last = db.scalar(
         select(Approval)

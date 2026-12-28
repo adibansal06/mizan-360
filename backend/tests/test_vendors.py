@@ -83,19 +83,16 @@ def outcome(client: TestClient, invoice: str) -> str:
     return found
 
 
-# ---- 1. No match while checks are missing ----
+# ---- 1. A match needs a confirmed vendor ----
 
 
-def test_after_confirming_a_perfect_invoice_still_waits_for_the_missing_checks(
+def test_a_perfect_invoice_matches_once_its_vendor_is_confirmed(
     app: FastAPI, org: UUID, manager: TestClient
 ) -> None:
     invoice = read(app, org, "D01/po", "D01/grn-1", "D01/invoice")
-    assert set(codes(manager, invoice)) == {"checks_not_built", "vendor_unconfirmed"}
+    assert set(codes(manager, invoice)) == {"vendor_unconfirmed"}
     confirmed(app, manager, invoice)
-    assert outcome(manager, invoice) == "NEEDS_REVIEW"
-    [reason] = result(manager, invoice)["run"]["reasons"]
-    assert reason["code"] == "checks_not_built"
-    assert "possible duplicates" in reason["sentence"]
+    assert (outcome(manager, invoice), codes(manager, invoice)) == ("MATCHED", [])
 
 
 # ---- 2. How a document finds its vendor ----
@@ -160,7 +157,7 @@ def test_rel_04_a_new_gstin_of_a_known_company_is_only_suggested(
     check_all(app.state.engine)
     # The order shows the company's other GSTIN, and that isn't a mismatch. But X01 still charges
     # CGST and SGST, as from the company's first state.
-    assert codes(manager, invoice) == ["wrong_tax_head", "checks_not_built"]
+    assert codes(manager, invoice) == ["wrong_tax_head"]
     again = vendor_of(manager, read(app, org, "X01/invoice"))
     assert (again["status"], again["linked_via"]) == ("confirmed", "gstin")
 

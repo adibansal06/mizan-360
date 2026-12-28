@@ -23,7 +23,7 @@ from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
 from mizan.errors import ApiError, error_responses
 from mizan.jobs import ClaimedJob
-from mizan.models import Document, DocumentPage, User, Vendor
+from mizan.models import Document, DocumentPage, Invoice, ReconciliationRun, User, Vendor
 from mizan.pdf import UnreadablePdf
 from mizan.policy import Permission
 from mizan.reconciliation import runs
@@ -76,6 +76,15 @@ class FailureReason(StrEnum):
     SCHEMA = "schema"
     WORKER_CRASHED = "worker_crashed"
     INTERNAL_ERROR = "internal_error"
+
+
+class Outcome(StrEnum):
+    MATCHED = "MATCHED"
+    MATCHED_WITHIN_TOLERANCE = "MATCHED_WITHIN_TOLERANCE"
+    NEEDS_REVIEW = "NEEDS_REVIEW"
+    INCOMPLETE = "INCOMPLETE"
+    MISMATCH = "MISMATCH"
+    HOLD = "HOLD"
 
 
 class DocumentOut(BaseModel):
@@ -204,8 +213,15 @@ class UploadOut(BaseModel):
     requested_type: DocumentType
 
 
+class ListedDocument(DocumentOut):
+    outcome: Outcome | None = Field(
+        description="The newest result of an invoice. Null for other documents, and until the"
+        " invoice has been checked. `MATCHED` means ready to clear, not approved."
+    )
+
+
 class DocumentList(BaseModel):
-    items: list[DocumentOut]
+    items: list[ListedDocument]
     next_cursor: str | None = Field(description="Send it back as `cursor`. Null on the last page.")
 
 
@@ -421,11 +437,23 @@ def list_documents(
     ] = "",
     doc_type: DocumentType | None = None,
     status: DocumentStatus | None = None,
+    outcome: Annotated[
+        Outcome | None, Query(description="Only invoices whose newest result is this one")
+    ] = None,
     cursor: Annotated[str | None, Query(max_length=200)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
 ) -> DocumentList:
     """Newest first. Search and filters cover every document, not only the current page."""
-    found = select(Document).order_by(Document.created_at.desc(), Document.id.desc())
+    newest = (
+        select(ReconciliationRun.outcome)
+        .join(Invoice, Invoice.id == ReconciliationRun.invoice_id)
+        .where(Invoice.document_id == Document.id)
+        .order_by(ReconciliationRun.run_no.desc())
+        .limit(1)
+        .correlate(Document)
+        .scalar_subquery()
+    )
+    found = select(Document, newest).order_by(Document.created_at.desc(), Document.id.desc())
     if q:  # autoescape: % and _ are ordinary characters
         found = found.where(
             or_(
@@ -440,13 +468,18 @@ def list_documents(
         found = found.where(Document.doc_type == doc_type.value)
     if status:
         found = found.where(Document.status == status.value)
+    if outcome:
+        found = found.where(newest == outcome.value)
     if cursor:
         found = found.where(tuple_(Document.created_at, Document.id) < _decode_cursor(cursor))
-    rows = db.scalars(found.limit(limit + 1)).all()  # one extra shows whether there is more
+    rows = db.execute(found.limit(limit + 1)).all()  # one extra shows whether there is more
     page = rows[:limit]
     return DocumentList(
-        items=[DocumentOut.model_validate(row) for row in page],
-        next_cursor=_encode_cursor(page[-1]) if len(rows) > limit else None,
+        items=[
+            ListedDocument(**DocumentOut.model_validate(row).model_dump(), outcome=result)
+            for row, result in page
+        ],
+        next_cursor=_encode_cursor(page[-1][0]) if len(rows) > limit else None,
     )
 
 

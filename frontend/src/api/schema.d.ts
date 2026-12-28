@@ -502,18 +502,29 @@ export interface components {
         };
         /** CaseOut */
         CaseOut: {
+            /** @description `closed`: by itself, because the invoice matches now. Nobody has cleared or approved it. It opens again if a later result doesn't match. */
             status: components["schemas"]["CaseStatus"];
+            /**
+             * Closed Because
+             * @description Only when `closed`: the codes of the reasons it was open for.
+             */
+            closed_because: string[] | null;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /**
          * CaseStatus
          * @enum {string}
          */
-        CaseStatus: "open" | "decided";
+        CaseStatus: "open" | "closed" | "decided";
         /** ChangeIn */
         ChangeIn: {
             /**
@@ -714,7 +725,7 @@ export interface components {
         /** DocumentList */
         DocumentList: {
             /** Items */
-            items: components["schemas"]["DocumentOut"][];
+            items: components["schemas"]["ListedDocument"][];
             /**
              * Next Cursor
              * @description Send it back as `cursor`. Null on the last page.
@@ -986,6 +997,49 @@ export interface components {
          * @enum {string}
          */
         LinkedVia: "gstin" | "person";
+        /** ListedDocument */
+        ListedDocument: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            doc_type: components["schemas"]["DocumentType"];
+            status: components["schemas"]["DocumentStatus"];
+            /** @description Set only when the status is `failed`. `unreadable_scan`: no page is clear enough to read. `scan_failed`: reading a scanned page took too long or crashed. `no_text_layer`: a scan from before Mizan could read them; retry it. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again. */
+            failure_reason: components["schemas"]["FailureReason"] | null;
+            /**
+             * File Name
+             * @description The uploader's name for the file. Only a label.
+             */
+            file_name: string;
+            /** Page Count */
+            page_count: number;
+            /**
+             * Document Number
+             * @description Empty until the document has been read.
+             */
+            document_number: string | null;
+            /**
+             * Vendor Name
+             * @description As printed on the document. Empty until read.
+             */
+            vendor_name: string | null;
+            /** @description What the AI thinks the document is. */
+            detected_type: components["schemas"]["DetectedType"] | null;
+            /**
+             * Type Mismatch
+             * @description `detected_type` differs from `doc_type`. The document isn't matched until a person chooses the type.
+             */
+            type_mismatch: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** @description The newest result of an invoice. Null for other documents, and until the invoice has been checked. `MATCHED` means ready to clear, not approved. */
+            outcome: components["schemas"]["Outcome"] | null;
+        };
         /**
          * Mark
          * @enum {string}
@@ -1472,6 +1526,8 @@ export interface operations {
                 q?: string;
                 doc_type?: components["schemas"]["DocumentType"] | null;
                 status?: components["schemas"]["DocumentStatus"] | null;
+                /** @description Only invoices whose newest result is this one */
+                outcome?: components["schemas"]["Outcome"] | null;
                 cursor?: string | null;
                 limit?: number;
             };

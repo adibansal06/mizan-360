@@ -386,6 +386,24 @@
             }
           },
           {
+            "name": "outcome",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Outcome"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only invoices whose newest result is this one",
+              "title": "Outcome"
+            },
+            "description": "Only invoices whose newest result is this one"
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -1705,18 +1723,41 @@
       "CaseOut": {
         "properties": {
           "status": {
-            "$ref": "#/components/schemas/CaseStatus"
+            "$ref": "#/components/schemas/CaseStatus",
+            "description": "`closed`: by itself, because the invoice matches now. Nobody has cleared or approved it. It opens again if a later result doesn't match."
+          },
+          "closed_because": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Because",
+            "description": "Only when `closed`: the codes of the reasons it was open for."
           },
           "created_at": {
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
           }
         },
         "type": "object",
         "required": [
           "status",
-          "created_at"
+          "closed_because",
+          "created_at",
+          "updated_at"
         ],
         "title": "CaseOut"
       },
@@ -1724,6 +1765,7 @@
         "type": "string",
         "enum": [
           "open",
+          "closed",
           "decided"
         ],
         "title": "CaseStatus"
@@ -2194,7 +2236,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/DocumentOut"
+              "$ref": "#/components/schemas/ListedDocument"
             },
             "type": "array",
             "title": "Items"
@@ -2960,6 +3002,113 @@
           "person"
         ],
         "title": "LinkedVia"
+      },
+      "ListedDocument": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "doc_type": {
+            "$ref": "#/components/schemas/DocumentType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DocumentStatus"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FailureReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set only when the status is `failed`. `unreadable_scan`: no page is clear enough to read. `scan_failed`: reading a scanned page took too long or crashed. `no_text_layer`: a scan from before Mizan could read them; retry it. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again."
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name",
+            "description": "The uploader's name for the file. Only a label."
+          },
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count"
+          },
+          "document_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Number",
+            "description": "Empty until the document has been read."
+          },
+          "vendor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Name",
+            "description": "As printed on the document. Empty until read."
+          },
+          "detected_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DetectedType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the AI thinks the document is."
+          },
+          "type_mismatch": {
+            "type": "boolean",
+            "title": "Type Mismatch",
+            "description": "`detected_type` differs from `doc_type`. The document isn't matched until a person chooses the type."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Outcome"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest result of an invoice. Null for other documents, and until the invoice has been checked. `MATCHED` means ready to clear, not approved."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "doc_type",
+          "status",
+          "failure_reason",
+          "file_name",
+          "page_count",
+          "document_number",
+          "vendor_name",
+          "detected_type",
+          "type_mismatch",
+          "created_at",
+          "outcome"
+        ],
+        "title": "ListedDocument"
       },
       "Mark": {
         "type": "string",

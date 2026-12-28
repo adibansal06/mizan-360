@@ -28,7 +28,7 @@ from tests.test_documents import (  # noqa: F401 - fixtures
     stranger,
     upload,
 )
-from tests.test_runs import add_policy, can_match  # noqa: F401 - a fixture
+from tests.test_runs import add_policy, vendor_confirmed  # noqa: F401 - a fixture
 
 pytestmark = pytest.mark.usefixtures("users")
 
@@ -83,10 +83,9 @@ def test_the_result_explains_itself(invoice: str, manager: TestClient) -> None:
     run = found["run"]
     assert (run["outcome"], run["run_no"], run["policy_version"]) == ("MISMATCH", 1, 1)
     assert run["limits"]["price_abs"] == "50.00"
-    assert "DUPLICATE_SOFT" in run["not_checked"]
+    assert run["not_checked"] == ["VENDOR_CONSISTENCY"]  # the vendor is only new
     assert [(r["outcome"], r["rule"], r["code"], r["line"]) for r in run["reasons"]] == [
         ("MISMATCH", "QTY_VS_RECEIVED", None, 1),
-        ("NEEDS_REVIEW", None, "checks_not_built", None),
         ("NEEDS_REVIEW", None, "vendor_unconfirmed", None),
     ]
     first = run["reasons"][0]
@@ -195,9 +194,7 @@ def test_a_rejected_invoice_is_not_checked_again_and_no_longer_counts(
     first = read(app, org, "D13/po", "D13/grn-1", "D13/invoice-1")
     assert decide(manager, first).status_code == 201
     second = read(app, org, "D13/invoice-2")
-    assert {r["code"] for r in result(manager, second)["run"]["reasons"]} == {
-        "vendor_unconfirmed", "checks_not_built",
-    }  # fmt: skip
+    assert {r["code"] for r in result(manager, second)["run"]["reasons"]} == {"vendor_unconfirmed"}
     assert result(manager, first)["run"]["run_no"] == 1
 
 
@@ -215,7 +212,7 @@ def test_a_matched_invoice_has_nothing_to_hold_or_reject(
     app: FastAPI,
     org: UUID,
     manager: TestClient,
-    can_match: None,  # noqa: F811
+    vendor_confirmed: None,  # noqa: F811
 ) -> None:
     matched = read(app, org, "D01/po", "D01/grn-1", "D01/invoice")
     found = result(manager, matched)

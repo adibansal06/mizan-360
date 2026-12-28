@@ -28,6 +28,13 @@ export const canConfirmVendor = (me: Me) => me.role === "manager"; // or add a G
 const isBeingRead = (document: Schemas["DocumentOut"]) =>
   document.status === "uploaded" || document.status === "processing";
 
+/** It was read a moment ago, so its result is still coming. Later, a page stops asking for it. */
+const isBeingChecked = (item: Schemas["ListedDocument"]) =>
+  item.doc_type === "invoice" &&
+  item.outcome === null &&
+  item.status !== "failed" &&
+  Date.now() - Date.parse(item.created_at) < 10 * 60_000;
+
 /** Will it change by itself? Only then does a page keep asking. */
 export const isBusy = (document: Document) =>
   isBeingRead(document) || document.check_status === "waiting";
@@ -41,7 +48,10 @@ export function useDocuments(filters: Filters) {
     queryFn: ({ signal }) =>
       unwrap(api.GET("/api/v1/documents", { params: { query: filters }, signal })),
     placeholderData: keepPreviousData,
-    refetchInterval: ({ state }) => (state.data?.items.some(isBeingRead) ? POLL_MS : false),
+    refetchInterval: ({ state }) =>
+      state.data?.items.some((item) => isBeingRead(item) || isBeingChecked(item))
+        ? POLL_MS
+        : false,
   });
 }
 

@@ -10,11 +10,11 @@ from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, exists, false, or_, select, text
-from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy import ColumnElement, Engine, Select, exists, false, func, or_, select, text
+from sqlalchemy.orm import Session, aliased
 
-from mizan import jobs, records, vendors
+from mizan import audit, jobs, records, vendors
+from mizan.db import scope_to_org
 from mizan.jobs import ClaimedJob
 from mizan.models import (
     Approval,
@@ -27,6 +27,7 @@ from mizan.models import (
     InvoiceLine,
     Job,
     LineResultRow,
+    Org,
     PoLine,
     PurchaseOrder,
     ReconciliationRun,
@@ -177,6 +178,37 @@ def _check_copies(db: Session, job: ClaimedJob, checked: Sequence[Invoice]) -> N
             )  # fmt: skip
 
 
+def check_old_results(engine: Engine) -> int:
+    """Queues a check of every undecided invoice whose result comes from an older version of the
+    rules. The worker calls this when it starts. Each result is queued once, however often."""
+    queued = 0
+    with Session(engine) as db:
+        orgs = db.scalars(select(Org.id)).all()
+    for org_id in orgs:
+        with Session(engine) as db, db.begin():
+            scope_to_org(db, org_id)
+            newer = aliased(ReconciliationRun)
+            old = (
+                select(Invoice.document_id, ReconciliationRun.id)
+                .join(ReconciliationRun, ReconciliationRun.invoice_id == Invoice.id)
+                .where(
+                    ReconciliationRun.engine_version != VERSION,
+                    ~exists().where(
+                        newer.invoice_id == ReconciliationRun.invoice_id,
+                        newer.run_no > ReconciliationRun.run_no,
+                    ),
+                    ~_decided(),
+                )
+                .order_by(ReconciliationRun.id)
+            )
+            for document_id, run_id in db.execute(old).all():
+                queued += jobs.enqueue(
+                    db, "reconcile", {"document_id": str(document_id)}, org_id=org_id,
+                    key=f"{records.check_prefix(document_id)}rules-{VERSION}:{run_id}",
+                )  # fmt: skip
+    return queued
+
+
 def _rejected() -> Any:
     return exists().where(Approval.invoice_id == Invoice.id, Approval.decision == "reject")
 
@@ -309,12 +341,55 @@ def _store(
     db.add(run)
     db.flush()
     _store_details(db, run.id, result)
-    if result.outcome not in _MATCHED:
-        db.execute(
-            insert(Case)
-            .values(invoice_id=invoice.id)
-            .on_conflict_do_nothing(index_elements=["org_id", "invoice_id"])
-        )
+    if result.outcome in _MATCHED:
+        _close_case(db, run, last)
+    else:
+        _open_case(db, run)
+
+
+# A case that waits for nothing else needs no person once the invoice matches.
+_CLOSES_BY_ITSELF = frozenset({"vendor_unconfirmed", "checks_not_built"})
+
+
+def _case_of(db: Session, run: ReconciliationRun) -> Case | None:
+    return db.scalar(
+        select(Case)
+        .where(Case.invoice_id == run.invoice_id)
+        .execution_options(populate_existing=True)
+    )
+
+
+def _close_case(db: Session, run: ReconciliationRun, last: ReconciliationRun | None) -> None:
+    """Only if the result before this one had no other reason, and no person has put the invoice on
+    hold. Closing isn't a decision: the invoice still has to be cleared by a person."""
+    case = _case_of(db, run)
+    if case is None or case.status != "open" or last is None:
+        return
+    why = {reason.code or reason.rule_id or "" for reason in reasons_of(db, last.id)
+           if reason.outcome not in _MATCHED}  # fmt: skip
+    if not why or not why <= _CLOSES_BY_ITSELF:
+        return
+    if db.scalar(select(Approval.id).where(Approval.invoice_id == run.invoice_id).limit(1)):
+        return
+    case.status, case.closed_because, case.updated_at = "closed", sorted(why), func.now()
+    _record(db, "case.closed", run, was_open_for=sorted(why))
+
+
+def _open_case(db: Session, run: ReconciliationRun) -> None:
+    case = _case_of(db, run)
+    if case is None:
+        db.add(Case(invoice_id=run.invoice_id))
+    elif case.status == "closed":
+        case.status, case.closed_because, case.updated_at = "open", None, func.now()
+        _record(db, "case.opened_again", run)
+    db.flush()
+
+
+def _record(db: Session, action: str, run: ReconciliationRun, **more: list[str]) -> None:
+    audit.record(
+        db, action, entity_type="invoice", entity_id=run.invoice_id, org_id=run.org_id,
+        after={"run_id": str(run.id), "outcome": run.outcome, **more},
+    )  # fmt: skip
 
 
 def _store_details(db: Session, run_id: UUID, result: Result) -> None:

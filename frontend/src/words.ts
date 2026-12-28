@@ -55,6 +55,12 @@ export const CORRECTED: Record<Schemas["CorrectionAction"], Words> = {
   not_printed: { label: "Not printed, says a person", tone: "blue" },
 };
 
+/** What a case was waiting for, when it closed by itself. */
+export const WAITED_FOR: Record<string, string> = {
+  vendor_unconfirmed: "the vendor wasn't confirmed",
+  checks_not_built: "Mizan couldn't do every check yet",
+};
+
 /** Why the result names a value that rests on a person's word. */
 export const MARK: Record<Schemas["Mark"], Words> = {
   changed: { label: "Changed by a person", tone: "amber" },

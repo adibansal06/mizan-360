@@ -2,7 +2,7 @@
 
 > Hand-off note for the next work session. Update at the end of every session.
 
-**Updated:** 2026-12-28 · **Live:** https://mizan.abansal.dev · **Day:** 4 in progress: the policy documents are merged (PR #8, `1659fc4`); part 2, vendor linking, is merged (PR #9, `3ddc886`); part 3, corrections, is merged (PR #10, `34fdd1c`); part 4, fewer needless flags, is merged (PR #11, `06b4ace`); part 5, scans and photos, is on branch `day-4-scans`, waiting for the owner's review; document indexing is next; Day 3 is merged, with three items still open (below); Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`; Day 3 in PR #7, `0254936`) · **Deadline:** 2 Jan 2027
+**Updated:** 2026-12-28 · **Live:** https://mizan.abansal.dev · **Day:** 5 in progress: part 1, all checks of the policy, is on branch `day-5-checks`, waiting for the owner's review. Day 4: the policy documents are merged (PR #8, `1659fc4`); part 2, vendor linking, is merged (PR #9, `3ddc886`); part 3, corrections, is merged (PR #10, `34fdd1c`); part 4, fewer needless flags, is merged (PR #11, `06b4ace`); part 5, scans and photos, is merged (PR #12, `d7899ee`); document indexing is still open; Day 3 is merged, with three items still open (below); Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`; Day 3 in PR #7, `0254936`) · **Deadline:** 2 Jan 2027
 **Design baseline:** Technical Design v0.4.1 plus the v0.6 addendum (API-first, 24 Dec; the addendum wins), `docs/ARCHITECTURE.md`
 **Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
@@ -88,6 +88,13 @@
   - `jobs.renew()` starts a job's lease again before each page. Pages that are saved aren't read twice.
   - Practice scans: `uv run --project ../backend python -m generators.scans` (from `data/`) redraws them. Eval split and tag `practice-scans`; the report now counts `critical_verified_but_wrong`. The generator uses Pillow, which comes with reportlab and isn't in our own list of development packages.
   - Not clicked through in a browser yet. Run `alembic upgrade head` with the worker stopped, then start the new worker and api.
+- **Day 5, part 1 (all checks of the policy; no AI call; Pillow added to the development packages):** engine version 3, `reconciliation/gst.py`, `reconciliation/invoice_numbers.py`, migration 0012. An invoice can be `MATCHED` for the first time.
+  - Sums, tax, currency and unit; both duplicate rules, with a link to the other invoice. The assumptions are in policy §3.
+  - A case that waited only for its vendor or for a missing check closes by itself, and opens again if something is wrong later.
+  - When the worker starts, it checks every undecided invoice with an older result once.
+  - The checks of one client now run one after the other. Without that, two copies on different orders could both pass (tested by removing the lock).
+  - X01 of the local data now says "wrong kind of GST": it charges CGST and SGST from another state.
+  - Run `alembic upgrade head` with the worker stopped, then start the new worker.
 
 ## Known limits
 - **A scan needs much more checking than a digital document.** That is intended.
@@ -96,7 +103,7 @@
 - **A blank page in a scanned PDF counts as unreadable,** so its document stays in review.
 - **Digital PDFs with a scanned page that were read before 28 Dec** keep that page as unreadable. Retry isn't offered for them.
 - iPhone photos in HEIC format are refused; JPG and PNG work.
-- **A row can't be added or deleted.** If one is missing, a Finance Manager must put the invoice on hold. Mizan doesn't notice it by itself until `TOTALS` exists (Day 5).
+- **A row can't be added or deleted.** If one is missing, a Finance Manager must put the invoice on hold. `TOTALS` notices it when the subtotal no longer fits.
 - **A misread supplier name already saved beside a GSTIN can't be deleted.** It can cause a wrong suggestion, never a link.
 - **A supplier without a GSTIN can't become a vendor yet,** so its invoices stay in `NEEDS_REVIEW`.
 - The document list shows the name as printed. The search also finds the linked vendor's name, so a row can be found by a name that it doesn't show.
@@ -108,8 +115,8 @@
 
 ## Found while checking the screens, not fixed
 - **A file uploaded under the wrong type can't be changed by uploading it again.** The API lets a person choose the type only when the AI saw a different type. Otherwise the screen says how it was saved and links to it. **Owner, 27 Dec: leave it. Withdraw (Day 5) must allow the same file to be uploaded again under another type.**
-- **The document list shows "Read" for an invoice with a mismatch,** so nobody can see from the list which invoices need work. **Day 5,** together with the "my open cases" list.
-- **EXT-09 (owner, 27 Dec): a GSTIN is never repaired.** The catalogue says so now, but the dataset's hand-written expected flags for two scoring cases still say `repaired`. Change them to `invalid_gstin` before the outcome scorer (Day 5).
+- **"My open cases" list:** not built yet. The document list shows each invoice's result, with a filter (Day 5, part 1).
+- **EXT-09 (owner, 27 Dec): a GSTIN is never repaired.** The catalogue says so now, but the dataset's hand-written expected flags for two scoring cases still say `repaired`. **Still to do, by the owner or on their word, before the scorer runs on the eval split:** change them to `invalid_gstin`. Claude Code didn't open those files.
 
 ## Still open in Day 3
 The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
@@ -139,17 +146,15 @@ The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
 
    A role-played session doesn't count, so they would stay assumptions.
 3. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
-4. Owner: review `day-4-scans`. Try D01 and D04 with real readings. Then the rest of "Still open in Day 3".
-   - **Day 5, test first:** `LINE_ARITHMETIC` (quantity times price) must catch the row's total with tax read as the amount in **every** row. The page check can't (ADR-006a, accepted until then). Show it on a new practice layout, not on H05 or H06.
-   - **Day 5:** when a new check gives `MATCHED`, a case that is open only because of `vendor_unconfirmed` or `checks_not_built` must close by itself. Today nothing closes it.
-   - **Day 5:** the outcome scorer must compare **reasons and flags** as well as outcomes, because some cases have two problems with the same outcome. Also add the other triggers for a new check, including **after a reject**: today other invoices on the order are only checked again when the next document arrives.
+4. Owner: review `day-5-checks`. Try D01 and D04 with real readings. Then the rest of "Still open in Day 3".
+   - **Day 5, next parts:** goods or service action, withdraw and restore, revised invoices, saving new policy versions, case owner, and a new check **after a reject**: today other invoices on the order are only checked again when the next document arrives.
+   - **Day 6, test first: duplicates.** Clear and approve must take `vendors.lock` and look for copies again before they save. An approved invoice always counts as the other one, also if it came in later (`runs._copies` has the rule, but nothing can be approved yet).
+   - **The outcome scorer knows the flags of the dev sets only.** `missing_gstin`, `missing_hsn`, `tax_inclusive`, `po_not_found` and `type_mismatch` need a mapping in `eval/outcomes.py` before the eval split.
    - **Day 6, test first:** once an invoice is cleared or approved, its order and receipts can't be corrected (409 `already_decided`), under the old or the new order number. A rejected invoice doesn't block it. The rule is written (`runs.keeps_from_correcting`), but has no test for cleared or approved, because neither exists yet.
    - **Day 6:** use `records.who_settled_critical_fields()` in clear and approve.
    - **Day 6:** decide whether the person who confirmed a new vendor may also approve that vendor's invoices.
    - **Day 6, before any clear or approve exists: a trap that can pay twice.** `_earlier()` in `mizan/reconciliation/runs.py` chooses "earlier" invoices by invoice date. An invoice dated 10 September is approved; then one dated 5 September arrives for the same goods. The new one doesn't count the approved one, because its date is later, and the approved one is already decided. **From Day 6, a cleared or approved invoice always counts, whatever its date.** The first Day 6 test is exactly this case.
-5. Claude Code, Day 5, written first, with the duplicate rule: unit tests for a **similar number and different POs** (REL-17), including the year-end case (REL-18: same number, 31 March and 1 April, different POs) and the leading-zero case (`INV-0045` and `INV-45`). Also, while the vendor is unconfirmed (policy §3):
-   - **PO lookup:** one PO found (no `HOLD`, at best `NEEDS_REVIEW (vendor_unconfirmed)`, other rules still run), none found (no-valid-PO rules) and another client's PO never found. (Confirming the vendor re-runs reconciliation: done on Day 4.)
-   - **Duplicates:** an exact match against the suggested vendor is `NEEDS_REVIEW (possible_duplicate)`, then `HOLD (duplicate)` after confirmation; with no suggested vendor, the check runs after confirmation.
+5. Check that the GST rates in `reconciliation/gst.py` agree with the official notifications (cbic-gst.gov.in couldn't be opened; the list comes from third-party copies).
 6. Check free disk space before Day 2–3 (local Docker); not urgent.
 
 ## Blockers / waiting on
