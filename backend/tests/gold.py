@@ -15,14 +15,21 @@ from tests import extra_cases
 
 assert REPO_ROOT is not None
 CASES = REPO_ROOT / "eval" / "datasets" / "ap_cases"
+PRACTICE = REPO_ROOT / "eval" / "datasets" / "practice"
 DEV_FILES = [
     f"D{n:02}/{gold.name.removesuffix('.gold.json')}"
     for n in range(1, 21)
     for gold in sorted((CASES / f"D{n:02}").glob("*.gold.json"))
 ]
 
+# H01 to H04. H05 and H06 are the exam (generators/cases_practice.py).
+PRACTICE_FILES = [f"H{n:02}/{name}" for n in range(1, 5) for name in ("grn-1", "invoice", "po")]
+EXAM_FILES = [f"H{n:02}/{name}" for n in (5, 6) for name in ("grn-1", "invoice", "po")]
+
 
 def _folder(name: str) -> Path:
+    if name.startswith("H"):
+        return PRACTICE
     return extra_cases.folder() if name.startswith("X") else CASES
 
 

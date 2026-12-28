@@ -1,0 +1,381 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Kalpanik Fasteners Pvt. Ltd.",
+    "raw_text": "Kalpanik Fasteners Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "03ZQACK0000A1ZC",
+    "raw_text": "03ZQACK0000A1ZC",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "KFPL/26-27/1184",
+    "raw_text": "KFPL/26-27/1184",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-08-31",
+    "raw_text": "31-Aug-2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2026-09-30",
+    "raw_text": "30-Sep-2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-7101",
+    "raw_text": "NIS-PO-7101",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "INR",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "14860.00",
+    "raw_text": "14,860.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": "2674.80",
+    "raw_text": "2,674.80",
+    "page": 1,
+    "null_reason": null
+  },
+  "grand_total": {
+    "value": "17534.80",
+    "raw_text": "17,534.80",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": "9",
+    "raw_text": "9%",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst": {
+    "value": "1337.40",
+    "raw_text": "1,337.40",
+    "page": 1,
+    "null_reason": null
+  },
+  "sgst_rate": {
+    "value": "9",
+    "raw_text": "9%",
+    "page": 1,
+    "null_reason": null
+  },
+  "sgst": {
+    "value": "1337.40",
+    "raw_text": "1,337.40",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "KF-HB-M12X80",
+        "raw_text": "KF-HB-M12X80",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Hex bolt M12 x 80 mm, grade 8.8, hot dip galvanised, part threaded",
+        "raw_text": "Hex bolt M12 x 80 mm, grade 8.8, hot dip galvanised, part threaded",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "73181500",
+        "raw_text": "73181500",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "400",
+        "raw_text": "400",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "18.50",
+        "raw_text": "18.50",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "7400.00",
+        "raw_text": "7,400.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "KF-NN-M12",
+        "raw_text": "KF-NN-M12",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Nyloc nut M12, grade 8, zinc plated, blue passivated",
+        "raw_text": "Nyloc nut M12, grade 8, zinc plated, blue passivated",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "73181600",
+        "raw_text": "73181600",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "400",
+        "raw_text": "400",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "6.25",
+        "raw_text": "6.25",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "2500.00",
+        "raw_text": "2,500.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "KF-WS-M12",
+        "raw_text": "KF-WS-M12",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Flat washer M12, zinc plated, form A",
+        "raw_text": "Flat washer M12, zinc plated, form A",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "73182200",
+        "raw_text": "73182200",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "800",
+        "raw_text": "800",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "1.40",
+        "raw_text": "1.40",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "1120.00",
+        "raw_text": "1,120.00",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "KF-AN-M16",
+        "raw_text": "KF-AN-M16",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Anchor bolt M16 x 125 mm with nut and washer, sleeve type for concrete",
+        "raw_text": "Anchor bolt M16 x 125 mm with nut and washer, sleeve type for concrete",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "73181500",
+        "raw_text": "73181500",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "60",
+        "raw_text": "60",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "64.00",
+        "raw_text": "64.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "3840.00",
+        "raw_text": "3,840.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

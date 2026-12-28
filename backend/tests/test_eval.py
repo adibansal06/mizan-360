@@ -212,3 +212,20 @@ def test_a_changed_answer_file_changes_the_gold_hash(
     answers = tmp_path / "D04" / "po.gold.json"
     answers.write_text(answers.read_text("utf-8").replace("Northline", "Southline"), "utf-8")
     assert extraction.gold_hash(D04) != before
+
+
+def test_a_run_stops_before_it_goes_over_the_limit_on_calls(tmp_path: Any) -> None:
+    uploads = list(uploads_of(D04))
+    ai, provider = make_ai(down(), perfect(uploads[0].where), perfect(uploads[1].where))
+    ai = replace(ai, provider=Recording(provider, tmp_path))
+    result = extraction.run(
+        uploads, ai, Decimal(1), pages_of=pages_of, sleep=lambda _: None, max_calls=2
+    )
+    assert result.stopped == f"--max-calls reached at {uploads[1].where}"  # the failed one counts
+    assert len(provider.requests) == 2
+
+
+def test_the_exam_reports_only_totals() -> None:
+    cases = extraction.cases_of("practice-exam")
+    found = extraction.report(extraction.Run(), Ai(model=MODEL), cases, "test")
+    assert found["failures"] is None and found["per_document"] is None

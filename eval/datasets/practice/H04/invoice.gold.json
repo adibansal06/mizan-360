@@ -1,0 +1,195 @@
+{
+  "doc_type": "invoice",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Kahani Safety Products LLP",
+    "raw_text": "Kahani Safety Products LLP",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "07ZQFFK0000F1ZJ",
+    "raw_text": "07ZQFFK0000F1ZJ",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_name": {
+    "value": "Northline Industrial Supplies Pvt. Ltd.",
+    "raw_text": "Northline Industrial Supplies Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "buyer_gstin": {
+    "value": "03ZQXCN0000K1Z1",
+    "raw_text": "03ZQXCN0000K1Z1",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "KSP-26-0288",
+    "raw_text": "KSP-26-0288",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-09-15",
+    "raw_text": "15/09/2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "due_date": {
+    "value": "2026-10-15",
+    "raw_text": "15/10/2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-7104",
+    "raw_text": "NIS-PO-7104",
+    "page": 1,
+    "null_reason": null
+  },
+  "place_of_supply": {
+    "value": "03",
+    "raw_text": "Punjab (03)",
+    "page": 1,
+    "null_reason": null
+  },
+  "currency": {
+    "value": "INR",
+    "raw_text": "₹",
+    "page": 1,
+    "null_reason": null
+  },
+  "subtotal": {
+    "value": "51775.00",
+    "raw_text": "₹ 51,775.00",
+    "page": 1,
+    "null_reason": null
+  },
+  "discount": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "tax_total": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "grand_total": {
+    "value": "61094.50",
+    "raw_text": "₹ 61,094.50",
+    "page": 1,
+    "null_reason": null
+  },
+  "cgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "cgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst_rate": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "sgst": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "igst_rate": {
+    "value": "18",
+    "raw_text": "18%",
+    "page": 1,
+    "null_reason": null
+  },
+  "igst": {
+    "value": "9319.50",
+    "raw_text": "₹ 9,319.50",
+    "page": 1,
+    "null_reason": null
+  },
+  "round_off": {
+    "value": null,
+    "raw_text": null,
+    "page": null,
+    "null_reason": "not_present"
+  },
+  "extra_charges": [],
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "null_reason": "not_present"
+      },
+      "description": {
+        "value": "Full body safety harness with double lanyard, shock absorber and scaffold hooks, polyester webbing, universal size, class L",
+        "raw_text": "Full body safety harness with double lanyard, shock absorber and scaffold hooks, polyester webbing, universal size, class L",
+        "page": 1,
+        "null_reason": null
+      },
+      "hsn_sac": {
+        "value": "63079090",
+        "raw_text": "63079090",
+        "page": 1,
+        "null_reason": null
+      },
+      "qty": {
+        "value": "25",
+        "raw_text": "25",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "NOS",
+        "raw_text": "NOS",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit_price": {
+        "value": "2180.00",
+        "raw_text": "₹ 2,180.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "discount": {
+        "value": "2725.00",
+        "raw_text": "₹ 2,725.00",
+        "page": 1,
+        "null_reason": null
+      },
+      "tax_rate": {
+        "value": "18",
+        "raw_text": "18%",
+        "page": 1,
+        "null_reason": null
+      },
+      "amount": {
+        "value": "51775.00",
+        "raw_text": "₹ 51,775.00",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}

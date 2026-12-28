@@ -33,6 +33,8 @@ from mizan.prices import PRICES_VERSION, cost
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ROOT / "eval" / "datasets" / "ap_cases"
+PRACTICE = ROOT / "eval" / "datasets" / "practice"
+PRACTICE_SPLITS = ("practice", "practice-exam")  # H01-H04, and H05-H06
 
 
 @dataclass(frozen=True)
@@ -51,9 +53,13 @@ class Upload:
         return bool(self.truth["doc_type"] == self.doc_type)
 
 
-def manifest() -> dict[str, Any]:
-    result: dict[str, Any] = json.loads((CASES / "manifest.json").read_text("utf-8"))
+def manifest(root: Path = CASES) -> dict[str, Any]:
+    result: dict[str, Any] = json.loads((root / "manifest.json").read_text("utf-8"))
     return result
+
+
+def folder_of(case: str) -> Path:
+    return (PRACTICE if case.startswith("H") else CASES) / case
 
 
 def dataset_hash(cases: Iterable[dict[str, Any]]) -> str:
@@ -65,18 +71,22 @@ def gold_hash(cases: Iterable[dict[str, Any]]) -> str:
     """Over the answer files as they are now. dataset_hash covers the documents and the answers
     together, so it can't tell which of them changed."""
     names = sorted(
-        f"{case['id']}/{file['name']}"
+        (case["id"], file["name"])
         for case in cases
         for file in case["files"]
         if file["name"].endswith(".gold.json")
     )
-    listed = [f"{name}:{hashlib.sha256((CASES / name).read_bytes()).hexdigest()}" for name in names]
+    listed = [
+        f"{case}/{name}:{hashlib.sha256((folder_of(case) / name).read_bytes()).hexdigest()}"
+        for case, name in names
+    ]
     return hashlib.sha256("\n".join(listed).encode()).hexdigest()
 
 
 def cases_of(split: str, only: tuple[str, str] | None = None) -> list[dict[str, Any]]:
+    root = PRACTICE if split in PRACTICE_SPLITS else CASES
     return [
-        case for case in manifest()["cases"]
+        case for case in manifest(root)["cases"]
         if case["split"] == split and (only is None or only[0] <= case["id"] <= only[1])
     ]  # fmt: skip
 
@@ -85,7 +95,7 @@ def uploads_of(cases: Iterable[dict[str, Any]]) -> Iterator[Upload]:
     """Each file as its own type, plus those that the case uploads as another type. Files of a
     type that can't be uploaded yet (credit notes) are left out."""
     for case in cases:
-        folder = CASES / case["id"]
+        folder = folder_of(case["id"])
         for file in case["files"]:
             if file["name"].endswith(".pdf"):
                 truth = _gold(folder, file["name"])
@@ -112,7 +122,9 @@ class MemoryLedger:
         max_cost: Decimal,
         pause: float = 0,
         sleep: Callable[[float], None] = time.sleep,
+        max_calls: int | None = None,
     ) -> None:
+        self._max_calls = max_calls
         self._pause, self._sleep = pause, sleep
         self._next_call = time.monotonic()
         self._document_budget, self._max_cost = document_budget, max_cost
@@ -124,6 +136,9 @@ class MemoryLedger:
         self._document = Decimal(0)
 
     def reserve(self, request: LLMRequest, worst: Decimal) -> Decimal:
+        asked = sum(not call["stored"] for call in self.calls)  # a failed call counts too
+        if self._max_calls is not None and asked >= self._max_calls:
+            raise MaxCallsReached
         if self.spent + worst > self._max_cost:
             raise MaxCostReached
         if self._document + worst > self._document_budget:
@@ -166,6 +181,10 @@ class MaxCostReached(Exception):
     """The run stops before a call that could go over --max-cost."""
 
 
+class MaxCallsReached(Exception):
+    """The run stops before a call that would go over --max-calls."""
+
+
 @dataclass
 class DocumentResult:
     where: str
@@ -189,7 +208,7 @@ Pages = Callable[[Upload], list[tuple[pdf.PageText, bytes]]]
 
 
 def pages_of(upload: Upload) -> list[tuple[pdf.PageText, bytes]]:
-    data = (CASES / upload.case / upload.file).read_bytes()
+    data = (folder_of(upload.case) / upload.file).read_bytes()
     return [
         (page, pdf.page_image(data, number))
         for number, page in enumerate(pdf.read_pages(data), start=1)
@@ -204,10 +223,11 @@ def run(
     pages_of: Pages = pages_of,
     sleep: Callable[[float], None] = time.sleep,
     pause: float = 0,
+    max_calls: int | None = None,
     progress: Callable[[DocumentResult], None] = lambda _: None,
 ) -> Run:
     """`pause`: seconds between real calls, to stay under a limit per minute."""
-    ledger = MemoryLedger(ai.document_budget, max_cost, pause, sleep)
+    ledger = MemoryLedger(ai.document_budget, max_cost, pause, sleep, max_calls)
     result = Run()
     for upload in uploads:
         ledger.next_document()
@@ -216,6 +236,9 @@ def run(
             status, mismatch = _one(upload, ai, ledger, pages_of(upload), result, sleep)
         except MaxCostReached:
             result.stopped = f"--max-cost reached at {upload.where}"
+            break
+        except MaxCallsReached:
+            result.stopped = f"--max-calls reached at {upload.where}"
             break
         except LimitReached:
             result.stopped = f"rate_limited at {upload.where}"
@@ -299,7 +322,7 @@ def report(result: Run, ai: Ai, cases: list[dict[str, Any]], tag: str) -> dict[s
     spent = sum((d.cost_usd for d in documents), Decimal(0))
     calls = [call for d in documents for call in d.calls]
     new = [d for d in documents if not any(call["stored"] for call in d.calls)]
-    is_dev = all(case["split"] == "dev" for case in cases)
+    may_show = all(case["split"] in ("dev", "practice") for case in cases)
     return {
         "suite": "extraction",
         "tag": tag,
@@ -331,9 +354,10 @@ def report(result: Run, ai: Ai, cases: list[dict[str, Any]], tag: str) -> dict[s
         "flags": dict(score.flagged),
         "types": dict(result.wrong_type),
         "fields": {name: dict(counts) for name, counts in sorted(score.fields.items())},
-        # On the scoring half only totals: its mistakes must not steer the prompt or the rules.
-        "failures": score.failures if is_dev else None,
-        "per_document": [asdict(d) for d in documents] if is_dev else None,
+        # On the scoring half and the exam only totals:
+        # their mistakes must not steer the prompt or the rules.
+        "failures": score.failures if may_show else None,
+        "per_document": [asdict(d) for d in documents] if may_show else None,
     }
 
 

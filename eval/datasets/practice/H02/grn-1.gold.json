@@ -1,0 +1,212 @@
+{
+  "doc_type": "goods_receipt",
+  "pages": 1,
+  "vendor_name": {
+    "value": "Udaharan Bearings Pvt. Ltd.",
+    "raw_text": "Udaharan Bearings Pvt. Ltd.",
+    "page": 1,
+    "null_reason": null
+  },
+  "vendor_gstin": {
+    "value": "06ZQDCU0000D1ZN",
+    "raw_text": "06ZQDCU0000D1ZN",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_number": {
+    "value": "GRN-7102",
+    "raw_text": "GRN-7102",
+    "page": 1,
+    "null_reason": null
+  },
+  "document_date": {
+    "value": "2026-08-28",
+    "raw_text": "28-Aug-2026",
+    "page": 1,
+    "null_reason": null
+  },
+  "po_reference": {
+    "value": "NIS-PO-7102",
+    "raw_text": "NIS-PO-7102",
+    "page": 1,
+    "null_reason": null
+  },
+  "lines": [
+    {
+      "line_no": {
+        "value": "1",
+        "raw_text": "1",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "UB-6308-ZZ",
+        "raw_text": "UB-6308-ZZ",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Deep groove ball bearing, shielded on both sides, C3 clearance",
+        "raw_text": "Deep groove ball bearing, shielded on both sides, C3 clearance",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "PCS",
+        "raw_text": "PCS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "24",
+        "raw_text": "24",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "24",
+        "raw_text": "24",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "2",
+        "raw_text": "2",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "UB-22212-E",
+        "raw_text": "UB-22212-E",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Spherical roller bearing, cylindrical bore",
+        "raw_text": "Spherical roller bearing, cylindrical bore",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "PCS",
+        "raw_text": "PCS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "3",
+        "raw_text": "3",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "UB-SNL-512",
+        "raw_text": "UB-SNL-512",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Plummer block housing, cast iron, with two locating rings and felt seals",
+        "raw_text": "Plummer block housing, cast iron, with two locating rings and felt seals",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "SET",
+        "raw_text": "SET",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "6",
+        "raw_text": "6",
+        "page": 1,
+        "null_reason": null
+      }
+    },
+    {
+      "line_no": {
+        "value": "4",
+        "raw_text": "4",
+        "page": 1,
+        "null_reason": null
+      },
+      "item_code": {
+        "value": "UB-GR-3",
+        "raw_text": "UB-GR-3",
+        "page": 1,
+        "null_reason": null
+      },
+      "description": {
+        "value": "Bearing grease, 1 kg can",
+        "raw_text": "Bearing grease, 1 kg can",
+        "page": 1,
+        "null_reason": null
+      },
+      "unit": {
+        "value": "PCS",
+        "raw_text": "PCS",
+        "page": 1,
+        "null_reason": null
+      },
+      "received_qty": {
+        "value": "12",
+        "raw_text": "12",
+        "page": 1,
+        "null_reason": null
+      },
+      "rejected_qty": {
+        "value": "0",
+        "raw_text": "0",
+        "page": 1,
+        "null_reason": null
+      },
+      "accepted_qty": {
+        "value": "12",
+        "raw_text": "12",
+        "page": 1,
+        "null_reason": null
+      }
+    }
+  ]
+}
