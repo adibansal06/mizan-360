@@ -181,7 +181,7 @@ class ReceiptIn(_Document):
 
 
 class EarlierInvoice(_Document):
-    """An invoice on the same order that comes before this one and isn't rejected."""
+    """An invoice on the same order that counts before this one (runs._earlier)."""
 
     lines: list[Billed]
 

@@ -29,6 +29,7 @@ from mizan.models import (
 )
 from mizan.policy import CLIENT_APP_PERMISSIONS, Permission, Role, is_allowed
 from mizan.policy_config import DEFAULT_POLICY
+from mizan.reconciliation import runs
 from tests.conftest import as_app, csrf, log_in
 from tests.pdfs import make_pdf
 
@@ -230,8 +231,10 @@ def test_every_route_with_every_caller(
     use_key: Callable[..., ClientApp],
     route: tuple[str, str],
     caller: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     access = ROUTES[route]
+    monkeypatch.setattr(runs, "is_up_to_date", lambda *_: True)  # the result here is made up
     headers = {}
     expected = None  # the refusal's status and code, or None if the caller is let in
     if caller == "nobody":

@@ -89,14 +89,10 @@ def hash_of(snapshot: dict[str, Any]) -> str:
     return hashlib.sha256(text_.encode()).hexdigest()
 
 
-def lock(db: Session, invoice: Invoice) -> None:
-    """Until the transaction ends, nobody else checks or decides an invoice of the same order.
-    Otherwise two invoices could each miss the other's quantity and both pass."""
-    _lock(db, invoice.org_id, invoice.po_reference or str(invoice.id))
-
-
 def lock_order_of(db: Session, document: Document) -> None:
-    """The same lock, starting from any document. Take `vendors.lock` before it, never after."""
+    """Until the transaction ends, nobody else checks an invoice of this order. Otherwise two
+    invoices could each miss the other's quantity and both pass. Take `vendors.lock` before it,
+    never after. A decision needs only that one, because every check takes it too."""
     lock_orders(db, document, [order_number(db, document.id)])
 
 
@@ -140,15 +136,33 @@ def check_invoices(db: Session, job: ClaimedJob) -> None:
         concerned = Invoice.document_id == document_id
     policy = active_policy(db)
     config = RuleConfig.model_validate(policy.params)
-    undecided = select(Invoice).where(concerned, ~_rejected()).order_by(Invoice.id)
+    # A decided invoice keeps the result that a person has decided on.
+    undecided = select(Invoice).where(concerned, ~_decided()).order_by(Invoice.id)
     checked = db.scalars(undecided).all()
     for invoice in checked:
         snapshot = load(db, invoice)
         _store(db, invoice, policy.id, snapshot, config)
-    _check_copies(db, job, checked)
+    _check_copies(db, job.org_id, checked, job.id)
 
 
-def _check_copies(db: Session, job: ClaimedJob, checked: Sequence[Invoice]) -> None:
+def is_up_to_date(db: Session, invoice: Invoice, run: ReconciliationRun) -> bool:
+    """Would a check now use exactly what this result was based on? It also finds what no waiting
+    check of this order shows, such as a copy on another order."""
+    now = hash_of(load(db, invoice).model_dump(mode="json"))
+    return (run.rule_config_id, run.snapshot_hash, run.engine_version) == (
+        active_policy(db).id, now, VERSION,
+    )  # fmt: skip
+
+
+def after_final_decision(db: Session, invoice: Invoice, decision: UUID) -> None:
+    """Queues a check of the undecided invoices on the same order, and of those that this one may
+    be a copy of: a paid invoice counts from now on, and a rejected one no longer does."""
+    if others := undecided_invoices(db, [invoice.po_reference]):
+        vendors.check_documents(db, invoice.org_id, {others[0].document_id})  # checks all of them
+    _check_copies(db, invoice.org_id, [invoice], decision)
+
+
+def _check_copies(db: Session, org_id: UUID, checked: Sequence[Invoice], because: UUID) -> None:
     """Queues a check of every invoice on another order whose duplicates are no longer those that
     its result names, because one of these has arrived or changed. That check then stores the new
     ones, so this ends."""
@@ -163,7 +177,7 @@ def _check_copies(db: Session, job: ClaimedJob, checked: Sequence[Invoice]) -> N
             or_(Document.vendor_id == vendor_id, Document.vendor_id.is_(None))
         )
         found = select(Invoice).where(
-            or_(Invoice.id.in_(naming), Invoice.document_id.in_(same_vendor)), ~_rejected()
+            or_(Invoice.id.in_(naming), Invoice.document_id.in_(same_vendor)), ~_decided()
         )
         others |= {o.id: o for o in db.scalars(found) if o.id not in done}
     for other in sorted(others.values(), key=lambda o: o.id):
@@ -173,8 +187,8 @@ def _check_copies(db: Session, job: ClaimedJob, checked: Sequence[Invoice]) -> N
         now = [copy.model_dump(mode="json") for copy in _copies(db, other)]
         if now != last.snapshot.get("copies", []):
             jobs.enqueue(
-                db, "reconcile", {"document_id": str(other.document_id)}, org_id=job.org_id,
-                key=f"{records.check_prefix(other.document_id)}{job.id}",
+                db, "reconcile", {"document_id": str(other.document_id)}, org_id=org_id,
+                key=f"{records.check_prefix(other.document_id)}{because}",
             )  # fmt: skip
 
 
@@ -271,22 +285,26 @@ def _decided() -> Any:
     return exists().where(Approval.invoice_id == Invoice.id, Approval.decision != "hold")
 
 
+def _paid() -> Any:
+    """Cleared or approved."""
+    return exists().where(
+        Approval.invoice_id == Invoice.id, Approval.decision.not_in(("hold", "reject"))
+    )
+
+
 def keeps_from_correcting(db: Session, document: Document, numbers: Collection[str | None]) -> bool:
     """Is there a decision that needs the values as they are?
 
     An invoice with any final decision can't be corrected. An order or a receipt can't once an
-    invoice that uses it is cleared or approved (Day 6). A rejected one doesn't count: nothing was
+    invoice that uses it is cleared or approved. A rejected one doesn't count: nothing was
     paid, and its result keeps the values it was based on. A withdrawal is refused then too
     (policy, sections 4a and 6).
     """
     if document.doc_type == "invoice":
         concerned = select(Invoice.id).where(Invoice.document_id == document.id, _decided())
     else:
-        paid = exists().where(
-            Approval.invoice_id == Invoice.id, Approval.decision.not_in(("hold", "reject"))
-        )
         named = [number for number in numbers if number is not None]
-        concerned = select(Invoice.id).where(Invoice.po_reference.in_(named), paid)
+        concerned = select(Invoice.id).where(Invoice.po_reference.in_(named), _paid())
     return db.scalar(concerned.limit(1)) is not None
 
 
@@ -300,8 +318,7 @@ def decided_invoices(db: Session, document: Document) -> Select[UUID]:
         concerned = Invoice.po_reference == number
     else:  # nothing can use it
         concerned = false()
-    final = exists().where(Approval.invoice_id == Invoice.id, Approval.decision != "hold")
-    return select(Invoice.id).where(concerned, final).limit(1)
+    return select(Invoice.id).where(concerned, _decided()).limit(1)
 
 
 def order_number(db: Session, document_id: UUID) -> str | None:
@@ -490,13 +507,16 @@ def _sort_key(record: Invoice | GoodsReceipt) -> tuple[Any, ...]:
 
 
 def _earlier(db: Session, invoice: Invoice) -> list[Invoice]:
-    """Invoices on the same order that come before this one and aren't rejected."""
-    others = db.scalars(
-        select(Invoice).where(
+    """Invoices on the same order that count before this one: every one that is cleared or
+    approved, whatever its date, or the same goods would be paid twice. And every undecided one
+    that comes before it. A rejected one never counts."""
+    others = db.execute(
+        select(Invoice, _paid()).where(
             Invoice.po_reference == invoice.po_reference, Invoice.id != invoice.id, ~_rejected()
         )
-    )
-    return sorted((o for o in others if _sort_key(o) < _sort_key(invoice)), key=_sort_key)
+    ).all()
+    before = [o for o, is_paid in others if is_paid or _sort_key(o) < _sort_key(invoice)]
+    return sorted(before, key=_sort_key)
 
 
 def _copies(db: Session, invoice: Invoice) -> list[OtherInvoice]:
@@ -504,8 +524,8 @@ def _copies(db: Session, invoice: Invoice) -> list[OtherInvoice]:
     only suggested, with a similar number or the same order.
 
     Only those that came in before this one, so the original isn't stopped by its copy. The date
-    can't say which one that is, because a copy has the same. From Day 6, one that is cleared or
-    approved counts whenever it came in, or an original that arrives late would be paid again.
+    can't say which one that is, because a copy has the same. One that is cleared or approved
+    counts whenever it came in, or an original that arrives late would be paid again.
     """
     document = db.get_one(Document, invoice.document_id)
     possible = [document.vendor_id] if document.vendor_id else []
@@ -513,13 +533,10 @@ def _copies(db: Session, invoice: Invoice) -> list[OtherInvoice]:
         possible = [vendor.id for vendor, _ in vendors.suggestions(db, printed)]
     if not possible:
         return []
-    paid = exists().where(
-        Approval.invoice_id == Invoice.id, Approval.decision.not_in(("hold", "reject"))
-    )
     came_before = or_(
         Document.created_at < document.created_at,
         (Document.created_at == document.created_at) & (Document.id < document.id),
-        paid,
+        _paid(),
     )
     rows = db.execute(
         select(Invoice, _rejected())

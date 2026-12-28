@@ -279,7 +279,13 @@ function Checks({ run }: { run: Run }) {
   );
 }
 
-const DECIDED: Record<Schemas["Decision"], string> = { hold: "On hold", reject: "Rejected" };
+const DECIDED: Record<Schemas["Decision"], string> = {
+  cleared: "Cleared",
+  approve_as_invoiced: "Approved as invoiced",
+  approve_with_adjustment: "Approved with an adjustment",
+  hold: "On hold",
+  reject: "Rejected",
+};
 
 function Decisions({
   document,
@@ -338,7 +344,7 @@ function Decide(props: {
   const disabled = decide.isPending || props.loading || isOutOfDate;
   const isNewer = decide.error instanceof ApiError && decide.error.code === "newer_result";
 
-  function send(decision: Schemas["Decision"]) {
+  function send(decision: Schemas["DecisionIn"]["decision"]) {
     const text = reason.trim();
     setMissing(!text);
     if (!text) return;

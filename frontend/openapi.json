@@ -1082,7 +1082,7 @@
           "results"
         ],
         "summary": "Hold or reject an invoice",
-        "description": "Only a logged-in Finance Manager. After a hold the case stays open, and the invoice is still\nchecked again when a document arrives. A reject is final, and the invoice no longer counts\ntowards its order.\n\n409: `newer_result` (look again first) · `check_waiting` (a document of this order has\nchanged, and the new result isn't there yet) · `check_failed` (that check failed: `POST\n/documents/{id}/retry` tries it again) · `already_rejected` · `already_on_hold` (on this same\nresult) · `no_open_case` (it matched, or wasn't checked yet).",
+        "description": "Only a logged-in Finance Manager. After a hold the case stays open, and the invoice is still\nchecked again when a document arrives. A reject is final, and the invoice no longer counts\ntowards its order.\n\n409: `newer_result` (look again first) · `check_waiting` (a document of this order has\nchanged, and the new result isn't there yet) · `check_failed` (that check failed: `POST\n/documents/{id}/retry` tries it again) · `already_rejected` · `already_on_hold` (on this same\nresult) · `already_decided` · `not_checked_yet`.",
         "operationId": "decide_api_v1_documents__document_id__decisions_post",
         "parameters": [
           {
@@ -1997,11 +1997,13 @@
       "Decision": {
         "type": "string",
         "enum": [
+          "cleared",
+          "approve_as_invoiced",
+          "approve_with_adjustment",
           "hold",
           "reject"
         ],
-        "title": "Decision",
-        "description": "Clearing and approving come later, when every check exists."
+        "title": "Decision"
       },
       "DecisionIn": {
         "properties": {
@@ -2012,7 +2014,12 @@
             "description": "The result you are looking at: `run.id`."
           },
           "decision": {
-            "$ref": "#/components/schemas/Decision"
+            "type": "string",
+            "enum": [
+              "hold",
+              "reject"
+            ],
+            "title": "Decision"
           },
           "reason": {
             "type": "string",
@@ -2042,8 +2049,16 @@
             "$ref": "#/components/schemas/Decision"
           },
           "reason": {
-            "type": "string",
-            "title": "Reason"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Null only if it was cleared, or for an adjustment."
           },
           "run_id": {
             "type": "string",

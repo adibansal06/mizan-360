@@ -309,7 +309,7 @@ export interface paths {
          *     409: `newer_result` (look again first) · `check_waiting` (a document of this order has
          *     changed, and the new result isn't there yet) · `check_failed` (that check failed: `POST
          *     /documents/{id}/retry` tries it again) · `already_rejected` · `already_on_hold` (on this same
-         *     result) · `no_open_case` (it matched, or wasn't checked yet).
+         *     result) · `already_decided` · `not_checked_yet`.
          */
         post: operations["decide_api_v1_documents__document_id__decisions_post"];
         delete?: never;
@@ -611,10 +611,9 @@ export interface components {
         };
         /**
          * Decision
-         * @description Clearing and approving come later, when every check exists.
          * @enum {string}
          */
-        Decision: "hold" | "reject";
+        Decision: "cleared" | "approve_as_invoiced" | "approve_with_adjustment" | "hold" | "reject";
         /** DecisionIn */
         DecisionIn: {
             /**
@@ -623,7 +622,11 @@ export interface components {
              * @description The result you are looking at: `run.id`.
              */
             run_id: string;
-            decision: components["schemas"]["Decision"];
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "hold" | "reject";
             /** Reason */
             reason: string;
         };
@@ -635,8 +638,11 @@ export interface components {
              */
             id: string;
             decision: components["schemas"]["Decision"];
-            /** Reason */
-            reason: string;
+            /**
+             * Reason
+             * @description Null only if it was cleared, or for an adjustment.
+             */
+            reason: string | null;
             /**
              * Run Id
              * Format: uuid

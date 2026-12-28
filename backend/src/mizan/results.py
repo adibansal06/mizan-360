@@ -5,7 +5,7 @@ from datetime import date as date_
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from mizan import audit, records
+from mizan import audit, records, vendors
 from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
 from mizan.documents import (
@@ -129,8 +129,9 @@ class CaseOut(BaseModel):
 
 
 class Decision(StrEnum):
-    """Clearing and approving come later, when every check exists."""
-
+    CLEARED = "cleared"
+    APPROVE_AS_INVOICED = "approve_as_invoiced"
+    APPROVE_WITH_ADJUSTMENT = "approve_with_adjustment"
     HOLD = "hold"
     REJECT = "reject"
 
@@ -138,7 +139,7 @@ class Decision(StrEnum):
 class DecisionOut(BaseModel):
     id: UUID
     decision: Decision
-    reason: str
+    reason: str | None = Field(description="Null only if it was cleared, or for an adjustment.")
     run_id: UUID = Field(description="The result it was based on.")
     decided_by: str
     created_at: datetime
@@ -349,11 +350,24 @@ def _waiting() -> ApiError:
     )  # fmt: skip
 
 
+def _case_for(db: Session, invoice: Invoice, decision: Decision) -> Case:
+    """An invoice that matches may have no case, or a closed one. A decision always has one."""
+    case = db.scalar(select(Case).where(Case.invoice_id == invoice.id))
+    if case is None:
+        case = Case(invoice_id=invoice.id)
+        db.add(case)
+    is_open = decision is Decision.HOLD
+    case.status = (CaseStatus.OPEN if is_open else CaseStatus.DECIDED).value
+    case.closed_because, case.updated_at = None, func.now()
+    db.flush()
+    return case
+
+
 class DecisionIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     run_id: UUID = Field(description="The result you are looking at: `run.id`.")
-    decision: Decision
+    decision: Literal[Decision.HOLD, Decision.REJECT]
     reason: Annotated[
         str,
         StringConstraints(
@@ -378,20 +392,15 @@ def decide(
     409: `newer_result` (look again first) · `check_waiting` (a document of this order has
     changed, and the new result isn't there yet) · `check_failed` (that check failed: `POST
     /documents/{id}/retry` tries it again) · `already_rejected` · `already_on_hold` (on this same
-    result) · `no_open_case` (it matched, or wasn't checked yet).
+    result) · `already_decided` · `not_checked_yet`.
     """
+    find_document(db, document_id)
+    # While we have this, nobody else decides, corrects, links or checks an invoice of this client.
+    vendors.lock(db, principal.org_id)
     invoice = _invoice(db, document_id)
-    if invoice is None:
-        raise ApiError(409, "no_open_case", "This invoice has no open case")
-    runs.lock(db, invoice)  # no new result can appear until this is saved
-    seen = invoice.po_reference
-    db.refresh(invoice)
-    if invoice.po_reference != seen:  # corrected while we waited, so we hold the wrong lock
-        raise _waiting()
-    case = db.scalar(select(Case).where(Case.invoice_id == invoice.id))
-    run = runs.current(db, invoice.id)
-    if case is None or run is None or case.status == CaseStatus.CLOSED:
-        raise ApiError(409, "no_open_case", "This invoice has no open case")
+    run = runs.current(db, invoice.id) if invoice else None
+    if invoice is None or run is None:
+        raise ApiError(409, "not_checked_yet", "This invoice hasn't been checked yet")
     last = db.scalar(
         select(Approval)
         .where(Approval.invoice_id == invoice.id)
@@ -400,6 +409,8 @@ def decide(
     )
     if last and last.decision == Decision.REJECT:
         raise ApiError(409, "already_rejected", "This invoice has already been rejected")
+    if last and last.decision != Decision.HOLD:
+        raise ApiError(409, "already_decided", "This invoice has already been cleared or approved")
     if run.id != body.run_id:
         raise ApiError(409, "newer_result", "This invoice was checked again. Look at the result")
     check = runs.last_check(db, db.get_one(Document, document_id))
@@ -412,15 +423,21 @@ def decide(
         raise _waiting()
     if last and last.run_id == run.id and body.decision is Decision.HOLD:
         raise ApiError(409, "already_on_hold", "This invoice is already on hold")
+    if not runs.is_up_to_date(db, invoice, run):
+        vendors.check_documents(db, principal.org_id, {document_id})
+        db.commit()
+        raise _waiting()
 
+    case = _case_for(db, invoice, body.decision)
     decision = Approval(
-        case_id=case.id, invoice_id=invoice.id, run_id=run.id, decision=body.decision.value,
+        case_id=case.id, invoice_id=invoice.id, run_id=run.id, outcome=run.outcome,
+        decision=body.decision.value,
         reason=body.reason, decided_by=user.id,
     )  # fmt: skip
     db.add(decision)
-    if body.decision is Decision.REJECT:
-        case.status = CaseStatus.DECIDED.value
-    case.updated_at = func.now()
+    db.flush()
+    if body.decision is not Decision.HOLD:
+        runs.after_final_decision(db, invoice, decision.id)
     audit.record(
         db,
         f"invoice.{body.decision.value}",

@@ -49,8 +49,9 @@ def test_confirming_the_vendor_closes_the_case_and_says_why(
     assert event == {
         "run_id": after["run"]["id"], "outcome": "MATCHED", "was_open_for": ["vendor_unconfirmed"],
     }  # fmt: skip
-    refused = decide(manager, invoice)
-    assert (refused.status_code, refused.json()["error"]["code"]) == (409, "no_open_case")
+    assert decide(manager, invoice, decision="hold").status_code == 201
+    held = result(manager, invoice)["case"]
+    assert (held["status"], held["closed_because"]) == ("open", None)
 
 
 def test_a_match_within_the_limits_closes_it_too(
