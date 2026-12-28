@@ -622,10 +622,12 @@ def _order(db: Session, order: PurchaseOrder) -> OrderIn:
         document_id=order.document_id,
         vendor_id=_vendor_of(db, order.document_id),
         currency=order.currency,
+        buyer_gstin=order.buyer_gstin,
         unsure=_unsure(records.values_of(db, order.run_id).header),
         lines=[
             OrderLineIn(
                 id=row.id, position=row.position, line_no=row.line_no, unit_price=row.unit_price,
+                tax_rate=row.tax_rate,
                 receipt_required=(
                     row.receipt_required
                     if _sure(read[row.extracted_line_id], "goods_or_service")

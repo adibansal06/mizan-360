@@ -18,7 +18,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 from mizan.extraction import parse
 from mizan.reconciliation.invoice_numbers import is_similar, normalised
 
-VERSION = "3"
+VERSION = "4"
 
 Outcome = Literal[
     "MATCHED", "MATCHED_WITHIN_TOLERANCE", "NEEDS_REVIEW", "INCOMPLETE", "MISMATCH", "HOLD"
@@ -38,6 +38,9 @@ _NOT_BUILT_IN_1 = (
     "LINE_ARITHMETIC", "TOTALS", "EXTRA_CHARGE", "GST_RATE", "GST_HEAD", "GSTIN_VALID",
     "VENDOR_CONSISTENCY", "CURRENCY", "UNIT", "DUPLICATE_HARD", "DUPLICATE_SOFT",
 )  # fmt: skip
+# Versions without BUYER and without the order's GST rates. Their snapshots can't say so: they name
+# only the rules that were missing on purpose. Never change it.
+_WITHOUT_THE_ORDERS_TAX = ("1", "2", "3")
 # As in frontend/src/words.ts (a test compares them).
 _IN_WORDS = {
     "LINE_ARITHMETIC": "quantity times price on each line",
@@ -46,6 +49,7 @@ _IN_WORDS = {
     "GST_RATE": "GST rates",
     "GST_HEAD": "the right kind of GST (CGST and SGST, or IGST)",
     "GSTIN_VALID": "the supplier's GSTIN",
+    "BUYER": "that the buyer is the company of the order",
     "CURRENCY": "currency",
     "UNIT": "units",
     "DUPLICATE_HARD": "the same invoice sent twice",
@@ -144,6 +148,7 @@ class OrderLineIn(Billed):
     line_no: str | None
     unit_price: Decimal | None
     receipt_required: bool | None  # goods: yes, service: no, null: not known
+    tax_rate: Decimal | None = None  # since version 4
 
 
 class ReceiptLineIn(_Input):
@@ -164,6 +169,7 @@ class OrderIn(_Document):
     document_id: UUID
     vendor_id: UUID | None = None  # null: nobody knows whose it is
     currency: str | None = None
+    buyer_gstin: str | None = None  # since version 4
     unsure: list[str] = []
     lines: list[OrderLineIn]
 
@@ -492,8 +498,8 @@ class _Case:
 
 
 def reconcile(snapshot: ReconInput, config: RuleConfig, version: str = VERSION) -> Result:
-    """`version`: only to replay a stored result, whose reasons name the version that made it. The
-    rules that didn't exist then are named in its snapshot, and stay out."""
+    """`version`: only to replay a stored result, with the version that made it. The rules that
+    didn't exist then stay out: its snapshot names them, or `_WITHOUT_THE_ORDERS_TAX` does."""
     case = _Case(snapshot, config, version)
     invoice = f"invoice {snapshot.number}" if snapshot.number else "the invoice"
     case.distrust_document(invoice, snapshot, snapshot.unchecked, own=True)
@@ -522,6 +528,8 @@ def reconcile(snapshot: ReconInput, config: RuleConfig, version: str = VERSION) 
         case.skip(*_NEED_AN_ORDER)
         if "UNIT" not in not_built:
             case.skip(*_ALSO_NEED_AN_ORDER)
+        if version not in _WITHOUT_THE_ORDERS_TAX:
+            case.skip("BUYER")
         results = [
             LineResult(
                 line=line.position, invoice_line_id=line.id, outcome=None, invoiced=line.qty,
@@ -536,6 +544,9 @@ def reconcile(snapshot: ReconInput, config: RuleConfig, version: str = VERSION) 
         if "CURRENCY" not in not_built:
             _same_currency(case, snapshot.order)
             _same_units(case, lines, snapshot.order)
+        if version not in _WITHOUT_THE_ORDERS_TAX:
+            _same_buyer(case, snapshot.order)
+            _same_rates(case, lines, snapshot.order)
     if "TOTALS" not in not_built:
         _arithmetic(case, lines)
         _totals(case, lines)
@@ -1099,6 +1110,61 @@ def _same_units(case: _Case, lines: Sequence[InvoiceLineIn], order: OrderIn) -> 
                 " doesn't convert.",
                 line.position, rule="UNIT", values={"invoice": line.unit, "order": target.unit},
             )  # fmt: skip
+
+
+# ---- BUYER, and GST_RATE against the order. What the order doesn't print stops nothing. ----
+
+
+def _same_buyer(case: _Case, order: OrderIn) -> None:
+    """Characters 3 to 12 of a GSTIN are the company's PAN. Another state of it is fine."""
+    ours, theirs = case.snapshot.printed.buyer_gstin, order.buyer_gstin
+    if theirs is None and "buyer_gstin" not in order.unsure:
+        case.skip("BUYER")
+        return
+    stops = [
+        case.needs("BUYER", {"buyer_gstin": ours}, case.snapshot.unsure),
+        case.needs("BUYER", {"buyer_gstin": theirs}, order.unsure, what=f"order {order.number}"),
+    ]
+    if any(stops) or ours is None or theirs is None or parse.pan_of(ours) == parse.pan_of(theirs):
+        return
+    case.add(
+        "NEEDS_REVIEW",
+        f"The invoice is for another company than order {order.number}: the buyer's GSTIN is"
+        f" {ours}, and on the order it is {theirs}. The PAN inside them must be the same.",
+        rule="BUYER", code="another_buyer", values={"invoice": ours, "order": theirs},
+    )  # fmt: skip
+
+
+def _same_rates(case: _Case, lines: Sequence[InvoiceLineIn], order: OrderIn) -> None:
+    """GST_RATE compares an invoice with itself, so a wrong rate that adds up would pass there."""
+    whole, _ = _invoice_rate(case)
+    for line in lines:
+        target = _pair(line, order)
+        if isinstance(target, str):
+            continue  # it is already in review
+        if case.needs(
+            "GST_RATE", {"tax_rate": target.tax_rate}, target.unsure, line.position,
+            optional=["tax_rate"], what=f"order {order.number}",
+        ):  # fmt: skip
+            continue
+        ours, theirs = whole if line.tax_rate is None else line.tax_rate, target.tax_rate
+        if ours is None or "tax_rate" in line.unsure or theirs is None or ours == theirs:
+            continue  # _gst_rates names a rate that is missing or uncertain on the invoice
+        tax = None
+        if line.amount is not None and "amount" not in {*line.unsure, *line.unchecked}:
+            tax = cents(line.amount * abs(ours - theirs) / 100)
+        words = (
+            "" if tax is None or line.amount is None
+            else f" On {case.money(line.amount)} that is {case.money(tax)}"
+                 f" {'more' if ours > theirs else 'less'} tax."
+        )  # fmt: skip
+        case.add(
+            "NEEDS_REVIEW",
+            f"the GST rate is {plain(ours)}%, but on order {order.number} it is {plain(theirs)}%."
+            f"{words}",
+            line.position, rule="GST_RATE", code="tax_rate_not_ordered", difference=tax,
+            values={"invoice": str(ours), "order": str(theirs)},
+        )  # fmt: skip
 
 
 # ---- DUPLICATE_HARD and DUPLICATE_SOFT ----

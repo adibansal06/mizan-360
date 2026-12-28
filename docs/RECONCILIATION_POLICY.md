@@ -32,9 +32,10 @@
 | `TOTALS` | Σ lines, tax, round-off, grand total | ≤ **₹1.00** | Yes (₹) | `MISMATCH` |
 | `EXTRA_CHARGE` | Freight, packing or other charge lines not supported by the PO | Always flagged; never absorbed by price tolerance (Q6) | **Protected** | `NEEDS_REVIEW` |
 | `PARTIAL_INVOICE` | Invoiced qty below accepted qty | Allowed (Q7); counts toward cumulative invoiced | — | Pass |
-| `GST_RATE` | Line rate vs header rate; rate is a valid GST slab | Exact | **Protected** | `NEEDS_REVIEW` |
+| `GST_RATE` | Line rate vs header rate; rate is a valid GST slab; line rate = rate of the order's line *(assumption: `NEEDS_REVIEW` and not a mismatch, because a rate can change by law after the order)* | Exact | **Protected** | `NEEDS_REVIEW` |
 | `GST_HEAD` | Intra-state → CGST+SGST; inter-state → IGST | Exact | **Protected** | `NEEDS_REVIEW` |
 | `GSTIN_VALID` | Supplier GSTIN structure + checksum; state code consistent | Exact | **Protected** | `NEEDS_REVIEW` |
+| `BUYER` | Buyer's GSTIN on the invoice and on the order have the same PAN *(assumption)* | Exact; another state of the same company passes | **Protected** | `NEEDS_REVIEW` |
 | `VENDOR_CONSISTENCY` | Invoice vendor = PO vendor = GRN vendor | Exact | **Protected** | `MISMATCH (vendor_po_mismatch)` |
 | `CURRENCY` | Invoice currency = PO currency | Exact | **Protected** | `MISMATCH` |
 | `UNIT` | Invoice unit = PO unit (no conversion) | Exact | **Protected** | `NEEDS_REVIEW` |
@@ -71,13 +72,14 @@ A similar number gives `NEEDS_REVIEW (possible_duplicate)`, only together with t
 
 **`VENDOR_CONSISTENCY` in detail** *(assumption, to confirm with a real accounts payable person)*: an order or receipt of a vendor with another PAN is a `MISMATCH`, also if that vendor isn't confirmed. Another GSTIN of the same vendor isn't one. If the vendor of the order or receipt isn't known, the result is `NEEDS_REVIEW (vendor_unknown)` and names the document. A person can link it.
 
-**Every rule of this table runs since engine version 3 (28 Dec).** `backend/tests/test_every_rule.py` stops one invoice with each rule alone, and fails if this table gets a rule without a case. An invoice whose best result was `NEEDS_REVIEW (checks_not_built)` is checked again once.
+**Every rule of this table runs since engine version 4 (28 Dec).** `backend/tests/test_every_rule.py` stops one invoice with each rule alone, and fails if this table gets a rule without a case. An invoice whose best result was `NEEDS_REVIEW (checks_not_built)` is checked again once.
 
 **How the sums and the tax are checked** *(assumptions, to confirm with a real accounts payable person)*:
 - **A value that is missing or not certain is never guessed.** The rule that needs it doesn't run, and the result says so. The trust gate gives the only reason for a critical field; other values give `NEEDS_REVIEW (value_needed)`.
 - **`TOTALS`** also works out the tax from the rate. Rounding per line, once, or per half (CGST and SGST) is all right. The subtotal may be printed before or after the discount, and with or without the charges. A discount never adds, also when it is printed with a minus. The round-off itself must be within the limit.
 - **`EXTRA_CHARGE`:** every charge goes to a person, because the charges of an order aren't read yet.
 - **`GST_RATE`:** the valid rates are 0, 0.25, 1.5, 3, 5, 18 and 40%; the older 12% and 28% go to a person. The list is in `reconciliation/gst.py`. It follows Notification 9/2025-Central Tax (Rate) and its changes up to 2/2026, **read only in third-party copies**: check it against the official text.
+- **`GST_RATE` and `BUYER` against the order** *(since engine version 4, 28 Dec; assumptions)*: before that, a wrong rate that added up, or an invoice for another company, was `MATCHED`. A lower rate counts the same as a higher one, and the sentence gives both rates and the difference in rupees on that line. A value that the order doesn't print stops nothing; an uncertain one is named. If the order prints the buyer's GSTIN and the invoice doesn't, a person must look.
 - **`GST_HEAD`:** the place of supply decides. The state of the buyer's GSTIN is used only if no place is printed.
 - **Two duplicates:** the one that came into Mizan later is stopped. A rejected invoice still counts as the other one. The 1% is of the other invoice's amount. Two invoices whose vendors are both only suggested aren't compared until one of them is linked; both are in review anyway.
 

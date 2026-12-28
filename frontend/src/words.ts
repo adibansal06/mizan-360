@@ -133,6 +133,7 @@ const RULE: Record<string, string> = {
   GST_RATE: "GST rates",
   GST_HEAD: "the right kind of GST (CGST and SGST, or IGST)",
   GSTIN_VALID: "the supplier's GSTIN",
+  BUYER: "that the buyer is the company of the order",
   VENDOR_CONSISTENCY: "the same vendor on every document",
   CURRENCY: "currency",
   UNIT: "units",

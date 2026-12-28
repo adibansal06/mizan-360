@@ -137,7 +137,7 @@ def test_old_undecided_results_are_checked_again_once(
         stored = conn.execute(
             text("SELECT engine_version FROM reconciliation_runs ORDER BY created_at DESC LIMIT 1")
         )
-        assert stored.scalar_one() == rules.VERSION == "3"
+        assert stored.scalar_one() == rules.VERSION == "4"
 
 
 # ---- The outcome in the document list ----

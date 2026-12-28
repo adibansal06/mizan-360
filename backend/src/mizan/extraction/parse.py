@@ -19,6 +19,11 @@ class Unreadable(Exception):
         self.code = code
 
 
+def pan_of(gstin: str) -> str:
+    """The company, whichever state the GSTIN is from."""
+    return gstin[2:12]
+
+
 # ---- Numbers ----
 
 _CURRENCY_MARK = r"(?:₹|rs\.?|inr|usd|eur|gbp|\$|€|£)"

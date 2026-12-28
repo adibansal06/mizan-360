@@ -27,7 +27,10 @@ MANY = [billed("A", 101, "100.00")]
 OFF = [billed("A", 100, "100.00", amount="10002.00")]
 FREIGHT = [ChargeIn(description="Freight", amount="100.00")]
 WITH_FREIGHT = {"tax_total": "1818", "igst": "1818", "grand_total": "11918"}
-RATE_17 = {"igst_rate": "17", "igst": "1700", "tax_total": "1700", "grand_total": "11700"}
+# Right in itself: the order says 18%, and the invoice charges 40% everywhere.
+RATE_40 = {"igst_rate": "40", "igst": "4000", "tax_total": "4000", "grand_total": "14000"}
+AT_18 = order(ordered("A", 100, "100.00", tax_rate="18"))
+OTHER_COMPANY = "03ZQACK0000A1ZC"
 
 # rule -> the only thing that is wrong, and the outcome that the policy gives it
 STOPPED: dict[str, tuple[dict[str, Any], str]] = {
@@ -38,10 +41,12 @@ STOPPED: dict[str, tuple[dict[str, Any], str]] = {
     "TOTALS": (_with(grand_total="11810"), "MISMATCH"),
     "EXTRA_CHARGE": ({"charges": FREIGHT, **_with(**WITH_FREIGHT)}, "NEEDS_REVIEW"),
     "GST_RATE": (
-        {"lines": [billed("A", 100, "100.00", tax_rate="17")], **_with(**RATE_17)}, "NEEDS_REVIEW",
+        {"lines": [billed("A", 100, "100.00", tax_rate="40")], "order": AT_18, **_with(**RATE_40)},
+        "NEEDS_REVIEW",
     ),
     "GST_HEAD": (_with(**INSIDE), "NEEDS_REVIEW"),
     "GSTIN_VALID": (_with(vendor_gstin="06ZQDCU0000D1ZM"), "NEEDS_REVIEW"),
+    "BUYER": (_with(buyer_gstin=OTHER_COMPANY), "NEEDS_REVIEW"),
     "VENDOR_CONSISTENCY": (vendors(THEIRS, OURS), "MISMATCH"),
     "CURRENCY": ({"order": order(ordered("A", 100, "100"), currency="USD")}, "MISMATCH"),
     "UNIT": ({"order": order(ordered("A", 100, "100", unit="BOX"))}, "NEEDS_REVIEW"),
@@ -52,7 +57,7 @@ STOPPED: dict[str, tuple[dict[str, Any], str]] = {
 
 
 def test_no_rule_of_the_policy_is_forgotten() -> None:
-    assert len(IN_THE_POLICY) == 16
+    assert len(IN_THE_POLICY) == 17
     # A partial invoice always passes, so there is nothing to stop.
     assert set(IN_THE_POLICY) == {*STOPPED, "PARTIAL_INVOICE"}
 
@@ -60,6 +65,7 @@ def test_no_rule_of_the_policy_is_forgotten() -> None:
 @pytest.mark.parametrize("rule", STOPPED)
 def test_the_rule_alone_stops_an_invoice(rule: str) -> None:
     assert run().outcome == "MATCHED"  # the same invoice without the mistake
+    assert run(order=AT_18).outcome == "MATCHED"
     changes, outcome = STOPPED[rule]
     result = run(**changes)
     assert [(r.rule, r.outcome) for r in result.reasons] == [(rule, outcome)]
