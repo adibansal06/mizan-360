@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CASES = ROOT / "eval" / "datasets" / "ap_cases"
 PRACTICE = ROOT / "eval" / "datasets" / "practice"
 SCANS = PRACTICE / "scans"  # S01-S08
-PRACTICE_SPLITS = ("practice", "practice-exam")  # H01-H04, and H05-H06
+PRACTICE_SPLITS = ("practice", "practice-exam", "practice-sums")  # H01-H04, H05-H06, H07
 
 
 @dataclass(frozen=True)

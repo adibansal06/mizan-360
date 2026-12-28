@@ -1,4 +1,4 @@
-"""Layouts for the practice sets H01 to H06, drawn from what Indian GST invoices often look like:
+"""Layouts for the practice sets H01 to H07, drawn from what Indian GST invoices often look like:
 wrapped descriptions, an item code under the description, quantity and unit in one cell, a rupee
 sign in every cell, discounts, two header lines, notes under a row, and no item code at all."""
 
@@ -522,6 +522,55 @@ def invoice_h06(w: Writer, count: int) -> Story:
 # ---- Orders and receipts ----
 
 
+def invoice_h07(w: Writer, count: int) -> Story:
+    """The amount before tax, the tax and the amount with tax in each row. Only the last one is
+    called "Amount"."""
+    return [
+        w("{vendor_name}", bold=True, size=13),
+        w("{address}, Ph. {phone}"),
+        w("GSTIN: {vendor_gstin}"),
+        Spacer(1, 8),
+        w("TAX INVOICE", bold=True, size=11),
+        w("Invoice No: {document_number}"),
+        w("Invoice Date: {document_date}"),
+        w("Due Date: {due_date}"),
+        w("Your Order No: {po_reference}"),
+        w("Place of Supply: {place_of_supply}"),
+        w("Currency: {currency}"),
+        Spacer(1, 6),
+        w("Billed to: {buyer_name}", bold=True),
+        w("{buyer_address}"),
+        w("Buyer GSTIN: {buyer_gstin}"),
+        Spacer(1, 8),
+        items(
+            w,
+            count,
+            [
+                Column("Sr.", 24, "center", ("{line_no}",)),
+                Column("Code", 62, "left", ("{item_code}",)),
+                Column("Item", 0, "left", ("{description}",)),
+                Column("HSN", 52, "left", ("{hsn_sac}",)),
+                Column("Qty", 50, "right", ("{qty} {unit}",)),
+                Column("Rate", 46, "right", ("{unit_price}",)),
+                Column("Taxable", 58, "right", ("{amount}",)),
+                Column("IGST %", 40, "right", ("{tax_rate}",)),
+                Column("IGST", 50, "right", ("{row_tax}",)),
+                Column("Amount", 58, "right", ("{row_total}",)),
+            ],
+            BOXED,
+        ),
+        totals(
+            w,
+            [
+                ("Total before tax", "{subtotal}"),
+                ("IGST @ {igst_rate}", "{igst}"),
+                ("Grand Total", "{grand_total}"),
+            ],
+            BOXED,
+        ),
+    ]
+
+
 def order(columns: Sequence[Column], style: Style, *, middle: bool = False) -> Draw:
     def draw(w: Writer, count: int) -> Story:
         return [
@@ -690,6 +739,11 @@ LAYOUTS: Mapping[str, tuple[Draw, Draw, Draw]] = {
         exam_order([QTY, ITEM, HSN, PRICE, LESS, AMOUNT, GST], BOXED, middle=True),
         exam_receipt([ITEM, *RECEIVED], BOXED),
         invoice_h06,
+    ),
+    "H07": (
+        order([NO, CODE, ITEM, KIND, HSN, QTY, PRICE, GST, AMOUNT], BOXED),
+        receipt([NO, CODE, ITEM, *RECEIVED], BOXED),
+        invoice_h07,
     ),
 }
 

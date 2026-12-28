@@ -6,7 +6,7 @@ undecided invoice with that order number is checked again.
 
 import hashlib
 import json
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -33,14 +33,17 @@ from mizan.models import (
     Vendor,
 )
 from mizan.policy_config import active_policy
+from mizan.reconciliation import gst
 from mizan.reconciliation.engine import (
     NOT_BUILT,
     VERSION,
     Billed,
+    ChargeIn,
     EarlierInvoice,
     InvoiceLineIn,
     OrderIn,
     OrderLineIn,
+    Printed,
     ReceiptIn,
     ReceiptLineIn,
     ReconInput,
@@ -48,7 +51,7 @@ from mizan.reconciliation.engine import (
     RuleConfig,
     reconcile,
 )
-from mizan.records import CurrentRow
+from mizan.records import Current, CurrentRow
 
 _MATCHED = ("MATCHED", "MATCHED_WITHIN_TOLERANCE")
 
@@ -327,13 +330,15 @@ def used_by(db: Session, invoice: Invoice) -> list[records.Record]:
 def load(db: Session, invoice: Invoice) -> ReconInput:
     vendor_id = _vendor_of(db, invoice.document_id)
     orders, order, receipts, earlier = _compared_with(db, invoice)
+    values = records.values_of(db, invoice.run_id)
     return ReconInput(
         invoice_id=invoice.id,
         po_reference=invoice.po_reference,
         currency=invoice.currency,
         lines=[
             InvoiceLineIn(id=row.id, position=row.position, unit_price=row.unit_price,
-                          **_billed(row, read))
+                          amount=row.amount, discount=row.discount, tax_rate=row.tax_rate,
+                          **_billed(row, read), **_unit(row, read))
             for row, read in _invoice_lines(db, invoice)
         ],
         vendor_id=vendor_id,
@@ -350,6 +355,15 @@ def load(db: Session, invoice: Invoice) -> ReconInput:
             for other in earlier
         ],
         not_built=list(NOT_BUILT),
+        printed=Printed(**{name: getattr(invoice, name) for name in Printed.model_fields}),
+        unsure=_unsure(values.header),
+        charges=[
+            ChargeIn(description=row.cells["description"].value, amount=row.cells["amount"].value,
+                     unchecked=_unchecked(row))
+            for row in values.rows if row.kind == "charge"
+        ],
+        gst_rates=list(gst.RATES),
+        state_codes=list(gst.STATE_CODES),
         **_document(db, invoice),
     )  # fmt: skip
 
@@ -402,6 +416,19 @@ def _sure(read: CurrentRow, name: str) -> bool:
     return read.cells[name].is_sure
 
 
+def _unsure(cells: Mapping[str, Current]) -> list[str]:
+    """Everything that is printed but not certain, critical or not. What isn't printed is no
+    doubt: the rules know which values an invoice may leave out."""
+    return sorted(
+        name for name, cell in cells.items()
+        if not cell.is_sure and (cell.confidence, cell.problem) != ("missing", "not_present")
+    )  # fmt: skip
+
+
+def _unit(row: InvoiceLine | PoLine, read: CurrentRow) -> dict[str, Any]:
+    return {"unit": row.unit, "unsure": _unsure(read.cells)}
+
+
 def _billed(row: InvoiceLine | PoLine, read: CurrentRow) -> dict[str, Any]:
     # `po_line` stays empty: what is read as `line_no` may be the document's own serial number.
     return {
@@ -412,7 +439,7 @@ def _billed(row: InvoiceLine | PoLine, read: CurrentRow) -> dict[str, Any]:
 
 
 def _invoice_lines(db: Session, invoice: Invoice) -> list[tuple[InvoiceLine, CurrentRow]]:
-    """Charges such as freight aren't compared with the order's lines (EXTRA_CHARGE, Day 5)."""
+    """Charges such as freight aren't compared with the order's lines (EXTRA_CHARGE)."""
     rows = db.scalars(
         select(InvoiceLine)
         .where(InvoiceLine.invoice_id == invoice.id, InvoiceLine.line_kind == "item")
@@ -434,6 +461,8 @@ def _order(db: Session, order: PurchaseOrder) -> OrderIn:
     return OrderIn(
         document_id=order.document_id,
         vendor_id=_vendor_of(db, order.document_id),
+        currency=order.currency,
+        unsure=_unsure(records.values_of(db, order.run_id).header),
         lines=[
             OrderLineIn(
                 id=row.id, position=row.position, line_no=row.line_no, unit_price=row.unit_price,
@@ -443,6 +472,7 @@ def _order(db: Session, order: PurchaseOrder) -> OrderIn:
                     else None
                 ),
                 **_billed(row, read[row.extracted_line_id]),
+                **_unit(row, read[row.extracted_line_id]),
             )
             for row in rows
         ],

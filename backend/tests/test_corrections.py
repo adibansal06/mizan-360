@@ -157,7 +157,7 @@ def test_a_wrong_correction_is_still_checked_by_the_rules(
     price = opened(clerk, invoice)["lines"][0]["cells"]["unit_price"]["value"]
     saved(app, clerk, invoice, change("unit_price", f"9{price}", row=1))
     assert result(clerk, invoice)["run"]["outcome"] == "MISMATCH"
-    assert why(clerk, invoice) == ["PRICE_VARIANCE"]
+    assert why(clerk, invoice) == ["LINE_ARITHMETIC", "PRICE_VARIANCE"]
     saved(app, clerk, invoice, change("unit_price", price, row=1))
     assert result(clerk, invoice)["run"]["outcome"] == "MATCHED"  # the latest correction counts
 

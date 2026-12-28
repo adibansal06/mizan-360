@@ -185,6 +185,37 @@
           "sha256": "2f1e3237789d187d961a7c272bdc37cbcb6728be3535e41351d4b66c9aff5a0e"
         }
       ]
+    },
+    {
+      "id": "H07",
+      "split": "practice-sums",
+      "tier": "synthetic",
+      "files": [
+        {
+          "name": "po.pdf",
+          "sha256": "0a8950a4935e5f1fe394aceb24fb95be1144e59d7c626a705d99e9c3e7f7b9f5"
+        },
+        {
+          "name": "po.gold.json",
+          "sha256": "a5962463cfb4cae0fe548d71e27289d6bf9391dc348f33319904f14526ea44cd"
+        },
+        {
+          "name": "grn-1.pdf",
+          "sha256": "5bbad635516d9b9a205e27ad16947532e6c1ed6d93449ec57421c1afce034374"
+        },
+        {
+          "name": "grn-1.gold.json",
+          "sha256": "57f8a8f5bf80a4d4810e8b9fd5fb6ae5879234c459d26a16d36b900a1e617317"
+        },
+        {
+          "name": "invoice.pdf",
+          "sha256": "a75ff3fa5ae89d1756e3bd2293d96f34fd9373ae610c5089ea9ac49397bc3ee4"
+        },
+        {
+          "name": "invoice.gold.json",
+          "sha256": "2763cd8284125c06b73003e9cf575accb19a550446a5edc6d0393ce826f27f77"
+        }
+      ]
     }
   ]
 }

@@ -42,6 +42,9 @@ from tests.reading import add_read, check_all
 from tests.test_isolation import add_org, add_user
 from tests.test_jobs import get_errors
 
+# In the dataset these are flags beside the reason, not its code.
+FLAGS = {"wrong_tax_head", "tax_rate_mismatch"}
+
 
 def add_policy(engine: Engine, org: UUID, **changes: str) -> None:
     """The client's default version, or its next version with these changes."""
@@ -74,7 +77,7 @@ def vendor_confirmed(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def can_match(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Also as if every check existed. Until Day 5 only tests can see a match."""
+    """Also as if every check existed."""
     _change_snapshots(monkeypatch, vendor_confirmed=True, not_built=[])
 
 
@@ -111,7 +114,8 @@ def result(engine: Engine, document: UUID, org: UUID = TEST_ORG) -> dict[str, An
         return {
             "outcome": run.outcome,
             "reasons": [
-                (r.outcome, r.rule_id, r.code, r.line, r.difference) for r in reasons
+                (r.outcome, r.rule_id, None if r.code in FLAGS else r.code, r.line, r.difference)
+                for r in reasons
             ],
             "lines": [
                 (x.line, x.po_line, x.mode, x.outcome,
@@ -159,8 +163,7 @@ STEPS = [
 def test_dev_sets_give_the_expected_outcome_lines_and_reasons(
     queue: Engine, case: str, step: dict[str, Any]
 ) -> None:
-    """All dev sets. Where the only expected reason is a rule of Day 5, today's rules find
-    nothing (D09 and D15 to D18)."""
+    """All dev sets. Where the only expected reason is a duplicate, nothing is found yet (D18)."""
     documents = {
         name: add_read(queue, f"{case}/{name.removesuffix('.pdf')}", TEST_ORG)
         for name in step["documents"]
@@ -429,6 +432,34 @@ def test_a_guessed_item_code_or_goods_or_service_is_not_used(
     found = result(queue, invoice)
     assert code in {r[2] for r in found["reasons"]}
     assert found["outcome"] != "MATCHED"
+
+
+# ---- The total with tax read as the amount, in every row (H07) ----
+
+
+@pytest.mark.usefixtures("org", "can_match")
+@pytest.mark.parametrize("with_tax", [False, True])
+def test_the_total_with_tax_as_the_amount_is_caught_in_every_row(
+    queue: Engine, with_tax: bool
+) -> None:
+    """The page check can't see it: both numbers stand in every row, and the one with tax is below
+    the word "Amount"."""
+    answer = perfect_answer("H07/invoice")
+    for row, total in zip(answer["lines"], ("4,956.00", "4,248.00"), strict=True):
+        row["evidence"] = row["evidence"].replace(row["amount"], total)
+        row["amount"] = total if with_tax else row["amount"]
+    for name in ("po", "grn-1"):
+        add_read(queue, f"H07/{name}", TEST_ORG)
+    invoice = add_read(queue, "H07/invoice", TEST_ORG, answer if with_tax else None)
+    check_all(queue)
+    found = result(queue, invoice)
+    if not with_tax:
+        assert (found["outcome"], found["reasons"]) == ("MATCHED", [])
+        return
+    assert found["outcome"] == "MISMATCH"
+    assert [r[1:] for r in found["reasons"] if r[1] == "LINE_ARITHMETIC"] == [
+        ("LINE_ARITHMETIC", None, 1, Decimal("756")), ("LINE_ARITHMETIC", None, 2, Decimal("648")),
+    ]  # fmt: skip
 
 
 # ---- Two at the same time ----

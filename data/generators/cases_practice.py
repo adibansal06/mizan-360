@@ -1,8 +1,9 @@
-"""Practice sets H01 to H06. Every printed value is typed by hand, amounts and totals too.
+"""Practice sets H01 to H07. Every printed value is typed by hand, amounts and totals too.
 
 Nothing here is worked out. backend/tests/test_practice.py checks the sums. H01 to H04 are for
 finding causes. H05 and H06 are a small exam: their flags aren't looked at while the checks are
-changed. All six are practice, so their numbers are never Mizan's accuracy.
+changed. H07 is only for the rule LINE_ARITHMETIC: its last column, "Amount", includes tax. All are
+practice, so their numbers are never Mizan's accuracy.
 """
 
 from collections.abc import Mapping
@@ -549,4 +550,68 @@ H06 = PracticeSet(
     ),
 )
 
-PRACTICE_SETS = (H01, H02, H03, H04, H05, H06)
+H07 = PracticeSet(
+    id="H07",
+    vendor={
+        "vendor_name": "Chitrakatha Abrasives Pvt. Ltd.",
+        "vendor_gstin": "06ZQECC0000E1Z2",
+        "address": "Gala 5, Example Udyog Vihar, Gurugram, Haryana",
+        "phone": "000-5530471",
+    },
+    order={
+        "document_number": "NIS-PO-7107",
+        "document_date": "05 Oct 2026",
+        "document_date_iso": "2026-10-05",
+        "currency": "INR",
+    },
+    receipt={
+        "document_number": "GRN-7107",
+        "document_date": "16-Oct-2026",
+        "document_date_iso": "2026-10-16",
+    },
+    invoice={
+        "document_number": "CA/P/3071",
+        "document_date": "14-Oct-2026",
+        "document_date_iso": "2026-10-14",
+        "due_date": "13-Nov-2026",
+        "due_date_iso": "2026-11-13",
+        "currency": "INR",
+        "place_of_supply": "Punjab (03)",
+        "igst_rate": "18%",
+        "igst": "1,404.00",
+    },
+    totals={"subtotal": "7,800.00", "tax_total": "1,404.00", "grand_total": "9,204.00"},
+    rows=(
+        {
+            "line_no": "1",
+            "item_code": "AB-GW-100",
+            "description": "Grinding wheel 100 x 6 mm",
+            "hsn_sac": "68042210",
+            "qty": "50",
+            "unit": "NOS",
+            "unit_price": "84.00",
+            "tax_rate": "18%",
+            "amount": "4,200.00",
+            "row_tax": "756.00",
+            "row_total": "4,956.00",
+            "goods_or_service": "Goods",
+        },
+        {
+            "line_no": "2",
+            "item_code": "AB-WB-075",
+            "description": "Wire cup brush 75 mm",
+            "hsn_sac": "96035000",
+            "qty": "30",
+            "unit": "NOS",
+            "unit_price": "120.00",
+            "tax_rate": "18%",
+            "amount": "3,600.00",
+            "row_tax": "648.00",
+            "row_total": "4,248.00",
+            "goods_or_service": "Goods",
+        },
+    ),
+    received=((1, "50", "0", "50"), (2, "30", "0", "30")),
+)
+
+PRACTICE_SETS = (H01, H02, H03, H04, H05, H06, H07)

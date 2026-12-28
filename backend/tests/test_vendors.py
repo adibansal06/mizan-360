@@ -158,8 +158,9 @@ def test_rel_04_a_new_gstin_of_a_known_company_is_only_suggested(
     assert (done.status_code, done.json()["linked_by"]) == (200, "Manager")
     assert done.json()["vendor"]["gstins"] == sorted([V01, NEW_REGISTRATION])
     check_all(app.state.engine)
-    # The order shows the company's other GSTIN, and that isn't a mismatch.
-    assert codes(manager, invoice) == ["checks_not_built"]
+    # The order shows the company's other GSTIN, and that isn't a mismatch. But X01 still charges
+    # CGST and SGST, as from the company's first state.
+    assert codes(manager, invoice) == ["wrong_tax_head", "checks_not_built"]
     again = vendor_of(manager, read(app, org, "X01/invoice"))
     assert (again["status"], again["linked_via"]) == ("confirmed", "gstin")
 

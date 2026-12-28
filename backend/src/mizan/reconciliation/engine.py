@@ -5,15 +5,18 @@ gives the same result again. It contains no limit: every one comes from the clie
 missing one is an error. Raise VERSION when a change here could change a result.
 """
 
+import re
 from collections import Counter
-from collections.abc import Iterable, Sequence
-from decimal import Decimal
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
-VERSION = "2"
+from mizan.extraction import parse
+
+VERSION = "3"
 
 Outcome = Literal[
     "MATCHED", "MATCHED_WITHIN_TOLERANCE", "NEEDS_REVIEW", "INCOMPLETE", "MISMATCH", "HOLD"
@@ -26,10 +29,7 @@ WORST_FIRST: tuple[Outcome, ...] = (
 
 # Checks of the policy that don't exist yet (Day 5). They go into every snapshot, and while there is
 # one, nothing can be MATCHED: a duplicate, for example, would look ready to clear.
-NOT_BUILT = (
-    "LINE_ARITHMETIC", "TOTALS", "EXTRA_CHARGE", "GST_RATE", "GST_HEAD", "GSTIN_VALID",
-    "CURRENCY", "UNIT", "DUPLICATE_HARD", "DUPLICATE_SOFT",
-)  # fmt: skip
+NOT_BUILT = ("DUPLICATE_HARD", "DUPLICATE_SOFT")
 # The same list in version 1, whose snapshots don't hold it. Never change it.
 _NOT_BUILT_IN_1 = (
     "LINE_ARITHMETIC", "TOTALS", "EXTRA_CHARGE", "GST_RATE", "GST_HEAD", "GSTIN_VALID",
@@ -49,6 +49,7 @@ _IN_WORDS = {
     "DUPLICATE_SOFT": "possible duplicates",
 }
 _NEED_AN_ORDER = ("PRICE_VARIANCE", "QTY_VS_RECEIVED", "QTY_VS_ORDERED")
+_ALSO_NEED_AN_ORDER = ("CURRENCY", "UNIT")  # since version 3
 
 
 # ---- The policy ----
@@ -92,12 +93,46 @@ class Billed(_Input):
     po_line: str | None = None  # only if the document says that this is the order's line number
     qty: Decimal | None = None
     unchecked: list[str] = []  # critical fields that nobody has verified
+    # Since version 3. `unsure`: every value that is printed, but not certain. A value that is null
+    # and not listed there isn't printed.
+    unit: str | None = None
+    unsure: list[str] = []
 
 
 class InvoiceLineIn(Billed):
     id: UUID
     position: int
     unit_price: Decimal | None
+    amount: Decimal | None = None  # before tax
+    discount: Decimal | None = None
+    tax_rate: Decimal | None = None
+
+
+class ChargeIn(_Input):
+    """Freight, packing and other charges, which aren't rows of the table."""
+
+    description: str | None
+    amount: Decimal | None
+    unchecked: list[str] = []
+
+
+class Printed(_Input):
+    """What the invoice prints outside its table."""
+
+    subtotal: Decimal | None = None
+    discount: Decimal | None = None
+    tax_total: Decimal | None = None
+    grand_total: Decimal | None = None
+    cgst_rate: Decimal | None = None
+    cgst: Decimal | None = None
+    sgst_rate: Decimal | None = None
+    sgst: Decimal | None = None
+    igst_rate: Decimal | None = None
+    igst: Decimal | None = None
+    round_off: Decimal | None = None
+    vendor_gstin: str | None = None
+    buyer_gstin: str | None = None
+    place_of_supply: str | None = None  # the state code
 
 
 class OrderLineIn(Billed):
@@ -125,6 +160,8 @@ class _Document(_Input):
 class OrderIn(_Document):
     document_id: UUID
     vendor_id: UUID | None = None  # null: nobody knows whose it is
+    currency: str | None = None
+    unsure: list[str] = []
     lines: list[OrderLineIn]
 
 
@@ -154,6 +191,12 @@ class ReconInput(_Document):
     receipts: list[ReceiptIn]
     earlier: list[EarlierInvoice]
     not_built: list[str] | None = None  # null: stored by version 1
+    # Since version 3. Older snapshots name the rules that use these as not built.
+    printed: Printed = Printed()
+    unsure: list[str] = []
+    charges: list[ChargeIn] = []
+    gst_rates: list[Decimal] = []  # that are valid
+    state_codes: list[str] = []
 
 
 # ---- The result ----
@@ -223,8 +266,21 @@ def money(value: Decimal, currency: str | None) -> str:
     return sign + _group(value, 2)
 
 
+def cents(value: Decimal) -> Decimal:
+    """Half a paisa rounds up, everywhere (policy, section 1)."""
+    return value.quantize(Decimal("0.01"), ROUND_HALF_UP)
+
+
 def _names(fields: Iterable[str]) -> str:
     return ", ".join(sorted({field.replace("_", " ") for field in fields}))
+
+
+_SHORT = {"gstin", "gst", "cgst", "sgst", "igst"}
+
+
+def _capitals(names: str) -> str:
+    """vendor gstin -> vendor GSTIN"""
+    return re.sub(r"[a-z]+", lambda m: m[0].upper() if m[0] in _SHORT else m[0], names)
 
 
 def _order_line(line: OrderLineIn) -> str:
@@ -267,22 +323,96 @@ _UNPAIRED = {
 class _Case:
     """One evaluation: the snapshot, the policy and the reasons found so far."""
 
-    def __init__(self, snapshot: ReconInput, config: RuleConfig) -> None:
-        self.snapshot, self.config = snapshot, config
+    def __init__(self, snapshot: ReconInput, config: RuleConfig, version: str) -> None:
+        self.snapshot, self.config, self.version = snapshot, config, version
         self.reasons: list[Reason] = []
+        self.not_checked: list[str] = []
+        # What the trust gate says about this invoice: line -> which reason. And the checks that
+        # can't run because of it: line -> rule names.
+        self._gate: dict[int | None, int] = {}
+        self._waiting: dict[int | None, list[str]] = {}
 
     def add(self, outcome: Outcome, sentence: str, line: int | None = None, **more: Any) -> None:
         whole = f"Line {line}: {sentence}" if line else sentence[:1].upper() + sentence[1:]
-        self.reasons.append(Reason(outcome=outcome, line=line, sentence=whole, **more))
+        self.reasons.append(
+            Reason(outcome=outcome, line=line, sentence=whole, version=self.version, **more)
+        )
 
-    def distrust(self, what: str, fields: Iterable[str], line: int | None = None) -> None:
-        """TRUST_GATE: a critical field that is missing, or not verified on the page."""
+    def skip(self, *rules: str) -> None:
+        self.not_checked += [rule for rule in rules if rule not in self.not_checked]
+
+    def needs(
+        self, rule: str, values: Mapping[str, object], unsure: Collection[str],
+        line: int | None = None, *, optional: Collection[str] = (),
+        gated: Collection[str] = (), what: str = "the invoice",
+    ) -> bool:  # fmt: skip
+        """May this rule use these values? If not, it says which one it needs, and nothing passes.
+
+        A value that isn't printed is only allowed if it is `optional`, and an uncertain one never
+        is. `gated`: the trust gate has already named these, so its reason says what waits for it.
+        """
+        missing = {
+            name for name, value in values.items()
+            if name in unsure or name in gated or (value is None and name not in optional)
+        }  # fmt: skip
+        if not missing:
+            return False
+        self.skip(rule)
+        if missing & set(gated):
+            waiting = self._waiting.setdefault(line, [])
+            waiting += [rule] if rule not in waiting else []
+        if names := _names(missing - set(gated)):
+            verb = "are" if "," in names else "is"
+            self.add(
+                "NEEDS_REVIEW",
+                f"{_capitals(names)} on {what} {verb} missing or not certain. Mizan needs this to"
+                f" check: {_IN_WORDS[rule]}.",
+                line, rule=rule, code="value_needed", values={"fields": names},
+            )  # fmt: skip
+        return True
+
+    def say_what_waits(self) -> None:
+        for line, rules in self._waiting.items():
+            words = ", ".join(_IN_WORDS[rule] for rule in rules)
+            reason = self.reasons[self._gate[line]]
+            sentence = f"{reason.sentence} Until then Mizan can't check: {words}."
+            self.reasons[self._gate[line]] = reason.model_copy(update={"sentence": sentence})
+
+    def compare(
+        self, rule: str, difference: Decimal, limit_name: str, sentence: str,
+        line: int | None = None, **values: Decimal,
+    ) -> None:  # fmt: skip
+        """Two amounts that must agree. A difference of exactly the limit is within it."""
+        if not difference:
+            return
+        limit: Decimal = getattr(self.config, limit_name)
+        within = abs(difference) <= limit
+        self.add(
+            "MATCHED_WITHIN_TOLERANCE" if within else "MISMATCH",
+            f"{sentence} The difference of {self.money(abs(difference))} is"
+            f" {'within' if within else 'over'} the limit of {money(limit, 'INR')}.",
+            line, rule=rule, values={name: str(value) for name, value in values.items()},
+            difference=abs(difference), limits={limit_name: str(limit)},
+        )  # fmt: skip
+
+    def money(self, value: Decimal) -> str:
+        return money(value, self.snapshot.currency)
+
+    def distrust(
+        self, what: str, fields: Iterable[str], line: int | None = None, *, own: bool = False
+    ) -> None:
+        """TRUST_GATE: a critical field that is missing, or not verified on the page. `own`: of the
+        invoice itself."""
         if names := _names(fields):
             sentence = f"{names} on {what} must be checked by a person."
+            if own:
+                self._gate[line] = len(self.reasons)
             self.add("NEEDS_REVIEW", sentence, line, rule="TRUST_GATE", values={"fields": names})
 
-    def distrust_document(self, what: str, document: _Document, fields: Iterable[str]) -> None:
-        self.distrust(what, fields)
+    def distrust_document(
+        self, what: str, document: _Document, fields: Iterable[str], *, own: bool = False
+    ) -> None:
+        self.distrust(what, fields, own=own)
         if pages := document.unreadable_pages:
             listed = ", ".join(map(str, sorted(pages)))
             self.add(
@@ -341,10 +471,12 @@ class _Case:
         )  # fmt: skip
 
 
-def reconcile(snapshot: ReconInput, config: RuleConfig) -> Result:
-    case = _Case(snapshot, config)
+def reconcile(snapshot: ReconInput, config: RuleConfig, version: str = VERSION) -> Result:
+    """`version`: only to replay a stored result, whose reasons name the version that made it. The
+    rules that didn't exist then are named in its snapshot, and stay out."""
+    case = _Case(snapshot, config, version)
     invoice = f"invoice {snapshot.number}" if snapshot.number else "the invoice"
-    case.distrust_document(invoice, snapshot, snapshot.unchecked)
+    case.distrust_document(invoice, snapshot, snapshot.unchecked, own=True)
     if not snapshot.vendor_confirmed:
         case.add(
             "NEEDS_REVIEW", "The vendor hasn't been confirmed by a person yet.",
@@ -354,7 +486,8 @@ def reconcile(snapshot: ReconInput, config: RuleConfig) -> Result:
         case.add("NEEDS_REVIEW", "No line was read from the invoice.", code="no_lines")
 
     lines = sorted(snapshot.lines, key=lambda line: line.position)
-    not_checked = list(_NOT_BUILT_IN_1 if snapshot.not_built is None else snapshot.not_built)
+    not_built = _NOT_BUILT_IN_1 if snapshot.not_built is None else snapshot.not_built
+    case.skip(*not_built)
     if snapshot.not_built:
         names = ", ".join(_IN_WORDS.get(rule, rule) for rule in snapshot.not_built)
         case.add(
@@ -362,11 +495,13 @@ def reconcile(snapshot: ReconInput, config: RuleConfig) -> Result:
             f"Mizan can't check everything yet, so a person must look at: {names}.",
             code="checks_not_built",
         )
-    if not _same_vendor(case) and "VENDOR_CONSISTENCY" not in not_checked:
-        not_checked.append("VENDOR_CONSISTENCY")
+    if not _same_vendor(case):
+        case.skip("VENDOR_CONSISTENCY")
     if snapshot.order is None:
         _no_order(case)
-        not_checked += _NEED_AN_ORDER
+        case.skip(*_NEED_AN_ORDER)
+        if "UNIT" not in not_built:
+            case.skip(*_ALSO_NEED_AN_ORDER)
         results = [
             LineResult(
                 line=line.position, invoice_line_id=line.id, outcome=None, invoiced=line.qty,
@@ -375,9 +510,22 @@ def reconcile(snapshot: ReconInput, config: RuleConfig) -> Result:
             for line in lines
         ]  # fmt: skip
         for line in lines:
-            case.distrust("the invoice", _gaps(line, "qty", "unit_price"), line.position)
+            case.distrust("the invoice", _gaps(line, "qty", "unit_price"), line.position, own=True)
     else:
         results = _compare(case, lines, snapshot.order)
+        if "CURRENCY" not in not_built:
+            _same_currency(case, snapshot.order)
+            _same_units(case, lines, snapshot.order)
+    if "TOTALS" not in not_built:
+        _arithmetic(case, lines)
+        _totals(case, lines)
+        _charges(case)
+        _gst(case, lines)
+    case.say_what_waits()
+    if snapshot.order is not None:  # the checks above add to the outcome of their line
+        results = [
+            row.model_copy(update={"outcome": _worst(case.reasons, row.line)}) for row in results
+        ]
 
     reasons = sorted(
         case.reasons,
@@ -385,7 +533,12 @@ def reconcile(snapshot: ReconInput, config: RuleConfig) -> Result:
                        r.sentence),
     )  # fmt: skip
     outcome = reasons[0].outcome if reasons else "MATCHED"
-    return Result(outcome=outcome, reasons=reasons, lines=results, not_checked=not_checked)
+    return Result(outcome=outcome, reasons=reasons, lines=results, not_checked=case.not_checked)
+
+
+def _worst(reasons: Iterable[Reason], line: int) -> Outcome:
+    outcomes = [reason.outcome for reason in reasons if reason.line == line]
+    return min(outcomes, key=WORST_FIRST.index, default="MATCHED")
 
 
 def _same_vendor(case: _Case) -> bool:
@@ -445,8 +598,7 @@ def _compare(case: _Case, lines: Sequence[InvoiceLineIn], order: OrderIn) -> lis
     results = []
     for line in lines:
         position, target = line.position, pairs[line.position]
-        first = len(case.reasons)
-        case.distrust("the invoice", _gaps(line, "qty", "unit_price"), position)
+        case.distrust("the invoice", _gaps(line, "qty", "unit_price"), position, own=True)
         if line.qty is not None and line.qty <= 0:
             sentence = f"the quantity is {plain(line.qty)}. It must be more than 0."
             case.add("NEEDS_REVIEW", sentence, position, code="quantity_not_positive")
@@ -464,12 +616,10 @@ def _compare(case: _Case, lines: Sequence[InvoiceLineIn], order: OrderIn) -> lis
                 )  # fmt: skip
             together = [row for row in lines if pairs[row.position] == target]
             facts = _compare_line(case, line, target, order, together)
-        outcomes = [reason.outcome for reason in case.reasons[first:]]
         results.append(
             LineResult(
                 line=position, invoice_line_id=line.id, invoiced=line.qty,
-                invoice_price=line.unit_price,
-                outcome=min(outcomes, key=WORST_FIRST.index, default="MATCHED"), **facts,
+                invoice_price=line.unit_price, outcome=_worst(case.reasons, position), **facts,
             )
         )  # fmt: skip
     return results
@@ -588,3 +738,342 @@ def _supporting_documents(case: _Case, order: OrderIn, billed: set[UUID]) -> Non
                 f" {order.number}.",
                 code="earlier_invoice_unclear",
             )
+
+
+# ---- The invoice's own sums. Every amount before tax, unless it says otherwise. ----
+
+_LINE_GATE = ("qty", "unit_price")  # what the trust gate asks of every row
+
+
+def _arithmetic(case: _Case, lines: Sequence[InvoiceLineIn]) -> None:
+    """LINE_ARITHMETIC: quantity times price, less the discount, is the amount."""
+    for line in lines:
+        values = {"qty": line.qty, "unit_price": line.unit_price, "discount": line.discount,
+                  "amount": line.amount}  # fmt: skip
+        if case.needs(
+            "LINE_ARITHMETIC", values, line.unsure, line.position, optional=["discount"],
+            gated=_gaps(line, *_LINE_GATE),
+        ):  # fmt: skip
+            continue
+        assert line.qty is not None and line.unit_price is not None and line.amount is not None  # noqa: S101 - `needs` has checked them
+        discount = abs(line.discount or Decimal(0))  # some print it with a minus. It never adds
+        right = cents(line.qty * line.unit_price - discount)
+        less = f" less a discount of {case.money(discount)}" if discount else ""
+        case.compare(
+            "LINE_ARITHMETIC", line.amount - right, "line_abs",
+            f"{plain(line.qty)} x {case.money(line.unit_price)}{less} is {case.money(right)}, but"
+            f" the amount is {case.money(line.amount)}.",
+            line.position, calculated=right, amount=line.amount,
+        )  # fmt: skip
+
+
+def _totals(case: _Case, lines: Sequence[InvoiceLineIn]) -> None:
+    """TOTALS: the rows give the subtotal, the rate gives the tax, and together with the charges,
+    the discount and the round-off they give the grand total."""
+    printed, unsure, gated = case.snapshot.printed, case.snapshot.unsure, case.snapshot.unchecked
+    if not lines:
+        case.skip("TOTALS")  # reported as `no_lines`
+        return
+    stops = [
+        case.needs("TOTALS", {"amount": line.amount}, line.unsure, line.position,
+                   gated=_gaps(line, *_LINE_GATE) & {"amount"})
+        for line in lines
+    ]  # fmt: skip
+    taxes = {"cgst": printed.cgst, "sgst": printed.sgst, "igst": printed.igst}
+    values = {"subtotal": printed.subtotal, "discount": printed.discount, **taxes,
+              "tax_total": printed.tax_total, "round_off": printed.round_off,
+              "grand_total": printed.grand_total}  # fmt: skip
+    # Many invoices print each tax but no total tax.
+    optional = {"discount", "round_off", *taxes}
+    optional |= {"tax_total"} if any(tax is not None for tax in taxes.values()) else set()
+    stops.append(case.needs("TOTALS", values, unsure, optional=optional, gated=gated))
+    for charge in case.snapshot.charges:
+        stops.append(charge.amount is None or bool(charge.unchecked))
+        if stops[-1]:
+            name = f"the charge {charge.description or 'without a name'}"
+            case.needs("TOTALS", {"amount": None}, (), what=name)
+    if any(stops):
+        return
+    subtotal, total = printed.subtotal, printed.grand_total
+    assert subtotal is not None and total is not None  # noqa: S101 - `needs` has checked them
+
+    each = [tax for tax in taxes.values() if tax is not None]
+    tax = sum(each, Decimal(0)) if printed.tax_total is None else printed.tax_total
+    if each and printed.tax_total is not None:  # the same tax printed twice is never added
+        apart = sum(each, Decimal(0))
+        case.compare(
+            "TOTALS", tax - apart, "total_abs",
+            f"CGST, SGST and IGST add up to {case.money(apart)}, but the total tax is"
+            f" {case.money(tax)}.",
+            calculated=apart, tax_total=tax,
+        )  # fmt: skip
+
+    taxable = _subtotal(case, lines, subtotal)
+    _tax_amount(case, lines, taxable, tax)
+
+    round_off = printed.round_off or Decimal(0)
+    if abs(round_off) > case.config.total_abs:  # or it could hide any difference
+        case.compare(
+            "TOTALS", round_off, "total_abs", f"the round-off is {case.money(round_off)}.",
+            round_off=round_off,
+        )  # fmt: skip
+    right = taxable + tax + round_off
+    parts = [f"subtotal {case.money(subtotal)}"]
+    if taxable != subtotal:
+        parts = [f"{case.money(taxable)} before tax"]
+    parts.append(f"tax {case.money(tax)}")
+    parts += [f"round-off {case.money(round_off)}"] if round_off else []
+    case.compare(
+        "TOTALS", total - right, "total_abs",
+        f"{' + '.join(parts)} is {case.money(right)}, but the grand total is {case.money(total)}.",
+        calculated=right, grand_total=total,
+    )  # fmt: skip
+
+
+def _subtotal(case: _Case, lines: Sequence[InvoiceLineIn], subtotal: Decimal) -> Decimal:
+    """Compares the subtotal with the rows. Gives the amount that is taxed: with the charges, and
+    after the discount.
+
+    Invoices print the subtotal before or after those two, so each way is right. The first one that
+    fits best is taken, and none can hide a charge: EXTRA_CHARGE always names it.
+    """
+    zero = Decimal(0)
+    rows = sum((line.amount or zero for line in lines), zero)
+    charges = sum((charge.amount or zero for charge in case.snapshot.charges), zero)
+    on_rows = sum((abs(line.discount or zero) for line in lines), zero)
+    discount = abs(case.snapshot.printed.discount or zero)
+    # What the subtotal should be, and what is still to be added to it.
+    if discount and discount == on_rows:  # only says what the rows have already taken off
+        ways = [
+            (rows, charges),
+            (rows + charges, zero),
+            (rows + discount, charges - discount),
+            (rows + charges + discount, -discount),
+        ]
+    else:
+        ways = [(rows, charges - discount), (rows - discount, charges),
+                (rows + charges, -discount), (rows + charges - discount, zero)]  # fmt: skip
+    right, to_add = min(ways, key=lambda way: abs(subtotal - way[0]))
+    if abs(subtotal - right) > case.config.total_abs:
+        right, to_add = ways[0]
+    case.compare(
+        "TOTALS", subtotal - right, "total_abs",
+        f"the lines add up to {case.money(right)}, but the subtotal is {case.money(subtotal)}.",
+        calculated=right, subtotal=subtotal,
+    )  # fmt: skip
+    return subtotal + to_add
+
+
+def _tax_amount(
+    case: _Case, lines: Sequence[InvoiceLineIn], taxable: Decimal, tax: Decimal
+) -> None:
+    """The tax follows from its rate. Otherwise a wrong tax would pass, as long as it was added up
+    correctly. Rounding once, for each line or for each half (CGST and SGST) is all right."""
+    whole, is_sure = _invoice_rate(case)
+    rates = {line.tax_rate for line in lines}
+    if not is_sure or (whole is None and (None in rates or any("tax_rate" in line.unsure
+                                                              for line in lines))):  # fmt: skip
+        return  # GST_RATE says what is missing
+    rows = sum((line.amount or Decimal(0) for line in lines), Decimal(0))
+    halves = (1, 2)
+    right: list[Decimal] = []
+    if whole is None and len(rates) == 1:
+        whole = lines[0].tax_rate
+    if whole is not None:
+        charges = sum((charge.amount or Decimal(0) for charge in case.snapshot.charges), Decimal(0))
+        bases = {taxable, taxable - charges}  # EXTRA_CHARGE names the charge, taxed or not
+        right = [n * cents(base * whole / 100 / n) for base in sorted(bases, reverse=True)
+                 for n in halves]  # fmt: skip
+    elif taxable != rows:
+        case.add(
+            "NEEDS_REVIEW",
+            "The lines have different GST rates, and there is a charge or a discount on the whole"
+            " invoice. A person must check the tax.",
+            rule="TOTALS",
+        )  # fmt: skip
+        return
+    if taxable == rows:
+        right += [
+            sum((n * cents((line.amount or 0) * rate / 100 / n) for line in lines
+                 if (rate := line.tax_rate if whole is None else whole) is not None), Decimal(0))
+            for n in halves
+        ]  # fmt: skip
+    best = min(right, key=lambda amount: abs(tax - amount))
+    rate_words = "at the rates of the lines" if whole is None else f"of {plain(whole)}%"
+    case.compare(
+        "TOTALS", tax - best, "total_abs",
+        f"GST {rate_words} on {case.money(taxable)} is {case.money(best)}, but the tax is"
+        f" {case.money(tax)}.",
+        calculated=best, tax=tax,
+    )  # fmt: skip
+
+
+def _charges(case: _Case) -> None:
+    """EXTRA_CHARGE. An order's own charges aren't read, so a person looks at every charge."""
+    for charge in case.snapshot.charges:
+        name = charge.description or "without a name"
+        amount = "" if charge.amount is None else f" of {case.money(charge.amount)}"
+        case.add(
+            "NEEDS_REVIEW", f"The charge {name}{amount} isn't on a line of the order.",
+            rule="EXTRA_CHARGE",
+            values={"charge": charge.description,
+                    "amount": None if charge.amount is None else str(charge.amount)},
+        )  # fmt: skip
+
+
+# ---- GST ----
+
+
+def _invoice_rate(case: _Case) -> tuple[Decimal | None, bool]:
+    """The rate for the whole invoice, or null if none is printed. False: it isn't certain."""
+    printed = case.snapshot.printed
+    halves = {"cgst_rate": printed.cgst_rate, "sgst_rate": printed.sgst_rate}
+    if any(name in case.snapshot.unsure for name in (*halves, "igst_rate")):
+        return None, False
+    if any(halves.values()):
+        if None in halves.values():
+            return None, False
+        return sum((rate or Decimal(0) for rate in halves.values()), Decimal(0)), True
+    return printed.igst_rate, True
+
+
+def _gst(case: _Case, lines: Sequence[InvoiceLineIn]) -> None:
+    _gst_rates(case, lines)
+    _gst_head(case)
+    _gstin(case)
+
+
+def _gst_rates(case: _Case, lines: Sequence[InvoiceLineIn]) -> None:
+    """GST_RATE: every line has the invoice's rate, and it is one that exists."""
+    printed, unsure = case.snapshot.printed, case.snapshot.unsure
+
+    def valid(rate: Decimal, line: int | None = None) -> None:
+        if rate not in case.snapshot.gst_rates:
+            case.add(
+                "NEEDS_REVIEW", f"{plain(rate)}% isn't a GST rate that Mizan knows.", line,
+                rule="GST_RATE", values={"rate": str(rate)},
+            )  # fmt: skip
+
+    whole, is_sure = _invoice_rate(case)
+    if not is_sure:
+        halves = {"cgst_rate": printed.cgst_rate, "sgst_rate": printed.sgst_rate}
+        optional = () if any(halves.values()) else tuple(halves)
+        values = {**halves, "igst_rate": printed.igst_rate}
+        case.needs("GST_RATE", values, unsure, optional=(*optional, "igst_rate"))
+        return
+    on_rows = any(line.tax_rate is not None or "tax_rate" in line.unsure for line in lines)
+    if whole is None and not on_rows:
+        case.needs("GST_RATE", {"tax_rate": None}, ())
+        return
+    if whole is not None:
+        valid(whole)
+        if printed.cgst_rate and printed.cgst_rate != printed.sgst_rate:
+            case.add(
+                "NEEDS_REVIEW",
+                f"CGST is {plain(printed.cgst_rate)}% and SGST is"
+                f" {plain(printed.sgst_rate or Decimal(0))}%. They must be the same.",
+                rule="GST_RATE",
+            )  # fmt: skip
+    for line in lines if on_rows else ():
+        if case.needs("GST_RATE", {"tax_rate": line.tax_rate}, line.unsure, line.position):
+            continue
+        rate = line.tax_rate or Decimal(0)
+        if whole is not None and rate != whole:
+            case.add(
+                "NEEDS_REVIEW",
+                f"the GST rate is {plain(rate)}%, but the invoice's is {plain(whole)}%.",
+                line.position, rule="GST_RATE", code="tax_rate_mismatch",
+                values={"line": str(rate), "invoice": str(whole)},
+            )  # fmt: skip
+        if rate != whole:
+            valid(rate, line.position)
+
+
+def _gst_head(case: _Case) -> None:
+    """GST_HEAD: CGST and SGST within one state, IGST between two."""
+    snapshot, printed = case.snapshot, case.snapshot.printed
+    taxes = {"cgst": printed.cgst, "sgst": printed.sgst, "igst": printed.igst}
+    # The place of supply decides, and the buyer's state only if it isn't printed.
+    place: dict[str, str | None] = {"place_of_supply": printed.place_of_supply}
+    if printed.place_of_supply is None and "place_of_supply" not in snapshot.unsure:
+        place = {"buyer_gstin": printed.buyer_gstin}
+    no_tax = printed.tax_total == 0 and "tax_total" not in snapshot.unsure
+    is_printed = no_tax or any(tax is not None for tax in taxes.values())
+    if case.needs(
+        "GST_HEAD", {"vendor_gstin": printed.vendor_gstin, **place, **taxes}, snapshot.unsure,
+        optional=taxes if is_printed else (), gated=snapshot.unchecked,
+    ):  # fmt: skip
+        return
+    charged = {name for name, tax in taxes.items() if tax}
+    ours, theirs = (printed.vendor_gstin or "")[:2], next(iter(place.values())) or ""
+    right = {"cgst", "sgst"} if ours == theirs[:2] else {"igst"}
+    if charged and charged != right:
+        where = "within one state" if ours == theirs[:2] else "between two states"
+        words = {True: "CGST and SGST", False: "IGST"}
+        case.add(
+            "NEEDS_REVIEW",
+            f"This is a supply {where} ({ours} to {theirs[:2]}), so the tax should be"
+            f" {words['cgst' in right]}. The invoice charges"
+            f" {' and '.join(sorted(charged)).upper().replace(' AND ', ' and ')}.",
+            rule="GST_HEAD", code="wrong_tax_head",
+            values={"supplier_state": ours, "place_of_supply": theirs[:2]},
+        )  # fmt: skip
+
+
+def _gstin(case: _Case) -> None:
+    """GSTIN_VALID: the supplier's, by its form, check digit and state."""
+    gstin = case.snapshot.printed.vendor_gstin
+    if case.needs(
+        "GSTIN_VALID", {"vendor_gstin": gstin}, case.snapshot.unsure, gated=case.snapshot.unchecked
+    ):
+        return
+    try:
+        parse.to_value("gstin", gstin or "")
+    except parse.Unreadable:
+        case.add("NEEDS_REVIEW", "The supplier's GSTIN isn't valid.", rule="GSTIN_VALID",
+                 code="invalid_gstin")  # fmt: skip
+        return
+    if (state := (gstin or "")[:2]) not in case.snapshot.state_codes:
+        case.add(
+            "NEEDS_REVIEW", f"The supplier's GSTIN starts with {state}, which is no state's code.",
+            rule="GSTIN_VALID",
+        )  # fmt: skip
+
+
+# ---- CURRENCY and UNIT: the same as on the order. Nothing is converted. ----
+
+
+def _same_currency(case: _Case, order: OrderIn) -> None:
+    ours, theirs = case.snapshot.currency, order.currency
+    stops = [
+        case.needs("CURRENCY", {"currency": ours}, case.snapshot.unsure),
+        case.needs("CURRENCY", {"currency": theirs}, order.unsure, what=f"order {order.number}"),
+    ]
+    if not any(stops) and ours != theirs:
+        case.add(
+            "MISMATCH",
+            f"The invoice is in {ours}, but order {order.number} is in {theirs}. Mizan doesn't"
+            " convert.",
+            rule="CURRENCY", values={"invoice": ours, "order": theirs},
+        )  # fmt: skip
+
+
+def _same_units(case: _Case, lines: Sequence[InvoiceLineIn], order: OrderIn) -> None:
+    for line in lines:
+        target = _pair(line, order)
+        if isinstance(target, str):
+            case.skip("UNIT")  # it is already in review
+            continue
+        stops = [
+            case.needs("UNIT", {"unit": line.unit}, line.unsure, line.position),
+            case.needs("UNIT", {"unit": target.unit}, target.unsure, line.position,
+                       what=f"order {order.number}"),
+        ]  # fmt: skip
+        ours, theirs = ((row.unit or "").rstrip(".") for row in (line, target))
+        if not any(stops) and not _same(ours, theirs):
+            case.add(
+                "NEEDS_REVIEW",
+                f"the unit is {line.unit}, but on order {order.number} it is {target.unit}. Mizan"
+                " doesn't convert.",
+                line.position, rule="UNIT", values={"invoice": line.unit, "order": target.unit},
+            )  # fmt: skip
