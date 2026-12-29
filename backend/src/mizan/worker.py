@@ -23,6 +23,7 @@ from mizan.documents import fail_document
 from mizan.embeddings import Embedder, embedder_from
 from mizan.google import Google
 from mizan.ingest import LEASE, ingest
+from mizan.investigation import job as investigation
 from mizan.jobs import ClaimedJob, OnFailed, UnknownJobType
 from mizan.logging import configure_logging
 from mizan.reconciliation.runs import check_invoices, check_old_results
@@ -57,6 +58,11 @@ def job_types(
             partial(policies.embed_sections, embedder=embedder or Embedder()),
             jobs.DEFAULT_LEASE,
             policies.try_again_later,
+        ),
+        investigation.JOB: JobType(
+            partial(investigation.investigate, ai=ai, embedder=embedder or Embedder()),
+            investigation.LEASE,
+            investigation.give_up,
         ),
     }
 

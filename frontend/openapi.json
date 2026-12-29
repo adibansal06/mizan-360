@@ -1453,6 +1453,170 @@
         }
       }
     },
+    "/api/v1/documents/{document_id}/investigation": {
+      "get": {
+        "tags": [
+          "results"
+        ],
+        "summary": "Read the newest explanation of an invoice's result",
+        "description": "Null: nobody has asked for one. 404 `not_an_invoice` for other documents.",
+        "operationId": "get_investigation_api_v1_documents__document_id__investigation_get",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/InvestigationOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Investigation Api V1 Documents  Document Id  Investigation Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "results"
+        ],
+        "summary": "Ask for an explanation of an invoice's result",
+        "description": "The worker writes it. Read it with GET until `state` isn't `waiting`. Asking again for the\nsame result gives the same explanation, unless it failed or had nothing to show: then it is\ntried again.\n\n409: `not_checked_yet` · `check_waiting` (a document of this order has changed, so a new result\nis on its way) · `nothing_to_explain` (the result has no reasons).",
+        "operationId": "ask_for_investigation_api_v1_documents__document_id__investigation_post",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigationOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
     "/api/v1/documents/{document_id}/vendor": {
       "get": {
         "tags": [
@@ -2609,13 +2773,21 @@
         "title": "Accepted",
         "description": "Everything that a confirmation accepts, and nothing else is saved."
       },
-      "Because": {
+      "Action": {
         "type": "string",
         "enum": [
-          "same_pan",
-          "similar_name"
+          "ask_supplier_corrected_invoice",
+          "ask_supplier_credit_note",
+          "ask_supplier_to_explain",
+          "wait_for_receipt",
+          "ask_warehouse",
+          "ask_procurement",
+          "ask_finance_manager",
+          "check_value_on_document",
+          "confirm_vendor"
         ],
-        "title": "Because"
+        "title": "Action",
+        "description": "What a person could do next. No code decides about the invoice, and there must never be one:\nnot approve, clear, reject, hold or pay. The words for each are ours (frontend/src/words.ts)."
       },
       "BlankIn": {
         "properties": {
@@ -2922,6 +3094,60 @@
         ],
         "title": "CheckStatus"
       },
+      "Checked": {
+        "properties": {
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/Claim"
+            },
+            "type": "array",
+            "title": "Facts",
+            "default": []
+          },
+          "interpretation": {
+            "items": {
+              "$ref": "#/components/schemas/Claim"
+            },
+            "type": "array",
+            "title": "Interpretation",
+            "default": []
+          },
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/Claim"
+            },
+            "type": "array",
+            "title": "Conflicts",
+            "default": []
+          },
+          "unknowns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unknowns",
+            "default": []
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "type": "array",
+            "title": "Actions",
+            "default": []
+          },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/LeftOut"
+            },
+            "type": "array",
+            "title": "Left Out",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "Checked"
+      },
       "Choice": {
         "type": "string",
         "enum": [
@@ -2931,6 +3157,31 @@
           "add_again"
         ],
         "title": "Choice"
+      },
+      "Claim": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "ids"
+        ],
+        "title": "Claim"
       },
       "Confidence": {
         "type": "string",
@@ -4102,6 +4353,170 @@
         ],
         "title": "GoogleOut"
       },
+      "InvestigationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id",
+            "description": "The result that it explains."
+          },
+          "state": {
+            "$ref": "#/components/schemas/State",
+            "description": "`insufficient_evidence`: nothing to explain it with, so the AI wasn't asked. `unusable`: the check left out every fact that the AI gave."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Problem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for `failed`."
+          },
+          "out_of_date": {
+            "type": "boolean",
+            "title": "Out Of Date",
+            "description": "There is a newer result. This isn't about it."
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pack"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Collected by code. It can be there before the AI has answered, and after it failed. `keyword_only`: the policies were searched by words, not by meaning."
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Checked"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Written by AI, and checked against the evidence by code. `left_out` holds what the check refused: never show it as a fact."
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "asked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked By",
+            "description": "Null: a client app."
+          },
+          "asked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Asked At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "state",
+          "error",
+          "out_of_date",
+          "evidence",
+          "answer",
+          "model",
+          "prompt_version",
+          "asked_by",
+          "asked_at",
+          "finished_at"
+        ],
+        "title": "InvestigationOut"
+      },
+      "LeftOut": {
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "facts",
+              "interpretation",
+              "unknowns",
+              "conflicts"
+            ],
+            "title": "Part"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ids"
+          },
+          "because": {
+            "items": {
+              "$ref": "#/components/schemas/mizan__investigation__check__Because"
+            },
+            "type": "array",
+            "title": "Because"
+          }
+        },
+        "type": "object",
+        "required": [
+          "part",
+          "text",
+          "ids",
+          "because"
+        ],
+        "title": "LeftOut"
+      },
       "LineKind": {
         "type": "string",
         "enum": [
@@ -4729,6 +5144,33 @@
         ],
         "title": "Me"
       },
+      "Missing": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "order",
+              "receipt",
+              "value",
+              "page",
+              "vendor",
+              "lines",
+              "policy"
+            ],
+            "title": "Code"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "text"
+        ],
+        "title": "Missing"
+      },
       "Mode": {
         "type": "string",
         "enum": [
@@ -4823,6 +5265,51 @@
           "HOLD"
         ],
         "title": "Outcome"
+      },
+      "Pack": {
+        "properties": {
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/RuleReason"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/Value"
+            },
+            "type": "array",
+            "title": "Values"
+          },
+          "policies": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyText"
+            },
+            "type": "array",
+            "title": "Policies"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/Missing"
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "keyword_only": {
+            "type": "boolean",
+            "title": "Keyword Only"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reasons",
+          "values",
+          "policies",
+          "missing",
+          "keyword_only"
+        ],
+        "title": "Pack"
       },
       "PickerOut": {
         "properties": {
@@ -5026,6 +5513,63 @@
         ],
         "title": "PolicyState"
       },
+      "PolicyText": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "about": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "About"
+          },
+          "policy_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Policy Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "heading": {
+            "type": "string",
+            "title": "Heading"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "for_vendor": {
+            "type": "boolean",
+            "title": "For Vendor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "about",
+          "policy_id",
+          "title",
+          "version",
+          "page",
+          "heading",
+          "text",
+          "for_vendor"
+        ],
+        "title": "PolicyText"
+      },
       "PolicyVendorOut": {
         "properties": {
           "id": {
@@ -5078,6 +5622,19 @@
           "fingerprint"
         ],
         "title": "PrepareIn"
+      },
+      "Problem": {
+        "type": "string",
+        "enum": [
+          "ai_unavailable",
+          "ai_not_configured",
+          "budget_exceeded",
+          "schema",
+          "result_changed",
+          "worker_crashed",
+          "internal_error"
+        ],
+        "title": "Problem"
       },
       "ReasonCode": {
         "type": "string",
@@ -5331,6 +5888,85 @@
         ],
         "title": "RowRef"
       },
+      "RuleReason": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "outcome": {
+            "type": "string",
+            "title": "Outcome"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "sentence": {
+            "type": "string",
+            "title": "Sentence"
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          },
+          "limits": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Limits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "outcome",
+          "rule",
+          "code",
+          "line",
+          "sentence",
+          "difference",
+          "limits"
+        ],
+        "title": "RuleReason"
+      },
       "RunOut": {
         "properties": {
           "id": {
@@ -5562,13 +6198,24 @@
         ],
         "title": "SourceOut"
       },
+      "State": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "done",
+          "insufficient_evidence",
+          "unusable",
+          "failed"
+        ],
+        "title": "State"
+      },
       "SuggestionOut": {
         "properties": {
           "vendor": {
             "$ref": "#/components/schemas/VendorOut"
           },
           "because": {
-            "$ref": "#/components/schemas/Because",
+            "$ref": "#/components/schemas/mizan__vendor_links__Because",
             "description": "`same_pan`: the same company with a new GST registration. `similar_name`: only a hint."
           }
         },
@@ -5815,6 +6462,146 @@
         ],
         "title": "UserOut"
       },
+      "Value": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "about": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "About"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "document_type": {
+            "type": "string",
+            "title": "Document Type"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "line_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "line",
+                  "charge"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Kind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "is_certain": {
+            "type": "boolean",
+            "title": "Is Certain"
+          },
+          "changed_by_person": {
+            "type": "boolean",
+            "title": "Changed By Person"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "about",
+          "document_id",
+          "document_type",
+          "number",
+          "page",
+          "line",
+          "line_kind",
+          "name",
+          "kind",
+          "text",
+          "value",
+          "currency",
+          "is_certain",
+          "changed_by_person"
+        ],
+        "title": "Value"
+      },
       "ValueOut": {
         "properties": {
           "raw_text": {
@@ -5993,6 +6780,47 @@
           "both"
         ],
         "title": "Way"
+      },
+      "mizan__investigation__check__Because": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "no_source",
+              "no_such_source",
+              "number_not_found",
+              "number_in_words",
+              "quote_not_found",
+              "says_approved",
+              "not_english"
+            ],
+            "title": "Code"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "Because"
+      },
+      "mizan__vendor_links__Because": {
+        "type": "string",
+        "enum": [
+          "same_pan",
+          "similar_name"
+        ],
+        "title": "Because"
       }
     }
   }

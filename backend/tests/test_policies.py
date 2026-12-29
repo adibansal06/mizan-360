@@ -116,12 +116,12 @@ def load(engine: Engine, *names: str, org_id: UUID = TEST_ORG) -> list[bool]:
         return [policies.add(db, org_id, FILES[name]) for name in names or FILES]
 
 
-def work(engine: Engine, embedder: Embedder, times: int = 20) -> None:
+def work(engine: Engine, embedder: Embedder, times: int = 20, ai: Ai | None = None) -> None:
     """The worker, without waiting between two attempts."""
     for _ in range(times):
         with engine.begin() as conn:
             conn.execute(text("UPDATE jobs SET run_after = now() WHERE status = 'queued'"))
-        if not worker.run_once(engine, worker.job_types(Ai(), embedder=embedder)):
+        if not worker.run_once(engine, worker.job_types(ai or Ai(), embedder=embedder)):
             return
 
 

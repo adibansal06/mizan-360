@@ -55,6 +55,7 @@ class LLMResult:
     input_tokens: int
     output_tokens: int
     stored: bool = False  # an earlier answer, not a new call
+    cached_tokens: int | None = None  # of the input. None: the provider didn't say
 
 
 class LLMProvider(Protocol):
@@ -141,6 +142,7 @@ class AnthropicProvider:
             text=texts[-1] if texts else "",
             stop_reason=message.stop_reason or "unknown",
             input_tokens=usage.input_tokens + cached,
+            cached_tokens=usage.cache_read_input_tokens,
             output_tokens=usage.output_tokens,
         )
 

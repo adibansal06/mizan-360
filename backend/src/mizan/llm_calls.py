@@ -33,18 +33,19 @@ _LOCK = text("SELECT pg_advisory_xact_lock(hashtextextended('ai-budget:' || :org
 _TODAY = text("date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'")
 
 
-class DbLedger:
-    """For one job. Every row is saved in a transaction of its own, before the next step."""
+class CallLedger:
+    """For one job: what it may spend, and a row for each call. Every row is saved in a transaction
+    of its own, before the next step."""
 
     def __init__(
-        self, engine: Engine, job: ClaimedJob, document_id: UUID, doc_type: str, ai: Ai
+        self, engine: Engine, org_id: UUID, document_id: UUID, ai: Ai, purpose: str, prompt: str
     ) -> None:
-        self._engine, self._job, self._ai = engine, job, ai
-        self._document_id, self._doc_type = document_id, doc_type
+        self._engine, self._org_id, self._document_id = engine, org_id, document_id
+        self._ai, self._purpose, self._prompt = ai, purpose, prompt
 
     def _session(self) -> Session:
         db = Session(self._engine)
-        scope_to_org(db, self._job.org_id)
+        scope_to_org(db, self._org_id)
         return db
 
     def reserve(self, request: LLMRequest, worst: Decimal) -> UUID:
@@ -52,17 +53,17 @@ class DbLedger:
         provider = self._ai.provider
         with self._session() as db, db.begin():
             check_budget(
-                db, self._job.org_id, worst, self._ai.daily_budget,
+                db, self._org_id, worst, self._ai.daily_budget,
                 self._ai.document_budget, self._document_id,
             )  # fmt: skip
             return db.execute(
                 insert(LlmCall)
                 .values(
                     document_id=self._document_id,
-                    purpose="extraction",
+                    purpose=self._purpose,
                     provider=provider.name if provider else "none",
                     model=request.model,
-                    prompt_version=prompt_version(),
+                    prompt_version=self._prompt,
                     status="started",
                     cost_usd=worst,
                     is_worst_case=True,
@@ -73,12 +74,14 @@ class DbLedger:
             ).scalar_one()
 
     def finish(self, call: UUID, request: LLMRequest, outcome: Outcome[LLMResult]) -> None:
+        """Cached tokens cost less, but count in full here: never less than the real cost."""
         values: dict[str, object] = {"status": outcome.status, "latency_ms": outcome.latency_ms}
         if outcome.result is not None:
             used = outcome.result.input_tokens, outcome.result.output_tokens
             values |= {
                 "input_tokens": used[0],
                 "output_tokens": used[1],
+                "cached_tokens": outcome.result.cached_tokens,
                 "cost_usd": cost(request.model, *used),
                 "is_worst_case": False,
             }
@@ -86,6 +89,16 @@ class DbLedger:
             values |= {"cost_usd": Decimal(0), "is_worst_case": False}
         with self._session() as db, db.begin():
             db.execute(update(LlmCall).where(LlmCall.id == call).values(**values))
+
+
+class DbLedger(CallLedger):
+    """For reading one document. It also keeps the answers, so a job that starts again goes on."""
+
+    def __init__(
+        self, engine: Engine, job: ClaimedJob, document_id: UUID, doc_type: str, ai: Ai
+    ) -> None:
+        super().__init__(engine, job.org_id, document_id, ai, "extraction", prompt_version())
+        self._job, self._doc_type = job, doc_type
 
     def answers(self, key: str) -> Sequence[SavedAnswer]:
         with self._session() as db:

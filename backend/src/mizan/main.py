@@ -12,6 +12,7 @@ from mizan import (
     corrections,
     documents,
     integrations,
+    investigations,
     policy_pages,
     results,
     users,
@@ -78,6 +79,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(documents.router)
     app.include_router(corrections.router)
     app.include_router(results.router)
+    app.include_router(investigations.router)
     app.include_router(vendor_links.router)
     app.include_router(integrations.router)
     app.include_router(policy_pages.router)
