@@ -8,6 +8,7 @@ import { Documents } from "./pages/Documents";
 import { Home } from "./pages/Home";
 import { Integrations } from "./pages/Integrations";
 import { Login } from "./pages/Login";
+import { Policies, PolicyPage } from "./pages/Policies";
 import { ResultPage } from "./pages/Result";
 import { Upload } from "./pages/Upload";
 import { Shell } from "./Shell";
@@ -59,6 +60,8 @@ function Pages() {
         <Route path="/documents" element={<Documents me={session} />} />
         <Route path="/documents/:id" element={<ForOne page={DocumentPage} me={session} />} />
         <Route path="/documents/:id/result" element={<ForOne page={ResultPage} me={session} />} />
+        <Route path="/policies" element={<Policies />} />
+        <Route path="/policies/:id" element={<ForOne page={PolicyPage} me={session} />} />
         <Route path="/upload" element={<Upload me={session} />} />
         <Route path="/integrations" element={<Integrations me={session} />} />
         <Route path="*" element={<h1 className="text-2xl font-semibold">Page not found</h1>} />

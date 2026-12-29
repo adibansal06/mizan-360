@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 from uuid import UUID
 
@@ -12,6 +13,7 @@ from sqlalchemy import Engine, func, select, text
 from sqlalchemy.orm import Session
 
 from mizan.auth import ClientApp, require
+from mizan.chunks import CHUNKER_VERSION
 from mizan.models import (
     Approval,
     Case,
@@ -27,6 +29,7 @@ from mizan.models import (
     ReconciliationRun,
     RuleConfigVersion,
     SheetSyncRecord,
+    TextChunk,
     TrackerConnection,
     Vendor,
     VendorIdentifier,
@@ -119,6 +122,11 @@ ROUTES = {
         UPLOADERS, apps=False, sync="conflict", body={"choice": "use_mizan", "attempt": 1}
     ),
     ("get", "/api/v1/vendors"): Access(frozenset(Role), apps=True),
+    ("get", "/api/v1/policies"): Access(frozenset(Role), apps=True),
+    ("get", "/api/v1/policies/{policy_id}"): Access(frozenset(Role), apps=True),
+    ("post", "/api/v1/policies/search"): Access(
+        frozenset(Role), apps=True, body={"question": "freight"}
+    ),
     ("get", GOOGLE): Access(frozenset({ADMIN}), apps=False),
     ("post", f"{GOOGLE}/connect"): Access(frozenset({ADMIN}), apps=False),
     ("get", f"{GOOGLE}/callback"): Access(frozenset({ADMIN}), apps=False),
@@ -192,6 +200,25 @@ def add_failed_document(engine: Engine, new_vendor: bool = False, type_known: bo
         )
         _add_result(db, org_id, document.id, GSTIN if new_vendor else None)
         _add_vendor(db, document, new_vendor)
+        return document.id
+
+
+def add_policy(engine: Engine) -> UUID:
+    with Session(engine) as db, db.begin():
+        org_id = db.scalars(text("SELECT id FROM orgs")).one()
+        document = Document(
+            org_id=org_id, doc_type="policy", sha256="1" * 64, file_name="p.pdf", byte_size=1,
+            page_count=1,
+        )  # fmt: skip
+        db.add(document)
+        db.flush()
+        db.add(
+            TextChunk(
+                org_id=org_id, document_id=document.id, chunker_version=CHUNKER_VERSION,
+                position=1, page_no=1, title="x", heading="1. x", text="Freight.",
+                document_version=1, valid_from=date(2026, 4, 1),
+            )
+        )  # fmt: skip
         return document.id
 
 
@@ -338,6 +365,7 @@ def test_every_route_with_every_caller(
     path = route[1].format(
         document_id=add_failed_document(owner_engine, access.new_vendor, access.type_known),
         page_no=1,
+        policy_id=add_policy(owner_engine),
     )
     fake = FakeGoogle()
     app.state.google = fake.google

@@ -78,8 +78,9 @@ done
 
 for key in ANTHROPIC_API_KEY GEMINI_API_KEY; do
   [[ $(compose exec -T worker env) == *$key=* ]] || fail "the worker can't get $key"
-  [[ $(compose exec -T api env) != *$key* ]] || fail "the api can see $key"
 done
+[[ $(compose exec -T api env) != *ANTHROPIC_API_KEY* ]] || fail "the api can see ANTHROPIC_API_KEY"
+[[ $(compose exec -T api env) == *GEMINI_API_KEY=* ]] || fail "the api can't embed a question"
 compose exec -T worker python -c \
   "from mizan.extraction.read import prompt_version; prompt_version()" || fail "no prompt files"
 compose exec -T worker python -c '

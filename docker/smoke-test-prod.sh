@@ -116,8 +116,9 @@ for service in api worker; do
 done
 for key in ANTHROPIC_API_KEY GEMINI_API_KEY; do
   [[ $(compose exec -T worker env) == *$key=* ]] || fail "the worker can't get $key"
-  [[ $(compose exec -T api env) != *$key* ]] || fail "the api can see $key"
 done
+[[ $(compose exec -T api env) != *ANTHROPIC_API_KEY* ]] || fail "the api can see ANTHROPIC_API_KEY"
+[[ $(compose exec -T api env) == *GEMINI_API_KEY=* ]] || fail "the api can't embed a question"
 [ "$(app_sql mizan 'SELECT current_user')" = mizan_app ] || fail "mizan_app can't connect"
 if app_sql mizan 'SELECT 1' mizan_app >/dev/null 2>&1; then fail "the local password works"; fi
 answer=$(app_sql mizan 'DELETE FROM audit_events' 2>&1 || true)

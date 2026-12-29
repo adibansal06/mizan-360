@@ -20,6 +20,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
         <nav aria-label="Main" className="order-last flex w-full gap-1 md:order-none md:flex-col">
           <MenuLink to="/">Home</MenuLink>
           <MenuLink to="/documents">Documents</MenuLink>
+          <MenuLink to="/policies">Policies</MenuLink>
           {canWork(me) && <MenuLink to="/upload">Upload</MenuLink>}
           {canConnect(me) && <MenuLink to="/integrations">Integrations</MenuLink>}
         </nav>

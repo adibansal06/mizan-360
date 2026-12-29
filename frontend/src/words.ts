@@ -298,6 +298,18 @@ export const PERMISSION: Record<string, string | undefined> = {
   "gmail.send": "send emails",
 };
 
+export const POLICY_STATE: Record<Schemas["PolicyState"], Words> = {
+  valid: { label: "Valid", tone: "green" },
+  old: { label: "Old", tone: "grey" },
+  coming: { label: "Not valid yet", tone: "blue" },
+};
+
+export const FOUND_BY: Record<Schemas["Way"], Words> = {
+  words: { label: "Found by words", tone: "grey" },
+  meaning: { label: "Found by meaning", tone: "blue" },
+  both: { label: "Found by both", tone: "green" },
+};
+
 /** How far a decision is on its way into the tracker. */
 export const SYNC: Record<Schemas["SyncStatus"], Words> = {
   queued: { label: "Decision saved. Sync pending", tone: "grey" },

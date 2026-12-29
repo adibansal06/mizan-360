@@ -1,6 +1,7 @@
 """A stand-in for the embedding provider, for tests: texts about the same topic get embeddings that
 point the same way."""
 
+import zlib
 from collections.abc import Sequence
 from typing import Any
 
@@ -23,7 +24,8 @@ def pointing(*topics: int, dimensions: int = 1024) -> Embedding:
 def about(text: str) -> Embedding:
     lower = text.lower()
     found = [n for n, words in enumerate(TOPICS) if any(word in lower for word in words)]
-    return pointing(*(found or [len(TOPICS)]))
+    # A text about none of them means something of its own.
+    return pointing(*(found or [len(TOPICS) + zlib.crc32(text.encode()) % 1000]))
 
 
 class FakeEmbeddings:

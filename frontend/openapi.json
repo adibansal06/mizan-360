@@ -2368,6 +2368,193 @@
           }
         }
       }
+    },
+    "/api/v1/policies": {
+      "get": {
+        "tags": [
+          "policies"
+        ],
+        "summary": "List the policies",
+        "description": "By title, the newest version first.",
+        "operationId": "list_policies_api_v1_policies_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/policies/{policy_id}": {
+      "get": {
+        "tags": [
+          "policies"
+        ],
+        "summary": "Read a policy",
+        "operationId": "get_policy_api_v1_policies__policy_id__get",
+        "parameters": [
+          {
+            "name": "policy_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Policy Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/policies/search": {
+      "post": {
+        "tags": [
+          "policies"
+        ],
+        "summary": "Search the policies",
+        "description": "The sections that answer a question, found by its words and by its meaning. The search only\nfinds: it doesn't answer. A POST, so that the question is in no address and no server log.\n\nThe question is sent to the embedding service, so don't put personal data in it.",
+        "operationId": "search_policies_api_v1_policies_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3774,6 +3961,61 @@
         ],
         "title": "FieldProblem"
       },
+      "FoundOut": {
+        "properties": {
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "heading": {
+            "type": "string",
+            "title": "Heading"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Exactly as in the document, one paragraph on each line."
+          },
+          "policy_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Policy Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyVendorOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "found_by": {
+            "$ref": "#/components/schemas/Way"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page",
+          "heading",
+          "text",
+          "policy_id",
+          "title",
+          "version",
+          "vendor",
+          "found_by"
+        ],
+        "title": "FoundOut"
+      },
       "GoogleOut": {
         "properties": {
           "set_up": {
@@ -4607,6 +4849,209 @@
         ],
         "title": "PickerOut"
       },
+      "PolicyDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid To",
+            "description": "The last day. Null: no end."
+          },
+          "state": {
+            "$ref": "#/components/schemas/PolicyState",
+            "description": "Today, in India. An `old` one still counts for an invoice from its time."
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyVendorOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: it is for every vendor."
+          },
+          "section_count": {
+            "type": "integer",
+            "title": "Section Count"
+          },
+          "found_by_meaning": {
+            "type": "boolean",
+            "title": "Found By Meaning",
+            "description": "False: the embeddings aren't there yet. Until they are, every search that covers this document is by words only."
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionOut"
+            },
+            "type": "array",
+            "title": "Sections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "version",
+          "valid_from",
+          "valid_to",
+          "state",
+          "vendor",
+          "section_count",
+          "found_by_meaning",
+          "sections"
+        ],
+        "title": "PolicyDetail"
+      },
+      "PolicyList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "PolicyList"
+      },
+      "PolicyOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid To",
+            "description": "The last day. Null: no end."
+          },
+          "state": {
+            "$ref": "#/components/schemas/PolicyState",
+            "description": "Today, in India. An `old` one still counts for an invoice from its time."
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyVendorOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: it is for every vendor."
+          },
+          "section_count": {
+            "type": "integer",
+            "title": "Section Count"
+          },
+          "found_by_meaning": {
+            "type": "boolean",
+            "title": "Found By Meaning",
+            "description": "False: the embeddings aren't there yet. Until they are, every search that covers this document is by words only."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "version",
+          "valid_from",
+          "valid_to",
+          "state",
+          "vendor",
+          "section_count",
+          "found_by_meaning"
+        ],
+        "title": "PolicyOut"
+      },
+      "PolicyState": {
+        "type": "string",
+        "enum": [
+          "valid",
+          "old",
+          "coming"
+        ],
+        "title": "PolicyState"
+      },
+      "PolicyVendorOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PolicyVendorOut"
+      },
       "PrepareIn": {
         "properties": {
           "spreadsheet_id": {
@@ -4979,6 +5424,103 @@
           "created_at"
         ],
         "title": "RunOut"
+      },
+      "SearchIn": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Question"
+          },
+          "vendor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Id",
+            "description": "Also search this vendor's own documents. Null: only general ones."
+          },
+          "invoice_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Date",
+            "description": "The version that was valid on this day is searched. Null: today, in India."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "SearchIn"
+      },
+      "SearchOut": {
+        "properties": {
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/FoundOut"
+            },
+            "type": "array",
+            "title": "Sections",
+            "description": "The best first, at most five. Empty: nothing suitable was found."
+          },
+          "keyword_only": {
+            "type": "boolean",
+            "title": "Keyword Only",
+            "description": "True: the search by meaning didn't work this time, so sections that say the same in other words may be missing."
+          },
+          "invoice_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Invoice Date",
+            "description": "The day that was used."
+          }
+        },
+        "type": "object",
+        "required": [
+          "sections",
+          "keyword_only",
+          "invoice_date"
+        ],
+        "title": "SearchOut"
+      },
+      "SectionOut": {
+        "properties": {
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "heading": {
+            "type": "string",
+            "title": "Heading"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Exactly as in the document, one paragraph on each line."
+          }
+        },
+        "type": "object",
+        "required": [
+          "page",
+          "heading",
+          "text"
+        ],
+        "title": "SectionOut"
       },
       "SentOut": {
         "properties": {
@@ -5442,6 +5984,15 @@
           "confirmed"
         ],
         "title": "VendorStatus"
+      },
+      "Way": {
+        "type": "string",
+        "enum": [
+          "words",
+          "meaning",
+          "both"
+        ],
+        "title": "Way"
       }
     }
   }

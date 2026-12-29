@@ -289,7 +289,8 @@ def main() -> None:
     args = parser.parse_args()
     added = load(get_settings(), args.folder, args.client)
     print("Loaded:", ", ".join(added) or "nothing new (they are already there)")
-    print("The worker makes the embeddings. Until then the search finds by words only")
+    if added:
+        print("The worker makes the embeddings. Until then the search finds by words only")
 
 
 if __name__ == "__main__":
