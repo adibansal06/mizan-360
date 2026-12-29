@@ -1,8 +1,8 @@
 /** The result of an invoice, and a Finance Manager's hold or reject. */
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test } from "vitest";
-import { decision, document_, field, options, reason, refusal, result, run, unread } from "../fixtures";
+import { expect, test, vi } from "vitest";
+import { decision, document_, field, options, reason, refusal, result, run, sync, unread } from "../fixtures";
 import { ADMIN, CLERK, hold, MANAGER, open, refuse, reply, requests } from "../testing";
 
 function show(answer: unknown, me = MANAGER, doc: unknown = document_()) {
@@ -289,4 +289,64 @@ test("a question about an older result goes away when a newer one arrives", asyn
   expect(button("Yes, reject it")).toBeNull();
   expect(button("Reject")).toBeTruthy();
   expect(requests("POST decisions")).toHaveLength(0);
+});
+
+// ---- The tracker ----
+
+const decided = (changes: Parameters<typeof sync>[0]) =>
+  result({ decisions: [decision({ decision: "reject" })], options: [], sync: sync(changes) });
+
+test("a decision that waits for Google says so, with the reason, and the page looks again", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  show(decided({ reason: "google_unavailable" }));
+  await screen.findByText("Decision saved. Sync pending");
+  expect(text()).toContain("Google didn't answer.");
+  expect(button("Retry")).toBeNull();
+  reply("GET result", 200, decided({ status: "written", written_at: "2026-12-29T05:00:00Z" }));
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+  await screen.findByText("Written to the tracker");
+  vi.useRealTimers();
+});
+
+test.each(["failed", "paused", "needs_reconnect"] as const)("%s can be tried again", async (status) => {
+  show(decided({ status, reason: "tracker_unreachable" }), CLERK);
+  reply("POST retry", 202, sync());
+  reply("GET inv-1", 200, document_());
+  reply("GET result", 200, decided({}));
+  await userEvent.click(await screen.findByRole("button", { name: "Retry" }));
+  await screen.findByText("Decision saved. Sync pending");
+  expect(requests("POST retry")).toHaveLength(1);
+});
+
+test("a conflict shows both values, and a person chooses", async () => {
+  const conflicts = [{ column: "Status", in_tracker: "Paid by cheque", from_mizan: "Rejected" }];
+  show(decided({ status: "conflict", reason: "changed_in_tracker", attempt: 2, conflicts }));
+  const row = within((await screen.findByText("Paid by cheque")).closest("tr")!);
+  expect(row.getByText("Rejected")).toBeTruthy();
+  reply("POST resolve", 202, sync());
+  reply("GET inv-1", 200, document_());
+  reply("GET result", 200, decided({}));
+  await userEvent.click(button("Keep the tracker's value")!);
+  await screen.findByText("Decision saved. Sync pending");
+  expect(await requests("POST resolve")[0]!.json()).toEqual({ choice: "keep_tracker", attempt: 2 });
+});
+
+test("a deleted row is added again only if a person wants it", async () => {
+  show(decided({ status: "row_missing", reason: "row_missing" }));
+  await screen.findByText(/Its row was deleted/);
+  expect(button("Leave it out")).toBeTruthy();
+  expect(button("Add it again")).toBeTruthy();
+});
+
+test("an admin sees it, but can't choose", async () => {
+  show(decided({ status: "failed", reason: "key_twice" }), ADMIN);
+  await screen.findByText(/same hidden key/);
+  expect(button("Retry")).toBeNull();
+});
+
+test("a case that never was open says nothing about closing", async () => {
+  const closed = { ...result().case!, status: "closed" as const, closed_because: [] };
+  show(result({ run: run({ outcome: "MATCHED", reasons: [] }), case: closed }));
+  await screen.findByText("Matched, ready to clear");
+  expect(text()).not.toContain("closed by itself");
 });

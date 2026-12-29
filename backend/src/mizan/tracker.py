@@ -176,12 +176,30 @@ class SheetRow:
         return self.get("key").strip()
 
     @property
+    def case_id(self) -> UUID | None:
+        return _uuid(self.key)
+
+    def is_about(self, invoice: Invoice) -> bool:
+        """The key alone isn't enough: whoever sorts only the columns that they see leaves the
+        hidden key behind, beside another invoice."""
+        return normalised(self.get("number")) == normalised(invoice.document_number or "")
+
+    @property
     def ours(self) -> dict[str, str]:
         return {name: self.get(name) for name in OURS}
 
 
 def read_rows(access: Access, connection: TrackerConnection) -> list[SheetRow]:
-    """Every row with something in it, below the headers. Raises LayoutChanged."""
+    """Every row with something in it, below the headers. Raises LayoutChanged. The tab is found by
+    its number, because a person can rename it, and give its old name to another one."""
+    _, tabs = access.do(
+        "sheets.open", lambda google, token: google.open(token, connection.spreadsheet_id)
+    )
+    tab = next((tab for tab in tabs if tab.sheet_id == connection.sheet_id), None)
+    if tab is None:
+        raise LayoutChanged
+    if tab.title != connection.sheet_title:
+        connection.sheet_title = tab.title
     grid = access.do(
         "sheets.read",
         lambda google, token: google.read(token, connection.spreadsheet_id, connection.sheet_title),
@@ -202,6 +220,7 @@ class Fits:
     linked: list[tuple[SheetRow, Invoice]] = field(default_factory=list)
     not_found: list[SheetRow] = field(default_factory=list)
     unclear: list[SheetRow] = field(default_factory=list)
+    unclear_invoices: set[UUID] = field(default_factory=set)
 
 
 def find_invoices(db: Session, rows: Sequence[SheetRow]) -> Fits:
@@ -233,6 +252,7 @@ def find_invoices(db: Session, rows: Sequence[SheetRow]) -> Fits:
                 fits.linked.append((row, one))
             case _:
                 fits.unclear.append(row)
+                fits.unclear_invoices |= {one.id for one in found[row.row]}
     return fits
 
 
@@ -333,8 +353,10 @@ def link(db: Session, access: Access, connection: TrackerConnection, org_id: UUI
         if not row.key:
             continue
         case_id = _uuid(row.key)
-        if case_id is None or keys[row.key] > 1 or db.get(Case, case_id) is None:
-            unclear.append(row)  # a copied row, or a key that isn't ours
+        found = db.get(Case, case_id) if case_id else None
+        is_ours = found and row.is_about(db.get_one(Invoice, found.invoice_id))
+        if case_id is None or keys[row.key] > 1 or not is_ours:
+            unclear.append(row)  # a copied row, a key that isn't ours, or beside another invoice
             continue
         already += 1
         if known := row_of(db, connection, case_id):

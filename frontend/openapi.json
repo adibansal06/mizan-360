@@ -1275,6 +1275,184 @@
         }
       }
     },
+    "/api/v1/documents/{document_id}/sync/retry": {
+      "post": {
+        "tags": [
+          "results"
+        ],
+        "summary": "Try again to write the last decision to the tracker",
+        "description": "Only a logged-in person. The decision itself doesn't change. 409 `nothing_to_retry`: it is\nwaiting, written, or needs a choice.",
+        "operationId": "retry_sync_api_v1_documents__document_id__sync_retry_post",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/sync/resolve": {
+      "post": {
+        "tags": [
+          "results"
+        ],
+        "summary": "Choose between the tracker's value and Mizan's",
+        "description": "Only a logged-in person. It counts for the values that were shown: if a cell has changed\nagain since, there is a new conflict. 409 `sync_changed`: look at the result again.",
+        "operationId": "resolve_sync_api_v1_documents__document_id__sync_resolve_post",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
     "/api/v1/documents/{document_id}/vendor": {
       "get": {
         "tags": [
@@ -2138,6 +2316,58 @@
           }
         }
       }
+    },
+    "/api/v1/integrations/tracker/send-missing": {
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Send the decisions that are missing in the tracker",
+        "description": "Those from before the tracker was chosen, and those that couldn't be written. A conflict or a\ndeleted row still needs a person's choice. 409: `no_tracker` · `layout_changed` ·\n`needs_reconnect`.",
+        "operationId": "send_missing_api_v1_integrations_tracker_send_missing_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2504,6 +2734,16 @@
           "failed"
         ],
         "title": "CheckStatus"
+      },
+      "Choice": {
+        "type": "string",
+        "enum": [
+          "keep_tracker",
+          "use_mizan",
+          "leave_out",
+          "add_again"
+        ],
+        "title": "Choice"
       },
       "Confidence": {
         "type": "string",
@@ -4514,6 +4754,27 @@
         ],
         "title": "RefusalOut"
       },
+      "ResolveIn": {
+        "properties": {
+          "choice": {
+            "$ref": "#/components/schemas/Choice",
+            "description": "For a `conflict`: `keep_tracker` leaves the changed cells as they are and writes the others, `use_mizan` writes them all. For a `row_missing`: `leave_out`, or `add_again` as a new row."
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Attempt",
+            "description": "`sync.attempt` of the result you are looking at."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "choice",
+          "attempt"
+        ],
+        "title": "ResolveIn"
+      },
       "ResultOut": {
         "properties": {
           "run": {
@@ -4573,6 +4834,17 @@
             ],
             "title": "Proposed Difference",
             "description": "What was billed above the order's prices and the quantities received or ordered, before tax. PROPOSED, NOT A PAYABLE AMOUNT: only a person decides what is paid."
+          },
+          "sync": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last decision's way into the tracker, a Google Sheet. Null: there is no decision, or it wasn't sent. The decision counts either way."
           }
         },
         "type": "object",
@@ -4582,7 +4854,8 @@
           "decisions",
           "by_people",
           "options",
-          "proposed_difference"
+          "proposed_difference",
+          "sync"
         ],
         "title": "ResultOut"
       },
@@ -4707,6 +4980,20 @@
         ],
         "title": "RunOut"
       },
+      "SentOut": {
+        "properties": {
+          "queued": {
+            "type": "integer",
+            "title": "Queued",
+            "description": "Decisions that Mizan writes now, one after the other."
+          }
+        },
+        "type": "object",
+        "required": [
+          "queued"
+        ],
+        "title": "SentOut"
+      },
       "SourceOut": {
         "properties": {
           "document_id": {
@@ -4749,6 +5036,98 @@
           "because"
         ],
         "title": "SuggestionOut"
+      },
+      "SyncConflictOut": {
+        "properties": {
+          "column": {
+            "type": "string",
+            "title": "Column"
+          },
+          "in_tracker": {
+            "type": "string",
+            "title": "In Tracker"
+          },
+          "from_mizan": {
+            "type": "string",
+            "title": "From Mizan"
+          }
+        },
+        "type": "object",
+        "required": [
+          "column",
+          "in_tracker",
+          "from_mizan"
+        ],
+        "title": "SyncConflictOut"
+      },
+      "SyncOut": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/SyncStatus",
+            "description": "`conflict`: a person has changed a cell of Mizan's · `row_missing`: a person has deleted the row · `paused`: the tracker's headers have changed. In these three, and in `failed` and `needs_reconnect`, nothing was written."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "A fixed code. With `queued`: why the last attempt failed."
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt",
+            "description": "Send it with a choice."
+          },
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/SyncConflictOut"
+            },
+            "type": "array",
+            "title": "Conflicts",
+            "description": "Only with `conflict`."
+          },
+          "written_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "reason",
+          "attempt",
+          "conflicts",
+          "written_at"
+        ],
+        "title": "SyncOut"
+      },
+      "SyncStatus": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "written",
+          "failed",
+          "conflict",
+          "row_missing",
+          "left_out",
+          "paused",
+          "needs_reconnect",
+          "superseded"
+        ],
+        "title": "SyncStatus"
       },
       "TabOut": {
         "properties": {
@@ -4794,6 +5173,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Prepared At"
+          },
+          "missing_decisions": {
+            "type": "integer",
+            "title": "Missing Decisions",
+            "description": "Decisions that aren't in this tracker, and that sending again can add."
           }
         },
         "type": "object",
@@ -4803,7 +5187,8 @@
           "tab",
           "sheet_id",
           "state",
-          "prepared_at"
+          "prepared_at",
+          "missing_decisions"
         ],
         "title": "TrackerOut"
       },

@@ -873,6 +873,7 @@ class Approval(Base):
         ),
         *(CheckConstraint(rule, name=name) for name, rule in APPROVAL_RULES.items()),
         UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "case_id", "id"),
         Index(
             "uq_approvals_one_final", "org_id", "invoice_id", unique=True,
             postgresql_where=text("decision <> 'hold'"),
@@ -1022,3 +1023,44 @@ class TrackerRow(Base):
     )
     created_by_mizan: Mapped[bool]
     linked_at: Mapped[datetime] = _now()
+
+
+class SheetSyncRecord(Base):
+    """One decision's way into the tracker (mizan.sync). The database refuses one without a
+    decision, or with the decision of another case."""
+
+    __tablename__ = "sheet_sync_records"
+    __table_args__ = (
+        _link("connection_id", "tracker_connections"),
+        ForeignKeyConstraint(
+            ["org_id", "case_id", "decision_id"],
+            ["approvals.org_id", "approvals.case_id", "approvals.id"],
+            name="fk_sheet_sync_records_decision",
+        ),
+        CheckConstraint(
+            "status IN ('queued', 'written', 'failed', 'conflict', 'row_missing', 'left_out',"
+            " 'paused', 'needs_reconnect', 'superseded')",
+            name="status",
+        ),
+        CheckConstraint(
+            "choice IN ('keep_tracker', 'use_mizan', 'leave_out', 'add_again')", name="choice"
+        ),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "connection_id", "decision_id"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    connection_id: Mapped[UUID]
+    case_id: Mapped[UUID]
+    decision_id: Mapped[UUID]
+    status: Mapped[str] = mapped_column(Text, server_default="queued")
+    reason: Mapped[str | None] = _text()  # a fixed code of ours
+    # Goes up with every Retry and every choice. A job of an older attempt does nothing.
+    attempt: Mapped[int] = mapped_column(server_default="1")
+    # For a conflict: the column, the value in the tracker and the one from Mizan.
+    conflicts: Mapped[list[dict[str, str]] | None] = mapped_column(JSONB(none_as_null=True))
+    choice: Mapped[str | None] = _text()  # a person's, for the values in `conflicts`
+    written_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()

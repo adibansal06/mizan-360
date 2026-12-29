@@ -15,11 +15,12 @@ from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from mizan import jobs
+from mizan import jobs, sync
 from mizan.ai import Ai, ai_from
-from mizan.config import AiSettings, get_settings
+from mizan.config import AiSettings, GoogleSettings, get_settings
 from mizan.db import UnsafeDatabaseRole, check_database_role, make_engine, scope_to_org
 from mizan.documents import fail_document
+from mizan.google import Google
 from mizan.ingest import LEASE, ingest
 from mizan.jobs import ClaimedJob, OnFailed, UnknownJobType
 from mizan.logging import configure_logging
@@ -41,12 +42,14 @@ class JobType:
     on_failed: OnFailed | None = None  # marks the job's document as failed too
 
 
-def job_types(ai: Ai) -> dict[str, JobType]:
-    """Every job type is listed here."""
+def job_types(ai: Ai, google: Google | None = None) -> dict[str, JobType]:
+    """Every job type is listed here. Without `google`, none is set up."""
+    google = google or Google(GoogleSettings.model_construct())
     return {
         "ingest": JobType(partial(ingest, ai=ai), LEASE, fail_document),
         # Marks nothing if it fails: the document was read, and says that its check failed.
         "reconcile": JobType(check_invoices, jobs.DEFAULT_LEASE),
+        sync.JOB: JobType(partial(sync.write_back, google=google), sync.LEASE, sync.give_up),
     }
 
 
@@ -126,10 +129,11 @@ def main() -> None:
     signal.signal(signal.SIGTERM, stop.request)
     engine = make_engine(settings)
     ai = ai_from(AiSettings(), settings.mizan_fault)
-    types = job_types(ai)
+    google = Google(GoogleSettings(), settings.mizan_fault)
+    types = job_types(ai, google)
     log.info(
         "worker_started", job_types=sorted(types), ai=ai.provider is not None, model=ai.model,
-        planned_fault=ai.fault,
+        planned_fault=settings.mizan_fault, google=google.is_set_up,
     )  # fmt: skip
     try:
         run_forever(engine, types, stop, on_start=_after_an_update)

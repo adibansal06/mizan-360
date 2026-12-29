@@ -8,11 +8,12 @@ from uuid import UUID
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, func, text
+from sqlalchemy import Engine, func, select, text
 from sqlalchemy.orm import Session
 
 from mizan.auth import ClientApp, require
 from mizan.models import (
+    Approval,
     Case,
     Document,
     DocumentBlob,
@@ -25,6 +26,7 @@ from mizan.models import (
     OauthCredential,
     ReconciliationRun,
     RuleConfigVersion,
+    SheetSyncRecord,
     TrackerConnection,
     Vendor,
     VendorIdentifier,
@@ -68,6 +70,7 @@ class Access:
     body: dict[str, Any] | None = field(default=None, hash=False)  # send this as JSON
     new_vendor: bool = False  # the document is linked to a vendor that nobody has confirmed
     type_known: bool = False  # nobody has to choose the document's type
+    sync: str | None = None  # the invoice was put on hold, and this is how far the tracker is
 
 
 DOCUMENT = "/api/v1/documents/{document_id}"
@@ -111,6 +114,10 @@ ROUTES = {
     ("post", f"{DOCUMENT}/pages/{{page_no}}/blank"): Access(
         frozenset({MANAGER}), apps=False, type_known=True, body={"version": 1}
     ),
+    ("post", f"{DOCUMENT}/sync/retry"): Access(UPLOADERS, apps=False, sync="failed"),
+    ("post", f"{DOCUMENT}/sync/resolve"): Access(
+        UPLOADERS, apps=False, sync="conflict", body={"choice": "use_mizan", "attempt": 1}
+    ),
     ("get", "/api/v1/vendors"): Access(frozenset(Role), apps=True),
     ("get", GOOGLE): Access(frozenset({ADMIN}), apps=False),
     ("post", f"{GOOGLE}/connect"): Access(frozenset({ADMIN}), apps=False),
@@ -127,6 +134,7 @@ ROUTES = {
         body={"spreadsheet_id": FILE, "sheet_id": 7, "fingerprint": LAYOUT.fingerprint},
     ),
     ("post", f"{TRACKER}/link"): Access(frozenset({ADMIN}), apps=False),
+    ("post", f"{TRACKER}/send-missing"): Access(frozenset({ADMIN}), apps=False),
     ("get", f"{DOCUMENT}/vendor"): Access(frozenset(Role), apps=True),
     ("post", f"{DOCUMENT}/vendor/link"): Access(
         UPLOADERS, apps=False, body={"vendor_id": str(VENDOR_ID), "current_vendor_id": None}
@@ -203,6 +211,26 @@ def add_google(engine: Engine, fake: FakeGoogle) -> None:
                 org_id=admin.org_id, spreadsheet_id=FILE, spreadsheet_name="x", sheet_id=7,
                 sheet_title=fake.tab.title, column_map=dict(LAYOUT.columns),
                 header_fingerprint=LAYOUT.fingerprint, prepared_by=admin.id,
+            )
+        )  # fmt: skip
+
+
+def add_hold(engine: Engine, status: str) -> None:
+    """A decision about the invoice above, on its way into the tracker."""
+    with Session(engine) as db, db.begin():
+        case = db.scalars(select(Case)).one()
+        manager = db.scalar(text("SELECT id FROM users WHERE role = 'manager'"))
+        hold = Approval(
+            org_id=case.org_id, case_id=case.id, invoice_id=case.invoice_id, run_id=RUN_ID,
+            outcome="HOLD", decision="hold", reason="x", decided_by=manager,
+        )  # fmt: skip
+        db.add(hold)
+        db.flush()
+        tracker = db.scalars(select(TrackerConnection)).one()
+        db.add(
+            SheetSyncRecord(
+                org_id=case.org_id, connection_id=tracker.id, case_id=case.id, decision_id=hold.id,
+                status=status,
             )
         )  # fmt: skip
 
@@ -314,6 +342,8 @@ def test_every_route_with_every_caller(
     fake = FakeGoogle()
     app.state.google = fake.google
     add_google(owner_engine, fake)
+    if access.sync:
+        add_hold(owner_engine, access.sync)
     form: dict[str, Any] = {"json": access.body} if access.body else {}
     if access.form:
         form = {"files": {"file": ("x.pdf", make_pdf())}, "data": {"doc_type": "invoice"}}

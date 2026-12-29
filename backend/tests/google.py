@@ -109,6 +109,7 @@ class FakeGoogle:
                 return httpx2.Response(404, json={"error": {"status": "NOT_FOUND"}})
             return httpx2.Response(200, json=self.sheets.do(operation, sent))
         if operation == "token.exchange":
+            self.is_withdrawn = False  # the person has agreed again
             assert (sent["client_id"], sent["client_secret"]) == (CLIENT_ID, CLIENT_SECRET)
             assert sent["redirect_uri"] == REDIRECT
             if sent["code"] != CODE:

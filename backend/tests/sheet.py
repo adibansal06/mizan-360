@@ -116,8 +116,12 @@ class FakeSheets:
 
     def _append(self, sent: dict[str, Any]) -> Any:
         assert sent["query"]["insertDataOption"] == ["INSERT_ROWS"]
-        tab, _ = self._named(unquote(sent["path"].removeprefix("/values/").removesuffix(":append")))
-        row = len(tab.values())
+        where = unquote(sent["path"].removeprefix("/values/").removesuffix(":append"))
+        tab, cells = self._named(where)
+        assert cells.startswith("A1:"), "Google would choose a table, and its first column"
+        filled = [any(row) for row in tab.grid]  # the table ends at the first empty row
+        row = filled.index(False) if False in filled else len(filled)
+        tab.grid.insert(row, [])
         for column, value in enumerate(sent["values"][0]):
             if value is not None:
                 typed = self._typed(value, sent["query"]["valueInputOption"][0])

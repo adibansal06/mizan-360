@@ -15,7 +15,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import delete, func, or_
 
-from mizan import audit, google_connection, tracker
+from mizan import audit, google_connection, sync, tracker
 from mizan.auth import CurrentUser, Principal, require, session_hash
 from mizan.db import Db
 from mizan.errors import ApiError, error_responses
@@ -312,13 +312,17 @@ class TrackerOut(BaseModel):
         " at it and confirms again."
     )
     prepared_at: datetime
+    missing_decisions: int = Field(
+        description="Decisions that aren't in this tracker, and that sending again can add."
+    )
 
 
-def _tracker(connection: TrackerConnection) -> TrackerOut:
+def _tracker(db: Db, connection: TrackerConnection) -> TrackerOut:
     return TrackerOut(
         spreadsheet_id=connection.spreadsheet_id, name=connection.spreadsheet_name,
         tab=connection.sheet_title, sheet_id=connection.sheet_id,
         state=TrackerState(connection.status), prepared_at=connection.prepared_at,
+        missing_decisions=len(sync.missing(db, connection)),
     )  # fmt: skip
 
 
@@ -326,7 +330,7 @@ def _tracker(connection: TrackerConnection) -> TrackerOut:
 def get_tracker(db: Db, principal: Admin) -> TrackerOut | None:
     """Null: none was chosen yet."""
     connection = tracker.in_use(db)
-    return _tracker(connection) if connection else None
+    return _tracker(db, connection) if connection else None
 
 
 FileId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{10,200}$")]
@@ -415,6 +419,10 @@ class PrepareIn(BaseModel):
     fingerprint: str = Field(description="From the look that the admin confirms.")
 
 
+def _no_tracker() -> ApiError:
+    return ApiError(409, "no_tracker", "Choose a tracker first")
+
+
 def _layout_changed() -> ApiError:
     return ApiError(
         409, "layout_changed",
@@ -459,8 +467,9 @@ def prepare_tracker(
         connection = ask_google(confirm)
     except tracker.LayoutChanged:
         raise _layout_changed() from None
+    found = _tracker(db, connection)
     db.commit()
-    return _tracker(connection)
+    return found
 
 
 class LinkOut(BaseModel):
@@ -484,7 +493,7 @@ def link_rows(db: Db, principal: Admin, calls: Caller, user: CurrentUser) -> Lin
     and no other cell, and can be repeated. 409, also: `no_tracker` · `layout_changed`."""
     connection = tracker.in_use(db)
     if connection is None:
-        raise ApiError(409, "no_tracker", "Choose a tracker first")
+        raise _no_tracker()
     try:
         done = ask_google(lambda: tracker.link(db, Access(db, calls), connection, principal.org_id))
     except tracker.LayoutChanged:
@@ -498,3 +507,31 @@ def link_rows(db: Db, principal: Admin, calls: Caller, user: CurrentUser) -> Lin
     _audit(db, principal, user, "tracker.linked", counts, connection.id)
     db.commit()
     return LinkOut(**counts, unclear_rows=done.unclear_rows[:20])
+
+
+class SentOut(BaseModel):
+    queued: int = Field(description="Decisions that Mizan writes now, one after the other.")
+
+
+@router.post(
+    "/tracker/send-missing",
+    status_code=202,
+    summary="Send the decisions that are missing in the tracker",
+    responses=error_responses(401, 403, 409),
+)
+def send_missing(db: Db, principal: Admin, user: CurrentUser) -> SentOut:
+    """Those from before the tracker was chosen, and those that couldn't be written. A conflict or a
+    deleted row still needs a person's choice. 409: `no_tracker` · `layout_changed` ·
+    `needs_reconnect`."""
+    connection = tracker.in_use(db)
+    if connection is None:
+        raise _no_tracker()
+    credential = google_connection.current(db)
+    if credential is None or credential.status != "connected":
+        raise ApiError(409, "needs_reconnect", "Connect Google first")
+    if connection.status == "paused":
+        raise _layout_changed()
+    queued = sync.queue_missing(db, principal.org_id, connection)
+    _audit(db, principal, user, "tracker.missing_sent", {"queued": queued}, connection.id)
+    db.commit()
+    return SentOut(queued=queued)

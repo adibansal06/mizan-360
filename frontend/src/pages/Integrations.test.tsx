@@ -111,7 +111,7 @@ const look = (changes: object = {}) => ({
 });
 const TRACKER = {
   spreadsheet_id: "file-1", name: "AP tracker", tab: "Pending", sheet_id: 0, state: "ready",
-  prepared_at: "2026-12-29T05:00:00Z",
+  prepared_at: "2026-12-29T05:00:00Z", missing_decisions: 0,
 };
 
 test("the admin sees what will be added, and only Confirm adds it", async () => {
@@ -165,4 +165,14 @@ test("a paused tracker offers to look at it again", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Look at it again" }));
   await screen.findByText("All of Mizan's columns are there already.");
   expect(button("Link the rows")).toBeNull();
+});
+
+test("one button sends the decisions that are missing", async () => {
+  show(google(), "/integrations", { ...TRACKER, missing_decisions: 3 });
+  await screen.findByText("3 decisions aren't in the tracker.");
+  reply("POST send-missing", 202, { queued: 3 });
+  reply("GET google", 200, google());
+  reply("GET tracker", 200, TRACKER);
+  await userEvent.click(button("Send the missing decisions")!);
+  await screen.findByText(/3 decisions are on their way/);
 });

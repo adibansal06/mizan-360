@@ -5,6 +5,7 @@ import {
   useLook,
   usePickSpreadsheet,
   usePrepare,
+  useSendMissing,
   useTracker,
   type Look,
 } from "../integrations";
@@ -36,16 +37,18 @@ function TrackerState({
   const look = useLook();
   const prepare = usePrepare();
   const link = useLinkRows();
-  const isBusy = pick.isPending || look.isPending || prepare.isPending || link.isPending;
-  const error = pick.error ?? look.error ?? prepare.error ?? link.error;
+  const sendMissing = useSendMissing();
+  const all = [pick, look, prepare, link, sendMissing];
+  const isBusy = all.some((each) => each.isPending);
+  const error = all.map((each) => each.error).find((each) => each !== null);
   const isPaused = tracker?.state === "paused";
 
   function start(spreadsheet_id: string, sheet_id: number | null) {
-    for (const each of [pick, look, prepare, link]) each.reset();
+    for (const each of all) each.reset();
     look.mutate({ spreadsheet_id, sheet_id });
   }
   function choose() {
-    for (const each of [pick, look, prepare, link]) each.reset();
+    for (const each of all) each.reset();
     pick.mutate(undefined, { onSuccess: (id) => id && look.mutate({ spreadsheet_id: id }) });
   }
 
@@ -99,11 +102,27 @@ function TrackerState({
         />
       )}
       {link.data && <Counts counts={link.data} />}
+      {sendMissing.data && (
+        <Notice tone="green">
+          <p role="status">
+            {sendMissing.data.queued} decisions are on their way. Each invoice's result page shows
+            when it is written.
+          </p>
+        </Notice>
+      )}
+      {tracker && tracker.missing_decisions > 0 && !sendMissing.data && (
+        <p>{tracker.missing_decisions} decisions aren't in the tracker.</p>
+      )}
       {canUseGoogle && (
         <div className="flex flex-wrap gap-2">
           {tracker && !isPaused && (
             <Button disabled={isBusy} onClick={() => link.mutate()}>
               Link the rows
+            </Button>
+          )}
+          {tracker && !isPaused && tracker.missing_decisions > 0 && (
+            <Button disabled={isBusy} onClick={() => sendMissing.mutate()}>
+              Send the missing decisions
             </Button>
           )}
           {tracker && isPaused && (
@@ -221,8 +240,8 @@ function Counts({ counts }: { counts: components["schemas"]["LinkOut"] }) {
       </p>
       {counts.unclear > 0 && (
         <p>
-          Not linked, because more than one invoice or row fits, the order differs or the row was
-          copied: row {counts.unclear_rows.join(", ")}
+          Not linked, because more than one invoice or row fits, the order differs, or the hidden
+          key was copied or stands beside another invoice: row {counts.unclear_rows.join(", ")}
           {more}.
         </p>
       )}

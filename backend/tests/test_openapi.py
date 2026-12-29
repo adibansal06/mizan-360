@@ -78,6 +78,17 @@ def test_every_declared_error_uses_our_format(spec: dict[str, Any]) -> None:
         ("/api/v1/integrations/tracker/check", "post", {"401", "403", "409", "422"}),
         ("/api/v1/integrations/tracker/prepare", "post", {"401", "403", "409", "422"}),
         ("/api/v1/integrations/tracker/link", "post", {"401", "403", "409"}),
+        ("/api/v1/integrations/tracker/send-missing", "post", {"401", "403", "409"}),
+        (
+            "/api/v1/documents/{document_id}/sync/retry",
+            "post",
+            {"401", "403", "404", "409", "422"},
+        ),
+        (
+            "/api/v1/documents/{document_id}/sync/resolve",
+            "post",
+            {"401", "403", "404", "409", "422"},
+        ),
         ("/api/v1/documents/{document_id}/vendor", "get", {"401", "403", "404", "422"}),
         (
             "/api/v1/documents/{document_id}/vendor/link",

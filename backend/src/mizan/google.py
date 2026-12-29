@@ -190,8 +190,10 @@ class Google:
         self._sheets("POST", f"/{file}/values:batchUpdate", access, json=body)
 
     def append(self, access: str, file: str, tab: str, row: Sequence[str | None]) -> None:
-        """A new row below the table. Google finds the place, so it can't land on another row."""
-        where = quote(_tab_name(tab), safe="")
+        """A new row below the table that starts at A1. Google finds the place and moves what is
+        further down, so it can't land on another row. Without A1 it could choose another table,
+        and start in that one's first column."""
+        where = quote(f"{_tab_name(tab)}!A1:{letters(len(row) - 1)}1", safe="")
         self._sheets(
             "POST", f"/{file}/values/{where}:append", access, json={"values": [list(row)]},
             params={"valueInputOption": "RAW", "insertDataOption": "INSERT_ROWS"},

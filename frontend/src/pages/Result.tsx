@@ -4,6 +4,7 @@ import { ApiError } from "../api/client";
 import type { components } from "../api/schema";
 import type { Me } from "../auth";
 import { DocumentNotices } from "../components/DocumentNotices";
+import { SyncCard } from "../components/SyncCard";
 import { VendorCard } from "../components/VendorCard";
 import { Empty, ErrorText, Loaded } from "../components/states";
 import { Badge, Button, ButtonLink, Card, INPUT, LINK, Notice, Page, Table, Td, Th } from "../components/ui";
@@ -65,6 +66,7 @@ function Compared({ document, me }: { document: Document; me: Me }) {
               closed={result.case?.closed_because ?? null}
               decision={result.decisions.find(({ decision }) => isFinal(decision))}
             />
+            {result.sync && <SyncCard sync={result.sync} id={document.id} me={me} />}
             {vendor}
             <Lines run={result.run} />
             <Checks run={result.run} />
@@ -73,8 +75,9 @@ function Compared({ document, me }: { document: Document; me: Me }) {
               document={document}
               result={result}
               run={result.run}
-              // Only the newest result can be decided, so wait while it is loading.
-              loading={query.isFetching}
+              // Only the newest result can be decided, so wait while it is loading. Not while the
+              // page asks every few seconds about the tracker: the buttons would flicker.
+              loading={query.isFetching && result.sync?.status !== "queued"}
             />
           </>
         ) : (
@@ -144,7 +147,7 @@ function Outcome({
         ))}
       </ul>
       {reasons.length === 0 && <p className="mt-3">Everything that was checked agrees.</p>}
-      {closed && (
+      {closed && closed.length > 0 && (
         <p className="mt-3">
           Its case closed by itself, because it was open only for this:{" "}
           {closed.map((code) => WAITED_FOR[code] ?? "another check").join(", ")}. Nobody has

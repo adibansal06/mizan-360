@@ -297,3 +297,36 @@ export const PERMISSION: Record<string, string | undefined> = {
   "drive.file": "open the spreadsheet that you choose",
   "gmail.send": "send emails",
 };
+
+/** How far a decision is on its way into the tracker. */
+export const SYNC: Record<Schemas["SyncStatus"], Words> = {
+  queued: { label: "Decision saved. Sync pending", tone: "grey" },
+  written: { label: "Written to the tracker", tone: "green" },
+  failed: { label: "Decision saved. Sync pending: it failed", tone: "red" },
+  conflict: { label: "Decision saved. A person has changed the tracker, so choose", tone: "amber" },
+  row_missing: { label: "Decision saved. Its row was deleted from the tracker", tone: "amber" },
+  left_out: { label: "Decision saved, and left out of the tracker", tone: "grey" },
+  paused: { label: "Decision saved. Sync pending: the tracker is paused", tone: "amber" },
+  needs_reconnect: { label: "Decision saved. Sync pending: Google must be connected again", tone: "amber" },
+  superseded: { label: "Replaced by a later decision", tone: "grey" },
+};
+
+export const SYNC_REASON: Record<string, string | undefined> = {
+  google_unavailable: "Google didn't answer.",
+  needs_reconnect: "An admin has to connect Google again, on the Integrations page.",
+  layout_changed:
+    "The tracker's first row has changed. An admin has to look at it and confirm, on the Integrations page.",
+  tracker_unreachable:
+    "Mizan can't open the tracker any more. An admin has to choose it again, on the Integrations page.",
+  google_api_disabled: "The Google Sheets API is switched off in Mizan's Google project.",
+  google_client_refused: "Google refused Mizan's own client ID or secret.",
+  google_refused: "Google refused the change, for example because the cells are protected.",
+  key_twice: "Two rows in the tracker have the same hidden key. Delete the copied row, then retry.",
+  row_unclear: "More than one row fits this invoice, or its order differs. Correct the rows, then retry.",
+  row_differs:
+    "The row with this invoice's hidden key has another invoice number. This happens when only some columns are sorted. Undo the sorting or correct the number, then retry.",
+  row_missing: "Mizan doesn't add it again without asking.",
+  changed_in_tracker: "Nothing was written.",
+  worker_crashed: "Mizan stopped while writing. Nothing is doubled if you retry.",
+  internal_error: "Something went wrong in Mizan.",
+};

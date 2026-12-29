@@ -79,6 +79,11 @@ export const usePrepare = () =>
     unwrap(api.POST("/api/v1/integrations/tracker/prepare", { body })),
   );
 
+export const useSendMissing = () =>
+  useTrackerChange<void, components["schemas"]["SentOut"]>(() =>
+    unwrap(api.POST("/api/v1/integrations/tracker/send-missing")),
+  );
+
 export const useLinkRows = () =>
   useTrackerChange<void, components["schemas"]["LinkOut"]>(() =>
     unwrap(api.POST("/api/v1/integrations/tracker/link")),

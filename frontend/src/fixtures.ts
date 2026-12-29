@@ -117,6 +117,15 @@ export const reason = (
   ...changes,
 });
 
+export const sync = (changes: Partial<Schemas["SyncOut"]> = {}): Schemas["SyncOut"] => ({
+  status: "queued",
+  reason: null,
+  attempt: 1,
+  conflicts: [],
+  written_at: null,
+  ...changes,
+});
+
 export const run = (changes: Partial<Schemas["RunOut"]> = {}): Schemas["RunOut"] => ({
   id: "run-1",
   run_no: 1,
@@ -176,6 +185,7 @@ export const result = (changes: Partial<Schemas["ResultOut"]> = {}): Schemas["Re
   by_people: [],
   options: options("approve_as_invoiced", "approve_with_adjustment", "hold", "reject"),
   proposed_difference: null,
+  sync: null,
   ...changes,
 });
 
