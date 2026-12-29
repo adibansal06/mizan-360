@@ -151,7 +151,7 @@
 | RAG-01 | Exact identifier query ("Why was INV-1042 flagged?") | Identifier path | The right documents pinned first | RQ |
 | RAG-02 | Paraphrased policy query ("short shipment rule") vs policy text "quantity received less than ordered" | Semantic path | Relevant section in the top 5 | RQ |
 | RAG-03 | Keyword-specific query (item code, HSN) | Lexical path | Exact chunk retrieved | RQ |
-| RAG-04 | Question whose evidence is missing | Insufficient-evidence path | "Insufficient evidence"; nothing invented | RQ |
+| RAG-04 | Question whose evidence is missing | Insufficient-evidence path | "Insufficient evidence"; nothing invented. Without any evidence the AI isn't asked | RQ + UT |
 | RAG-05 | Vendor-filtered question | Metadata filter | No chunks from other vendors | RQ + UT |
 | ASK-01 | "Who is our prime vendor?" | Ambiguous metric | Clarification with metric options | RQ |
 | ASK-02 | "Total invoice value this month" | Period resolution (IST, Indian FY) | Correct total; metric definition stated | RQ |

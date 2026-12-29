@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"facts\": [\n    {\n      \"text\": \"Invoice JP-1183 shows a subtotal of 38,300.00 and tax of 6,894.00, but the grand total is ₹45,204.00 instead of 45,194.00.\",\n      \"ids\": [\"R1\", \"E1\", \"E6\", \"E7\"]\n    },\n    {\n      \"text\": \"The company policy states that totals may differ by up to 1.00 for rounding, and a larger difference is a mismatch.\",\n      \"ids\": [\"P1\"]\n    }\n  ],\n  \"interpretation\": [\n    {\n      \"text\": \"The grand total on invoice JP-1183 might include an extra rounding error or unlisted charge.\",\n      \"ids\": [\"R1\", \"E1\", \"E6\", \"E7\"]\n    }\n  ],\n  \"unknowns\": [\n    \"Check if any additional charge was intended on invoice JP-1183.\"\n  ],\n  \"conflicts\": [],\n  \"actions\": [\n    \"ask_supplier_corrected_invoice\",\n    \"ask_supplier_credit_note\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 1465,
+ "output_tokens": 287,
+ "stored": false,
+ "cached_tokens": null
+}

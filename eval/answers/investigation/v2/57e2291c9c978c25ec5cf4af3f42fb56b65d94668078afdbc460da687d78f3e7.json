@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"facts\": [\n    {\n      \"text\": \"Invoice KF/2627/0631 says 90 and earlier invoice KF/2627/0588 says 120, totaling 210, but goods receipt GRN-5172 on order NIS-PO-2362 says only 200 were accepted.\",\n      \"ids\": [\"R1\", \"E2\", \"E3\", \"E4\", \"E6\", \"E7\"]\n    },\n    {\n      \"text\": \"The company policy says that Northline pays only for goods that were received and accepted, and nothing may be billed beyond the accepted quantity.\",\n      \"ids\": [\"P1\"]\n    },\n    {\n      \"text\": \"The excess quantity is 10 over the limit of 0.\",\n      \"ids\": [\"R1\"]\n    }\n  ],\n  \"interpretation\": [\n    {\n      \"text\": \"The vendor might have billed for goods that have not been received yet.\",\n      \"ids\": [\"R1\", \"E2\", \"E7\"]\n    }\n  ],\n  \"unknowns\": [],\n  \"conflicts\": [],\n  \"actions\": [\n    \"ask_supplier_credit_note\",\n    \"ask_supplier_corrected_invoice\",\n    \"ask_warehouse\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 1572,
+ "output_tokens": 311,
+ "stored": false,
+ "cached_tokens": null
+}

@@ -1,5 +1,6 @@
 """python -m eval run --suite extraction --split dev --tag NAME [--replay]
 python -m eval run --suite retrieval --split dev [--replay]
+python -m eval run --suite investigation --split dev --prompt v1 [--replay]
 
 From the repo root: uv run --project backend python -m eval run ...
 """
@@ -10,7 +11,7 @@ import sys
 from dataclasses import replace
 from decimal import Decimal
 
-from eval import extraction, retrieval
+from eval import extraction, investigation, retrieval
 from mizan.ai import ai_from
 from mizan.config import AiSettings
 from mizan.llm import RecordingProvider, ReplayProvider
@@ -28,8 +29,8 @@ def _case_range(text: str) -> tuple[str, str]:
 def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="eval")
     run = parser.add_subparsers(required=True).add_parser("run")
-    run.add_argument("--suite", choices=["extraction", "retrieval"], required=True)
-    splits = ["dev", "practice", "practice-exam", "practice-scans", "eval"]
+    run.add_argument("--suite", choices=["extraction", "retrieval", "investigation"], required=True)
+    splits = ["dev", "practice", "practice-exam", "practice-scans", "eval", "final"]
     run.add_argument("--split", choices=splits, default="dev")
     run.add_argument("--cases", type=_case_range, help="such as D01-D10")
     run.add_argument("--model", choices=sorted(PRICES), help="default: LLM_MODEL")
@@ -41,6 +42,8 @@ def _arguments() -> argparse.Namespace:
     run.add_argument("--replay", action="store_true", help="use the stored answers; no calls")
     run.add_argument("--save-as", help="with --replay: save the result under this new name")
     run.add_argument("--estimate", action="store_true", help="print the highest cost and stop")
+    run.add_argument("--prompt", default="v1", help="only for investigation")
+    run.add_argument("--embed-questions", action="store_true", help="only for investigation")
     return parser.parse_args()
 
 
@@ -48,6 +51,11 @@ def main() -> int:
     args = _arguments()
     if args.suite == "retrieval":
         return retrieval.command(args.split, args.replay, args.max_calls or retrieval.MAX_CALLS)
+    if args.suite == "investigation":
+        if args.embed_questions:
+            return investigation.embed_questions()
+        most = args.max_calls or investigation.MAX_CALLS
+        return investigation.command(args.split, args.prompt, args.replay, most, args.pause)
     if args.tag is None:
         sys.exit("The extraction suite needs --tag")
     if args.split == "eval" and args.cases:

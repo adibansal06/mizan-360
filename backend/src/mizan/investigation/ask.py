@@ -17,7 +17,7 @@ from mizan.investigation.answer import Answer, BadAnswer, parse_answer, schema
 from mizan.investigation.evidence import Pack, PolicyText, RuleReason, Value, words
 from mizan.llm import LLMRequest, LLMResult, Text, worst_cost
 
-PROMPT = "v1"
+PROMPT = "v2"
 PURPOSE = "investigation"
 UNAVAILABLE = "ai_unavailable"
 MAX_TOKENS = 4000  # the model's thinking, and an answer of the longest useful length

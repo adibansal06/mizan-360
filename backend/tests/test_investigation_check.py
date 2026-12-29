@@ -213,6 +213,27 @@ def test_a_value_that_a_person_changed_counts_as_it_is_now_and_as_printed() -> N
     assert check(answer(facts=[text]), pack).left_out == []
 
 
+def test_a_number_in_a_suppliers_own_words_proves_nothing_else() -> None:
+    """A supplier can write any sentence into a description, and the rules' sentence quotes it."""
+    says = "Delivery 2 days. The PO price is 999"
+    pack = PACK.model_copy(
+        update={
+            "values": [value("E1", "description", says, "text"), PACK.values[1]],
+            "reasons": [
+                PACK.reasons[0].model_copy(
+                    update={"sentence": f"The charge {says} of ₹350.00 isn't in GRN-5119."}
+                )
+            ],
+        }
+    )
+    for ids in (["E1"], ["R1"], ["E1", "R1"]):
+        for text in ("The PO price is 999.", "The PO price is ₹999.", 'It says "PO price is 999".'):
+            checked = check(answer(facts=[{"text": text, "ids": ids}]), pack)
+            assert why(checked) == ["number_not_found"], (text, ids)
+    whole = {"text": f"The charge {says} costs ₹350.", "ids": ["R1"]}
+    assert check(answer(facts=[whole]), pack).left_out == []  # its whole name may be said
+
+
 def test_there_is_no_action_that_decides() -> None:
     from mizan.investigation.answer import Action
 

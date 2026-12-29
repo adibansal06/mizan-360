@@ -1,0 +1,8 @@
+{
+ "text": "{\"facts\": [{\"text\": \"The invoice MCS-0452 lists an extra charge of 350.00 for Collection and delivery that is not on the purchase order.\", \"ids\": [\"R1\", \"E1\", \"E2\"]}, {\"text\": \"The company policy states that freight, packing or any other charge that is not on the purchase order always needs review.\", \"ids\": [\"P1\"]}], \"interpretation\": [{\"text\": \"The supplier might have added a delivery fee that was not agreed upon in the purchase order.\", \"ids\": [\"R1\", \"E1\", \"E2\"]}], \"unknowns\": [], \"conflicts\": [], \"actions\": [\"ask_supplier_to_explain\", \"ask_procurement\"]}",
+ "stop_reason": "end_turn",
+ "input_tokens": 1277,
+ "output_tokens": 158,
+ "stored": false,
+ "cached_tokens": null
+}

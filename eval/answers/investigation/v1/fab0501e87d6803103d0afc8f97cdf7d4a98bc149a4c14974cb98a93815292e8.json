@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"facts\": [\n    {\n      \"text\": \"Line 1 has 210 invoiced, but only 200 accepted on order NIS-PO-2362.\",\n      \"ids\": [\"R1\", \"E3\", \"E4\", \"E6\"]\n    },\n    {\n      \"text\": \"The excess of 10 is over the limit of 0.\",\n      \"ids\": [\"R1\"]\n    },\n    {\n      \"text\": \"Invoice KF/2627/0631 has quantity 90.\",\n      \"ids\": [\"E2\"]\n    },\n    {\n      \"text\": \"Earlier invoice KF/2627/0588 has quantity 120.\",\n      \"ids\": [\"R1\", \"E7\"]\n    },\n    {\n      \"text\": \"Goods receipt GRN-5172 has received quantity 200 and rejected quantity 0.\",\n      \"ids\": [\"E4\", \"E5\"]\n    }\n  ],\n  \"interpretation\": [\n    {\n      \"text\": \"The vendor might have billed more items than were received and accepted.\",\n      \"ids\": [\"R1\", \"P1\"]\n    },\n    {\n      \"text\": \"The remaining goods might arrive later for the rest to be billed.\",\n      \"ids\": [\"P1\"]\n    }\n  ],\n  \"unknowns\": [\n    \"Whether the remaining goods will be received and accepted.\"\n  ],\n  \"conflicts\": [],\n  \"actions\": [\n    \"ask_supplier_credit_note\",\n    \"ask_supplier_corrected_invoice\",\n    \"wait_for_receipt\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 1417,
+ "output_tokens": 391,
+ "stored": false,
+ "cached_tokens": null
+}

@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"facts\": [\n    {\n      \"text\": \"The invoice PMC/00184 has a unit price of ₹4,830.00 while the purchase order NIS-PO-2363 has a unit price of ₹4,800.00.\",\n      \"ids\": [\"R1\", \"E2\", \"E3\"]\n    },\n    {\n      \"text\": \"The difference of ₹30.00 is within the limit of ₹50.00 and 1% of the order price.\",\n      \"ids\": [\"R1\", \"P1\"]\n    }\n  ],\n  \"interpretation\": [\n    {\n      \"text\": \"The supplier may have updated their pricing without updating the purchase order.\",\n      \"ids\": [\"R1\"]\n    }\n  ],\n  \"unknowns\": [],\n  \"conflicts\": [],\n  \"actions\": [\n    \"ask_procurement\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 1303,
+ "output_tokens": 219,
+ "stored": false,
+ "cached_tokens": null
+}

@@ -56,6 +56,11 @@ def check(answer: Answer, pack: Pack) -> Checked:
     sources |= {reason.id: reason for reason in pack.reasons}
     sources |= {value.id: value for value in pack.values}
     sources |= {policy.id: policy for policy in pack.policies}
+    # What strangers wrote freely, the longest first. See _Known.free.
+    free = sorted(
+        {_plainly(v.text).casefold() for v in pack.values if v.kind == "text" and v.text},
+        key=len, reverse=True,
+    )  # fmt: skip
     checked = Checked(actions=list(dict.fromkeys(answer.actions)))
 
     def problems(text: str, ids: Sequence[str], needs_source: bool) -> list[LeftOutBecause]:
@@ -63,7 +68,7 @@ def check(answer: Answer, pack: Pack) -> Checked:
         if needs_source and not ids:
             found.append(LeftOutBecause(code="no_source"))
         found += [LeftOutBecause(code="no_such_source", detail=i) for i in ids if i not in sources]
-        cited = _Known.of([sources[i] for i in ids if i in sources])
+        cited = _Known.of([sources[i] for i in ids if i in sources], free)
         return [*found, *_unsupported(text, cited)]
 
     parts: list[tuple[Part, list[Claim], list[Claim]]] = [
@@ -81,7 +86,7 @@ def check(answer: Answer, pack: Pack) -> Checked:
             else:
                 good.append(Claim(text=claim.text, ids=ids))
     # An unknown cites nothing, so all of the evidence counts.
-    everything = _Known.of(sources.values(), [missing.text for missing in pack.missing])
+    everything = _Known.of(sources.values(), free, [missing.text for missing in pack.missing])
     for text in answer.unknowns:
         if because := list(_unsupported(text, everything)):
             checked.left_out.append(LeftOut(part="unknowns", text=text, ids=[], because=because))
@@ -227,6 +232,11 @@ def _read(text: str) -> _Found:
 
 @dataclass
 class _Known:
+    """`free`: descriptions and names, as a supplier wrote them. A sentence such as "The PO price is
+    999" can stand there, so a number in it proves nothing. The whole text may be named, and so may
+    a code in it, such as 6205-2RS."""
+
+    free: Sequence[str] = ()
     texts: list[str] = field(default_factory=list)  # to look for quotes in
     numbers: set[_Number] = field(default_factory=set)
     dates: set[date] = field(default_factory=set)
@@ -236,9 +246,12 @@ class _Known:
 
     @classmethod
     def of(
-        cls, sources: Iterable[RuleReason | Value | PolicyText], more: Iterable[str] = ()
+        cls,
+        sources: Iterable[RuleReason | Value | PolicyText],
+        free: Sequence[str],
+        more: Iterable[str] = (),
     ) -> "_Known":
-        known = cls()
+        known = cls(free)
         for text in more:
             known._text(text)
         for source in sources:
@@ -258,7 +271,13 @@ class _Known:
     def _text(self, text: str) -> None:
         plain = _plainly(text)
         self.texts.append(plain.casefold())
-        found = _read(plain)
+        rest = plain.casefold()
+        for words in self.free:
+            if words in rest and re.search(r"\d", words):
+                self._name(words)
+                self.names |= {name.casefold() for name in _read(words).names}
+                rest = rest.replace(words, " ; ")
+        found = _read(rest)
         self.numbers |= {number for number, _ in found.numbers}
         self.dates |= {day for day, _ in found.dates}
         self.printed_dates |= {day for day, _ in found.printed_dates}

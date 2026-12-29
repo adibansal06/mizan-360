@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"facts\": [\n    {\n      \"text\": \"The invoice price is ₹8,925.00 and the price on order NIS-PO-2341 is ₹8,500.00.\",\n      \"ids\": [\n        \"R1\",\n        \"E2\",\n        \"E3\"\n      ]\n    },\n    {\n      \"text\": \"The difference of ₹425.00 is over the limit.\",\n      \"ids\": [\n        \"R1\"\n      ]\n    }\n  ],\n  \"interpretation\": [\n    {\n      \"text\": \"The supplier might have charged a higher unit price than agreed on the order.\",\n      \"ids\": [\n        \"R1\",\n        \"E2\",\n        \"E3\"\n      ]\n    }\n  ],\n  \"unknowns\": [],\n  \"conflicts\": [],\n  \"actions\": [\n    \"ask_procurement\",\n    \"ask_supplier_corrected_invoice\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 1149,
+ "output_tokens": 236,
+ "stored": false,
+ "cached_tokens": null
+}

@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"facts\": [\n    {\n      \"text\": \"Invoice NCT-20891 charges IGST at 18% amounting to ₹3,096.00 for a supply within one state, whereas the tax should be CGST and SGST.\",\n      \"ids\": [\"R1\", \"E1\", \"E2\", \"E3\", \"E4\", \"E5\"]\n    },\n    {\n      \"text\": \"Procurement and Invoice Matching Policy states that GST is checked exactly, and a supply within one state carries CGST and SGST while a supply between two states carries IGST, and a wrong type of tax needs review.\",\n      \"ids\": [\"P1\"]\n    }\n  ],\n  \"interpretation\": [\n    {\n      \"text\": \"The supplier might have used the wrong tax head for a local supply.\",\n      \"ids\": [\"R1\", \"E2\"]\n    }\n  ],\n  \"unknowns\": [],\n  \"conflicts\": [],\n  \"actions\": [\n    \"ask_supplier_corrected_invoice\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 1178,
+ "output_tokens": 245,
+ "stored": false,
+ "cached_tokens": null
+}

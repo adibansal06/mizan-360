@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"facts\": [\n    {\n      \"text\": \"Invoice CA/G/2077 states supplier Chitrakatha Abrasives Pvt. Ltd., but order NIS-PO-2369 and receipt GRN-5180 state supplier Dastaan Electricals Pvt. Ltd.\",\n      \"ids\": [\"R1\", \"E1\", \"E2\", \"E3\", \"E4\"]\n    },\n    {\n      \"text\": \"The vendor on the invoice, the purchase order and the goods receipt must be the same.\",\n      \"ids\": [\"P1\"]\n    }\n  ],\n  \"interpretation\": [\n    {\n      \"text\": \"The supplier name on invoice CA/G/2077 might be incorrect.\",\n      \"ids\": [\"R1\", \"E1\", \"E2\", \"E3\"]\n    }\n  ],\n  \"unknowns\": [\n    \"Whether the vendor on invoice CA/G/2077 is correct\"\n  ],\n  \"conflicts\": [],\n  \"actions\": [\n    \"confirm_vendor\",\n    \"ask_supplier_corrected_invoice\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 1338,
+ "output_tokens": 260,
+ "stored": false,
+ "cached_tokens": null
+}

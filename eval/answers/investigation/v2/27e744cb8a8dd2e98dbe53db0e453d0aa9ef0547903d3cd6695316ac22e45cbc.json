@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"facts\": [\n    {\n      \"text\": \"Invoice UB-7790 of 2026-10-14 over ₹12,649.60 has the same number as invoice UB 7790 from the same vendor.\",\n      \"ids\": [\"R1\", \"E1\", \"E2\", \"E4\", \"E5\", \"E6\", \"E8\"]\n    },\n    {\n      \"text\": \"The Procurement and Invoice Matching Policy states that an invoice is held as a duplicate if the same supplier has already sent the same invoice number in the same financial year.\",\n      \"ids\": [\"P1\"]\n    }\n  ],\n  \"interpretation\": [\n    {\n      \"text\": \"The supplier might have sent the same invoice twice by mistake.\",\n      \"ids\": [\"R1\", \"E1\", \"E5\"]\n    }\n  ],\n  \"unknowns\": [\n    \"Whether the vendor meant to send two separate invoices or if one is a duplicate copy.\"\n  ],\n  \"conflicts\": [],\n  \"actions\": [\n    \"ask_supplier_to_explain\",\n    \"ask_supplier_credit_note\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 1483,
+ "output_tokens": 275,
+ "stored": false,
+ "cached_tokens": null
+}
