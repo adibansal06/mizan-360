@@ -250,7 +250,7 @@ test.each([
   sessionEnded("GET me");
   await act();
   await screen.findByText("Please log in again");
-  await waitFor(() => expect(browser.url).toBe("/login"));
+  expect(browser.url).toBe("/login");
 
   // A wrong password keeps its own message.
   refuse("POST login", 401, "invalid_credentials", "Wrong username or password");
@@ -261,7 +261,7 @@ test.each([
   reply("GET cases", 200, ASHAS);
   await logIn();
   await screen.findByText("Asha's case");
-  await waitFor(() => expect(browser.url).toBe(PAGE));
+  expect(browser.url).toBe(PAGE);
 });
 
 test("only not_logged_in asks again who is logged in, and that answer decides", async () => {
@@ -277,7 +277,7 @@ test("only not_logged_in asks again who is logged in, and that answer decides", 
   await waitFor(() => expect(requests("GET me")).toHaveLength(2));
   await screen.findByText("Not saved");
   expect(screen.getByText("Asha's case")).toBeTruthy();
-  await waitFor(() => expect(browser.url).toBe("/"));
+  expect(browser.url).toBe("/");
 });
 
 test.each([
@@ -296,7 +296,7 @@ test.each([
   reply("GET cases", 200, RAVIS);
   await logIn();
   await screen.findByText("Ravi Manager");
-  await waitFor(() => expect(browser.url).toBe("/"));
+  expect(browser.url).toBe("/");
 });
 
 // --- Another person uses the same browser ---

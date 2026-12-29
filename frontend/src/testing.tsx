@@ -2,7 +2,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, configure, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { afterEach, beforeEach, vi } from "vitest";
 import { App } from "./App";
@@ -96,7 +96,8 @@ export const browser = { url: "", go: (to: string): void => void to };
 function Browser() {
   const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
-  useEffect(() => {
+  // Not useEffect: that runs a moment later, so a test could see the new screen and the old address.
+  useLayoutEffect(() => {
     browser.url = pathname + search + hash;
     browser.go = (to) => act(() => void navigate(to));
   });
