@@ -341,8 +341,8 @@ export interface paths {
          *     changed, and the new result isn't there yet) · `check_failed` (that check failed: `POST
          *     /documents/{id}/retry` tries it again) · `already_rejected` · `already_on_hold` (on this same
          *     result) · `already_decided` · `not_checked_yet` · `not_matched` · `already_matches` (clear it) ·
-         *     `must_be_checked` (a critical field of the invoice is missing or not certain) ·
-         *     `must_be_solved` (a duplicate, or no order) · `vendor_unconfirmed` · `no_total`. 422
+         *     `must_be_checked` (a critical field of the invoice is missing or not certain, or no line was
+         *     read) · `must_be_solved` (a duplicate, or no order) · `vendor_unconfirmed` · `no_total`. 422
          *     `invalid_decision` names each field and its problem.
          */
         post: operations["decide_api_v1_documents__document_id__decisions_post"];

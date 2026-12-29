@@ -125,6 +125,14 @@ def _not_approvable(db: Session, invoice: Invoice, run: ReconciliationRun) -> Re
     )  # fmt: skip
     if is_copy and run.outcome == "HOLD":
         return duplicate
+    # Its quantities would never count on the order, so the same goods could be paid again. A person
+    # can't add a line, and Mizan reads a document again only if reading it failed.
+    if any(reason.code == "no_lines" for reason in reasons):
+        return Refusal(
+            409, "must_be_checked",
+            "No line was read from this invoice, so nobody can approve it: its quantities would"
+            " never count on the order. Reject it and upload a better copy, such as a clearer scan",
+        )  # fmt: skip
     # Before the rest: a wrong number hides a duplicate, and a wrong total would be paid.
     if fields := records.uncertain_critical_fields(db, invoice):
         return Refusal(
