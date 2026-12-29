@@ -40,8 +40,11 @@ class Way(StrEnum):
 class Limits:
     """What isn't good enough to be shown. Chosen with the dev questions only (ADR-006b)."""
 
-    max_distance: float = 0.5  # cosine distance: 0 is the same meaning
-    min_share: float = 0.5  # of the question's own words that the section must contain
+    max_distance: float = 0.30  # cosine distance: 0 is the same meaning
+    # The share of the question's own words that a section must contain to be found by words. Words
+    # prove less than meaning, so beside a search by meaning they must fit better.
+    min_share_alone: float = 0.5
+    min_share_beside_meaning: float = 0.7
 
 
 LIMITS = Limits()
@@ -95,14 +98,15 @@ _IS_READY = f"""
 # compared, never have to be.
 _SEARCH = f"""
     WITH allowed AS ({_ALLOWED}),
-    asked AS (
+    asked AS MATERIALIZED (  -- once, not again for every section
         SELECT replace(plainto_tsquery('english', :question)::text, '&', '|')::tsquery AS query,
-               tsvector_to_array(to_tsvector('english', :question)) AS words
+               tsvector_to_array(to_tsvector('english', :question)) AS words,
+               CAST(:vector AS vector) AS vector
     ),
     by_words AS (
-        SELECT id, row_number() OVER (ORDER BY share DESC, rank DESC, id) AS place
+        SELECT id, row_number() OVER (ORDER BY share DESC, rank DESC, title, position, id) AS place
         FROM (
-            SELECT c.id, ts_rank_cd(c.words, asked.query) AS rank,
+            SELECT c.id, c.title, c.position, ts_rank_cd(c.words, asked.query) AS rank,
                    cardinality(ARRAY(SELECT unnest(tsvector_to_array(c.words))
                                      INTERSECT SELECT unnest(asked.words)))::float
                    / cardinality(asked.words) AS share
@@ -113,11 +117,11 @@ _SEARCH = f"""
         ORDER BY place LIMIT 20
     ),
     by_meaning AS (
-        SELECT id, row_number() OVER (ORDER BY distance, id) AS place
+        SELECT id, row_number() OVER (ORDER BY distance, title, position, id) AS place
         FROM (
-            SELECT c.id, e.embedding <=> CAST(:vector AS vector) AS distance
-            FROM allowed c JOIN ({_EMBEDDED}) e ON e.chunk_id = c.id
-            WHERE CAST(:vector AS text) IS NOT NULL
+            SELECT c.id, c.title, c.position, e.embedding <=> asked.vector AS distance
+            FROM allowed c JOIN ({_EMBEDDED}) e ON e.chunk_id = c.id, asked
+            WHERE asked.vector IS NOT NULL
         ) near
         WHERE distance <= :max_distance
         ORDER BY place LIMIT 20
@@ -220,7 +224,7 @@ def ranked(
             "question": question,
             "use_words": use_words,
             "vector": vector_text(vector) if vector else None,
-            "min_share": limits.min_share,
+            "min_share": limits.min_share_beside_meaning if vector else limits.min_share_alone,
             "max_distance": limits.max_distance,
             "max_results": MAX_RESULTS,
             **KIND._asdict(),
