@@ -126,7 +126,7 @@ export interface paths {
          *     The same file is never saved twice: sending it again returns the existing document with 200.
          *
          *     Refusals: 413 `too_large` · 415 `unsupported_file` · 422 `too_many_pages`, `too_many_pixels`,
-         *     `password_protected`, `damaged_file`, `credit_note_not_supported`.
+         *     `password_protected`, `damaged_file`, `credit_note_not_supported`, `policy_document`.
          */
         post: operations["upload_document_api_v1_documents_post"];
         delete?: never;
@@ -686,6 +686,66 @@ export interface paths {
          *     `needs_reconnect`.
          */
         post: operations["send_missing_api_v1_integrations_tracker_send_missing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the policies
+         * @description By title, the newest version first.
+         */
+        get: operations["list_policies_api_v1_policies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/policies/{policy_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a policy */
+        get: operations["get_policy_api_v1_policies__policy_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/policies/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search the policies
+         * @description The sections that answer a question, found by its words and by its meaning. The search only
+         *     finds: it doesn't answer. A POST, so that the question is in no address and no server log.
+         *
+         *     The question is sent to the embedding service, so don't put personal data in it.
+         */
+        post: operations["search_policies_api_v1_policies_search_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1270,6 +1330,29 @@ export interface components {
             /** Problem */
             problem: string;
         };
+        /** FoundOut */
+        FoundOut: {
+            /** Page */
+            page: number;
+            /** Heading */
+            heading: string;
+            /**
+             * Text
+             * @description Exactly as in the document, one paragraph on each line.
+             */
+            text: string;
+            /**
+             * Policy Id
+             * Format: uuid
+             */
+            policy_id: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+            vendor: components["schemas"]["PolicyVendorOut"] | null;
+            found_by: components["schemas"]["Way"];
+        };
         /** GoogleOut */
         GoogleOut: {
             /**
@@ -1597,6 +1680,94 @@ export interface components {
              */
             app_id: string;
         };
+        /** PolicyDetail */
+        PolicyDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+            /**
+             * Valid From
+             * Format: date
+             */
+            valid_from: string;
+            /**
+             * Valid To
+             * @description The last day. Null: no end.
+             */
+            valid_to: string | null;
+            /** @description Today, in India. An `old` one still counts for an invoice from its time. */
+            state: components["schemas"]["PolicyState"];
+            /** @description Null: it is for every vendor. */
+            vendor: components["schemas"]["PolicyVendorOut"] | null;
+            /** Section Count */
+            section_count: number;
+            /**
+             * Found By Meaning
+             * @description False: the embeddings aren't there yet. Until they are, every search that covers this document is by words only.
+             */
+            found_by_meaning: boolean;
+            /** Sections */
+            sections: components["schemas"]["SectionOut"][];
+        };
+        /** PolicyList */
+        PolicyList: {
+            /** Items */
+            items: components["schemas"]["PolicyOut"][];
+        };
+        /** PolicyOut */
+        PolicyOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+            /**
+             * Valid From
+             * Format: date
+             */
+            valid_from: string;
+            /**
+             * Valid To
+             * @description The last day. Null: no end.
+             */
+            valid_to: string | null;
+            /** @description Today, in India. An `old` one still counts for an invoice from its time. */
+            state: components["schemas"]["PolicyState"];
+            /** @description Null: it is for every vendor. */
+            vendor: components["schemas"]["PolicyVendorOut"] | null;
+            /** Section Count */
+            section_count: number;
+            /**
+             * Found By Meaning
+             * @description False: the embeddings aren't there yet. Until they are, every search that covers this document is by words only.
+             */
+            found_by_meaning: boolean;
+        };
+        /**
+         * PolicyState
+         * @enum {string}
+         */
+        PolicyState: "valid" | "old" | "coming";
+        /** PolicyVendorOut */
+        PolicyVendorOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+        };
         /** PrepareIn */
         PrepareIn: {
             /** Spreadsheet Id */
@@ -1751,6 +1922,52 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** SearchIn */
+        SearchIn: {
+            /** Question */
+            question: string;
+            /**
+             * Vendor Id
+             * @description Also search this vendor's own documents. Null: only general ones.
+             */
+            vendor_id?: string | null;
+            /**
+             * Invoice Date
+             * @description The version that was valid on this day is searched. Null: today, in India.
+             */
+            invoice_date?: string | null;
+        };
+        /** SearchOut */
+        SearchOut: {
+            /**
+             * Sections
+             * @description The best first, at most five. Empty: nothing suitable was found.
+             */
+            sections: components["schemas"]["FoundOut"][];
+            /**
+             * Keyword Only
+             * @description True: the search by meaning didn't work this time, so sections that say the same in other words may be missing.
+             */
+            keyword_only: boolean;
+            /**
+             * Invoice Date
+             * Format: date
+             * @description The day that was used.
+             */
+            invoice_date: string;
+        };
+        /** SectionOut */
+        SectionOut: {
+            /** Page */
+            page: number;
+            /** Heading */
+            heading: string;
+            /**
+             * Text
+             * @description Exactly as in the document, one paragraph on each line.
+             */
+            text: string;
         };
         /** SentOut */
         SentOut: {
@@ -1940,6 +2157,11 @@ export interface components {
          * @enum {string}
          */
         VendorStatus: "unverified" | "confirmed";
+        /**
+         * Way
+         * @enum {string}
+         */
+        Way: "words" | "meaning" | "both";
     };
     responses: never;
     parameters: never;
@@ -3746,6 +3968,162 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_policies_api_v1_policies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_policy_api_v1_policies__policy_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    search_policies_api_v1_policies_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

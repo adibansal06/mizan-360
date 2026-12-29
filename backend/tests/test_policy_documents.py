@@ -191,12 +191,12 @@ def test_the_words_of_rag_02_are_not_used() -> None:
 
 def test_the_questions_have_the_planned_mix() -> None:
     asked = questions()
-    assert len({q["id"] for q in asked}) == len({q["question"] for q in asked}) == 15
-    assert Counter(q["split"] for q in asked) == {"dev": 8, "eval": 7}
+    assert len({q["id"] for q in asked}) == len({q["question"] for q in asked}) == 27
+    assert Counter(q["split"] for q in asked) == {"dev": 20, "eval": 7}
     kinds = {"exact_words", "same_meaning", "old_rule", "one_vendor", "no_answer"}
     for split in ("dev", "eval"):
         assert {q["kind"] for q in asked if q["split"] == split} == kinds
-    assert [q["kind"] for q in asked].count("no_answer") == 3
+    assert [q["kind"] for q in asked].count("no_answer") == 5
 
 
 @pytest.mark.parametrize("question", questions(), ids=lambda q: q["id"])
@@ -206,7 +206,8 @@ def test_each_answer_is_in_the_named_section_on_the_named_page(question: dict[st
         assert place == [None] * 4
         return
     document = next(d for d in documents() if d["file"] == question["document"])
-    assert document["is_active"]
+    asked_for = question.get("invoice_date", "2026-12-15")
+    assert document["effective_from"] <= asked_for <= (document["effective_to"] or asked_for)
     assert document["vendor"] == question["vendor"]
     text = sections(document["file"])[question["page"], question["section"]]
     assert question["answer"] in text
@@ -217,6 +218,8 @@ def test_an_old_rule_question_has_another_answer_in_the_old_version() -> None:
     asked = [q for q in questions() if q["kind"] == "old_rule"]
     assert len(asked) >= 3
     for question in asked:
+        if question["document"] == OLD_POLICY:  # an invoice from when the old rule was valid
+            continue
         assert question["document"] == ACTIVE_POLICY
         assert question["old_answer"] in old[question["section"]]
         assert question["old_answer"] not in whole_text(ACTIVE_POLICY)

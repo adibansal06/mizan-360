@@ -167,6 +167,141 @@
       "page": null,
       "section": null,
       "answer": null
+    },
+    {
+      "id": "PQ16",
+      "split": "dev",
+      "kind": "exact_words",
+      "question": "What happens if the GST rate differs within the invoice?",
+      "vendor": null,
+      "document": "policy-v2.pdf",
+      "page": 2,
+      "section": "8. GST, currency and units",
+      "answer": "differs within the invoice, or an invalid GSTIN needs review"
+    },
+    {
+      "id": "PQ17",
+      "split": "dev",
+      "kind": "exact_words",
+      "question": "Can we put bank details in an email to a vendor?",
+      "vendor": null,
+      "document": "vendor-communication-sop.pdf",
+      "page": 2,
+      "section": "6. What never goes in an email",
+      "answer": "Bank details, ours or the vendor's"
+    },
+    {
+      "id": "PQ18",
+      "split": "dev",
+      "kind": "exact_words",
+      "question": "Is the due date changed while an invoice is on hold?",
+      "vendor": null,
+      "document": "payment-terms.pdf",
+      "page": 1,
+      "section": "4. Invoices on hold",
+      "answer": "is not changed while it is on hold"
+    },
+    {
+      "id": "PQ19",
+      "split": "dev",
+      "kind": "same_meaning",
+      "question": "The same bill has reached us twice. Do we settle both?",
+      "vendor": null,
+      "document": "policy-v2.pdf",
+      "page": 2,
+      "section": "10. Duplicate invoices",
+      "answer": "is blocked and never paid"
+    },
+    {
+      "id": "PQ20",
+      "split": "dev",
+      "kind": "same_meaning",
+      "question": "A figure on the scan is too blurry to make out. May we fill in our best guess?",
+      "vendor": null,
+      "document": "policy-v2.pdf",
+      "page": 1,
+      "section": "3. Unclear values and unconfirmed vendors",
+      "answer": "is never guessed"
+    },
+    {
+      "id": "PQ21",
+      "split": "dev",
+      "kind": "same_meaning",
+      "question": "What style of writing should we use with suppliers?",
+      "vendor": null,
+      "document": "vendor-communication-sop.pdf",
+      "page": 2,
+      "section": "7. Tone",
+      "answer": "Be polite, short and factual"
+    },
+    {
+      "id": "PQ22",
+      "split": "dev",
+      "kind": "same_meaning",
+      "question": "An electrician billed us, but nobody raised an order for the job. Who can accept it?",
+      "vendor": null,
+      "document": "policy-v2.pdf",
+      "page": 2,
+      "section": "9. Invoices without a purchase order",
+      "answer": "the invoice needs review, and the Finance Manager decides"
+    },
+    {
+      "id": "PQ23",
+      "split": "dev",
+      "kind": "same_meaning",
+      "question": "A row is off by a few paise. Is that a problem?",
+      "vendor": null,
+      "document": "policy-v2.pdf",
+      "page": 2,
+      "section": "6. Line amounts and totals",
+      "answer": "may differ by up to ₹1.00 because of rounding"
+    },
+    {
+      "id": "PQ24",
+      "split": "dev",
+      "kind": "old_rule",
+      "question": "May we accept ₹400 of freight that is not on the purchase order?",
+      "vendor": null,
+      "document": "policy-v1.pdf",
+      "page": 1,
+      "section": "7. Extra charges",
+      "answer": "up to ₹500.00 per invoice are accepted without review",
+      "invoice_date": "2026-03-15"
+    },
+    {
+      "id": "PQ25",
+      "split": "dev",
+      "kind": "old_rule",
+      "question": "The supplier billed 2% more pieces than we received. Is that allowed?",
+      "vendor": null,
+      "document": "policy-v2.pdf",
+      "page": 2,
+      "section": "5. Quantity and partial deliveries",
+      "answer": "nothing may be billed beyond the accepted quantity",
+      "old_answer": "may be up to 2% higher than the received quantity",
+      "invoice_date": "2026-05-10"
+    },
+    {
+      "id": "PQ26",
+      "split": "dev",
+      "kind": "no_answer",
+      "question": "Who pays the customs duty on imported goods?",
+      "vendor": null,
+      "document": null,
+      "page": null,
+      "section": null,
+      "answer": null
+    },
+    {
+      "id": "PQ27",
+      "split": "dev",
+      "kind": "no_answer",
+      "question": "How long do we have to keep old invoices in the archive?",
+      "vendor": null,
+      "document": null,
+      "page": null,
+      "section": null,
+      "answer": null
     }
   ]
 }

@@ -19,7 +19,7 @@ from mizan.external import Outcome
 from mizan.extraction.read import SavedAnswer, prompt_version
 from mizan.jobs import ClaimedJob
 from mizan.llm import LLMRequest, LLMResult
-from mizan.models import ExtractionRun, LlmCall
+from mizan.models import EmbeddingCall, ExtractionRun, LlmCall
 from mizan.prices import PRICES_VERSION, cost
 
 
@@ -51,11 +51,10 @@ class DbLedger:
         """The worst case counts at once, and stays if the worker dies or no answer comes."""
         provider = self._ai.provider
         with self._session() as db, db.begin():
-            db.execute(_LOCK, {"org_id": str(self._job.org_id)})
-            document = _spent(db, LlmCall.document_id == self._document_id)
-            today = _spent(db, LlmCall.created_at >= _TODAY)
-            if document + worst > self._ai.document_budget or today + worst > self._ai.daily_budget:
-                raise BudgetExceeded
+            check_budget(
+                db, self._job.org_id, worst, self._ai.daily_budget,
+                self._ai.document_budget, self._document_id,
+            )  # fmt: skip
             return db.execute(
                 insert(LlmCall)
                 .values(
@@ -120,6 +119,29 @@ class DbLedger:
             )
 
 
-def _spent(db: Session, which: ColumnElement[bool]) -> Decimal:
-    total = db.scalar(select(func.coalesce(func.sum(LlmCall.cost_usd), 0)).where(which))
-    return Decimal(total or 0)
+def check_budget(
+    db: Session,
+    org_id: UUID,
+    worst: Decimal,
+    daily_budget: Decimal,
+    document_budget: Decimal,
+    document_id: UUID | None = None,
+) -> None:
+    """Raises BudgetExceeded. Reading and embedding share one budget. The caller saves the call in
+    the same transaction, which holds the lock."""
+    db.execute(_LOCK, {"org_id": str(org_id)})
+    today = _spent(db, LlmCall.created_at >= _TODAY, EmbeddingCall.created_at >= _TODAY)
+    if today + worst > daily_budget:
+        raise BudgetExceeded
+    if document_id is not None:
+        for_it = _spent(
+            db, LlmCall.document_id == document_id, EmbeddingCall.document_id == document_id
+        )
+        if for_it + worst > document_budget:
+            raise BudgetExceeded
+
+
+def _spent(db: Session, llm: ColumnElement[bool], embedding: ColumnElement[bool]) -> Decimal:
+    reading = db.scalar(select(func.sum(LlmCall.cost_usd)).where(llm))
+    searching = db.scalar(select(func.sum(EmbeddingCall.cost_usd)).where(embedding))
+    return Decimal(reading or 0) + Decimal(searching or 0)

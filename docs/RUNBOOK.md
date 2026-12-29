@@ -131,6 +131,23 @@ Old images fill the disk: check with `df -h`, and clean up with `docker image pr
 
 **For the version with Google Sheets (Day 6, migrations 0015 to 0017), start the new worker first**, because it adds a job type (`sheets_writeback`): use the two lines above. It works without any Google setting; to use the tracker, see "Google" below.
 
+**For the version with the policy search (Day 7, migration 0018), start the new worker first**, because it adds a job type (`embed_policy`): use the two lines above. The api now gets `GEMINI_API_KEY` too. This update hasn't been tried on the server yet. Then load the policies, see below.
+
+## Policies
+The search finds nothing until the documents are loaded. On a computer, from `backend/`, with the migrations done, the demo users created and the worker running:
+```
+uv run python -m mizan.policies
+```
+It loads the five documents of `eval/datasets/policies/` for the first demo client. `--client "NAME"` chooses another one, and `--folder PATH` another folder with a `manifest.json`. Running it again changes nothing. If a file doesn't match its SHA-256, nothing is loaded.
+
+On the server the documents aren't in the image, so give the folder to the container:
+```
+docker compose run --rm -v "$PWD/eval/datasets/policies:/policies:ro" worker python -m mizan.policies --folder /policies
+```
+The worker then makes the embeddings, normally within seconds. Until then, and whenever Google can't be reached, the page says "Keyword search only". After a failure the worker tries again every 15 minutes. If the key was missing, set `GEMINI_API_KEY` and start the worker and the api again.
+
+To show the fallback on a computer, start the api with `MIZAN_FAULT=embedding:500` and ask a question that wasn't asked before.
+
 ## Google
 Mizan works without this. The Integrations page then says that Google isn't set up, and names the missing settings.
 

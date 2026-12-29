@@ -7,9 +7,19 @@ import structlog
 from fastapi import FastAPI
 from sqlalchemy.exc import OperationalError
 
-from mizan import auth, corrections, documents, integrations, results, users, vendor_links
-from mizan.config import GoogleSettings, Settings, get_settings
+from mizan import (
+    auth,
+    corrections,
+    documents,
+    integrations,
+    policy_pages,
+    results,
+    users,
+    vendor_links,
+)
+from mizan.config import EmbeddingSettings, GoogleSettings, Settings, get_settings
 from mizan.db import check_database_role, make_engine
+from mizan.embeddings import Embedder, embedder_from
 from mizan.errors import add_error_handlers
 from mizan.frontend import add_frontend
 from mizan.google import Google
@@ -21,9 +31,10 @@ log = structlog.get_logger(__name__)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
-    """Given settings, as in the tests, nothing is read from the environment, so Google isn't set
-    up. Only the deployed app loads Google's settings."""
+    """Given settings, as in the tests, nothing is read from the environment, so neither Google nor
+    the embeddings are set up. Only the deployed app loads their settings."""
     google_settings = GoogleSettings.model_construct() if settings else GoogleSettings()
+    embedding_settings = None if settings else EmbeddingSettings()
     settings = settings or get_settings()
     configure_logging(settings.log_level)
     engine = make_engine(settings)
@@ -47,6 +58,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = engine
     app.state.google = Google(google_settings, settings.mizan_fault)
+    app.state.embedder = (
+        embedder_from(embedding_settings, settings.mizan_fault)
+        if embedding_settings
+        else Embedder()
+    )
     # The last one added runs first, so a refused body still gets a request ID and a log line.
     app.add_middleware(
         BodyLimitMiddleware,
@@ -64,6 +80,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(results.router)
     app.include_router(vendor_links.router)
     app.include_router(integrations.router)
+    app.include_router(policy_pages.router)
     if settings.frontend_dir:
         add_frontend(app, settings.frontend_dir)
     return app

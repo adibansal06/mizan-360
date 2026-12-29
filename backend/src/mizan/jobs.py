@@ -96,7 +96,7 @@ def enqueue(
     return db.scalar(statement) is not None
 
 
-def retry(db: Session, *, org_id: UUID, key: str) -> bool:
+def retry(db: Session, *, org_id: UUID, key: str, wait: timedelta = timedelta(0)) -> bool:
     """Put a failed job back in the queue, in the caller's transaction. False: it isn't failed.
 
     Attempts are never reset, because the late-worker check relies on numbers not repeating.
@@ -108,7 +108,7 @@ def retry(db: Session, *, org_id: UUID, key: str) -> bool:
         .values(
             status="queued",
             max_attempts=Job.attempts + MAX_ATTEMPTS,
-            run_after=func.now(),
+            run_after=func.now() + wait,
             last_error=None,
             correlation_id=structlog.contextvars.get_contextvars().get("request_id"),
             updated_at=func.now(),

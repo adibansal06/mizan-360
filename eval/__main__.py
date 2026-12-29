@@ -1,4 +1,5 @@
-"""python -m eval run --suite extraction --split dev [--replay]
+"""python -m eval run --suite extraction --split dev --tag NAME [--replay]
+python -m eval run --suite retrieval --split dev [--replay]
 
 From the repo root: uv run --project backend python -m eval run ...
 """
@@ -9,7 +10,7 @@ import sys
 from dataclasses import replace
 from decimal import Decimal
 
-from eval import extraction
+from eval import extraction, retrieval
 from mizan.ai import ai_from
 from mizan.config import AiSettings
 from mizan.llm import RecordingProvider, ReplayProvider
@@ -27,13 +28,13 @@ def _case_range(text: str) -> tuple[str, str]:
 def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="eval")
     run = parser.add_subparsers(required=True).add_parser("run")
-    run.add_argument("--suite", choices=["extraction"], required=True)
+    run.add_argument("--suite", choices=["extraction", "retrieval"], required=True)
     splits = ["dev", "practice", "practice-exam", "practice-scans", "eval"]
     run.add_argument("--split", choices=splits, default="dev")
     run.add_argument("--cases", type=_case_range, help="such as D01-D10")
     run.add_argument("--model", choices=sorted(PRICES), help="default: LLM_MODEL")
     run.add_argument("--effort", choices=["low", "medium", "high"], default="low")
-    run.add_argument("--tag", required=True, help="names the result and the stored answers")
+    run.add_argument("--tag", help="names the result and the stored answers. Not for retrieval")
     run.add_argument("--max-cost", type=Decimal, default=Decimal("1.00"), help="US dollars")
     run.add_argument("--max-calls", type=int, help="real calls, failed ones too")
     run.add_argument("--pause", type=float, default=5, help="seconds between real calls")
@@ -45,6 +46,10 @@ def _arguments() -> argparse.Namespace:
 
 def main() -> int:
     args = _arguments()
+    if args.suite == "retrieval":
+        return retrieval.command(args.split, args.replay, args.max_calls or retrieval.MAX_CALLS)
+    if args.tag is None:
+        sys.exit("The extraction suite needs --tag")
     if args.split == "eval" and args.cases:
         sys.exit("The scoring half is always run whole")
     if args.save_as and (not args.replay or (RESULTS / f"{args.save_as}.json").exists()):

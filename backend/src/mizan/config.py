@@ -52,6 +52,7 @@ class Settings(BaseSettings):
         Literal[
             "llm:timeout", "llm:429", "llm:500", "llm:bad_output",
             "google:timeout", "google:429", "google:500",
+            "embedding:timeout", "embedding:429", "embedding:500",
         ] | None
     ) = None  # fmt: skip
 
@@ -67,8 +68,19 @@ class Settings(BaseSettings):
         return self
 
 
+class EmbeddingSettings(BaseSettings):
+    """For the policy search. The worker sends the sections, and the api sends the question while
+    the user waits, so the api holds this one key too. The budget is the one of the reading AI."""
+
+    model_config = _CONFIG
+
+    gemini_api_key: SecretStr | None = None
+    llm_daily_budget_usd: Decimal = Field(default=Decimal("2.00"), ge=0)
+    llm_per_document_budget_usd: Decimal = Field(default=Decimal("0.10"), ge=0)
+
+
 class AiSettings(BaseSettings):
-    """For the worker and the evals. The api never loads this, so it never holds the key."""
+    """For the worker and the evals. The api never loads this, so it never reads documents."""
 
     model_config = _CONFIG
 

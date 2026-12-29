@@ -1,0 +1,73 @@
+{
+ "note": "Only 7 questions about 5 synthetic documents. A small set: one question more or less changes every number.",
+ "split": "eval",
+ "kind": {
+  "model": "gemini-embedding-2",
+  "dimensions": 1024,
+  "text_format": "search-1"
+ },
+ "limits": {
+  "max_distance": 0.3,
+  "min_share_alone": 0.5,
+  "min_share_beside_meaning": 0.7
+ },
+ "ways": {
+  "words": {
+   "questions_with_an_answer": 5,
+   "right_one_first": 2,
+   "right_one_in_first_three": 2,
+   "mrr": 0.4,
+   "questions_without_an_answer": 2,
+   "rightly_nothing_suitable": 2,
+   "wrongly_nothing_suitable": 1,
+   "place_of_the_right_one": {
+    "PQ09": 1,
+    "PQ10": 0,
+    "PQ11": 0,
+    "PQ12": 1,
+    "PQ13": 0
+   },
+   "wrongly_found_something": []
+  },
+  "meaning": {
+   "questions_with_an_answer": 5,
+   "right_one_first": 5,
+   "right_one_in_first_three": 5,
+   "mrr": 1.0,
+   "questions_without_an_answer": 2,
+   "rightly_nothing_suitable": 2,
+   "wrongly_nothing_suitable": 0,
+   "place_of_the_right_one": {
+    "PQ09": 1,
+    "PQ10": 1,
+    "PQ11": 1,
+    "PQ12": 1,
+    "PQ13": 1
+   },
+   "wrongly_found_something": []
+  },
+  "both": {
+   "questions_with_an_answer": 5,
+   "right_one_first": 5,
+   "right_one_in_first_three": 5,
+   "mrr": 1.0,
+   "questions_without_an_answer": 2,
+   "rightly_nothing_suitable": 2,
+   "wrongly_nothing_suitable": 0,
+   "place_of_the_right_one": {
+    "PQ09": 1,
+    "PQ10": 1,
+    "PQ11": 1,
+    "PQ12": 1,
+    "PQ13": 1
+   },
+   "wrongly_found_something": []
+  }
+ },
+ "time_ms": {
+  "search_in_postgres_median": 4.5,
+  "search_in_postgres_slowest": 9.6,
+  "embedding_a_question_at_google_median": 515,
+  "embedding_a_question_at_google_slowest": 859
+ }
+}

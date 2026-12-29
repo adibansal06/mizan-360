@@ -323,7 +323,10 @@ def _save(
         .returning(Document)
     )
     if document is None:
-        return db.scalars(select(Document).where(Document.sha256 == sha256)).one(), False
+        known = db.scalars(select(Document).where(Document.sha256 == sha256)).one()
+        if known.doc_type == "policy":
+            raise ApiError(422, "policy_document", "This file is one of your policy documents")
+        return known, False
     blobs.put(db, document.id, data)
     payload = {"document_id": str(document.id)}
     jobs.enqueue(db, "ingest", payload, org_id=principal.org_id, key=ingest_key(document))
@@ -380,7 +383,7 @@ async def upload_document(
     The same file is never saved twice: sending it again returns the existing document with 200.
 
     Refusals: 413 `too_large` · 415 `unsupported_file` · 422 `too_many_pages`, `too_many_pixels`,
-    `password_protected`, `damaged_file`, `credit_note_not_supported`.
+    `password_protected`, `damaged_file`, `credit_note_not_supported`, `policy_document`.
     """
     if doc_type is DocumentType.CREDIT_NOTE:
         raise ApiError(422, "credit_note_not_supported", "Credit notes can't be uploaded yet")
@@ -475,8 +478,10 @@ def list_documents(
         .correlate(Document)
         .scalar_subquery()
     )
-    found = select(Document, newest, decided).order_by(
-        Document.created_at.desc(), Document.id.desc()
+    found = (
+        select(Document, newest, decided)
+        .where(Document.doc_type != "policy")  # they have their own page (mizan.policy_pages)
+        .order_by(Document.created_at.desc(), Document.id.desc())
     )
     if q:  # autoescape: % and _ are ordinary characters
         found = found.where(
@@ -518,7 +523,9 @@ def _not_found() -> ApiError:
 
 
 def find_document(db: Session, document_id: UUID) -> Document:
-    document = db.scalar(select(Document).where(Document.id == document_id))
+    document = db.scalar(
+        select(Document).where(Document.id == document_id, Document.doc_type != "policy")
+    )
     if document is None:
         raise _not_found()
     return document

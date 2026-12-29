@@ -16,14 +16,19 @@ x-app-environment: &app-environment
   DATABASE_URL: postgresql+psycopg://mizan_app:mizan_app@db:5432/mizan # limited rights
   MIZAN_FAULT: ${MIZAN_FAULT:-} # shows a fallback on purpose; refused when APP_ENV=demo
 
-# Only the worker calls the AI, so only the worker gets the key. Without one, uploads still work.
-x-ai-environment: &ai-environment
-  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+# The embeddings of the policy search. The worker makes them for the sections, and the api for a
+# question. Without a key, the search is by words only.
+x-embedding-environment: &embedding-environment
   GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-  LLM_PROVIDER: ${LLM_PROVIDER:-}
-  LLM_MODEL: ${LLM_MODEL:-}
   LLM_DAILY_BUDGET_USD: ${LLM_DAILY_BUDGET_USD:-}
   LLM_PER_DOCUMENT_BUDGET_USD: ${LLM_PER_DOCUMENT_BUDGET_USD:-}
+
+# Only the worker reads documents with the AI, so only the worker gets these. Without a key, uploads
+# still work.
+x-ai-environment: &ai-environment
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  LLM_PROVIDER: ${LLM_PROVIDER:-}
+  LLM_MODEL: ${LLM_MODEL:-}
 
 # The api connects the account, and the worker writes to the tracker. Without these, the
 # Integrations page says that Google isn't set up.
@@ -66,7 +71,7 @@ services:
   api:
     <<: *app
     environment:
-      <<: [*app-environment, *google-environment]
+      <<: [*app-environment, *embedding-environment, *google-environment]
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     depends_on:
@@ -86,7 +91,7 @@ services:
     <<: *app
     command: ["python", "-m", "mizan.worker"]
     environment:
-      <<: [*app-environment, *ai-environment, *google-environment]
+      <<: [*app-environment, *ai-environment, *embedding-environment, *google-environment]
     depends_on:
       migrate: { condition: service_completed_successfully }
     # A crashed worker's jobs are only picked up again while some worker is running. Not

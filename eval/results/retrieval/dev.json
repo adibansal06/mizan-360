@@ -1,0 +1,111 @@
+{
+ "note": "Only 20 questions about 5 synthetic documents. A small set: one question more or less changes every number.",
+ "split": "dev",
+ "kind": {
+  "model": "gemini-embedding-2",
+  "dimensions": 1024,
+  "text_format": "search-1"
+ },
+ "limits": {
+  "max_distance": 0.3,
+  "min_share_alone": 0.5,
+  "min_share_beside_meaning": 0.7
+ },
+ "ways": {
+  "words": {
+   "questions_with_an_answer": 17,
+   "right_one_first": 9,
+   "right_one_in_first_three": 10,
+   "mrr": 0.559,
+   "questions_without_an_answer": 3,
+   "rightly_nothing_suitable": 2,
+   "wrongly_nothing_suitable": 7,
+   "place_of_the_right_one": {
+    "PQ01": 1,
+    "PQ02": 1,
+    "PQ03": 0,
+    "PQ04": 0,
+    "PQ05": 1,
+    "PQ06": 1,
+    "PQ07": 1,
+    "PQ16": 1,
+    "PQ17": 1,
+    "PQ18": 1,
+    "PQ19": 0,
+    "PQ20": 0,
+    "PQ21": 2,
+    "PQ22": 0,
+    "PQ23": 0,
+    "PQ24": 1,
+    "PQ25": 0
+   },
+   "wrongly_found_something": [
+    "PQ08"
+   ]
+  },
+  "meaning": {
+   "questions_with_an_answer": 17,
+   "right_one_first": 16,
+   "right_one_in_first_three": 16,
+   "mrr": 0.941,
+   "questions_without_an_answer": 3,
+   "rightly_nothing_suitable": 3,
+   "wrongly_nothing_suitable": 1,
+   "place_of_the_right_one": {
+    "PQ01": 1,
+    "PQ02": 1,
+    "PQ03": 1,
+    "PQ04": 1,
+    "PQ05": 1,
+    "PQ06": 1,
+    "PQ07": 1,
+    "PQ16": 1,
+    "PQ17": 1,
+    "PQ18": 1,
+    "PQ19": 1,
+    "PQ20": 0,
+    "PQ21": 1,
+    "PQ22": 1,
+    "PQ23": 1,
+    "PQ24": 1,
+    "PQ25": 1
+   },
+   "wrongly_found_something": []
+  },
+  "both": {
+   "questions_with_an_answer": 17,
+   "right_one_first": 16,
+   "right_one_in_first_three": 16,
+   "mrr": 0.941,
+   "questions_without_an_answer": 3,
+   "rightly_nothing_suitable": 3,
+   "wrongly_nothing_suitable": 1,
+   "place_of_the_right_one": {
+    "PQ01": 1,
+    "PQ02": 1,
+    "PQ03": 1,
+    "PQ04": 1,
+    "PQ05": 1,
+    "PQ06": 1,
+    "PQ07": 1,
+    "PQ16": 1,
+    "PQ17": 1,
+    "PQ18": 1,
+    "PQ19": 1,
+    "PQ20": 0,
+    "PQ21": 1,
+    "PQ22": 1,
+    "PQ23": 1,
+    "PQ24": 1,
+    "PQ25": 1
+   },
+   "wrongly_found_something": []
+  }
+ },
+ "time_ms": {
+  "search_in_postgres_median": 4.0,
+  "search_in_postgres_slowest": 8.8,
+  "embedding_a_question_at_google_median": 554,
+  "embedding_a_question_at_google_slowest": 859
+ }
+}

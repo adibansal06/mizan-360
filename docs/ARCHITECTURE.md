@@ -10,7 +10,7 @@
 | 3 | Adjusted approval: the computed difference is a **proposal**, never the payable amount; manager enters and confirms the amount, reason and basis | §2.1, F6, §5 |
 | 4 | Google OAuth scopes, existing-sheet access and Testing-mode limits verified against Google docs; Day 0 verification checklist added | F10, F11 |
 | 5 | Ops dashboard simplified to one page of four tables; backend logging unchanged | F14 |
-| 6 | RAG kept complete (embeddings, pgvector, hybrid, filters, citations, retrieval eval) | F7 (unchanged) |
+| 6 | RAG kept complete (embeddings, pgvector, hybrid, filters, citations, retrieval eval) | F7 (policy documents only since 29 Dec) |
 | 7 | Ask Mizan restated: validated read-only query functions only, never model-written SQL | F9 |
 | 8 | One LLM and one embedding implementation behind adapters; choice made by a throwaway spike, not by building three adapters | F12 |
 | 9 | Financial safety rules consolidated into one list | §2.10 |
@@ -124,7 +124,7 @@ flowchart LR
   end
   PG[(PostgreSQL 16<br/>pgvector · pg_trgm<br/>records · jobs · vectors · audit)]
   LLM[[LLM provider<br/>Claude / Gemini / OpenAI]]
-  EMB[[Embedding provider<br/>OpenAI / Gemini / Voyage]]
+  EMB[[Embedding provider<br/>Gemini]]
   G[[Google APIs<br/>Sheets · Gmail]]
   UI -- HTTPS, cookie session --> API
   API <--> PG
@@ -277,7 +277,7 @@ Every result row stores the versions that produced it:
 | Model | Model ID in config. The current Anthropic models have no dated ID, so the provider could change what is behind the name; the evals would show it | `llm_calls.model` |
 | Rule config | `rule_configs` table (immutable rows) | `reconciliation_runs.rule_config_id` |
 | Chunker | Code constant | `text_chunks.chunker_version` |
-| Embedding model | `embedding_models` table | `chunk_embeddings.model_id` |
+| Embedding model, size and text format | Code constant (`KIND` in `mizan/embeddings.py`) | `chunk_embeddings` |
 | Price table | `mizan/prices.py`, with a version | `llm_calls.price_version` |
 | Dataset | `eval/datasets/<suite>/manifest.json` (file hashes) | eval result JSON |
 
@@ -544,44 +544,48 @@ class InvoiceExtraction(BaseModel):
 
 ### F7. Retrieval (RAG) on PostgreSQL + pgvector
 
-*v0.4: retained in full. Embeddings, pgvector storage, semantic, lexical and identifier retrieval, metadata filters, evidence citations and retrieval evaluation are all Tier 1 and none of them are on the cut list.*
+*Built on 29 Dec (Day 7, part 1), smaller than first designed. The cuts are the owner's, and are listed at the end.*
 
-**Corpus:** text chunks from invoices, POs, GRNs (header and line blocks) and **policy/contract documents** (procurement policy, payment terms, vendor agreements; synthetic, labelled).
+**Corpus:** only the customer's **policy documents** (matching policy in two versions, payment terms, vendor communication SOP, one supply agreement; synthetic). Invoices, orders and receipts aren't indexed: an investigation gets them straight from the database, by their links.
 
-**Text source:** the PyMuPDF text layer for digital pages, Tesseract for scans. Never LLM transcriptions (see F2).
+**Text source:** the text layer of the PDF. Never an AI.
 
-**Chunking [D]** (structure-aware, page-bounded, `chunker_version` recorded):
+**Chunking** (`mizan/chunks.py`, `chunker_version` recorded): one chunk is one section, cut at its heading. It never crosses a page, and the page's header and footer aren't in it. The same PDF always gives the same chunks. Each keeps title, heading, page, document version, valid from and to, and the vendor (null: for every vendor). The five documents give 46 sections.
 
-| Doc type | Strategy |
-|---|---|
-| Invoice/PO/GRN | 1 header chunk (parties, numbers, dates, totals) + line-block chunks (5–10 lines, table header repeated); a chunk never crosses a page boundary |
-| Policy/contract | Split on headings (PyMuPDF font-size/bold heuristics + numbering patterns), target 300–500 tokens, 50-token overlap inside a section only; `section_path` kept |
+**Embeddings:** `gemini-embedding-2`, **1024 dimensions**, behind the `EmbeddingProvider` adapter (ADR-006b). Each is stored with its model, size and text format, and only equal ones are ever compared. The same text isn't sent twice. A question's embedding is kept in the memory of the process (the last 500, apart for each client).
 
-Chunk metadata: `document_id, sha256, doc_type, page_start, page_end, section_path, vendor_id, po_id, invoice_id, grn_id, identifiers text[], is_active_policy, effective_from, content_hash, token_count`.
+**Loading:** `python -m mizan.policies` checks the SHA-256 of each file, cuts it and saves the sections. The embedding is a job (`embed_policy`), so if Google is down it is done later.
 
-**Embeddings:** behind the `EmbeddingProvider` adapter (F12). Fixed **1024 dimensions** (`vector(1024)`, was 768 until 27 Dec; ADR-003), a size that every provider we might use can give, so models are swappable and comparable. Normalised vectors, cosine distance. Batch size 64–100; skipped if `(content_hash, model_id)` already exists. Query embeddings get an LRU cache.
+**Index:** none. Comparing all sections of a client is exact and takes about 4 ms.
 
-**Storage:** `chunk_embeddings(chunk_id, model_id, embedding vector(1024), PK(chunk_id, model_id))`. Several models can coexist, which is how the embedding-model comparison runs.
+**Search** (`mizan/search.py`): a question, the client, a vendor or none, and the date of the invoice go in. At most five sections come out.
+1. **Filters first, in the SQL:** the client, valid on that date, and general documents or this vendor's own. Only what passes is ranked.
+2. **By words:** Postgres full-text search, English. The words are joined by "or"; a section must contain at least 50% of the question's words, or 70% when the search by meaning works too.
+3. **By meaning:** cosine distance, at most 0.30.
+4. **Joined** with Reciprocal Rank Fusion, `score = Σ 1/(60 + rank)`. Each result says how it was found.
+5. **Nothing within the limits: "nothing suitable".** The limits were set with the dev questions only.
+6. **If the search by meaning can't work** (no key, budget used up, Google down, or a section without an embedding), the search by words answers alone and says "Keyword search only" (G12).
 
-**Index [D]:** none initially. With filters applied first and under ~50k chunks, an exact scan is fast and gives perfect recall. HNSW is only added if p95 retrieval latency exceeds about 300 ms; when added, `hnsw.iterative_scan` handles filtered queries **[V]**. Note: the HNSW index on the `vector` type is limited to 2,000 dims, so 1024 fits.
+**Security:** besides the filter on the client there is row-level security. All values are bound parameters. A question and a document's text are never logged. Retrieved text is untrusted in prompts (F8).
 
-**Hybrid retrieval:**
-1. **Identifier path:** regex for invoice/PO/GRN numbers, GSTINs → `identifiers && :ids` (GIN) plus a structured lookup. These results are pinned to the top.
-2. **Lexical path:** `tsvector` (generated column, `simple` config so codes aren't stemmed, plus an `english` config column for prose) with `websearch_to_tsquery`, `ts_rank_cd`, top 20.
-3. **Semantic path:** `ORDER BY embedding <=> :q` with the same filters, top 20.
-4. **Fusion:** Reciprocal Rank Fusion, `score = Σ 1/(60 + rank)`, then dedupe by chunk, then **diversity cap** (max 3 chunks per document), top 8.
-5. **Filters, all in SQL, never post-hoc in Python:** org_id (always), vendor_id, doc_type, transaction ids, date range, `is_active_policy`.
+**Measured** (`eval/results/retrieval/`; CI replays it with stored embeddings). **A small set: 20 dev and 7 eval questions about five synthetic documents.**
 
-**Alternatives:** keyword-only (misses paraphrases: "short shipment" vs "received less than ordered"); vector-only (misses exact codes like `PO-2231`, where embeddings are weak); separate vector DB (another system to secure and sync, no gain at this scale); a cross-encoder re-ranker (**stretch**, if the eval shows ranking issues).
+| | Right section first | In the first three | MRR | "Nothing suitable" rightly |
+|---|---|---|---|---|
+| Dev, words | 9 of 17 | 10 of 17 | 0.559 | 2 of 3 |
+| Dev, meaning | 16 of 17 | 16 of 17 | 0.941 | 3 of 3 |
+| Dev, both | 16 of 17 | 16 of 17 | 0.941 | 3 of 3 |
+| Eval, words | 2 of 5 | 2 of 5 | 0.4 | 2 of 2 |
+| Eval, meaning | 5 of 5 | 5 of 5 | 1.0 | 2 of 2 |
+| Eval, both | 5 of 5 | 5 of 5 | 1.0 | 2 of 2 |
 
-**Security:** filters always include org_id; inactive policies excluded by default; retrieved text is treated as untrusted in prompts (F8).
+**On these questions, both ways together aren't better than meaning alone.** The search by words stays as the fallback for G12, and because embeddings are known to be weak on exact codes, which these questions hardly test. A search takes about 4 ms in Postgres, plus about half a second for the embedding of a new question.
 
-**Testing and evaluation:**
-- Unit tests: the chunker never crosses pages, keeps metadata and is deterministic; identifier regex; RRF math; diversity cap.
-- Integration tests on real pgvector in CI (`pgvector/pgvector:pg16` service): filter isolation (vendor A never returns B), inactive policies excluded, re-index makes no duplicate embedding calls.
-- **Retrieval eval:** about 40 queries with gold chunk/page labels: exact-id, same-words and paraphrase types. Report **Recall@5, MRR@10, nDCG@10** for lexical vs vector vs hybrid and per embedding model. This table justifies pgvector with evidence.
+**Known limit:** the distance limit is strict. "Who has to agree when a price is too high?" ranks the right section first at 0.304, just past 0.30, so the answer is "nothing suitable". The limit wasn't changed after the eval run. More dev questions are needed to set it better.
 
-**Explain:** why chunk by structure; what an embedding is (a coordinate for meaning; similar meanings sit close together); cosine distance; why exact scan before ANN; why hybrid; how filters prevent leakage; what Recall@5 means.
+**Left out:** an upload screen for policies, a re-ranker, chunks of invoices, orders and receipts, the search by document number, a comparison of several embedding models, and an `embedding_models` table (the model is a constant, saved with each embedding).
+
+**Explain:** why chunk by structure; what an embedding is (a coordinate for meaning; similar meanings sit close together); cosine distance; why exact scan before an index; why the filters come before the ranking; what MRR means (1 for first place, 1/2 for second, on average).
 
 ### F8. AI investigation (evidence-grounded answers)
 
@@ -798,7 +802,7 @@ Served by one endpoint, `GET /api/v1/ops/summary`, built from SQL aggregates. **
 | Procurement | `purchase_orders`, `po_lines`, `goods_receipts`, `grn_lines`, `invoices`, `invoice_lines`, `document_links` |
 | Reconciliation | `rule_configs`, `reconciliation_runs`, `line_results`, `discrepancies`, `cases`, `case_comments` |
 | Decisions | `approvals` |
-| Retrieval | `text_chunks`, `embedding_models`, `chunk_embeddings` |
+| Retrieval | `text_chunks`, `chunk_embeddings` |
 | AI | `investigations`, `ask_sessions`, `ask_turns` |
 | Communications | `email_messages` |
 | Integrations | `oauth_credentials`, `sheet_sync_records`, `integration_calls` |

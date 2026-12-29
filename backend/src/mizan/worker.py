@@ -15,11 +15,12 @@ from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from mizan import jobs, sync
+from mizan import jobs, policies, sync
 from mizan.ai import Ai, ai_from
-from mizan.config import AiSettings, GoogleSettings, get_settings
+from mizan.config import AiSettings, EmbeddingSettings, GoogleSettings, get_settings
 from mizan.db import UnsafeDatabaseRole, check_database_role, make_engine, scope_to_org
 from mizan.documents import fail_document
+from mizan.embeddings import Embedder, embedder_from
 from mizan.google import Google
 from mizan.ingest import LEASE, ingest
 from mizan.jobs import ClaimedJob, OnFailed, UnknownJobType
@@ -42,14 +43,21 @@ class JobType:
     on_failed: OnFailed | None = None  # marks the job's document as failed too
 
 
-def job_types(ai: Ai, google: Google | None = None) -> dict[str, JobType]:
-    """Every job type is listed here. Without `google`, none is set up."""
+def job_types(
+    ai: Ai, google: Google | None = None, embedder: Embedder | None = None
+) -> dict[str, JobType]:
+    """Every job type is listed here. Without `google` or `embedder`, none is set up."""
     google = google or Google(GoogleSettings.model_construct())
     return {
         "ingest": JobType(partial(ingest, ai=ai), LEASE, fail_document),
         # Marks nothing if it fails: the document was read, and says that its check failed.
         "reconcile": JobType(check_invoices, jobs.DEFAULT_LEASE),
         sync.JOB: JobType(partial(sync.write_back, google=google), sync.LEASE, sync.give_up),
+        policies.JOB: JobType(
+            partial(policies.embed_sections, embedder=embedder or Embedder()),
+            jobs.DEFAULT_LEASE,
+            policies.try_again_later,
+        ),
     }
 
 
@@ -119,6 +127,8 @@ def run_forever(
 def _after_an_update(engine: Engine) -> None:
     if queued := check_old_results(engine):
         log.info("old_results_queued", count=queued)
+    if queued := policies.retry_failed(engine):
+        log.info("embeddings_queued", count=queued)
 
 
 def main() -> None:
@@ -130,7 +140,7 @@ def main() -> None:
     engine = make_engine(settings)
     ai = ai_from(AiSettings(), settings.mizan_fault)
     google = Google(GoogleSettings(), settings.mizan_fault)
-    types = job_types(ai, google)
+    types = job_types(ai, google, embedder_from(EmbeddingSettings(), settings.mizan_fault))
     log.info(
         "worker_started", job_types=sorted(types), ai=ai.provider is not None, model=ai.model,
         planned_fault=settings.mizan_fault, google=google.is_set_up,

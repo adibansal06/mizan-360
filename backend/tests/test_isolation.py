@@ -559,6 +559,51 @@ def test_another_clients_google_connection_is_never_seen_or_used(
     assert fake.calls == []
 
 
+def test_a_section_or_embedding_cannot_belong_to_another_clients_document(
+    queue: Engine, org_a: UUID, org_b: UUID
+) -> None:
+    add_document = text(
+        "INSERT INTO documents (doc_type, sha256, file_name, byte_size, page_count)"
+        " VALUES ('policy', 'x', 'x', 1, 1) RETURNING id"
+    )
+    add_chunk = text(
+        "INSERT INTO text_chunks (document_id, chunker_version, position, page_no, title, heading,"
+        " text, document_version, valid_from, vendor_id)"
+        " VALUES (:document, 'x', 1, 1, 'x', 'x', 'x', 1, '2026-04-01', :vendor) RETURNING id"
+    )
+    add_embedding = text(
+        "INSERT INTO chunk_embeddings (chunk_id, model, dimensions, text_format, text_hash,"
+        " embedding) VALUES (:chunk, 'x', 1024, 'x', 'x', array_fill(1, ARRAY[1024])::vector)"
+    )
+    add_vendor = text("INSERT INTO vendors (name) VALUES ('x') RETURNING id")
+    add_call = text(
+        "INSERT INTO embedding_calls (document_id, purpose, provider, model, text_format, texts,"
+        " status, cost_usd, is_worst_case, price_version)"
+        " VALUES (:document, 'document', 'x', 'x', 'x', 1, 'ok', 0, false, 'x')"
+    )
+    with Session(queue) as db, db.begin():
+        scope_to_org(db, org_a)
+        document, vendor = db.scalar(add_document), db.scalar(add_vendor)
+        chunk = db.scalar(add_chunk, {"document": document, "vendor": vendor})
+        db.execute(add_embedding, {"chunk": chunk})
+        db.execute(add_call, {"document": document})
+    with Session(queue) as db:
+        scope_to_org(db, org_b)
+        for table in ("text_chunks", "chunk_embeddings", "embedding_calls"):
+            assert db.scalar(text(f"SELECT count(*) FROM {table}")) == 0  # noqa: S608
+        own = db.scalar(add_document)
+        db.commit()
+        for link, values in (
+            (add_chunk, {"document": document, "vendor": None}),
+            (add_chunk, {"document": own, "vendor": vendor}),
+            (add_embedding, {"chunk": chunk}),
+            (add_call, {"document": document}),
+        ):
+            with pytest.raises(IntegrityError, match="fk_"):
+                db.execute(link, values)
+            db.rollback()
+
+
 # ---- The queue and the worker ----
 
 

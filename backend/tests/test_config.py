@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from mizan.config import AiSettings, Settings, find_repo_root
+from mizan.config import AiSettings, EmbeddingSettings, Settings, find_repo_root
 
 MakeSettings = Callable[..., Settings]
 
@@ -91,7 +91,13 @@ def test_empty_and_placeholder_values_mean_unset(monkeypatch: pytest.MonkeyPatch
     assert settings.llm_daily_budget_usd == Decimal("2.00")
 
 
-def test_only_the_worker_ever_holds_the_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_api_holds_only_the_key_for_the_search(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "sk-secret")
+    assert "anthropic_api_key" not in EmbeddingSettings.model_fields
+    assert "sk-secret" not in repr(EmbeddingSettings(_env_file=None))
+
+
+def test_no_ai_key_is_in_the_general_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("anthropic_api_key", "gemini_api_key"):
         monkeypatch.setenv(name.upper(), "sk-secret")
         assert name not in Settings.model_fields
@@ -101,7 +107,17 @@ def test_only_the_worker_ever_holds_the_api_key(monkeypatch: pytest.MonkeyPatch)
 
 
 @pytest.mark.parametrize(
-    "fault", ["llm:timeout", "llm:bad_output", "google:timeout", "google:429", "google:500"]
+    "fault",
+    [
+        "llm:timeout",
+        "llm:bad_output",
+        "google:timeout",
+        "google:429",
+        "google:500",
+        "embedding:timeout",
+        "embedding:429",
+        "embedding:500",
+    ],
 )
 def test_planned_faults(
     fault: str, make_settings: MakeSettings, monkeypatch: pytest.MonkeyPatch
