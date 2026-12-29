@@ -17,6 +17,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from mizan import audit, jobs, records
+from mizan.extraction.parse import pan_of
 from mizan.models import (
     Document,
     GoodsReceipt,
@@ -47,10 +48,6 @@ def name_key(name: str) -> str:
         if kept[-1:] == ["p"]:  # (P) Ltd.
             kept.pop()
     return " ".join(kept or words)
-
-
-def pan_of(gstin: str) -> str:
-    return gstin[2:12]
 
 
 def lock(db: Session, org_id: UUID) -> None:

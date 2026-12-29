@@ -108,6 +108,7 @@ def test_an_invoice_that_was_not_checked_yet(
     document = str(add_read(app.state.engine, "D04/invoice", org))
     assert result(clerk, document) == {
         "run": None, "case": None, "decisions": [], "by_people": [],
+        "options": [], "proposed_difference": None,
     }  # fmt: skip
     assert clerk.get(f"{URL}/{document}").json()["check_status"] == "waiting"
     check_all(app.state.engine)
@@ -208,28 +209,31 @@ def test_a_held_invoice_is_still_checked_again(
     assert decide(manager, waiting, decision="hold").status_code == 201  # a new result
 
 
-def test_a_matched_invoice_has_nothing_to_hold_or_reject(
+@pytest.mark.parametrize(("decision", "status"), [("hold", "open"), ("reject", "decided")])
+def test_a_matched_invoice_can_be_held_or_rejected(
     app: FastAPI,
     org: UUID,
     manager: TestClient,
     vendor_confirmed: None,  # noqa: F811
+    decision: str,
+    status: str,
 ) -> None:
     matched = read(app, org, "D01/po", "D01/grn-1", "D01/invoice")
     found = result(manager, matched)
     assert (found["run"]["outcome"], found["case"]) == ("MATCHED", None)
-    refused = decide(manager, matched)
-    assert (refused.status_code, error_code(refused)) == (409, "no_open_case")
+    assert decide(manager, matched, decision=decision).status_code == 201
+    assert result(manager, matched)["case"]["status"] == status
 
 
 @pytest.mark.parametrize(
     "wrong",
     [
         {"reason": ""}, {"reason": "   "}, {"reason": "x" * 1001}, {"reason": "a\0b"},
-        {"reason": None}, {"decision": "approve_as_invoiced"}, {"decision": "cleared"},
+        {"reason": None}, {"decision": "paid"}, {"approved_amount": "1.00"}, {"basis": "x"},
         {"run_id": "x"}, {"extra": "x"},
     ],
 )  # fmt: skip
-def test_a_decision_needs_a_reason_and_only_hold_and_reject_exist(
+def test_a_reject_needs_a_reason_and_nothing_else(
     invoice: str, manager: TestClient, owner_engine: Engine, wrong: dict[str, Any]
 ) -> None:
     assert decide(manager, invoice, **wrong).status_code == 422

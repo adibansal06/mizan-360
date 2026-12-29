@@ -108,7 +108,7 @@ def case(**changes: Any) -> ReconInput:
 
 
 def order(*lines: OrderLineIn, **more: Any) -> OrderIn:
-    values = {"currency": "INR", **more}
+    values = {"currency": "INR", "buyer_gstin": "03ZQXCN0000K1Z1", **more}
     return OrderIn(document_id=uid("po"), number="PO-1", lines=list(lines), **values)
 
 
@@ -476,7 +476,7 @@ def test_a_snapshot_of_version_1_gives_the_same_answer() -> None:
     for added in ("not_built", "printed", "charges", "unsure", "gst_rates", "state_codes",
                   "document_date", "copies"):  # fmt: skip
         del old[added]
-    result = reconcile(ReconInput.model_validate(old), CONFIG)
+    result = reconcile(ReconInput.model_validate(old), CONFIG, version="1")
     assert found(result) == [
         ("MISMATCH", "QTY_VS_RECEIVED", 1), ("NEEDS_REVIEW", "vendor_unconfirmed", None),
     ]  # fmt: skip
@@ -491,7 +491,7 @@ OLD = json.loads((Path(__file__).parent / "old_results.json").read_text("utf-8")
 
 @pytest.mark.parametrize("old", OLD, ids=[f"{x['case']}-v{x['version']}-{n}"
                                           for n, x in enumerate(OLD)])  # fmt: skip
-def test_the_results_of_versions_1_and_2_replay_exactly(old: dict[str, Any]) -> None:
+def test_the_results_of_older_versions_replay_exactly(old: dict[str, Any]) -> None:
     """Snapshots of dev sets, and what the code of those versions made of them at the time."""
     snapshot = ReconInput.model_validate(old["snapshot"])
     again = reconcile(snapshot, CONFIG, version=old["version"])

@@ -13,7 +13,7 @@ ONE = [billed("A", 100, "100.00")]  # 10,000.00, and 18% of it is 1,800.00
 
 def totals(lines: list[InvoiceLineIn] | None = None, **changes: Any) -> Result:
     """The invoice of test_engine with other printed sums."""
-    names = ("charges", "unsure", "unchecked", "config")
+    names = ("charges", "unsure", "unchecked", "config", "order")
     more: dict[str, Any] = {name: changes.pop(name) for name in names if name in changes}
     rows = lines or ONE
     config = more.pop("config", None)
@@ -331,6 +331,104 @@ def test_a_rate_that_does_not_exist_now(rate: str) -> None:  # TAX-12
                     tax_total=tax, grand_total=10000 + tax)  # fmt: skip
     assert found(result) == [("NEEDS_REVIEW", "GST_RATE", None)]
     assert f"{rate}%" in result.reasons[0].sentence
+
+
+# ---- GST_RATE against the order ----
+
+
+def at_rate(rate: str, on_order: str | None = "18", **order_line: Any) -> Result:
+    """Everything on the invoice agrees with this rate."""
+    tax = Decimal(rate) * 100
+    on = order(ordered("A", 100, "100.00", tax_rate=on_order, **order_line))
+    return totals([billed("A", 100, "100.00", tax_rate=rate)], igst_rate=rate, igst=tax,
+                  tax_total=tax, grand_total=10000 + tax, order=on)  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("rate", "difference", "words"),
+    [("40", 2200, "₹2,200.00 more"), ("5", 1300, "₹1,300.00 less")],
+)
+def test_a_rate_that_adds_up_but_is_not_the_orders(rate: str, difference: int, words: str) -> None:
+    reason = only(at_rate(rate))
+    assert (reason.outcome, reason.rule, reason.code, reason.line, reason.difference) == (
+        "NEEDS_REVIEW", "GST_RATE", "tax_rate_not_ordered", 1, difference,
+    )  # fmt: skip
+    assert f"{rate}%" in reason.sentence and "18%" in reason.sentence and words in reason.sentence
+    assert reason.values == {"invoice": rate, "order": "18"}
+
+
+def test_the_rate_of_the_whole_invoice_is_compared_if_the_rows_have_none() -> None:
+    row = [billed("A", 100, "100.00", tax_rate=None)]
+    on = order(ordered("A", 100, "100.00", tax_rate="5"))
+    assert found(totals(row, order=on)) == [("NEEDS_REVIEW", "GST_RATE", 1)]
+    assert totals(row, order=order(ordered("A", 100, "100.00", tax_rate="18.00"))).outcome == (
+        "MATCHED"
+    )
+
+
+def test_a_rate_that_the_order_does_not_print_stops_nothing() -> None:
+    assert at_rate("40", None).outcome == "MATCHED"
+
+
+def test_an_uncertain_rate_on_the_order_is_named() -> None:
+    for value in (None, "18"):
+        reason = only(at_rate("18", value, unsure=["tax_rate"]))
+        assert (reason.outcome, reason.rule, reason.code, reason.line) == (
+            "NEEDS_REVIEW", "GST_RATE", "value_needed", 1,
+        )  # fmt: skip
+        assert "tax rate on order PO-1" in reason.sentence
+
+
+def test_without_a_certain_amount_the_rates_are_still_compared() -> None:
+    row = [billed("A", 100, "100.00", tax_rate="40", unchecked=["amount"])]
+    on = order(ordered("A", 100, "100.00", tax_rate="18"))
+    [reason] = [r for r in totals(row, order=on).reasons if r.code == "tax_rate_not_ordered"]
+    assert reason.difference is None and "₹" not in reason.sentence
+
+
+# ---- BUYER ----
+
+OUR_COMPANY, OTHER_COMPANY = "03ZQXCN0000K1Z1", "03ZQACK0000A1ZC"
+
+
+def for_buyer(ours: str | None, on_order: str | None = OUR_COMPANY, **more: Any) -> Result:
+    unsure = more.pop("on_order_unsure", [])
+    on = order(ordered("A", 100, "100.00"), buyer_gstin=on_order, unsure=unsure)
+    return totals(buyer_gstin=ours, order=on, **more)
+
+
+def test_an_invoice_for_another_company() -> None:
+    reason = only(for_buyer(OTHER_COMPANY))
+    assert (reason.outcome, reason.rule, reason.code) == (
+        "NEEDS_REVIEW", "BUYER", "another_buyer",
+    )  # fmt: skip
+    assert "another company" in reason.sentence
+    assert reason.values == {"invoice": OTHER_COMPANY, "order": OUR_COMPANY}
+
+
+def test_another_state_of_the_same_company_is_fine() -> None:
+    assert for_buyer("27ZQXCN0000K1Z1").outcome == "MATCHED"
+
+
+def test_a_buyer_that_the_order_does_not_print_stops_nothing() -> None:
+    result = for_buyer(OTHER_COMPANY, None)
+    assert result.outcome == "MATCHED"
+    assert "BUYER" in result.not_checked
+
+
+@pytest.mark.parametrize(
+    ("given", "where"),
+    [
+        ({"ours": OUR_COMPANY, "unsure": ["buyer_gstin"]}, "the invoice"),
+        ({"ours": None}, "the invoice"),  # the order names one, so its absence is no agreement
+        ({"ours": OUR_COMPANY, "on_order_unsure": ["buyer_gstin"]}, "order PO-1"),
+        ({"ours": OUR_COMPANY, "on_order": None, "on_order_unsure": ["buyer_gstin"]}, "order PO-1"),
+    ],
+)
+def test_an_uncertain_buyer_is_named(given: dict[str, Any], where: str) -> None:
+    reason = only(for_buyer(**given))
+    assert (reason.outcome, reason.rule, reason.code) == ("NEEDS_REVIEW", "BUYER", "value_needed")
+    assert f"Buyer GSTIN on {where}" in reason.sentence
 
 
 def test_rates_printed_only_in_the_rows_or_only_at_the_total() -> None:

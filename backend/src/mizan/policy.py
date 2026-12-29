@@ -24,6 +24,7 @@ class Permission(StrEnum):
     DECIDE_HELD = "decide_held"  # approve, hold or reject a held invoice
     CONFIRM_VENDOR = "confirm_vendor"  # accept a new vendor, or a new GSTIN for a known one
     SKIP_RECEIPT = "skip_receipt"  # say that an order's line is a service
+    MARK_BLANK_PAGE = "mark_blank_page"  # say that nothing is on an unreadable page
     EDIT_POLICY = "edit_policy"
     MANAGE_USERS = "manage_users"
     CONNECT_GOOGLE = "connect_google"
@@ -46,6 +47,7 @@ _ALLOWED: dict[Permission, frozenset[Role]] = {
     Permission.DECIDE_HELD: frozenset({Role.MANAGER}),
     Permission.CONFIRM_VENDOR: frozenset({Role.MANAGER}),
     Permission.SKIP_RECEIPT: frozenset({Role.MANAGER}),
+    Permission.MARK_BLANK_PAGE: frozenset({Role.MANAGER}),
     Permission.EDIT_POLICY: frozenset({Role.MANAGER, Role.ADMIN}),
     Permission.MANAGE_USERS: frozenset({Role.ADMIN}),
     Permission.CONNECT_GOOGLE: frozenset({Role.ADMIN}),

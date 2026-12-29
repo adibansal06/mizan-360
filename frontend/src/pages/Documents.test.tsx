@@ -48,7 +48,7 @@ test("the newest result is a badge, and it can be filtered", async () => {
   const row = (number: string) => within(screen.getByText(number).closest("tr")!);
   await screen.findByText("UB-7724");
   expect(row("UB-7724").getByText("Matched, ready to clear")).toBeTruthy();
-  expect(row("PO-1").getByText("—")).toBeTruthy();
+  expect(row("PO-1").getAllByText("—")).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/approved/i);
   reply("GET documents", 200, list([]));
   await userEvent.selectOptions(screen.getByLabelText("Result"), "Mismatch");
@@ -215,4 +215,23 @@ test("the upload page asks for made-up documents only", async () => {
   reply("GET me", 200, CLERK);
   open("/upload");
   await screen.findByText("Demo: use only made-up documents.");
+});
+
+test("ready to clear and cleared look clearly different", async () => {
+  reply("GET me", 200, CLERK);
+  reply("GET documents", 200, {
+    items: [
+      listed({ id: "a", outcome: "MATCHED" }),
+      listed({ id: "b", outcome: "MATCHED", decision: "cleared" }),
+      listed({ id: "c", outcome: "MISMATCH", decision: "hold" }),
+    ],
+    next_cursor: null,
+  });
+  open("/documents");
+  const ready = await screen.findByText("Matched, ready to clear", { selector: "span" });
+  const cleared = screen.getByText("Cleared", { selector: "span" });
+  expect(ready.className).not.toBe(cleared.className);
+  expect(cleared.closest("tr")!.textContent).toContain("Matched");
+  expect(cleared.closest("tr")!.textContent).not.toContain("ready to clear");
+  expect(screen.getByText("On hold", { selector: "span" })).toBeTruthy();
 });

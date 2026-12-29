@@ -10,13 +10,13 @@ from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from mizan import audit, records, vendors
-from mizan.auth import CurrentUser
+from mizan import audit, pdf, records, vendors
+from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
 from mizan.documents import (
     UPLOAD_PATH,
@@ -31,12 +31,15 @@ from mizan.errors import ApiError, FieldProblem, error_responses
 from mizan.extraction import parse
 from mizan.extraction.fields import SPECS
 from mizan.extraction.printed import is_printed
-from mizan.models import Document, DocumentPage, FieldCorrection, User
+from mizan.models import BlankPage, Document, DocumentPage, FieldCorrection, User
+from mizan.pdf import has_usable_text
 from mizan.policy import Permission, Role, is_allowed
 from mizan.reconciliation import runs
 from mizan.records import CurrentRow, Record, Values
 
 router = APIRouter(prefix=UPLOAD_PATH, tags=["corrections"])
+
+BlankMarker = Annotated[Principal, Depends(require(Permission.MARK_BLANK_PAGE))]
 
 # A document always has these, so nobody can say that one isn't printed.
 _ALWAYS_PRINTED = frozenset({"document_number", "document_date", "grand_total"})
@@ -285,3 +288,77 @@ def _save(
             ]
         },
     )  # fmt: skip
+
+
+# ---- A blank page ----
+
+
+class BlankIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: int = Field(description="`version` of the document as you see it.")
+
+
+@router.post(
+    "/{document_id}/pages/{page_no}/blank",
+    summary="Say that an unreadable page is blank",
+    responses=error_responses(401, 403, 404, 409, 422),
+)
+def mark_blank(
+    db: Db, principal: BlankMarker, user: CurrentUser, document_id: UUID,
+    page_no: Annotated[int, Path(ge=1, le=pdf.MAX_PAGES)], body: BlankIn,
+) -> DocumentDetail:  # fmt: skip
+    """Only a logged-in Finance Manager, after looking at `GET .../pages/{page_no}/image`. Scanners
+    often add an empty back page, and a page that nobody can read keeps the document in review.
+    This can't be undone. Every undecided invoice that depends on the document is checked again.
+
+    409: `page_has_text` · `already_blank` · `whole_document` (no page has readable text) ·
+    `document_changed` (load it again first) · `type_in_question` · `not_read_yet` ·
+    `already_decided`.
+    """
+    document = find_document(db, document_id)
+    vendors.lock(db, document.org_id)
+    runs.lock_order_of(db, document)
+    db.refresh(document, with_for_update=True)
+    of_document = select(DocumentPage.page_no, DocumentPage.text).where(
+        DocumentPage.document_id == document.id
+    )
+    pages = {number: words for number, words in db.execute(of_document)}
+    if page_no not in pages:
+        raise ApiError(404, "not_found", "Not found")
+    if document.version != body.version:
+        raise _changed()
+    if any(page.page_no == page_no for page in records.blank_pages(db, document.id)):
+        raise ApiError(409, "already_blank", "This page is already marked as blank")
+    if not has_usable_text(list(pages.values())):
+        raise ApiError(409, "whole_document", "No page of this document can be read, so its pages"
+                       " can't be marked as blank. Upload a clearer copy")  # fmt: skip
+    if page_no not in records.unreadable_pages(db, document.id):
+        raise ApiError(409, "page_has_text", "This page has readable text, so it isn't blank")
+    if document.type_mismatch:
+        raise ApiError(409, "type_in_question", "Choose what this document is first")
+    record = records.record_of(db, document)
+    if record is None:
+        raise ApiError(409, "not_read_yet", "This document hasn't been read yet")
+    numbers = [runs.order_number(db, document.id)]
+    if runs.keeps_from_correcting(db, document, numbers):
+        raise ApiError(
+            409, "already_decided",
+            "This invoice, or one that uses this document, is already decided",
+        )  # fmt: skip
+
+    db.add(BlankPage(document_id=document.id, page_no=page_no, marked_by=user.id))
+    records.new_version(document)
+    db.flush()
+    records.show_values(db, document, records.values_of(db, record.run_id))
+    audit.record(
+        db, "document.page_marked_blank", entity_type="document", entity_id=document.id,
+        org_id=document.org_id, actor=user, after={"page_no": page_no},
+    )  # fmt: skip
+    waiting = {invoice.document_id for invoice in runs.undecided_invoices(db, numbers)}
+    vendors.check_documents(db, document.org_id, {document.id, *waiting})
+    db.flush()
+    db.refresh(document)
+    result = show_document(db, document)
+    db.commit()
+    return result

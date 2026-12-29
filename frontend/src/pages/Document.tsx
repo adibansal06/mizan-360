@@ -6,8 +6,16 @@ import { DocumentNotices } from "../components/DocumentNotices";
 import { VendorCard } from "../components/VendorCard";
 import { Empty, ErrorText, Loaded } from "../components/states";
 import { Badge, Button, ButtonLink, Card, LINK, Notice, Page, Table, Td, Th } from "../components/ui";
-import { canWork, useDocument, useDownload, usePageImage, type Document } from "../documents";
-import { shownAs } from "../format";
+import {
+  canMarkBlank,
+  canWork,
+  useDocument,
+  useDownload,
+  useMarkBlank,
+  usePageImage,
+  type Document,
+} from "../documents";
+import { moment, shownAs } from "../format";
 import { fieldWords, inOrder, STATUS, TYPE } from "../words";
 
 type Schemas = components["schemas"];
@@ -65,7 +73,7 @@ function Opened({ document, me }: { document: Document; me: Me }) {
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="min-w-0 lg:sticky lg:top-4">
           <Card title="Page">
-            <PageImage document={document} page={page} onTurn={setPage} />
+            <PageImage document={document} me={me} page={page} onTurn={setPage} />
           </Card>
         </div>
         <Card title="What was read">
@@ -128,10 +136,12 @@ function Fields({
 
 function PageImage({
   document,
+  me,
   page,
   onTurn,
 }: {
   document: Document;
+  me: Me;
   page: number;
   onTurn: ShowPage;
 }) {
@@ -142,7 +152,10 @@ function PageImage({
       <Loaded query={query}>
         {(image) =>
           image ? (
-            <Picture image={image} label={`Page ${page} of ${pages}`} />
+            <>
+              <Picture image={image} label={`Page ${page} of ${pages}`} />
+              <BlankPage key={page} document={document} me={me} page={page} />
+            </>
           ) : (
             <Empty message="There is no picture of this page. You can download the file instead." />
           )
@@ -162,6 +175,45 @@ function PageImage({
         </div>
       )}
     </>
+  );
+}
+
+/** Under the picture, so nobody can say that a page is blank without seeing it. */
+function BlankPage({ document, me, page }: { document: Document; me: Me; page: number }) {
+  const [isSure, setSure] = useState(false);
+  const mark = useMarkBlank(document);
+  const marked = document.blank_pages.find(({ page_no }) => page_no === page);
+  if (marked) {
+    return (
+      <p className="mt-2 text-sm text-slate-600">
+        Marked as blank by {marked.by} · {moment(marked.at)}
+      </p>
+    );
+  }
+  if (!document.unreadable_pages.includes(page)) return null;
+  if (!canMarkBlank(me)) {
+    return <p className="mt-2 text-sm">Nothing on it? A Finance Manager can mark this page as blank.</p>;
+  }
+  return (
+    <div className="mt-3 space-y-2">
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          checked={isSure}
+          onChange={(event) => setSure(event.target.checked)}
+          className="mt-1"
+        />
+        I have looked at page {page}, and nothing is on it. This can't be undone.
+      </label>
+      <Button disabled={!isSure || mark.isPending} onClick={() => mark.send(page)}>
+        Mark page {page} as blank
+      </Button>
+      {mark.error && (
+        <p role="alert">
+          <ErrorText error={mark.error} />
+        </p>
+      )}
+    </div>
   );
 }
 

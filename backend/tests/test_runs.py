@@ -470,8 +470,8 @@ def test_another_client_sees_nothing_and_cannot_link(queue: Engine, owner_engine
         ),
         lambda: Case(invoice_id=invoice.id),
         lambda: Approval(
-            case_id=case.id, invoice_id=invoice.id, run_id=run.id, decision="hold", reason="x",
-            decided_by=stranger,
+            case_id=case.id, invoice_id=invoice.id, run_id=run.id, outcome=run.outcome,
+            decision="hold", reason="x", decided_by=stranger,
         ),
     ]  # fmt: skip
     for make in links:

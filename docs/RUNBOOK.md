@@ -118,6 +118,13 @@ The first also runs the migrations. Until the second has finished, the old api r
 
 **For the Day 5 version (all checks, migration 0012), stop the worker first.** When the new worker starts, it checks every undecided invoice once with the new rules. An invoice may then be `MATCHED` for the first time; that means ready to clear, not approved.
 
+**For the version with clear and approve (Day 5, migrations 0013 and 0014), stop the worker first.** Then run the seed once more: it adds `manager2`, the second Finance Manager, with the present `DEMO_PASSWORD`, and leaves the other users as they are. When the new worker starts, it checks every undecided invoice once with engine version 4.
+```
+docker compose stop worker
+docker compose up -d --build --wait caddy worker
+docker compose run --rm seed
+```
+
 **Not measured on the server yet: the memory and the time that OCR needs for a page.** On a normal computer, one A4 page took 1 to 2 seconds and about 190 MB. A 50 megapixel photo needed 470 MB in the Linux image, of the 512 MB that the process may use (the worker's container has 700 MB). After the update, upload one scan of made-up data, watch `docker stats`, and write both numbers here. A page may take 30 seconds (`OCR_SECONDS` in `mizan/pdf.py`); then the document fails with "Reading this scan took too long", and Retry reads on from that page.
 
 Old images fill the disk: check with `df -h`, and clean up with `docker image prune`.

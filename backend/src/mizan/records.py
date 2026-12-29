@@ -6,7 +6,7 @@ take part in matching until a person has chosen its type.
 """
 
 from collections import defaultdict
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import date
 from decimal import Decimal
@@ -20,6 +20,7 @@ from mizan import jobs
 from mizan.extraction.check import Reading
 from mizan.extraction.fields import NUMERIC, SPECS, critical_cells, critical_header
 from mizan.models import (
+    BlankPage,
     Document,
     DocumentPage,
     ExtractedField,
@@ -222,22 +223,70 @@ def critical_fields(values: Values) -> frozenset[str]:
     )
 
 
-def who_settled_critical_fields(db: Session, invoice: Invoice) -> set[UUID]:
-    """Everyone who ever corrected or confirmed a critical field of this invoice. They may not
-    clear or approve it (policy, section 6). Its order and receipts don't count: open question."""
-    values = values_of(db, invoice.run_id)
+def uncertain_critical_fields(db: Session, record: Record) -> list[str]:
+    """In words: every critical field that is missing or not certain, in the header, on a line or
+    in another charge. What a person has confirmed, corrected or marked "not printed" is settled."""
+
+    def doubted(cells: Mapping[str, Current], critical: Collection[str]) -> list[str]:
+        return [
+            name.replace("_", " ").replace("gstin", "GSTIN")
+            for name, value in cells.items()
+            if name in critical and (value.needs_check or not value.is_sure)
+        ]
+
+    values = values_of(db, record.run_id)
+    found = doubted(values.header, critical_fields(values))
+    for row in values.rows:
+        where = "line" if row.kind == "line" else "other charge"
+        for name in doubted(row.cells, critical_cells(values.doc_type, row.kind)):
+            found.append(f"{name} on {where} {row.position}")
+    return found
+
+
+# Not critical, but the rules use them, so a wrong one can make an invoice match: it pairs the wrong
+# lines, skips the receipt, or agrees with a wrong tax, buyer, unit or total.
+CHANGES_THE_RESULT = frozenset(
+    {
+        "item_code", "goods_or_service", "buyer_gstin", "place_of_supply", "currency", "unit",
+        "discount", "round_off", "tax_rate", "cgst_rate", "cgst", "sgst_rate", "sgst",
+        "igst_rate", "igst",
+    }
+)  # fmt: skip
+
+
+def who_settled_critical_fields(db: Session, record: Record) -> set[UUID]:
+    """Everyone who ever corrected or confirmed a critical field of this invoice, order or receipt.
+    They may not clear or approve an invoice that uses it (policy, section 6)."""
+    values = values_of(db, record.run_id)
     header = critical_fields(values)
     kinds = {row.id: row.kind for row in values.rows}
-    made = db.scalars(select(FieldCorrection).where(FieldCorrection.run_id == invoice.run_id))
+    made = db.scalars(select(FieldCorrection).where(FieldCorrection.run_id == record.run_id))
     return {
         one.corrected_by
         for one in made
         if one.name
         in (
-            critical_cells("invoice", kinds[one.extracted_line_id])
+            critical_cells(values.doc_type, kinds[one.extracted_line_id])
             if one.extracted_line_id
             else header
         )
+    }
+
+
+def who_changed_the_result(db: Session, record: Record) -> set[UUID]:
+    """Everyone whose value counts now instead of the one that was read, where that can change the
+    result. A value that was put back isn't changed."""
+    values = values_of(db, record.run_id)
+    spec = SPECS[values.doc_type]
+    look = [(spec.header, critical_fields(values), values.header)]
+    look += [(spec.line, critical_cells(values.doc_type, r.kind), r.cells) for r in values.rows]
+    return {
+        value.change.corrected_by
+        for kinds, critical, cells in look
+        for name, value in cells.items()
+        if value.change
+        and (name in critical or name in CHANGES_THE_RESULT)
+        and is_changed(kinds[name], value)
     }
 
 
@@ -245,14 +294,21 @@ def who_settled_critical_fields(db: Session, invoice: Invoice) -> set[UUID]:
 
 
 def unreadable_pages(db: Session, document_id: UUID) -> list[int]:
-    """Pages without text, also after OCR. A row on one could be missing, so nothing that a person
-    confirms makes up for it."""
+    """Pages without text, also after OCR. A row on one could be missing, so no value that a person
+    confirms makes up for it. Only a Finance Manager who says that the page is blank does."""
+    blank = {page.page_no for page in blank_pages(db, document_id)}
     pages = db.execute(
         select(DocumentPage.page_no, DocumentPage.text)
         .where(DocumentPage.document_id == document_id)
         .order_by(DocumentPage.page_no)
     )
-    return [number for number, page in pages if not has_usable_text([page])]
+    return [n for n, page in pages if n not in blank and not has_usable_text([page])]
+
+
+def blank_pages(db: Session, document_id: UUID) -> Sequence[BlankPage]:
+    return db.scalars(
+        select(BlankPage).where(BlankPage.document_id == document_id).order_by(BlankPage.page_no)
+    ).all()
 
 
 def scanned_pages(db: Session, document_id: UUID) -> list[int]:

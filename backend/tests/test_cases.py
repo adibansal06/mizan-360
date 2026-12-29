@@ -49,8 +49,9 @@ def test_confirming_the_vendor_closes_the_case_and_says_why(
     assert event == {
         "run_id": after["run"]["id"], "outcome": "MATCHED", "was_open_for": ["vendor_unconfirmed"],
     }  # fmt: skip
-    refused = decide(manager, invoice)
-    assert (refused.status_code, refused.json()["error"]["code"]) == (409, "no_open_case")
+    assert decide(manager, invoice, decision="hold").status_code == 201
+    held = result(manager, invoice)["case"]
+    assert (held["status"], held["closed_because"]) == ("open", None)
 
 
 def test_a_match_within_the_limits_closes_it_too(
@@ -137,7 +138,7 @@ def test_old_undecided_results_are_checked_again_once(
         stored = conn.execute(
             text("SELECT engine_version FROM reconciliation_runs ORDER BY created_at DESC LIMIT 1")
         )
-        assert stored.scalar_one() == rules.VERSION == "3"
+        assert stored.scalar_one() == rules.VERSION == "4"
 
 
 # ---- The outcome in the document list ----

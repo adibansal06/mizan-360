@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { cell, document_, field, listed, unread } from "../fixtures";
-import { ADMIN, CLERK, open, refuse, reply, requests, respond } from "../testing";
+import { ADMIN, CLERK, MANAGER, open, refuse, reply, requests, respond } from "../testing";
 
 const png = () => new Response("picture", { headers: { "Content-Type": "image/png" } });
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -159,4 +159,34 @@ test("a page without a picture says so, and the fields still show", async () => 
   await screen.findByText(/no picture of this page/i);
   expect(screen.getByText(/Page 2 couldn't be read/)).toBeTruthy();
   expect(screen.getAllByText("UB-7724").length).toBeGreaterThan(0);
+});
+
+/** Opens a scan whose second page couldn't be read. */
+async function openPage2(me: typeof CLERK, changes = {}) {
+  show(document_({ page_count: 2, unreadable_pages: [2], version: 4, ...changes }), me);
+  await screen.findByRole("img", { name: "Page 1 of 2" });
+  expect(screen.queryByRole("button", { name: /as blank/ })).toBeNull(); // not before it is seen
+  respond("GET image", png());
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
+  await screen.findByRole("img", { name: "Page 2 of 2" });
+}
+
+test("a Finance Manager marks a page as blank, after seeing its picture", async () => {
+  await openPage2(MANAGER);
+  const button = screen.getByRole<HTMLButtonElement>("button", { name: "Mark page 2 as blank" });
+  expect(button.disabled).toBe(true);
+  await userEvent.click(screen.getByRole("checkbox"));
+  reply("POST blank", 200, document_());
+  const blank_pages = [{ page_no: 2, by: "Ravi Manager", at: "2026-12-28T10:00:00Z" }];
+  reply("GET inv-1", 200, document_({ page_count: 2, blank_pages, version: 5 }));
+  await userEvent.click(button);
+  await screen.findByText(/Marked as blank by Ravi Manager/);
+  expect(await requests("POST blank")[0]!.json()).toEqual({ version: 4 });
+  expect(screen.queryByText(/couldn't be read/)).toBeNull();
+});
+
+test("a clerk reads who can mark it, and gets no button", async () => {
+  await openPage2(CLERK);
+  expect(screen.getByText(/A Finance Manager can mark this page/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /as blank/ })).toBeNull();
 });

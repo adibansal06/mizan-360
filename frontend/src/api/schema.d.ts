@@ -270,6 +270,32 @@ export interface paths {
         patch: operations["correct_fields_api_v1_documents__document_id__fields_patch"];
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/pages/{page_no}/blank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that an unreadable page is blank
+         * @description Only a logged-in Finance Manager, after looking at `GET .../pages/{page_no}/image`. Scanners
+         *     often add an empty back page, and a page that nobody can read keeps the document in review.
+         *     This can't be undone. Every undecided invoice that depends on the document is checked again.
+         *
+         *     409: `page_has_text` · `already_blank` · `whole_document` (no page has readable text) ·
+         *     `document_changed` (load it again first) · `type_in_question` · `not_read_yet` ·
+         *     `already_decided`.
+         */
+        post: operations["mark_blank_api_v1_documents__document_id__pages__page_no__blank_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/result": {
         parameters: {
             query?: never;
@@ -301,15 +327,23 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Hold or reject an invoice
-         * @description Only a logged-in Finance Manager. After a hold the case stays open, and the invoice is still
-         *     checked again when a document arrives. A reject is final, and the invoice no longer counts
-         *     towards its order.
+         * Clear, approve, hold or reject an invoice
+         * @description Only a logged-in person. An AP Executive clears an invoice that matches. A Finance Manager
+         *     can also approve one that doesn't, and hold or reject any. After a hold the case stays open, and
+         *     the invoice is still checked again when a document arrives. Everything else is final. A rejected
+         *     invoice no longer counts towards its order; a cleared or approved one always does.
+         *
+         *     `GET /documents/{id}/result` lists in `options` what you may do, with the same refusals. 403:
+         *     `forbidden` · `corrected_by_you` · `changed_by_a_person` (a Finance Manager must clear it) ·
+         *     `vendor_confirmed_by_you` (the first invoice of a new vendor) · `on_hold`.
          *
          *     409: `newer_result` (look again first) · `check_waiting` (a document of this order has
          *     changed, and the new result isn't there yet) · `check_failed` (that check failed: `POST
          *     /documents/{id}/retry` tries it again) · `already_rejected` · `already_on_hold` (on this same
-         *     result) · `no_open_case` (it matched, or wasn't checked yet).
+         *     result) · `already_decided` · `not_checked_yet` · `not_matched` · `already_matches` (clear it) ·
+         *     `must_be_checked` (a critical field of the invoice is missing or not certain) ·
+         *     `must_be_solved` (a duplicate, or no order) · `vendor_unconfirmed` · `no_total`. 422
+         *     `invalid_decision` names each field and its problem.
          */
         post: operations["decide_api_v1_documents__document_id__decisions_post"];
         delete?: never;
@@ -439,6 +473,26 @@ export interface components {
          * @enum {string}
          */
         Because: "same_pan" | "similar_name";
+        /** BlankIn */
+        BlankIn: {
+            /**
+             * Version
+             * @description `version` of the document as you see it.
+             */
+            version: number;
+        };
+        /** BlankPageOut */
+        BlankPageOut: {
+            /** Page No */
+            page_no: number;
+            /** By */
+            by: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
         /** Body_upload_document_api_v1_documents_post */
         Body_upload_document_api_v1_documents_post: {
             /**
@@ -611,10 +665,9 @@ export interface components {
         };
         /**
          * Decision
-         * @description Clearing and approving come later, when every check exists.
          * @enum {string}
          */
-        Decision: "hold" | "reject";
+        Decision: "cleared" | "approve_as_invoiced" | "approve_with_adjustment" | "hold" | "reject";
         /** DecisionIn */
         DecisionIn: {
             /**
@@ -624,8 +677,23 @@ export interface components {
              */
             run_id: string;
             decision: components["schemas"]["Decision"];
-            /** Reason */
-            reason: string;
+            /**
+             * Reason
+             * @description Required to approve as invoiced, to hold and to reject. Optional otherwise.
+             */
+            reason?: string | null;
+            /**
+             * Approved Amount
+             * @description Only for an adjustment, and as text: more than 0 and at most the invoice's grand total. Mizan never fills it in.
+             */
+            approved_amount?: string | null;
+            /** @description Only for an adjustment. */
+            reason_code?: components["schemas"]["ReasonCode"] | null;
+            /**
+             * Basis
+             * @description Only for an adjustment: what the amount is based on.
+             */
+            basis?: string | null;
         };
         /** DecisionOut */
         DecisionOut: {
@@ -635,8 +703,25 @@ export interface components {
              */
             id: string;
             decision: components["schemas"]["Decision"];
-            /** Reason */
-            reason: string;
+            /**
+             * Reason
+             * @description Null only if it was cleared, or for an adjustment.
+             */
+            reason: string | null;
+            /**
+             * Approved Amount
+             * @description What may be paid. Null for a hold and a reject.
+             */
+            approved_amount: string | null;
+            /**
+             * Invoice Total
+             * @description What the invoice asked for then.
+             */
+            invoice_total: string | null;
+            /** @description Only for an adjustment, as is `basis`. */
+            reason_code: components["schemas"]["ReasonCode"] | null;
+            /** Basis */
+            basis: string | null;
             /**
              * Run Id
              * Format: uuid
@@ -709,6 +794,11 @@ export interface components {
              * @description Pages that are too unclear to read. Nothing on them can be verified.
              */
             unreadable_pages: number[];
+            /**
+             * Blank Pages
+             * @description Pages without readable text that a Finance Manager has marked as blank.
+             */
+            blank_pages: components["schemas"]["BlankPageOut"][];
             /**
              * Scanned Pages
              * @description Pages without text of their own, which were read from their picture (OCR). Expect more values that a person must check.
@@ -1039,6 +1129,8 @@ export interface components {
             created_at: string;
             /** @description The newest result of an invoice. Null for other documents, and until the invoice has been checked. `MATCHED` means ready to clear, not approved. */
             outcome: components["schemas"]["Outcome"] | null;
+            /** @description The last decision about an invoice. Null: nobody has decided yet. */
+            decision: components["schemas"]["Decision"] | null;
         };
         /**
          * Mark
@@ -1063,6 +1155,12 @@ export interface components {
          * @enum {string}
          */
         Mode: "three_way" | "two_way";
+        /** OptionOut */
+        OptionOut: {
+            decision: components["schemas"]["Decision"];
+            /** @description Null: you may do this. */
+            refusal: components["schemas"]["RefusalOut"] | null;
+        };
         /** OtherInvoiceOut */
         OtherInvoiceOut: {
             /**
@@ -1082,6 +1180,12 @@ export interface components {
          * @enum {string}
          */
         Outcome: "MATCHED" | "MATCHED_WITHIN_TOLERANCE" | "NEEDS_REVIEW" | "INCOMPLETE" | "MISMATCH" | "HOLD";
+        /**
+         * ReasonCode
+         * @description Why another amount than the invoice's is approved.
+         * @enum {string}
+         */
+        ReasonCode: "qty_short_received" | "price_above_po" | "awaiting_credit_note" | "other";
         /** ReasonOut */
         ReasonOut: {
             outcome: components["schemas"]["Outcome"];
@@ -1117,6 +1221,16 @@ export interface components {
             /** @description The invoice that this one duplicates, or may duplicate. */
             other_invoice: components["schemas"]["OtherInvoiceOut"] | null;
         };
+        /** RefusalOut */
+        RefusalOut: {
+            /** Code */
+            code: string;
+            /**
+             * Why
+             * @description In plain words, with who can do it instead.
+             */
+            why: string;
+        };
         /** ResultOut */
         ResultOut: {
             /** @description The newest result. Null until the first check. */
@@ -1133,6 +1247,16 @@ export interface components {
              * @description On the invoice, its order, its receipts and earlier invoices.
              */
             by_people: components["schemas"]["ByPersonOut"][];
+            /**
+             * Options
+             * @description What you may decide about this result now. Empty for a client app, before the first check and after a final decision.
+             */
+            options: components["schemas"]["OptionOut"][];
+            /**
+             * Proposed Difference
+             * @description What was billed above the order's prices and the quantities received or ordered, before tax. PROPOSED, NOT A PAYABLE AMOUNT: only a person decides what is paid.
+             */
+            proposed_difference: string | null;
         };
         /**
          * Role
@@ -1981,6 +2105,78 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CorrectionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    mark_blank_api_v1_documents__document_id__pages__page_no__blank_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                page_no: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlankIn"];
             };
         };
         responses: {

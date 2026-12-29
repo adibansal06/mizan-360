@@ -15,10 +15,11 @@ from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
 from mizan.documents import UPLOAD_PATH, Corrector, can_read, find_document
 from mizan.errors import ApiError, error_responses
+from mizan.extraction.parse import pan_of
 from mizan.models import Document, User, Vendor
 from mizan.policy import Permission, Role, is_allowed
 from mizan.reconciliation import runs
-from mizan.vendors import Printed, pan_of
+from mizan.vendors import Printed
 
 router = APIRouter(tags=["vendors"])
 

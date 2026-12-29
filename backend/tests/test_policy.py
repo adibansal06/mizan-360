@@ -29,6 +29,7 @@ from mizan.models import (
 )
 from mizan.policy import CLIENT_APP_PERMISSIONS, Permission, Role, is_allowed
 from mizan.policy_config import DEFAULT_POLICY
+from mizan.reconciliation import runs
 from tests.conftest import as_app, csrf, log_in
 from tests.pdfs import make_pdf
 
@@ -47,6 +48,7 @@ EXPECTED = {
     Permission.DECIDE_HELD: {MANAGER},
     Permission.CONFIRM_VENDOR: {MANAGER},
     Permission.SKIP_RECEIPT: {MANAGER},
+    Permission.MARK_BLANK_PAGE: {MANAGER},
     Permission.EDIT_POLICY: {MANAGER, ADMIN},
     Permission.MANAGE_USERS: {ADMIN},
     Permission.CONNECT_GOOGLE: {ADMIN},
@@ -98,6 +100,9 @@ ROUTES = {
         type_known=True,
         body={"version": 1, "changes": [{"name": "vendor_name", "action": "confirm"}]},
     ),
+    ("post", f"{DOCUMENT}/pages/{{page_no}}/blank"): Access(
+        frozenset({MANAGER}), apps=False, type_known=True, body={"version": 1}
+    ),
     ("get", "/api/v1/vendors"): Access(frozenset(Role), apps=True),
     ("get", f"{DOCUMENT}/vendor"): Access(frozenset(Role), apps=True),
     ("post", f"{DOCUMENT}/vendor/link"): Access(
@@ -141,6 +146,10 @@ def add_failed_document(engine: Engine, new_vendor: bool = False, type_known: bo
         key = {"org_id": org_id, "document_id": document.id}
         db.add(DocumentBlob(**key, content=b"x"))
         db.add(DocumentPage(**key, page_no=1, text="", text_source="file", words=[], image=b"x"))
+        readable = "Tax invoice for ball bearings and other parts, page two of two"
+        db.add(
+            DocumentPage(**key, page_no=2, text=readable, text_source="file", words=[], image=b"x")
+        )
         db.add(
             Job(
                 org_id=org_id,
@@ -230,8 +239,10 @@ def test_every_route_with_every_caller(
     use_key: Callable[..., ClientApp],
     route: tuple[str, str],
     caller: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     access = ROUTES[route]
+    monkeypatch.setattr(runs, "is_up_to_date", lambda *_: True)  # the result here is made up
     headers = {}
     expected = None  # the refusal's status and code, or None if the caller is let in
     if caller == "nobody":

@@ -32,9 +32,10 @@
 | `TOTALS` | Σ lines, tax, round-off, grand total | ≤ **₹1.00** | Yes (₹) | `MISMATCH` |
 | `EXTRA_CHARGE` | Freight, packing or other charge lines not supported by the PO | Always flagged; never absorbed by price tolerance (Q6) | **Protected** | `NEEDS_REVIEW` |
 | `PARTIAL_INVOICE` | Invoiced qty below accepted qty | Allowed (Q7); counts toward cumulative invoiced | — | Pass |
-| `GST_RATE` | Line rate vs header rate; rate is a valid GST slab | Exact | **Protected** | `NEEDS_REVIEW` |
+| `GST_RATE` | Line rate vs header rate; rate is a valid GST slab; line rate = rate of the order's line *(assumption: `NEEDS_REVIEW` and not a mismatch, because a rate can change by law after the order)* | Exact | **Protected** | `NEEDS_REVIEW` |
 | `GST_HEAD` | Intra-state → CGST+SGST; inter-state → IGST | Exact | **Protected** | `NEEDS_REVIEW` |
 | `GSTIN_VALID` | Supplier GSTIN structure + checksum; state code consistent | Exact | **Protected** | `NEEDS_REVIEW` |
+| `BUYER` | Buyer's GSTIN on the invoice and on the order have the same PAN *(assumption)* | Exact; another state of the same company passes | **Protected** | `NEEDS_REVIEW` |
 | `VENDOR_CONSISTENCY` | Invoice vendor = PO vendor = GRN vendor | Exact | **Protected** | `MISMATCH (vendor_po_mismatch)` |
 | `CURRENCY` | Invoice currency = PO currency | Exact | **Protected** | `MISMATCH` |
 | `UNIT` | Invoice unit = PO unit (no conversion) | Exact | **Protected** | `NEEDS_REVIEW` |
@@ -71,13 +72,14 @@ A similar number gives `NEEDS_REVIEW (possible_duplicate)`, only together with t
 
 **`VENDOR_CONSISTENCY` in detail** *(assumption, to confirm with a real accounts payable person)*: an order or receipt of a vendor with another PAN is a `MISMATCH`, also if that vendor isn't confirmed. Another GSTIN of the same vendor isn't one. If the vendor of the order or receipt isn't known, the result is `NEEDS_REVIEW (vendor_unknown)` and names the document. A person can link it.
 
-**Every rule of this table runs since engine version 3 (28 Dec).** `backend/tests/test_every_rule.py` stops one invoice with each rule alone, and fails if this table gets a rule without a case. An invoice whose best result was `NEEDS_REVIEW (checks_not_built)` is checked again once.
+**Every rule of this table runs since engine version 4 (28 Dec).** `backend/tests/test_every_rule.py` stops one invoice with each rule alone, and fails if this table gets a rule without a case. An invoice whose best result was `NEEDS_REVIEW (checks_not_built)` is checked again once.
 
 **How the sums and the tax are checked** *(assumptions, to confirm with a real accounts payable person)*:
 - **A value that is missing or not certain is never guessed.** The rule that needs it doesn't run, and the result says so. The trust gate gives the only reason for a critical field; other values give `NEEDS_REVIEW (value_needed)`.
 - **`TOTALS`** also works out the tax from the rate. Rounding per line, once, or per half (CGST and SGST) is all right. The subtotal may be printed before or after the discount, and with or without the charges. A discount never adds, also when it is printed with a minus. The round-off itself must be within the limit.
 - **`EXTRA_CHARGE`:** every charge goes to a person, because the charges of an order aren't read yet.
 - **`GST_RATE`:** the valid rates are 0, 0.25, 1.5, 3, 5, 18 and 40%; the older 12% and 28% go to a person. The list is in `reconciliation/gst.py`. It follows Notification 9/2025-Central Tax (Rate) and its changes up to 2/2026, **read only in third-party copies**: check it against the official text.
+- **`GST_RATE` and `BUYER` against the order** *(since engine version 4, 28 Dec; assumptions)*: before that, a wrong rate that added up, or an invoice for another company, was `MATCHED`. A lower rate counts the same as a higher one, and the sentence gives both rates and the difference in rupees on that line. A value that the order doesn't print stops nothing; an uncertain one is named. If the order prints the buyer's GSTIN and the invoice doesn't, a person must look.
 - **`GST_HEAD`:** the place of supply decides. The state of the buyer's GSTIN is used only if no place is printed.
 - **Two duplicates:** the one that came into Mizan later is stopped. A rejected invoice still counts as the other one. The 1% is of the other invoice's amount. Two invoices whose vendors are both only suggested aren't compared until one of them is linked; both are in review anyway.
 
@@ -130,13 +132,14 @@ For a wrong upload: an invoice, PO, GRN or credit note that should not be in Miz
 |---|---|---|---|
 | Investigate, correct extracted fields, assign/follow up, recommend | ✓ | ✓ | — |
 | Mark an invoice with no valid PO as goods or service *(R3, assumption)*: same roles that correct extracted fields, never client apps | ✓ | ✓ | — |
-| **Clear a fully matched invoice** (`MATCHED` / within tolerance, no open duplicate review) | ✓ (not if they corrected a critical field) | ✓ (not if they corrected a critical field) | — |
+| **Clear a fully matched invoice** (`MATCHED` / within tolerance, no open duplicate review) | ✓ (see "Who may not decide") | ✓ (see "Who may not decide") | — |
 | Link a document to a vendor that is **already confirmed**, or change that choice until an invoice that uses it is finally decided | ✓ | ✓ | — |
 | Say that an order's line is a **service**, or confirm it on an unsure value *(assumption, to confirm with a real accounts payable person: a service needs no goods receipt, so this skips that check)* | — | ✓ | — |
 | **Confirm a new vendor**, or add a new GSTIN to a known one *(assumption, to confirm with a real accounts payable person: a fake vendor is a common fraud, so the person who enters invoices shouldn't accept it)* | — | ✓ | — |
 | Clear a **suspected** duplicate (with reason) | ✓ | ✓ | — |
 | Withdraw or restore a document (with reason) *(assumption, §4a)* | ✓ | ✓ | — |
-| Approve / hold / reject **any held invoice, regardless of amount** (no threshold, Q5); authorise exceptions | — | ✓ (not if they corrected a critical field) | — |
+| Approve an invoice that doesn't match, **regardless of amount** (no threshold, Q5) | — | ✓ (see "Who may not decide") | — |
+| Hold or reject **any** invoice, also one that matches | — | ✓ | — |
 | Change policy settings | — | ✓ | ✓ |
 | Confirm and send a vendor email | ✓ | ✓ | — |
 
@@ -150,15 +153,30 @@ For a wrong upload: an invoice, PO, GRN or credit note that should not be in Miz
 - **Changed values on the result:** the result names every critical field, item code, goods or service, and buyer's GSTIN where another value counts than the one that was read, wherever the new one was found. That includes "not printed" for something that was read, and a value given where nothing certain was read. A critical field where nothing was read is named too once a person marks it "not printed", because that lifts the trust gate. It shows what was read, what counts now, who changed it and the reason, for the invoice, its order, its receipts and earlier invoices. A value that was put back isn't named. This blocks nothing either.
 - **An unreadable page** keeps the document in review, whatever is confirmed, because a row on it could be missing.
 - **Known limit:** a row can't be added or deleted. If one is missing, a Finance Manager must put the invoice on hold. `TOTALS` notices a missing row when the subtotal no longer fits (28 Dec).
-- **After a decision:** an invoice with a final decision can't be corrected (409). An order or a receipt can't once an invoice that uses it, under the old or the new order number, is cleared or approved (Day 6). A rejected invoice doesn't block that.
+- **After a decision:** an invoice with a final decision can't be corrected (409). An order or a receipt can't once an invoice that uses it, under the old or the new order number, is cleared or approved. A rejected invoice doesn't block that.
 - **Why §4a is stricter:** a withdrawal is refused after a reject too, because it takes the whole document away from the decision. A correction leaves the document, the old value and the rejected result with its own copy of the values. Without this difference, one rejected invoice would stop every correction for the other invoices of its order.
 - **No decision while a check is waiting:** hold and reject are refused (409) while a check of any document of the order is waiting or running. If the last check failed, they are refused until it is tried again.
 
-**Corrector cannot clear own corrections:** if a user corrected any critical field (the trust gate's list, §3: supplier GSTIN, invoice number, invoice date, PO reference, line quantity, price and amount, and totals) on an invoice, a **different** user must clear or approve it, even if it now matches. *Assumption, to confirm with a real accounts payable person:* confirming a critical field counts the same as correcting it, because it also makes an untrusted value trusted.
+**Clear, approve, hold, reject (28 Dec).**
+- **Cleared:** only what matches. The amount is the invoice's grand total. No reason is needed.
+- **Approve as invoiced** and **approve with an adjustment:** only what doesn't match, by a Finance Manager. The first needs a reason. For the second, the manager types the amount (more than 0, at most the grand total), picks a reason code and writes what it is based on. Mizan may show a "Proposed, not a payable amount" difference beside it, and never fills in or saves that amount.
+- **Must be checked first** *(assumption)*: nobody can approve an invoice while one of its **own** critical fields (§3, in the header, on a line or in another charge) is missing or not certain. An uncertain number hides a duplicate, and an uncertain total would be paid. Someone checks it on the document, and another person then approves. A field that a person has marked "not printed" counts as checked; number, date and grand total can't be marked so. Uncertain values on the order or a receipt, and an unreadable page, can still be approved with a reason, because the Finance Manager sees them on the result.
+- **Must be solved first** *(assumption)*: an invoice with `DUPLICATE_HARD`, whatever its outcome is, what is on `HOLD` because no order was found, and an invoice of an unconfirmed vendor can't be approved. An invoice without a grand total above 0 can't be cleared or approved.
+- **Only a hold can be followed by another decision.** An invoice that a Finance Manager has put on hold can only be cleared by a Finance Manager *(assumption)*.
+- **A cleared or approved invoice always counts**, whatever its date: for the quantity on its order and as the other one of a duplicate. It keeps the result that it was decided on.
+- **The screen asks once** before a clear, an approval or a reject, because these are final. It names the amount and the vendor, and for an adjustment also the invoice's total.
+- **Mizan looks again before it saves.** If anything the result was based on has changed, or there is a new duplicate, the decision is refused (409) and the invoice is checked again. After a final decision, the other invoices that it matters to are checked again, also after a reject.
+
+**Who may not decide: separation of duties (28 Dec).** This is about clearing and approving. Anyone with the role may still hold or reject, because that pays nothing *(assumption)*.
+- **Whoever corrected or confirmed a critical field** (the trust gate's list, §3) of the invoice, or of its order or receipts *(assumption)*. Confirming counts the same, because it also makes an untrusted value trusted *(assumption)*.
+- **A match that rests on a changed value:** if another important value counts now than the one that was read, an AP Executive can't clear the invoice. A Finance Manager who didn't make the change must *(assumption)*. Important are the critical fields, item code, goods or service, and every other value that a rule compares: buyer's GSTIN, GST rates and taxes, place of supply, currency, unit, discount and round-off. This covers the invoice, its order, its receipts and the earlier invoices. Mizan doesn't work out whether the invoice would also match without the change. A value that was put back isn't changed.
+- **The first invoice of a new vendor** is decided by someone other than the person who confirmed that vendor *(assumption: a fake vendor is a common fraud)*. It is the first until one invoice of that vendor has been cleared or approved.
+- **A blank page in a scan:** a page that nobody can read keeps its document in review, because a row on it could be missing. A Finance Manager who has looked at its picture can mark it as blank, which can't be undone. Not a page with readable text, not a document without any readable page, and not after an invoice that uses it is cleared or approved. The same person may still clear or approve the invoice *(assumption: an empty page changes no value)*.
+- The refusal says why and who can do it instead. The rules are only in `mizan/decisions.py`; the screen asks the server.
 
 **Open questions for a real accounts payable person:**
-- Does this also cover critical fields of the order and the receipts? Today only the invoice's own fields count.
-- Changing goods to a service, or an item code, can change the result, but neither is a critical field. Should they be?
+- Is it right that the critical fields of the order and the receipts count too, and that a match after a changed value needs a Finance Manager?
+- May a Finance Manager who corrected an invoice reject it alone?
 
 Procurement and warehouse act **outside Mizan** (in Tally). In Mizan they appear as the "waiting on" party on a case, not as logged-in users.
 

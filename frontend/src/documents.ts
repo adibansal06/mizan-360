@@ -21,8 +21,8 @@ const POLL_MS = 2000;
 
 /** What the server allows too. Here it only decides which buttons to show. */
 export const canWork = (me: Me) => me.role !== "admin"; // upload, retry, choose the type
-export const canDecide = (me: Me) => me.role === "manager";
 export const canSkipReceipt = (me: Me) => me.role === "manager"; // say that a line is a service
+export const canMarkBlank = (me: Me) => me.role === "manager"; // say that nothing is on a page
 export const canConfirmVendor = (me: Me) => me.role === "manager"; // or add a GSTIN to one
 
 const isBeingRead = (document: Schemas["DocumentOut"]) =>
@@ -151,6 +151,16 @@ export const useRetry = (id: string) =>
 export const useChooseType = (id: string) =>
   useChange(id, (doc_type: DocumentType) =>
     unwrap(api.POST("/api/v1/documents/{document_id}/type", { ...path(id), body: { doc_type } })),
+  );
+
+export const useMarkBlank = ({ id, version }: Document) =>
+  useChange(id, (page_no: number) =>
+    unwrap(
+      api.POST("/api/v1/documents/{document_id}/pages/{page_no}/blank", {
+        params: { path: { document_id: id, page_no } },
+        body: { version },
+      }),
+    ),
   );
 
 export const useDecide = (id: string) =>

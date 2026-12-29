@@ -289,6 +289,30 @@ def _link(column: str, table: str) -> ForeignKeyConstraint:
     return ForeignKeyConstraint(["org_id", column], [f"{table}.org_id", f"{table}.id"])
 
 
+class BlankPage(Base):
+    """A Finance Manager has seen the picture of this page, and says that nothing is on it. Never
+    changed or deleted."""
+
+    __tablename__ = "blank_pages"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["org_id", "document_id", "page_no"],
+            ["document_pages.org_id", "document_pages.document_id", "document_pages.page_no"],
+            name="fk_blank_pages_page",
+        ),
+        _link("marked_by", "users"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "document_id", "page_no"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    document_id: Mapped[UUID]
+    page_no: Mapped[int]
+    marked_by: Mapped[UUID]
+    created_at: Mapped[datetime] = _now()
+
+
 def _text() -> Mapped[str | None]:
     return mapped_column(Text)
 
@@ -703,7 +727,7 @@ class ReconciliationRun(Base):
         CheckConstraint(f"outcome IN {_OUTCOMES}", name="outcome"),
         UniqueConstraint("org_id", "id"),
         UniqueConstraint("org_id", "invoice_id", "run_no"),
-        UniqueConstraint("org_id", "invoice_id", "id"),  # a decision links to both together
+        UniqueConstraint("org_id", "invoice_id", "id", "outcome"),  # a decision links to all
     )
 
     id: Mapped[UUID] = _id()
@@ -804,24 +828,48 @@ class Case(Base):
     updated_at: Mapped[datetime] = _now()
 
 
+# Migration 0013 has its own copy, because an applied migration never changes.
+APPROVAL_RULES = {
+    "decision": "decision IN ('cleared', 'approve_as_invoiced', 'approve_with_adjustment', 'hold',"
+    " 'reject')",
+    # What matches is cleared, and never approved. What is on HOLD must be solved first.
+    "outcome": "CASE WHEN decision = 'cleared' THEN outcome IN ('MATCHED',"
+    " 'MATCHED_WITHIN_TOLERANCE') WHEN decision IN ('approve_as_invoiced',"
+    " 'approve_with_adjustment') THEN outcome IN ('MISMATCH', 'INCOMPLETE', 'NEEDS_REVIEW')"
+    " ELSE true END",
+    "reason": "decision IN ('cleared', 'approve_with_adjustment')"
+    " OR btrim(coalesce(reason, '')) <> ''",
+    "amount": "CASE WHEN decision IN ('hold', 'reject')"
+    " THEN approved_amount IS NULL AND invoice_total IS NULL"
+    " WHEN decision = 'approve_with_adjustment' THEN coalesce(approved_amount > 0"
+    " AND approved_amount <= invoice_total AND approved_amount = round(approved_amount, 2), false)"
+    " ELSE coalesce(approved_amount > 0 AND approved_amount = invoice_total, false) END",
+    "adjustment": "CASE WHEN decision = 'approve_with_adjustment'"
+    " THEN coalesce(reason_code IN ('qty_short_received', 'price_above_po',"
+    " 'awaiting_credit_note', 'other') AND btrim(basis) <> '', false)"
+    " ELSE reason_code IS NULL AND basis IS NULL END",
+}
+
+
 class Approval(Base):
-    """A person's decision, and the run it was based on. Never changed. Clearing and approving are
-    added on Day 6; until then the database refuses them too."""
+    """A person's decision, and the run it was based on. Never changed. The rules that need more
+    than this row, such as who may decide, are in mizan.results."""
 
     __tablename__ = "approvals"
     __table_args__ = (
         _link("case_id", "cases"),
         _link("decided_by", "users"),
         ForeignKeyConstraint(
-            ["org_id", "invoice_id", "run_id"],
+            ["org_id", "invoice_id", "run_id", "outcome"],
             [
                 "reconciliation_runs.org_id",
                 "reconciliation_runs.invoice_id",
                 "reconciliation_runs.id",
+                "reconciliation_runs.outcome",
             ],
+            name="fk_approvals_run_and_outcome",
         ),
-        CheckConstraint("decision IN ('hold', 'reject')", name="decision"),
-        CheckConstraint("btrim(reason) <> ''", name="reason"),
+        *(CheckConstraint(rule, name=name) for name, rule in APPROVAL_RULES.items()),
         UniqueConstraint("org_id", "id"),
         Index(
             "uq_approvals_one_final", "org_id", "invoice_id", unique=True,
@@ -834,7 +882,13 @@ class Approval(Base):
     case_id: Mapped[UUID]
     invoice_id: Mapped[UUID]
     run_id: Mapped[UUID]
+    outcome: Mapped[str] = mapped_column(Text)  # of that run
     decision: Mapped[str] = mapped_column(Text)
-    reason: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str | None] = _text()
+    # Only if it is cleared or approved: what the invoice asks for, and what may be paid.
+    invoice_total: Mapped[Decimal | None] = _number()
+    approved_amount: Mapped[Decimal | None] = _number()
+    reason_code: Mapped[str | None] = _text()  # these two only for an adjustment
+    basis: Mapped[str | None] = _text()
     decided_by: Mapped[UUID]
     created_at: Mapped[datetime] = _now()
