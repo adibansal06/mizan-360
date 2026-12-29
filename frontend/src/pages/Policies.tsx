@@ -1,6 +1,6 @@
 /** The customer's policies, and the search in them. The search finds sections. It never answers. */
-import { useState } from "react";
-import { Link } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router";
 import { ErrorText, Empty, Loaded } from "../components/states";
 import { Badge, Button, Card, INPUT, LINK, Notice, Page, Table, Td, Th } from "../components/ui";
 import { day } from "../format";
@@ -12,7 +12,7 @@ import {
   type Policy,
   type Search,
 } from "../policies";
-import { FOUND_BY, POLICY_STATE } from "../words";
+import { FOUND_BY, POLICY_STATE, sectionId } from "../words";
 
 const validity = ({ valid_from, valid_to }: Policy) =>
   valid_to ? `${day(valid_from)} to ${day(valid_to)}` : `From ${day(valid_from)}`;
@@ -203,6 +203,11 @@ function Result({ found }: { found: Found }) {
 
 export function PolicyPage({ id }: { id: string }) {
   const query = usePolicy(id);
+  const place = useLocation().hash.slice(1);
+  const isLoaded = query.data !== undefined;
+  useEffect(() => {
+    if (isLoaded && place) document.getElementById(place)?.scrollIntoView();
+  }, [isLoaded, place]);
   return (
     <Page title={query.data?.title ?? "Policy"}>
       <p>
@@ -223,8 +228,17 @@ export function PolicyPage({ id }: { id: string }) {
                 <p className="mt-2">Until this document is prepared, searches are by keyword only.</p>
               )}
             </Card>
-            {policy.sections.map((section) => (
-              <Card key={`${section.page} ${section.heading}`} title={section.heading}>
+            {policy.sections.map((section, n) => (
+              <Card
+                key={`${section.page} ${section.heading}`}
+                // A section that goes on over the page stands here twice. A link goes to its start.
+                id={
+                  policy.sections[n - 1]?.heading === section.heading
+                    ? undefined
+                    : sectionId(section.heading)
+                }
+                title={section.heading}
+              >
                 <p className="break-words whitespace-pre-line">{section.text}</p>
                 <p className="mt-2 text-sm text-slate-600">Page {section.page}</p>
               </Card>

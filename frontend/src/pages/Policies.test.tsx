@@ -157,3 +157,21 @@ test("a policy that isn't there", async () => {
   open("/policies/nope");
   expect((await screen.findByRole("alert")).textContent).toContain("Not found");
 });
+
+test("a link to a section goes to that section", async () => {
+  const seen: string[] = [];
+  Element.prototype.scrollIntoView = function () {
+    seen.push(this.id);
+  };
+  reply("GET me", 200, CLERK);
+  reply("GET p-1", 200, {
+    ...policy(),
+    sections: [
+      { heading: "4. Price", page: 1, text: "Both limits." },
+      { heading: "5. Quantity", page: 2, text: "Accepted only." },
+    ],
+  });
+  open("/policies/p-1#section-5");
+  await screen.findByRole("heading", { name: "5. Quantity" });
+  expect(seen).toEqual(["section-5"]);
+});

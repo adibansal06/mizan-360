@@ -29,7 +29,7 @@ JOB = "investigate"
 LEASE = timedelta(minutes=10)  # a search for each topic, and two calls to the AI
 
 
-class State(StrEnum):
+class ExplanationState(StrEnum):
     WAITING = "waiting"  # or running
     DONE = "done"
     INSUFFICIENT_EVIDENCE = "insufficient_evidence"  # the AI wasn't asked
@@ -37,7 +37,7 @@ class State(StrEnum):
     FAILED = "failed"
 
 
-class Problem(StrEnum):
+class ExplanationError(StrEnum):
     AI_UNAVAILABLE = "ai_unavailable"
     AI_NOT_CONFIGURED = "ai_not_configured"
     BUDGET_EXCEEDED = "budget_exceeded"
@@ -53,19 +53,19 @@ def job_key(investigation: Investigation) -> str:
 
 def investigate(db: Session, job: ClaimedJob, *, ai: Ai, embedder: Embedder) -> None:
     row = db.get_one(Investigation, UUID(job.payload["investigation_id"]))
-    if row.attempt != job.payload["attempt"] or row.state != State.WAITING:
+    if row.attempt != job.payload["attempt"] or row.state != ExplanationState.WAITING:
         return
     invoice, run = db.get_one(Invoice, row.invoice_id), db.get_one(ReconciliationRun, row.run_id)
     last = runs.current(db, invoice.id)
     if last is None or last.id != run.id:
-        raise JobFailed(Problem.RESULT_CHANGED)
+        raise JobFailed(ExplanationError.RESULT_CHANGED)
     document_id = invoice.document_id
     if row.evidence is None:
         pack = _collect(db, job, invoice, run, embedder)
         jobs.hold(db, job)
         row.evidence, row.keyword_only = pack.model_dump(mode="json"), pack.keyword_only
         if not pack.is_usable:
-            row.state, row.finished_at = State.INSUFFICIENT_EVIDENCE, func.now()
+            row.state, row.finished_at = ExplanationState.INSUFFICIENT_EVIDENCE, func.now()
             return
     else:  # an earlier attempt of this job got this far
         pack = Pack.model_validate(row.evidence)
@@ -73,26 +73,26 @@ def investigate(db: Session, job: ClaimedJob, *, ai: Ai, embedder: Embedder) -> 
     db.commit()
 
     if ai.provider is None or ai.model is None:
-        raise JobFailed(Problem.AI_NOT_CONFIGURED)
+        raise JobFailed(ExplanationError.AI_NOT_CONFIGURED)
     ledger = CallLedger(_engine(db), job.org_id, document_id, ai, PURPOSE, prompt_version())
     try:
         answer = ask(ai, ledger, pack)
     except BudgetExceeded:
-        raise JobFailed(Problem.BUDGET_EXCEEDED) from None
+        raise JobFailed(ExplanationError.BUDGET_EXCEEDED) from None
     except SchemaFailed:
-        raise JobFailed(Problem.SCHEMA) from None
+        raise JobFailed(ExplanationError.SCHEMA) from None
     except CallFailed as exc:
         if exc.kind == "not_authorised":
-            raise JobFailed(Problem.AI_NOT_CONFIGURED) from None
+            raise JobFailed(ExplanationError.AI_NOT_CONFIGURED) from None
         if exc.kind == "daily_limit":  # the queue would give up long before it ends
-            raise JobFailed(Problem.AI_UNAVAILABLE) from None
+            raise JobFailed(ExplanationError.AI_UNAVAILABLE) from None
         raise
     checked = check(answer, pack)
 
     jobs.hold(db, job)
     row.answer, row.checked = answer.model_dump(mode="json"), checked.model_dump(mode="json")
     row.model, row.prompt_version = ai.model, prompt_version()
-    row.state = State.DONE if checked.facts else State.UNUSABLE
+    row.state = ExplanationState.DONE if checked.facts else ExplanationState.UNUSABLE
     row.finished_at = func.now()
     log.info(
         "investigation", state=row.state, facts=len(checked.facts),
@@ -112,7 +112,7 @@ def _collect(
     try:
         draft = evidence.gather(db, invoice, run)
     except ResultChanged:
-        raise JobFailed(Problem.RESULT_CHANGED) from None
+        raise JobFailed(ExplanationError.RESULT_CHANGED) from None
     engine = _engine(db)
     db.commit()  # the search may wait for the embedding service
     return evidence.with_policies(
@@ -125,14 +125,14 @@ def _collect(
 
 def give_up(db: Session, job: ClaimedJob, reason: str) -> None:
     """The job ended as failed. The page shows it, with Retry."""
-    known = reason if reason in set(Problem) else Problem.INTERNAL_ERROR
+    known = reason if reason in set(ExplanationError) else ExplanationError.INTERNAL_ERROR
     marked = db.scalar(
         update(Investigation)
         .where(
             Investigation.id == UUID(job.payload["investigation_id"]),
             Investigation.attempt == job.payload["attempt"],
         )
-        .values(state=State.FAILED, error=known, finished_at=func.now())
+        .values(state=ExplanationState.FAILED, error=known, finished_at=func.now())
         .returning(Investigation.id)
     )
     if marked is None:

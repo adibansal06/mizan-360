@@ -2789,6 +2789,14 @@
         "title": "Action",
         "description": "What a person could do next. No code decides about the invoice, and there must never be one:\nnot approve, clear, reject, hold or pay. The words for each are ours (frontend/src/words.ts)."
       },
+      "Because": {
+        "type": "string",
+        "enum": [
+          "same_pan",
+          "similar_name"
+        ],
+        "title": "Because"
+      },
       "BlankIn": {
         "properties": {
           "version": {
@@ -4077,6 +4085,30 @@
         "title": "ErrorResponse",
         "description": "The body of every error the API returns."
       },
+      "ExplanationError": {
+        "type": "string",
+        "enum": [
+          "ai_unavailable",
+          "ai_not_configured",
+          "budget_exceeded",
+          "schema",
+          "result_changed",
+          "worker_crashed",
+          "internal_error"
+        ],
+        "title": "ExplanationError"
+      },
+      "ExplanationState": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "done",
+          "insufficient_evidence",
+          "unusable",
+          "failed"
+        ],
+        "title": "ExplanationState"
+      },
       "FailureReason": {
         "type": "string",
         "enum": [
@@ -4367,13 +4399,13 @@
             "description": "The result that it explains."
           },
           "state": {
-            "$ref": "#/components/schemas/State",
+            "$ref": "#/components/schemas/ExplanationState",
             "description": "`insufficient_evidence`: nothing to explain it with, so the AI wasn't asked. `unusable`: the check left out every fact that the AI gave."
           },
           "error": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Problem"
+                "$ref": "#/components/schemas/ExplanationError"
               },
               {
                 "type": "null"
@@ -4502,7 +4534,7 @@
           },
           "because": {
             "items": {
-              "$ref": "#/components/schemas/mizan__investigation__check__Because"
+              "$ref": "#/components/schemas/LeftOutBecause"
             },
             "type": "array",
             "title": "Because"
@@ -4516,6 +4548,39 @@
           "because"
         ],
         "title": "LeftOut"
+      },
+      "LeftOutBecause": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "no_source",
+              "no_such_source",
+              "number_not_found",
+              "number_in_words",
+              "quote_not_found",
+              "says_approved",
+              "not_english"
+            ],
+            "title": "Code"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "LeftOutBecause"
       },
       "LineKind": {
         "type": "string",
@@ -5623,19 +5688,6 @@
         ],
         "title": "PrepareIn"
       },
-      "Problem": {
-        "type": "string",
-        "enum": [
-          "ai_unavailable",
-          "ai_not_configured",
-          "budget_exceeded",
-          "schema",
-          "result_changed",
-          "worker_crashed",
-          "internal_error"
-        ],
-        "title": "Problem"
-      },
       "ReasonCode": {
         "type": "string",
         "enum": [
@@ -6198,24 +6250,13 @@
         ],
         "title": "SourceOut"
       },
-      "State": {
-        "type": "string",
-        "enum": [
-          "waiting",
-          "done",
-          "insufficient_evidence",
-          "unusable",
-          "failed"
-        ],
-        "title": "State"
-      },
       "SuggestionOut": {
         "properties": {
           "vendor": {
             "$ref": "#/components/schemas/VendorOut"
           },
           "because": {
-            "$ref": "#/components/schemas/mizan__vendor_links__Because",
+            "$ref": "#/components/schemas/Because",
             "description": "`same_pan`: the same company with a new GST registration. `similar_name`: only a hint."
           }
         },
@@ -6780,47 +6821,6 @@
           "both"
         ],
         "title": "Way"
-      },
-      "mizan__investigation__check__Because": {
-        "properties": {
-          "code": {
-            "type": "string",
-            "enum": [
-              "no_source",
-              "no_such_source",
-              "number_not_found",
-              "number_in_words",
-              "quote_not_found",
-              "says_approved",
-              "not_english"
-            ],
-            "title": "Code"
-          },
-          "detail": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Detail"
-          }
-        },
-        "type": "object",
-        "required": [
-          "code"
-        ],
-        "title": "Because"
-      },
-      "mizan__vendor_links__Because": {
-        "type": "string",
-        "enum": [
-          "same_pan",
-          "similar_name"
-        ],
-        "title": "Because"
       }
     }
   }

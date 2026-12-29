@@ -27,7 +27,8 @@ function json(status: number, body?: unknown) {
 }
 
 /** Queue the server's next reply to a call such as "GET me". With none queued, the network fails.
- * Only "GET vendor", which every read document asks for, then answers with a confirmed vendor. */
+ * Only what every read document or result asks for then has an answer: a confirmed vendor, and no
+ * explanation yet. */
 export function respond(call: string, response: Reply) {
   (replies[call] ??= []).push(response);
 }
@@ -58,11 +59,14 @@ export function requests(call: string) {
   return sent.filter((entry) => entry.call === call).map((entry) => entry.request);
 }
 
+const usual = (call: string) =>
+  call === "GET vendor" ? json(200, linked()) : call === "GET investigation" ? json(200, null) : undefined;
+
 /** Like the real fetch, an aborted request fails at once and its reply is never seen. */
 function pretendFetch(request: Request, init?: RequestInit) {
   const call = `${request.method} ${new URL(request.url).pathname.split("/").pop()}`;
   sent.push({ call, request });
-  const next = replies[call]?.shift() ?? (call === "GET vendor" ? json(200, linked()) : undefined);
+  const next = replies[call]?.shift() ?? usual(call);
   if (!next) return Promise.reject(new TypeError("Failed to fetch"));
   const signal = init?.signal ?? request.signal;
   return new Promise<Response>((resolve, reject) => {

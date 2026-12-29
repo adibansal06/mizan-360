@@ -28,7 +28,7 @@ Code = Literal[
 ]  # fmt: skip
 
 
-class Because(BaseModel):
+class LeftOutBecause(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     code: Code
@@ -39,7 +39,7 @@ class LeftOut(BaseModel):
     part: Part
     text: str
     ids: list[str]
-    because: list[Because]
+    because: list[LeftOutBecause]
 
 
 class Checked(BaseModel):
@@ -58,11 +58,11 @@ def check(answer: Answer, pack: Pack) -> Checked:
     sources |= {policy.id: policy for policy in pack.policies}
     checked = Checked(actions=list(dict.fromkeys(answer.actions)))
 
-    def problems(text: str, ids: Sequence[str], needs_source: bool) -> list[Because]:
+    def problems(text: str, ids: Sequence[str], needs_source: bool) -> list[LeftOutBecause]:
         found = []
         if needs_source and not ids:
-            found.append(Because(code="no_source"))
-        found += [Because(code="no_such_source", detail=i) for i in ids if i not in sources]
+            found.append(LeftOutBecause(code="no_source"))
+        found += [LeftOutBecause(code="no_such_source", detail=i) for i in ids if i not in sources]
         cited = _Known.of([sources[i] for i in ids if i in sources])
         return [*found, *_unsupported(text, cited)]
 
@@ -336,20 +336,20 @@ class _Known:
 # ---- The rules ----
 
 
-def _unsupported(text: str, known: _Known) -> Iterator[Because]:
+def _unsupported(text: str, known: _Known) -> Iterator[LeftOutBecause]:
     plain = _plainly(text)
     lower = plain.casefold()
     for quote in _quotes(known.without_names(plain)):
         wanted = quote.casefold().strip(" .,;:")
         if wanted and not any(wanted in each for each in known.texts):
-            yield Because(code="quote_not_found", detail=quote)
+            yield LeftOutBecause(code="quote_not_found", detail=quote)
     foreign = [
         word for word in re.findall(r"\w+", lower)
         if any(c.isalpha() and not c.isascii() for c in word)
         and not any(word in each for each in known.texts)
     ]  # fmt: skip
     if foreign:
-        yield Because(code="not_english", detail=foreign[0])
+        yield LeftOutBecause(code="not_english", detail=foreign[0])
     found = _read(known.without_names(plain))
     wrong = [words for number, words in found.numbers if not known.has_number(number)]
     wrong += [words for day, words in found.dates if day not in known.dates]
@@ -357,11 +357,11 @@ def _unsupported(text: str, known: _Known) -> Iterator[Because]:
     wrong += [words for label, words in found.labels if label not in known.labels]
     wrong += [name for name in found.names if name.casefold() not in known.names]
     for words in dict.fromkeys(wrong):
-        yield Because(code="number_not_found", detail=words)
+        yield LeftOutBecause(code="number_not_found", detail=words)
     for word in _number_words(lower, known.texts):
-        yield Because(code="number_in_words", detail=word)
+        yield LeftOutBecause(code="number_in_words", detail=word)
     if says_approved(lower):
-        yield Because(code="says_approved")
+        yield LeftOutBecause(code="says_approved")
 
 
 def _quotes(text: str) -> list[str]:

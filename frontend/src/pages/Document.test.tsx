@@ -190,3 +190,16 @@ test("a clerk reads who can mark it, and gets no button", async () => {
   expect(screen.getByText(/A Finance Manager can mark this page/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /as blank/ })).toBeNull();
 });
+
+test.each([
+  ["2", 2],
+  ["9", 1],
+  ["x", 1],
+])("a link to page %s opens page %i", async (asked, opened) => {
+  reply("GET me", 200, CLERK);
+  reply("GET inv-1", 200, document_({ page_count: 2 }));
+  respond("GET image", png());
+  open(`/documents/inv-1?page=${asked}`);
+  await screen.findByRole("img", { name: `Page ${opened} of 2` });
+  expect(requests("GET image")[0]!.url).toContain(`/pages/${opened}/image`);
+});

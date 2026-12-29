@@ -42,9 +42,9 @@ export function Page({
   );
 }
 
-export function Card({ title, children }: { title?: string; children: ReactNode }) {
+export function Card({ id, title, children }: { id?: string; title?: string; children: ReactNode }) {
   return (
-    <section className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+    <section id={id} className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
       {title && <h2 className="mb-3 text-lg font-semibold">{title}</h2>}
       {children}
     </section>

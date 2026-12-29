@@ -4,6 +4,7 @@ import { ApiError } from "../api/client";
 import type { components } from "../api/schema";
 import type { Me } from "../auth";
 import { DocumentNotices } from "../components/DocumentNotices";
+import { Explanation } from "../components/Explanation";
 import { SyncCard } from "../components/SyncCard";
 import { VendorCard } from "../components/VendorCard";
 import { Empty, ErrorText, Loaded } from "../components/states";
@@ -66,6 +67,9 @@ function Compared({ document, me }: { document: Document; me: Me }) {
               closed={result.case?.closed_because ?? null}
               decision={result.decisions.find(({ decision }) => isFinal(decision))}
             />
+            {result.run.reasons.length > 0 && (
+              <Explanation document={document} run_id={result.run.id} me={me} />
+            )}
             {result.sync && <SyncCard sync={result.sync} id={document.id} me={me} />}
             {vendor}
             <Lines run={result.run} />

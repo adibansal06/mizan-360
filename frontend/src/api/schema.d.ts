@@ -814,6 +814,11 @@ export interface components {
          * @enum {string}
          */
         Action: "ask_supplier_corrected_invoice" | "ask_supplier_credit_note" | "ask_supplier_to_explain" | "wait_for_receipt" | "ask_warehouse" | "ask_procurement" | "ask_finance_manager" | "check_value_on_document" | "confirm_vendor";
+        /**
+         * Because
+         * @enum {string}
+         */
+        Because: "same_pan" | "similar_name";
         /** BlankIn */
         BlankIn: {
             /**
@@ -1353,6 +1358,16 @@ export interface components {
             error: components["schemas"]["ErrorDetail"];
         };
         /**
+         * ExplanationError
+         * @enum {string}
+         */
+        ExplanationError: "ai_unavailable" | "ai_not_configured" | "budget_exceeded" | "schema" | "result_changed" | "worker_crashed" | "internal_error";
+        /**
+         * ExplanationState
+         * @enum {string}
+         */
+        ExplanationState: "waiting" | "done" | "insufficient_evidence" | "unusable" | "failed";
+        /**
          * FailureReason
          * @description Why a document is `failed`. Fixed codes, which the screens turn into sentences.
          * @enum {string}
@@ -1472,9 +1487,9 @@ export interface components {
              */
             run_id: string;
             /** @description `insufficient_evidence`: nothing to explain it with, so the AI wasn't asked. `unusable`: the check left out every fact that the AI gave. */
-            state: components["schemas"]["State"];
+            state: components["schemas"]["ExplanationState"];
             /** @description Only for `failed`. */
-            error: components["schemas"]["Problem"] | null;
+            error: components["schemas"]["ExplanationError"] | null;
             /**
              * Out Of Date
              * @description There is a newer result. This isn't about it.
@@ -1513,7 +1528,17 @@ export interface components {
             /** Ids */
             ids: string[];
             /** Because */
-            because: components["schemas"]["mizan__investigation__check__Because"][];
+            because: components["schemas"]["LeftOutBecause"][];
+        };
+        /** LeftOutBecause */
+        LeftOutBecause: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "no_source" | "no_such_source" | "number_not_found" | "number_in_words" | "quote_not_found" | "says_approved" | "not_english";
+            /** Detail */
+            detail?: string | null;
         };
         /**
          * LineKind
@@ -1956,11 +1981,6 @@ export interface components {
             fingerprint: string;
         };
         /**
-         * Problem
-         * @enum {string}
-         */
-        Problem: "ai_unavailable" | "ai_not_configured" | "budget_exceeded" | "schema" | "result_changed" | "worker_crashed" | "internal_error";
-        /**
          * ReasonCode
          * @description Why another amount than the invoice's is approved.
          * @enum {string}
@@ -2188,16 +2208,11 @@ export interface components {
             /** Number */
             number: string | null;
         };
-        /**
-         * State
-         * @enum {string}
-         */
-        State: "waiting" | "done" | "insufficient_evidence" | "unusable" | "failed";
         /** SuggestionOut */
         SuggestionOut: {
             vendor: components["schemas"]["VendorOut"];
             /** @description `same_pan`: the same company with a new GST registration. `similar_name`: only a hint. */
-            because: components["schemas"]["mizan__vendor_links__Because"];
+            because: components["schemas"]["Because"];
         };
         /** SyncConflictOut */
         SyncConflictOut: {
@@ -2404,21 +2419,6 @@ export interface components {
          * @enum {string}
          */
         Way: "words" | "meaning" | "both";
-        /** Because */
-        mizan__investigation__check__Because: {
-            /**
-             * Code
-             * @enum {string}
-             */
-            code: "no_source" | "no_such_source" | "number_not_found" | "number_in_words" | "quote_not_found" | "says_approved" | "not_english";
-            /** Detail */
-            detail?: string | null;
-        };
-        /**
-         * Because
-         * @enum {string}
-         */
-        mizan__vendor_links__Because: "same_pan" | "similar_name";
     };
     responses: never;
     parameters: never;

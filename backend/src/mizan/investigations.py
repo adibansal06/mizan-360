@@ -18,7 +18,7 @@ from mizan.documents import UPLOAD_PATH, find_document
 from mizan.errors import ApiError, error_responses
 from mizan.investigation.check import Checked
 from mizan.investigation.evidence import Pack
-from mizan.investigation.job import JOB, Problem, State, job_key
+from mizan.investigation.job import JOB, ExplanationError, ExplanationState, job_key
 from mizan.models import Investigation, Invoice, User
 from mizan.policy import Permission
 from mizan.reconciliation import runs
@@ -32,11 +32,11 @@ Reader = Annotated[Principal, Depends(require(Permission.READ_RECORDS))]
 class InvestigationOut(BaseModel):
     id: UUID
     run_id: UUID = Field(description="The result that it explains.")
-    state: State = Field(
+    state: ExplanationState = Field(
         description="`insufficient_evidence`: nothing to explain it with, so the AI wasn't asked."
         " `unusable`: the check left out every fact that the AI gave."
     )
-    error: Problem | None = Field(description="Only for `failed`.")
+    error: ExplanationError | None = Field(description="Only for `failed`.")
     out_of_date: bool = Field(description="There is a newer result. This isn't about it.")
     evidence: Pack | None = Field(
         description="Collected by code. It can be there before the AI has answered, and after it"
@@ -63,8 +63,8 @@ def _invoice(db: Session, document_id: UUID) -> Invoice | None:
 def _show(db: Session, row: Investigation) -> InvestigationOut:
     newest = runs.current(db, row.invoice_id)
     return InvestigationOut(
-        id=row.id, run_id=row.run_id, state=State(row.state),
-        error=Problem(row.error) if row.error else None,
+        id=row.id, run_id=row.run_id, state=ExplanationState(row.state),
+        error=ExplanationError(row.error) if row.error else None,
         out_of_date=newest is None or newest.id != row.run_id,
         evidence=Pack.model_validate(row.evidence) if row.evidence else None,
         answer=Checked.model_validate(row.checked) if row.checked else None,
@@ -125,22 +125,24 @@ def ask_for_investigation(db: Db, principal: Asker, document_id: UUID) -> Invest
     asked_by = person.id if person else None
     db.execute(
         insert(Investigation)
-        .values(invoice_id=invoice.id, run_id=run.id, state=State.WAITING, asked_by=asked_by)
+        .values(
+            invoice_id=invoice.id, run_id=run.id, state=ExplanationState.WAITING, asked_by=asked_by
+        )
         .on_conflict_do_nothing(index_elements=["org_id", "run_id"])
     )
     # A second click waits here for the first one, and then finds its job.
     row = db.scalars(
         select(Investigation).where(Investigation.run_id == run.id).with_for_update()
     ).one()
-    if row.state not in (State.WAITING, State.DONE):
+    if row.state not in (ExplanationState.WAITING, ExplanationState.DONE):
         row.attempt += 1
-        row.state, row.asked_by, row.asked_at = State.WAITING, asked_by, func.now()
+        row.state, row.asked_by, row.asked_at = ExplanationState.WAITING, asked_by, func.now()
         row.error = row.evidence = row.answer = row.checked = row.finished_at = None
         row.keyword_only, row.model, row.prompt_version = False, None, None
         db.flush()
         db.refresh(row)
     payload = {"investigation_id": str(row.id), "attempt": row.attempt}
-    if row.state == State.WAITING and jobs.enqueue(
+    if row.state == ExplanationState.WAITING and jobs.enqueue(
         db, JOB, payload, org_id=principal.org_id, key=job_key(row)
     ):
         audit.record(

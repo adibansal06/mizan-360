@@ -840,7 +840,7 @@ class Investigation(Base):
     invoice_id: Mapped[UUID]
     run_id: Mapped[UUID]
     attempt: Mapped[int] = mapped_column(server_default=text("1"))
-    state: Mapped[str] = mapped_column(Text)  # mizan.investigation.job.State
+    state: Mapped[str] = mapped_column(Text)  # mizan.investigation.job.ExplanationState
     error: Mapped[str | None] = _text()
     evidence: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     answer: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))  # as it came
