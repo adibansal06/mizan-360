@@ -25,15 +25,18 @@ from mizan.models import (
     OauthCredential,
     ReconciliationRun,
     RuleConfigVersion,
+    TrackerConnection,
     Vendor,
     VendorIdentifier,
 )
 from mizan.policy import CLIENT_APP_PERMISSIONS, Permission, Role, is_allowed
 from mizan.policy_config import DEFAULT_POLICY
 from mizan.reconciliation import runs
+from mizan.tracker import layout_of
 from tests.conftest import as_app, csrf, log_in
 from tests.google import ACCOUNT, REFRESH_TOKEN, FakeGoogle
 from tests.pdfs import make_pdf
+from tests.sheet import ADDED, FILE, HEADERS
 
 pytestmark = pytest.mark.usefixtures("users")
 
@@ -69,6 +72,8 @@ class Access:
 
 DOCUMENT = "/api/v1/documents/{document_id}"
 GOOGLE = "/api/v1/integrations/google"
+TRACKER = "/api/v1/integrations/tracker"
+LAYOUT = layout_of([HEADERS + ADDED])
 UPLOADERS = frozenset({CLERK, MANAGER})
 RUN_ID = UUID("00000000-0000-4000-8000-0000000000aa")
 VENDOR_ID = UUID("00000000-0000-4000-8000-0000000000bb")
@@ -111,6 +116,17 @@ ROUTES = {
     ("post", f"{GOOGLE}/connect"): Access(frozenset({ADMIN}), apps=False),
     ("get", f"{GOOGLE}/callback"): Access(frozenset({ADMIN}), apps=False),
     ("post", f"{GOOGLE}/disconnect"): Access(frozenset({ADMIN}), apps=False),
+    ("post", f"{GOOGLE}/picker-token"): Access(frozenset({ADMIN}), apps=False),
+    ("get", TRACKER): Access(frozenset({ADMIN}), apps=False),
+    ("post", f"{TRACKER}/check"): Access(
+        frozenset({ADMIN}), apps=False, body={"spreadsheet_id": FILE}
+    ),
+    ("post", f"{TRACKER}/prepare"): Access(
+        frozenset({ADMIN}),
+        apps=False,
+        body={"spreadsheet_id": FILE, "sheet_id": 7, "fingerprint": LAYOUT.fingerprint},
+    ),
+    ("post", f"{TRACKER}/link"): Access(frozenset({ADMIN}), apps=False),
     ("get", f"{DOCUMENT}/vendor"): Access(frozenset(Role), apps=True),
     ("post", f"{DOCUMENT}/vendor/link"): Access(
         UPLOADERS, apps=False, body={"vendor_id": str(VENDOR_ID), "current_vendor_id": None}
@@ -172,13 +188,21 @@ def add_failed_document(engine: Engine, new_vendor: bool = False, type_known: bo
 
 
 def add_google(engine: Engine, fake: FakeGoogle) -> None:
-    """A connection, as if an admin had made it."""
+    """A connection and a prepared tracker, as if an admin had made them."""
+    fake.tab.grid, fake.tab.columns = [HEADERS + ADDED], 12
     with Session(engine) as db, db.begin():
         admin = db.execute(text("SELECT id, org_id FROM users WHERE role = 'admin'")).one()
         db.add(
             OauthCredential(
                 org_id=admin.org_id, status="connected", account_id="1", account_email=ACCOUNT,
                 refresh_token_encrypted=fake.google.encrypt(REFRESH_TOKEN), connected_by=admin.id,
+            )
+        )  # fmt: skip
+        db.add(
+            TrackerConnection(
+                org_id=admin.org_id, spreadsheet_id=FILE, spreadsheet_name="x", sheet_id=7,
+                sheet_title=fake.tab.title, column_map=dict(LAYOUT.columns),
+                header_fingerprint=LAYOUT.fingerprint, prepared_by=admin.id,
             )
         )  # fmt: skip
 

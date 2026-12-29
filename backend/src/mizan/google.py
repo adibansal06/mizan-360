@@ -6,10 +6,10 @@ it can quote what we sent. Call everything through `google_connection.Calls`, wh
 
 import base64
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import httpx2
 from cryptography.fernet import Fernet, InvalidToken
@@ -20,6 +20,7 @@ from mizan.external import CallFailed
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"  # noqa: S105 - an address
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
+SHEETS_URL = "https://sheets.googleapis.com/v4/spreadsheets"
 
 DRIVE_FILE = "https://www.googleapis.com/auth/drive.file"
 GMAIL_SEND = "https://www.googleapis.com/auth/gmail.send"
@@ -45,6 +46,29 @@ class Grant:
     def missing(self) -> list[str]:
         """The permissions that the person has unticked, by their short names."""
         return [scope.rpartition("/")[2] for scope in SCOPES if scope not in self.scopes]
+
+
+@dataclass(frozen=True)
+class Tab:
+    """One worksheet of a spreadsheet."""
+
+    sheet_id: int  # stays the same when a person renames the tab
+    title: str
+    columns: int
+
+
+def letters(column: int) -> str:
+    """0 is A, 26 is AA."""
+    name = ""
+    column += 1
+    while column:
+        column, rest = divmod(column - 1, 26)
+        name = chr(65 + rest) + name
+    return name
+
+
+def _tab_name(title: str) -> str:
+    return "'" + title.replace("'", "''") + "'"
 
 
 class Google:
@@ -136,6 +160,81 @@ class Google:
             "client_secret": secret.get_secret_value() if secret else None,
         }
         return self._send("POST", TOKEN_URL, TOKEN_SECONDS, data={**ours, **form})
+
+    # ---- Sheets. Rows and columns are counted from 0. ----
+
+    def open(self, access: str, file: str) -> tuple[str, list[Tab]]:
+        """The spreadsheet's name and its tabs."""
+        fields = "properties.title,sheets.properties(sheetId,title,sheetType,gridProperties)"
+        found = self._sheets("GET", f"/{file}", access, params={"fields": fields})
+        tabs = [each["properties"] for each in found.get("sheets", [])]
+        return found["properties"]["title"], [
+            Tab(tab.get("sheetId", 0), tab["title"], tab["gridProperties"]["columnCount"])
+            for tab in tabs
+            if tab.get("sheetType", "GRID") == "GRID" and "gridProperties" in tab
+        ]
+
+    def read(self, access: str, file: str, tab: str) -> list[list[str]]:
+        """Every cell as a person sees it, in one answer, so it is one moment of the sheet."""
+        where = quote(_tab_name(tab), safe="")
+        found = self._sheets("GET", f"/{file}/values/{where}", access)
+        return [[str(cell) for cell in row] for row in found.get("values", [])]
+
+    def write(self, access: str, file: str, tab: str, cells: Mapping[tuple[int, int], str]) -> None:
+        """All of these cells or none. RAW: Google stores the text, and never runs it."""
+        data = [
+            {"range": f"{_tab_name(tab)}!{letters(column)}{row + 1}", "values": [[value]]}
+            for (row, column), value in cells.items()
+        ]
+        body = {"valueInputOption": "RAW", "data": data}
+        self._sheets("POST", f"/{file}/values:batchUpdate", access, json=body)
+
+    def append(self, access: str, file: str, tab: str, row: Sequence[str | None]) -> None:
+        """A new row below the table. Google finds the place, so it can't land on another row."""
+        where = quote(_tab_name(tab), safe="")
+        self._sheets(
+            "POST", f"/{file}/values/{where}:append", access, json={"values": [list(row)]},
+            params={"valueInputOption": "RAW", "insertDataOption": "INSERT_ROWS"},
+        )  # fmt: skip
+
+    def add_columns(
+        self, access: str, file: str, tab: Tab, start: int, headers: Sequence[str], hide: int
+    ) -> None:
+        """Writes these headers from column `start` on, and hides one column. All or nothing."""
+        requests: list[dict[str, Any]] = []
+        if (more := start + len(headers) - tab.columns) > 0:
+            where = {"sheetId": tab.sheet_id, "dimension": "COLUMNS", "length": more}
+            requests.append({"appendDimension": where})
+        if headers:
+            cells = [{"userEnteredValue": {"stringValue": header}} for header in headers]
+            first = {"sheetId": tab.sheet_id, "rowIndex": 0, "columnIndex": start}
+            requests.append(
+                {
+                    "updateCells": {
+                        "start": first,
+                        "rows": [{"values": cells}],
+                        "fields": "userEnteredValue",
+                    }
+                }
+            )
+        span = {
+            "sheetId": tab.sheet_id, "dimension": "COLUMNS", "startIndex": hide,
+            "endIndex": hide + 1,
+        }  # fmt: skip
+        requests.append(
+            {
+                "updateDimensionProperties": {
+                    "range": span,
+                    "properties": {"hiddenByUser": True},
+                    "fields": "hiddenByUser",
+                }
+            }
+        )
+        self._sheets("POST", f"/{file}:batchUpdate", access, json={"requests": requests})
+
+    def _sheets(self, method: str, path: str, access: str, **more: Any) -> dict[str, Any]:
+        headers = {"Authorization": f"Bearer {access}"}
+        return self._send(method, SHEETS_URL + path, SHEETS_SECONDS, headers=headers, **more)
 
     # ---- One request ----
 

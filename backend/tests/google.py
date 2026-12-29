@@ -13,6 +13,7 @@ from cryptography.fernet import Fernet
 
 from mizan.config import GoogleSettings
 from mizan.google import Google
+from tests.sheet import FakeSheets, Tab
 
 CLIENT_ID = "fake-client-id.apps.googleusercontent.com"
 CLIENT_SECRET = "fake-client-secret-Zq81"
@@ -23,7 +24,6 @@ CODE = "fake-code-Zq85"
 KEY = Fernet.generate_key().decode()
 REDIRECT = "http://localhost:8000/api/v1/integrations/google/callback"
 ACCOUNT = "tracker.owner@example.com"
-FILE = "1fakeSpreadsheetId_0123456789"
 # What must never be seen in a log, an error, an audit event, an API answer or the database.
 SECRETS = (CLIENT_SECRET, REFRESH_TOKEN, ACCESS_TOKEN, CODE, KEY)
 
@@ -49,6 +49,8 @@ def google_settings(**changes: Any) -> GoogleSettings:
 
 class FakeGoogle:
     def __init__(self) -> None:
+        self.sheets = FakeSheets()
+        self.can_open = True
         self.calls: list[str] = []  # such as "token.refresh"
         self.sent: list[dict[str, Any]] = []  # the forms and bodies, in the same order
         self.scopes = ALL_SCOPES
@@ -61,6 +63,10 @@ class FakeGoogle:
         self.google = Google(
             google_settings(), http=httpx2.Client(transport=httpx2.MockTransport(self._answer))
         )
+
+    @property
+    def tab(self) -> Tab:
+        return self.sheets.tabs[0]
 
     def count(self, operation: str) -> int:
         return self.calls.count(operation)
@@ -92,9 +98,16 @@ class FakeGoogle:
                 return "token.revoke", form
             is_code = form["grant_type"] == "authorization_code"
             return ("token.exchange" if is_code else "token.refresh"), form
-        raise AssertionError(f"Not expected: {request.method} {url.netloc}{url.path}")
+        assert url.netloc == "sheets.googleapis.com", url.netloc
+        return self.sheets.what(request)
 
     def _do(self, operation: str, sent: dict[str, Any], request: httpx2.Request) -> httpx2.Response:
+        if operation.startswith("sheets."):
+            if request.headers["Authorization"] != f"Bearer {ACCESS_TOKEN}" or self.is_withdrawn:
+                return httpx2.Response(401, json={"error": {"status": "UNAUTHENTICATED"}})
+            if not self.can_open:
+                return httpx2.Response(404, json={"error": {"status": "NOT_FOUND"}})
+            return httpx2.Response(200, json=self.sheets.do(operation, sent))
         if operation == "token.exchange":
             assert (sent["client_id"], sent["client_secret"]) == (CLIENT_ID, CLIENT_SECRET)
             assert sent["redirect_uri"] == REDIRECT

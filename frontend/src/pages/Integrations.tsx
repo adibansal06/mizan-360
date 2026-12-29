@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import type { components } from "../api/schema";
 import type { Me } from "../auth";
+import { TrackerCard } from "../components/TrackerCard";
 import { ErrorText, Loaded } from "../components/states";
 import { Badge, Button, Card, Notice, Page } from "../components/ui";
 import { moment } from "../format";
@@ -49,9 +50,14 @@ function CameBack() {
 function Connection() {
   const query = useGoogle();
   return (
-    <Card title="Google">
-      <Loaded query={query}>{(google) => <GoogleState google={google} />}</Loaded>
-    </Card>
+    <>
+      <Card title="Google">
+        <Loaded query={query}>{(google) => <GoogleState google={google} />}</Loaded>
+      </Card>
+      {query.data && (query.data.set_up || query.data.state !== "not_connected") && (
+        <TrackerCard canUseGoogle={query.data.set_up && query.data.state === "connected"} />
+      )}
+    </>
   );
 }
 

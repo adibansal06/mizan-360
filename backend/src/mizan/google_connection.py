@@ -36,10 +36,14 @@ class Calls:
         self.google = google
         self._engine, self._org_id = engine, org_id
 
+    def session(self) -> Session:
+        db = Session(self._engine)
+        scope_to_org(db, self._org_id)
+        return db
+
     def do[T](self, operation: str, call: Callable[[], T]) -> T:
         def finish(outcome: Outcome[T]) -> None:
-            with Session(self._engine) as db:
-                scope_to_org(db, self._org_id)
+            with self.session() as db:
                 db.add(
                     IntegrationCall(
                         provider="google", operation=operation, status=outcome.status,
@@ -117,11 +121,10 @@ def disconnect(db: Session, calls: Calls, credential: OauthCredential) -> bool:
 
 
 def access_token(db: Session, calls: Calls, scope: str = DRIVE_FILE) -> str:
-    """Raises NeedsReconnect, and remembers it in the caller's transaction."""
+    """Raises NeedsReconnect, and remembers it, also if the caller's work is undone."""
     credential = current(db)
     if credential is None or credential.status != "connected" or not calls.google.is_set_up:
         raise NeedsReconnect
-    used = credential.refresh_token_encrypted
     token = _token_of(calls.google, credential)
     if token:
         try:
@@ -129,10 +132,46 @@ def access_token(db: Session, calls: Calls, scope: str = DRIVE_FILE) -> str:
         except CallFailed as exc:
             if exc.kind != "expired":
                 raise
-    # Only this permission: the admin may have connected again in the meantime.
-    db.execute(
-        update(OauthCredential)
-        .where(OauthCredential.id == credential.id, OauthCredential.refresh_token_encrypted == used)
-        .values(status="needs_reconnect", updated_at=func.now())
-    )
+    _remember_the_end(calls, credential)
     raise NeedsReconnect
+
+
+def _remember_the_end(calls: Calls, credential: OauthCredential) -> None:
+    """Only of this permission: the admin may have connected again in the meantime."""
+    ended = credential.refresh_token_encrypted
+    with calls.session() as db:
+        db.execute(
+            update(OauthCredential)
+            .where(
+                OauthCredential.id == credential.id,
+                OauthCredential.refresh_token_encrypted == ended,
+            )
+            .values(status="needs_reconnect", updated_at=func.now())
+        )
+        db.commit()
+
+
+class Access:
+    """One piece of work with Google, such as writing one decision to the tracker."""
+
+    def __init__(self, db: Session, calls: Calls) -> None:
+        self._db, self._calls = db, calls
+        self._token = access_token(db, calls)
+
+    def do[T](self, operation: str, call: Callable[[Google, str], T]) -> T:
+        """If Google refuses the token it is renewed, once. Raises NeedsReconnect after that."""
+        google = self._calls.google
+        try:
+            return self._calls.do(operation, lambda: call(google, self._token))
+        except CallFailed as exc:
+            if exc.kind != "not_authorised":
+                raise
+        self._token = access_token(self._db, self._calls)
+        try:
+            return self._calls.do(operation, lambda: call(google, self._token))
+        except CallFailed as exc:
+            if exc.kind != "not_authorised":
+                raise
+        if credential := current(self._db):
+            _remember_the_end(self._calls, credential)
+        raise NeedsReconnect

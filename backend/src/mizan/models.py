@@ -6,6 +6,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -822,7 +823,8 @@ class Case(Base):
     org_id: Mapped[UUID] = _org()
     invoice_id: Mapped[UUID]
     status: Mapped[str] = mapped_column(Text, server_default="open")
-    # The codes of the reasons it was open for, when it closed by itself.
+    # The codes of the reasons it was open for, when it closed by itself. Empty: it never was open,
+    # and exists because its invoice was linked to a row of the tracker.
     closed_because: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = _now()
@@ -961,3 +963,62 @@ class IntegrationCall(Base):
     latency_ms: Mapped[int]
     request_id: Mapped[str | None] = _text()
     created_at: Mapped[datetime] = _now()
+
+
+# ---- The tracker (mizan.tracker) ----
+
+
+class TrackerConnection(Base):
+    """A worksheet that the admin has chosen and prepared. One is in use: the others were replaced
+    by it. `paused`: its headers have changed, so nothing is written until the admin confirms."""
+
+    __tablename__ = "tracker_connections"
+    __table_args__ = (
+        _link("prepared_by", "users"),
+        CheckConstraint("status IN ('ready', 'paused')", name="status"),
+        UniqueConstraint("org_id", "id"),
+        Index(
+            "uq_tracker_connections_one_in_use", "org_id", unique=True,
+            postgresql_where=text("replaced_at IS NULL"),
+        ),
+    )  # fmt: skip
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    spreadsheet_id: Mapped[str] = mapped_column(Text)
+    spreadsheet_name: Mapped[str] = mapped_column(Text)
+    sheet_id: Mapped[int] = mapped_column(BigInteger)
+    sheet_title: Mapped[str] = mapped_column(Text)
+    column_map: Mapped[dict[str, Any]] = _json()  # our name for a column -> its number, from 0
+    header_fingerprint: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default="ready")
+    prepared_by: Mapped[UUID]
+    prepared_at: Mapped[datetime] = _now()
+    replaced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _now()
+
+
+class TrackerRow(Base):
+    """A row of the tracker that belongs to a case. The sheet holds the case's id in a hidden cell,
+    and only that finds the row again."""
+
+    __tablename__ = "tracker_rows"
+    __table_args__ = (
+        _link("connection_id", "tracker_connections"),
+        _link("case_id", "cases"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "connection_id", "case_id"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    connection_id: Mapped[UUID]
+    case_id: Mapped[UUID]
+    # Mizan's own columns: what stood there when the row was linked or read again, and what Mizan
+    # has written since. A cell that holds neither was changed by a person.
+    last_seen_values: Mapped[dict[str, Any]] = _json()
+    last_written_values: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, server_default=text("'{}'::jsonb")
+    )
+    created_by_mizan: Mapped[bool]
+    linked_at: Mapped[datetime] = _now()

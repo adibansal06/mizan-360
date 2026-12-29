@@ -1795,7 +1795,7 @@
           "integrations"
         ],
         "summary": "Disconnect Google",
-        "description": "Withdraws the permission at Google too. Decisions keep working. 409 `not_connected` · 503\n`google_unavailable`: nothing has changed.",
+        "description": "Withdraws the permission at Google too. Decisions keep working. 409 `not_connected` · 503\n`google_unavailable`: Mizan still has the permission, so try again.",
         "operationId": "disconnect_api_v1_integrations_google_disconnect_post",
         "responses": {
           "200": {
@@ -1804,6 +1804,304 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DisconnectOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/google/picker-token": {
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Get a token for Google's file picker",
+        "description": "Google's picker runs in the browser and needs an access token there. Each one works for at\nmost an hour, and only for files that the person chooses.",
+        "operationId": "picker_token_api_v1_integrations_google_picker_token_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickerOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/tracker": {
+      "get": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "See the tracker",
+        "description": "Null: none was chosen yet.",
+        "operationId": "get_tracker_api_v1_integrations_tracker_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TrackerOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Tracker Api V1 Integrations Tracker Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/tracker/check": {
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Look at a spreadsheet before using it",
+        "description": "Writes nothing. 409: `needs_reconnect` · `tracker_unreachable` (choose it again in the\npicker) · `google_api_disabled` · `google_refused`. 503 `google_unavailable`.",
+        "operationId": "check_tracker_api_v1_integrations_tracker_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/tracker/prepare": {
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Confirm: add Mizan's columns and use this tracker",
+        "description": "Adds exactly what the look named, and hides the key column. 409, also: `layout_changed` since\nthat look · `headers_not_right`.",
+        "operationId": "prepare_tracker_api_v1_integrations_tracker_prepare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/tracker/link": {
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Link the tracker's rows to invoices",
+        "description": "Only to invoices that Mizan already has: the same number and vendor. It writes the hidden key\nand no other cell, and can be repeated. 409, also: `no_tracker` · `layout_changed`.",
+        "operationId": "link_rows_api_v1_integrations_tracker_link_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkOut"
                 }
               }
             }
@@ -2107,7 +2405,7 @@
               }
             ],
             "title": "Closed Because",
-            "description": "Only when `closed`: the codes of the reasons it was open for."
+            "description": "Only when `closed`: the codes of the reasons it was open for. Empty: it never was open."
           },
           "created_at": {
             "type": "string",
@@ -3589,6 +3887,53 @@
         ],
         "title": "LinkIn"
       },
+      "LinkOut": {
+        "properties": {
+          "read": {
+            "type": "integer",
+            "title": "Read",
+            "description": "Rows with something in them."
+          },
+          "linked": {
+            "type": "integer",
+            "title": "Linked",
+            "description": "Rows that belong to an invoice in Mizan now."
+          },
+          "newly_linked": {
+            "type": "integer",
+            "title": "Newly Linked",
+            "description": "Of those, the ones that were linked just now."
+          },
+          "not_found": {
+            "type": "integer",
+            "title": "Not Found",
+            "description": "Mizan has no such invoice. Nothing was created."
+          },
+          "unclear": {
+            "type": "integer",
+            "title": "Unclear",
+            "description": "More than one fit, another order, a copied row or a changed key. Not linked."
+          },
+          "unclear_rows": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unclear Rows",
+            "description": "The first 20 of them, as numbered in the sheet."
+          }
+        },
+        "type": "object",
+        "required": [
+          "read",
+          "linked",
+          "newly_linked",
+          "not_found",
+          "unclear",
+          "unclear_rows"
+        ],
+        "title": "LinkOut"
+      },
       "LinkStatus": {
         "type": "string",
         "enum": [
@@ -3726,6 +4071,144 @@
         ],
         "title": "ListedDocument"
       },
+      "LookIn": {
+        "properties": {
+          "spreadsheet_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{10,200}$",
+            "title": "Spreadsheet Id",
+            "description": "From the file picker."
+          },
+          "sheet_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet Id",
+            "description": "The tab. Needed only if there are several."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "spreadsheet_id"
+        ],
+        "title": "LookIn"
+      },
+      "LookOut": {
+        "properties": {
+          "spreadsheet_id": {
+            "type": "string",
+            "title": "Spreadsheet Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "tabs": {
+            "items": {
+              "$ref": "#/components/schemas/TabOut"
+            },
+            "type": "array",
+            "title": "Tabs"
+          },
+          "sheet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet Id",
+            "description": "Null: choose one of `tabs` first."
+          },
+          "tab": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tab"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing",
+            "description": "Headers that the first row must have."
+          },
+          "repeated": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Repeated",
+            "description": "Headers that stand there more than once."
+          },
+          "unnamed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unnamed",
+            "description": "Columns without a header, by their letters."
+          },
+          "will_add": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Will Add",
+            "description": "The columns that Confirm adds, on the right."
+          },
+          "already_there": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Already There",
+            "description": "Of Mizan's own columns."
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint",
+            "description": "Send it with Confirm."
+          }
+        },
+        "type": "object",
+        "required": [
+          "spreadsheet_id",
+          "name",
+          "tabs",
+          "sheet_id",
+          "tab",
+          "missing",
+          "repeated",
+          "unnamed",
+          "will_add",
+          "already_there",
+          "fingerprint"
+        ],
+        "title": "LookOut"
+      },
       "Mark": {
         "type": "string",
         "enum": [
@@ -3858,6 +4341,58 @@
           "HOLD"
         ],
         "title": "Outcome"
+      },
+      "PickerOut": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token",
+            "description": "For the file picker only. Never keep it."
+          },
+          "api_key": {
+            "type": "string",
+            "title": "Api Key"
+          },
+          "app_id": {
+            "type": "string",
+            "title": "App Id",
+            "description": "The number of Mizan's Google Cloud project."
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "api_key",
+          "app_id"
+        ],
+        "title": "PickerOut"
+      },
+      "PrepareIn": {
+        "properties": {
+          "spreadsheet_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{10,200}$",
+            "title": "Spreadsheet Id"
+          },
+          "sheet_id": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sheet Id"
+          },
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint",
+            "description": "From the look that the admin confirms."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "spreadsheet_id",
+          "sheet_id",
+          "fingerprint"
+        ],
+        "title": "PrepareIn"
       },
       "ReasonCode": {
         "type": "string",
@@ -4214,6 +4749,71 @@
           "because"
         ],
         "title": "SuggestionOut"
+      },
+      "TabOut": {
+        "properties": {
+          "sheet_id": {
+            "type": "integer",
+            "title": "Sheet Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sheet_id",
+          "title"
+        ],
+        "title": "TabOut"
+      },
+      "TrackerOut": {
+        "properties": {
+          "spreadsheet_id": {
+            "type": "string",
+            "title": "Spreadsheet Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "tab": {
+            "type": "string",
+            "title": "Tab"
+          },
+          "sheet_id": {
+            "type": "integer",
+            "title": "Sheet Id"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TrackerState",
+            "description": "`paused`: its headers have changed, so nothing is written until an admin looks at it and confirms again."
+          },
+          "prepared_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Prepared At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "spreadsheet_id",
+          "name",
+          "tab",
+          "sheet_id",
+          "state",
+          "prepared_at"
+        ],
+        "title": "TrackerOut"
+      },
+      "TrackerState": {
+        "type": "string",
+        "enum": [
+          "ready",
+          "paused"
+        ],
+        "title": "TrackerState"
       },
       "TypeChoice": {
         "properties": {

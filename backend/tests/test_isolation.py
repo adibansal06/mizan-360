@@ -549,6 +549,9 @@ def test_another_clients_google_connection_is_never_seen_or_used(
         log_in(client, "admin-b")
         found = client.get(google).json()
         assert (found["state"], found["account"]) == ("not_connected", None)
+        assert client.get("/api/v1/integrations/tracker").json() is None
+        link = client.post("/api/v1/integrations/tracker/link", headers=csrf(client))
+        assert link.status_code == 409
         done = client.post(f"{google}/disconnect", headers=csrf(client))
         assert done.status_code == 409
         log_in(client, "admin-a")

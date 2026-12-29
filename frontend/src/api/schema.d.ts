@@ -515,9 +515,113 @@ export interface paths {
         /**
          * Disconnect Google
          * @description Withdraws the permission at Google too. Decisions keep working. 409 `not_connected` · 503
-         *     `google_unavailable`: nothing has changed.
+         *     `google_unavailable`: Mizan still has the permission, so try again.
          */
         post: operations["disconnect_api_v1_integrations_google_disconnect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/google/picker-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a token for Google's file picker
+         * @description Google's picker runs in the browser and needs an access token there. Each one works for at
+         *     most an hour, and only for files that the person chooses.
+         */
+        post: operations["picker_token_api_v1_integrations_google_picker_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/tracker": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See the tracker
+         * @description Null: none was chosen yet.
+         */
+        get: operations["get_tracker_api_v1_integrations_tracker_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/tracker/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look at a spreadsheet before using it
+         * @description Writes nothing. 409: `needs_reconnect` · `tracker_unreachable` (choose it again in the
+         *     picker) · `google_api_disabled` · `google_refused`. 503 `google_unavailable`.
+         */
+        post: operations["check_tracker_api_v1_integrations_tracker_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/tracker/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm: add Mizan's columns and use this tracker
+         * @description Adds exactly what the look named, and hides the key column. 409, also: `layout_changed` since
+         *     that look · `headers_not_right`.
+         */
+        post: operations["prepare_tracker_api_v1_integrations_tracker_prepare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/tracker/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link the tracker's rows to invoices
+         * @description Only to invoices that Mizan already has: the same number and vendor. It writes the hidden key
+         *     and no other cell, and can be repeated. 409, also: `no_tracker` · `layout_changed`.
+         */
+        post: operations["link_rows_api_v1_integrations_tracker_link_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -642,7 +746,7 @@ export interface components {
             status: components["schemas"]["CaseStatus"];
             /**
              * Closed Because
-             * @description Only when `closed`: the codes of the reasons it was open for.
+             * @description Only when `closed`: the codes of the reasons it was open for. Empty: it never was open.
              */
             closed_because: string[] | null;
             /**
@@ -1214,6 +1318,39 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** LinkOut */
+        LinkOut: {
+            /**
+             * Read
+             * @description Rows with something in them.
+             */
+            read: number;
+            /**
+             * Linked
+             * @description Rows that belong to an invoice in Mizan now.
+             */
+            linked: number;
+            /**
+             * Newly Linked
+             * @description Of those, the ones that were linked just now.
+             */
+            newly_linked: number;
+            /**
+             * Not Found
+             * @description Mizan has no such invoice. Nothing was created.
+             */
+            not_found: number;
+            /**
+             * Unclear
+             * @description More than one fit, another order, a copied row or a changed key. Not linked.
+             */
+            unclear: number;
+            /**
+             * Unclear Rows
+             * @description The first 20 of them, as numbered in the sheet.
+             */
+            unclear_rows: number[];
+        };
         /**
          * LinkStatus
          * @enum {string}
@@ -1269,6 +1406,65 @@ export interface components {
             /** @description The last decision about an invoice. Null: nobody has decided yet. */
             decision: components["schemas"]["Decision"] | null;
         };
+        /** LookIn */
+        LookIn: {
+            /**
+             * Spreadsheet Id
+             * @description From the file picker.
+             */
+            spreadsheet_id: string;
+            /**
+             * Sheet Id
+             * @description The tab. Needed only if there are several.
+             */
+            sheet_id?: number | null;
+        };
+        /** LookOut */
+        LookOut: {
+            /** Spreadsheet Id */
+            spreadsheet_id: string;
+            /** Name */
+            name: string;
+            /** Tabs */
+            tabs: components["schemas"]["TabOut"][];
+            /**
+             * Sheet Id
+             * @description Null: choose one of `tabs` first.
+             */
+            sheet_id: number | null;
+            /** Tab */
+            tab: string | null;
+            /**
+             * Missing
+             * @description Headers that the first row must have.
+             */
+            missing: string[];
+            /**
+             * Repeated
+             * @description Headers that stand there more than once.
+             */
+            repeated: string[];
+            /**
+             * Unnamed
+             * @description Columns without a header, by their letters.
+             */
+            unnamed: string[];
+            /**
+             * Will Add
+             * @description The columns that Confirm adds, on the right.
+             */
+            will_add: string[];
+            /**
+             * Already There
+             * @description Of Mizan's own columns.
+             */
+            already_there: string[];
+            /**
+             * Fingerprint
+             * @description Send it with Confirm.
+             */
+            fingerprint: string | null;
+        };
         /**
          * Mark
          * @enum {string}
@@ -1317,6 +1513,33 @@ export interface components {
          * @enum {string}
          */
         Outcome: "MATCHED" | "MATCHED_WITHIN_TOLERANCE" | "NEEDS_REVIEW" | "INCOMPLETE" | "MISMATCH" | "HOLD";
+        /** PickerOut */
+        PickerOut: {
+            /**
+             * Access Token
+             * @description For the file picker only. Never keep it.
+             */
+            access_token: string;
+            /** Api Key */
+            api_key: string;
+            /**
+             * App Id
+             * @description The number of Mizan's Google Cloud project.
+             */
+            app_id: string;
+        };
+        /** PrepareIn */
+        PrepareIn: {
+            /** Spreadsheet Id */
+            spreadsheet_id: string;
+            /** Sheet Id */
+            sheet_id: number;
+            /**
+             * Fingerprint
+             * @description From the look that the admin confirms.
+             */
+            fingerprint: string;
+        };
         /**
          * ReasonCode
          * @description Why another amount than the invoice's is approved.
@@ -1464,6 +1687,36 @@ export interface components {
             /** @description `same_pan`: the same company with a new GST registration. `similar_name`: only a hint. */
             because: components["schemas"]["Because"];
         };
+        /** TabOut */
+        TabOut: {
+            /** Sheet Id */
+            sheet_id: number;
+            /** Title */
+            title: string;
+        };
+        /** TrackerOut */
+        TrackerOut: {
+            /** Spreadsheet Id */
+            spreadsheet_id: string;
+            /** Name */
+            name: string;
+            /** Tab */
+            tab: string;
+            /** Sheet Id */
+            sheet_id: number;
+            /** @description `paused`: its headers have changed, so nothing is written until an admin looks at it and confirms again. */
+            state: components["schemas"]["TrackerState"];
+            /**
+             * Prepared At
+             * Format: date-time
+             */
+            prepared_at: string;
+        };
+        /**
+         * TrackerState
+         * @enum {string}
+         */
+        TrackerState: "ready" | "paused";
         /** TypeChoice */
         TypeChoice: {
             doc_type: components["schemas"]["DocumentType"];
@@ -2904,6 +3157,258 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DisconnectOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    picker_token_api_v1_integrations_google_picker_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickerOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_tracker_api_v1_integrations_tracker_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerOut"] | null;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    check_tracker_api_v1_integrations_tracker_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    prepare_tracker_api_v1_integrations_tracker_prepare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepareIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    link_rows_api_v1_integrations_tracker_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkOut"];
                 };
             };
             /** @description Unauthorized */

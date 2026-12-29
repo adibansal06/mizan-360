@@ -122,7 +122,8 @@ class CaseOut(BaseModel):
         " approved it. It opens again if a later result doesn't match."
     )
     closed_because: list[str] | None = Field(
-        description="Only when `closed`: the codes of the reasons it was open for."
+        description="Only when `closed`: the codes of the reasons it was open for. Empty: it never"
+        " was open."
     )
     created_at: datetime
     updated_at: datetime

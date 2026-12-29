@@ -4,7 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import type { components } from "../api/schema";
 import { leave } from "../integrations";
+import { pickSpreadsheet } from "../picker";
 import { ADMIN, CLERK, MANAGER, open, refuse, reply, requests } from "../testing";
+
+vi.mock("../picker", async (original) => ({
+  ...(await original<typeof import("../picker")>()),
+  pickSpreadsheet: vi.fn(),
+}));
 
 type Google = components["schemas"]["GoogleOut"];
 
@@ -23,9 +29,10 @@ const NOT_CONNECTED = google({
   state: "not_connected", account: null, connected_at: null, connected_by: null, ends_at: null,
 });
 
-function show(answer: Google, path = "/integrations") {
+function show(answer: Google, path = "/integrations", tracker: unknown = null) {
   reply("GET me", 200, ADMIN);
   reply("GET google", 200, answer);
+  reply("GET tracker", 200, tracker);
   open(path);
 }
 const button = (name: string) => screen.queryByRole("button", { name });
@@ -93,4 +100,69 @@ test.each([CLERK, MANAGER])("$role can't open it, and doesn't see it in the menu
   await screen.findByText(/Only an admin can connect/);
   expect(screen.queryByRole("link", { name: "Integrations" })).toBeNull();
   expect(requests("GET google")).toHaveLength(0);
+});
+
+// ---- The tracker ----
+
+const look = (changes: object = {}) => ({
+  spreadsheet_id: "file-1", name: "AP tracker", tabs: [{ sheet_id: 0, title: "Pending" }],
+  sheet_id: 0, tab: "Pending", missing: [], repeated: [], unnamed: [],
+  will_add: ["Resolution", "mizan_case_id"], already_there: [], fingerprint: "abc", ...changes,
+});
+const TRACKER = {
+  spreadsheet_id: "file-1", name: "AP tracker", tab: "Pending", sheet_id: 0, state: "ready",
+  prepared_at: "2026-12-29T05:00:00Z",
+};
+
+test("the admin sees what will be added, and only Confirm adds it", async () => {
+  vi.mocked(pickSpreadsheet).mockResolvedValue("file-1");
+  show(google());
+  reply("POST check", 200, look());
+  await userEvent.click(await screen.findByRole("button", { name: "Choose the tracker" }));
+  await screen.findByText(/will add these columns on the right: Resolution, mizan_case_id/);
+  expect(await requests("POST check")[0]!.json()).toEqual({ spreadsheet_id: "file-1" });
+  expect(requests("POST prepare")).toHaveLength(0);
+  reply("POST prepare", 200, TRACKER);
+  reply("GET google", 200, google());
+  reply("GET tracker", 200, TRACKER);
+  await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+  await screen.findByText("In use");
+  expect(await requests("POST prepare")[0]!.json()).toEqual({
+    spreadsheet_id: "file-1", sheet_id: 0, fingerprint: "abc",
+  });
+});
+
+test("missing headers are named, and there is no Confirm", async () => {
+  vi.mocked(pickSpreadsheet).mockResolvedValue("file-1");
+  show(google());
+  reply("POST check", 200, look({ missing: ["PO No."] }));
+  await userEvent.click(await screen.findByRole("button", { name: "Choose the tracker" }));
+  await screen.findByText("These headers are missing: PO No..");
+  expect(button("Confirm")).toBeNull();
+});
+
+test("closing the picker changes nothing", async () => {
+  vi.mocked(pickSpreadsheet).mockResolvedValue(null);
+  show(google());
+  await userEvent.click(await screen.findByRole("button", { name: "Choose the tracker" }));
+  await waitFor(() => expect(button("Choose the tracker")!.hasAttribute("disabled")).toBe(false));
+  expect(requests("POST check")).toHaveLength(0);
+});
+
+test("linking shows the counts and the unclear rows", async () => {
+  show(google(), "/integrations", TRACKER);
+  reply("POST link", 200, {
+    read: 5, linked: 2, newly_linked: 1, not_found: 1, unclear: 2, unclear_rows: [3, 6],
+  });
+  await userEvent.click(await screen.findByRole("button", { name: "Link the rows" }));
+  await screen.findByText(/5 rows read: 2 linked \(1 new\), 1 not found in Mizan, 2 unclear/);
+  expect(text()).toContain("row 3, 6.");
+});
+
+test("a paused tracker offers to look at it again", async () => {
+  show(google(), "/integrations", { ...TRACKER, state: "paused" });
+  reply("POST check", 200, look({ will_add: [] }));
+  await userEvent.click(await screen.findByRole("button", { name: "Look at it again" }));
+  await screen.findByText("All of Mizan's columns are there already.");
+  expect(button("Link the rows")).toBeNull();
 });
