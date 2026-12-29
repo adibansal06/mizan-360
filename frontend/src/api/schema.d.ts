@@ -126,7 +126,7 @@ export interface paths {
          *     The same file is never saved twice: sending it again returns the existing document with 200.
          *
          *     Refusals: 413 `too_large` · 415 `unsupported_file` · 422 `too_many_pages`, `too_many_pixels`,
-         *     `password_protected`, `damaged_file`, `credit_note_not_supported`.
+         *     `password_protected`, `damaged_file`, `credit_note_not_supported`, `policy_document`.
          */
         post: operations["upload_document_api_v1_documents_post"];
         delete?: never;

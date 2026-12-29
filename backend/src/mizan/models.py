@@ -1,5 +1,6 @@
 """Database tables. Every change here needs a migration (a test checks this)."""
 
+from collections.abc import Sequence
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
@@ -8,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    Computed,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -20,8 +22,10 @@ from sqlalchemy import (
     text,
     true,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
+from sqlalchemy.dialects.postgresql.base import ischema_names
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.types import UserDefinedType
 
 from mizan.db import Base
 from mizan.migrations.isolation import CURRENT_ORG
@@ -1064,3 +1068,119 @@ class SheetSyncRecord(Base):
     written_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = _now()
+
+
+# ---- Policy search (mizan.search) ----
+
+
+class Vector(UserDefinedType[Sequence[float]]):
+    """pgvector's type. Reading one back isn't needed: Postgres does the comparing."""
+
+    cache_ok = True
+
+    def __init__(self, dimensions: int | None = None) -> None:
+        self.dimensions = dimensions
+
+    def get_col_spec(self, **_: Any) -> str:
+        return f"vector({self.dimensions})"
+
+    def bind_processor(self, dialect: Any) -> Any:
+        return lambda numbers: None if numbers is None else vector_text(numbers)
+
+
+def vector_text(numbers: Sequence[float]) -> str:
+    return "[" + ",".join(map(repr, numbers)) + "]"
+
+
+ischema_names["vector"] = Vector  # so that Alembic knows the type when it compares
+
+
+class TextChunk(Base):
+    """One section of a policy document, on one page. Never changed."""
+
+    __tablename__ = "text_chunks"
+    __table_args__ = (
+        _link("document_id", "documents"),
+        _link("vendor_id", "vendors"),
+        CheckConstraint("page_no >= 1", name="page_no"),
+        CheckConstraint("valid_to >= valid_from", name="valid"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "document_id", "chunker_version", "position"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    document_id: Mapped[UUID]
+    chunker_version: Mapped[str] = mapped_column(Text)
+    position: Mapped[int]  # in the document, from 1
+    page_no: Mapped[int]
+    title: Mapped[str] = mapped_column(Text)  # the document's
+    heading: Mapped[str] = mapped_column(Text)
+    text: Mapped[str] = mapped_column(Text)  # from the PDF itself, never from an AI
+    document_version: Mapped[int]
+    valid_from: Mapped[date]
+    valid_to: Mapped[date | None]  # the last day; null: no end
+    vendor_id: Mapped[UUID | None]  # null: for every vendor
+    words: Mapped[Any] = mapped_column(
+        TSVECTOR,
+        Computed(
+            "setweight(to_tsvector('english'::regconfig, heading), 'A')"
+            " || setweight(to_tsvector('english'::regconfig, text), 'D')",
+            persisted=True,
+        ),
+        deferred=True,
+    )
+    created_at: Mapped[datetime] = _now()
+
+
+class ChunkEmbedding(Base):
+    """What a section means, as numbers. Only embeddings with the same model, size and text format
+    may be compared, so each one says all three. Never changed."""
+
+    __tablename__ = "chunk_embeddings"
+    __table_args__ = (
+        _link("chunk_id", "text_chunks"),
+        CheckConstraint("dimensions = vector_dims(embedding)", name="dimensions"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "chunk_id", "model", "dimensions", "text_format"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    chunk_id: Mapped[UUID]
+    model: Mapped[str] = mapped_column(Text)
+    dimensions: Mapped[int]
+    text_format: Mapped[str] = mapped_column(Text)
+    text_hash: Mapped[str] = mapped_column(Text)  # of the text as it was sent
+    embedding: Mapped[Any] = mapped_column(Vector(1024), deferred=True)
+    created_at: Mapped[datetime] = _now()
+
+
+class EmbeddingCall(Base):
+    """One attempt at asking for embeddings, saved like an LlmCall. Never holds a text."""
+
+    __tablename__ = "embedding_calls"
+    __table_args__ = (
+        _link("document_id", "documents"),
+        CheckConstraint("purpose IN ('document', 'question')", name="purpose"),
+        CheckConstraint("cost_usd >= 0", name="cost_usd"),
+        UniqueConstraint("org_id", "id"),
+        Index(None, "org_id", "created_at"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    document_id: Mapped[UUID | None]
+    purpose: Mapped[str] = mapped_column(Text)
+    provider: Mapped[str] = mapped_column(Text)
+    model: Mapped[str] = mapped_column(Text)
+    text_format: Mapped[str] = mapped_column(Text)
+    texts: Mapped[int]  # how many were sent
+    status: Mapped[str] = mapped_column(Text)  # started, ok, or what went wrong (mizan.external)
+    input_tokens: Mapped[int | None]
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric)
+    is_worst_case: Mapped[bool]  # how many tokens were used isn't known
+    price_version: Mapped[str] = mapped_column(Text)
+    latency_ms: Mapped[int | None]
+    request_id: Mapped[str | None] = _text()
+    created_at: Mapped[datetime] = _now()

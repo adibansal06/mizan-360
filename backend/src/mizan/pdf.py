@@ -99,6 +99,19 @@ class PageText:
     source: Literal["file", "ocr"] = "file"
 
 
+@dataclass(frozen=True)
+class Line:
+    """A printed line, with what its look says about it. Only for documents with their own text."""
+
+    page_no: int
+    paragraph: int  # lines of one paragraph share it
+    text: str
+    size: float
+    bold: bool
+    top: float  # parts of the height of the page
+    bottom: float
+
+
 def count_pages(data: bytes) -> int:
     """Also checks that every page can be opened."""
     pages: int = _run(data, "count", OPEN_SECONDS)
@@ -108,6 +121,10 @@ def count_pages(data: bytes) -> int:
 def read_pages(data: bytes) -> list[PageText]:
     pages = _run(data, "texts", OPEN_SECONDS)
     return [PageText(page["text"], [tuple(word) for word in page["words"]]) for page in pages]
+
+
+def read_lines(data: bytes) -> list[Line]:
+    return [Line(**line) for line in _run(data, "lines", OPEN_SECONDS)]
 
 
 def read_scan(data: bytes, page_no: int) -> PageText | None:
@@ -232,6 +249,38 @@ def _texts(pymupdf: Any, document: Any) -> list[dict[str, Any]]:
     return pages
 
 
+_BOLD = 16  # PyMuPDF's flag
+
+
+def _lines(document: Any) -> list[dict[str, Any]]:
+    """From top to bottom, whatever the order in the file."""
+    found: list[dict[str, Any]] = []
+    letters = 0
+    for page_no, page in enumerate(document, start=1):
+        blocks = page.get_text("dict", sort=True)["blocks"]
+        for paragraph, block in enumerate(blocks):
+            for line in block.get("lines", ()):
+                text = " ".join(_clean("".join(span["text"] for span in line["spans"])).split())
+                letters += len(text)
+                if letters > MAX_TEXT:
+                    raise UnreadablePdf("damaged_file")
+                if not text:
+                    continue
+                widest = max(line["spans"], key=lambda span: len(span["text"]))
+                found.append(
+                    {
+                        "page_no": page_no,
+                        "paragraph": paragraph,
+                        "text": text,
+                        "size": round(widest["size"], 1),
+                        "bold": bool(widest["flags"] & _BOLD) or "Bold" in widest["font"],
+                        "top": round(line["bbox"][1] / page.rect.height, 5),
+                        "bottom": round(line["bbox"][3] / page.rect.height, 5),
+                    }
+                )
+    return found
+
+
 def _answer(pymupdf: Any, data: bytes, action: str, args: list[str]) -> dict[str, Any]:
     try:
         document = _open(pymupdf, data)
@@ -241,6 +290,8 @@ def _answer(pymupdf: Any, data: bytes, action: str, args: list[str]) -> dict[str
             return {"result": _ocr(pymupdf, document[int(args[0]) - 1])}
         if action == "count" and pictures.media_type(data):
             _image(pymupdf, document[0], "jpeg")  # can it be unpacked at all?
+        if action == "lines":
+            return {"result": _lines(document)}
         texts = _texts(pymupdf, document)  # opens every page
         return {"result": texts if action == "texts" else len(texts)}
     except UnreadablePdf as exc:

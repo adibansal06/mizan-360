@@ -246,7 +246,7 @@
           "documents"
         ],
         "summary": "Upload a PDF or a photo",
-        "description": "Saves the file and starts reading it. Poll `GET /documents/{id}` for the result.\n\nThe same file is never saved twice: sending it again returns the existing document with 200.\n\nRefusals: 413 `too_large` · 415 `unsupported_file` · 422 `too_many_pages`, `too_many_pixels`,\n`password_protected`, `damaged_file`, `credit_note_not_supported`.",
+        "description": "Saves the file and starts reading it. Poll `GET /documents/{id}` for the result.\n\nThe same file is never saved twice: sending it again returns the existing document with 200.\n\nRefusals: 413 `too_large` · 415 `unsupported_file` · 422 `too_many_pages`, `too_many_pixels`,\n`password_protected`, `damaged_file`, `credit_note_not_supported`, `policy_document`.",
         "operationId": "upload_document_api_v1_documents_post",
         "requestBody": {
           "required": true,

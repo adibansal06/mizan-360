@@ -42,3 +42,13 @@ def cost(model: str, input_tokens: int, output_tokens: int) -> Decimal:
     if price.long_from is not None and input_tokens > price.long_from:
         rate_in, rate_out = price.long_input, price.long_output
     return (rate_in * input_tokens + rate_out * output_tokens) / 1_000_000
+
+
+# Embeddings: only the input costs something, per million tokens. The paid standard price for text
+# on https://aistudio.google.com/docs/pricing, 29 Dec 2026. Free on the free tier.
+EMBEDDING_PRICES_VERSION = "2026-12-29"
+EMBEDDING_PRICES = {"gemini-embedding-2": Decimal("0.20")}
+
+
+def embedding_cost(model: str, tokens: int) -> Decimal:
+    return EMBEDDING_PRICES[model] * tokens / 1_000_000
