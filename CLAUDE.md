@@ -29,6 +29,7 @@ Backend, from `backend/`:
 - Migrate: `uv run alembic upgrade head` · Demo users: `uv run python -m mizan.seed` · Run the API: `uv run uvicorn --factory mizan.main:create_app --reload` · Run the worker: `uv run python -m mizan.worker`
 - Test: `uv run pytest` · Lint and types: `uv run ruff check . ../data/generators ../eval`, `uv run ruff format --check . ../data/generators ../eval`, `uv run mypy`
 - Documents to click through without an AI key: `uv run python -m tests.local_data`, with the worker running. The readings are made up, never an AI result. Two of the cases (X01, X02) aren't in the dataset
+- Load the policy documents for the search, with the worker running: `uv run python -m mizan.policies`
 - After changing a route or its models: `uv run python -m mizan.openapi`, then `npm run types` in `frontend/`
 
 Test dataset, from `data/`: `uv run --project ../backend python -m generators` rewrites all of `eval/datasets/ap_cases/`, the PDFs in `eval/datasets/timing/`, and the PDFs and `manifest.json` in `eval/datasets/policies/`. Never edit those files by hand; `eval/datasets/policies/questions.json` is written by hand. The timing answers (`eval/datasets/timing/answers.json`) are written by hand; never tell the owner what is in them, or which timing folder has which problem, before both timing sessions are done. Practice scans S01–S08: `python -m generators.scans`. Coverage of the edge cases: `uv run --project ../backend python -m generators.coverage`
@@ -36,7 +37,7 @@ Test dataset, from `data/`: `uv run --project ../backend python -m generators` r
 Frontend, from `frontend/` (Node 24.15+): `npm ci` · Dev server (needs the API running): `npm run dev` · Checks: `npm run lint`, `npm test`, `npm run build`
 Whole app in Docker, from the repo root: `docker compose up -d --build --wait api worker` · Demo users: `docker compose run --rm seed` · Image and stack test: `bash docker/smoke-test.sh` · Production files: `bash docker/smoke-test-prod.sh`
 
-Eval, from the repo root: `uv run --project backend python -m eval run --suite extraction --split dev --tag NAME [--model …] [--cases D01-D10]`. It calls the real AI and stops at `--max-cost` (default $1). `--estimate` prints the highest cost and stops; `--replay` uses the answers stored under that tag. Never run `--split eval` to try something out.
+Eval, from the repo root: `uv run --project backend python -m eval run --suite extraction --split dev --tag NAME [--model …] [--cases D01-D10]`. It calls the real AI and stops at `--max-cost` (default $1). `--estimate` prints the highest cost and stops; `--replay` uses the answers stored under that tag. Never run `--split eval` to try something out. Policy search: `uv run --project backend python -m eval run --suite retrieval --split dev --replay`; without `--replay`, only texts that aren't stored yet are sent.
 
 The reset-demo command is added here when it exists.
 

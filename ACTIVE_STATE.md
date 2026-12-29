@@ -2,7 +2,7 @@
 
 > Hand-off note for the next work session. Update at the end of every session.
 
-**Updated:** 2026-12-29 · **Live:** https://mizan.abansal.dev · **Day:** 6 in progress: Google Sheets is on branch `day-6-google-sheets`, waiting for the owner's review and the first try with a real Google account. Day 5: part 1, all checks of the policy, is merged (PR #13, `0f7cae6`); part 2, clear and approve, is merged (PR #14, `e558552`). Day 4: the policy documents are merged (PR #8, `1659fc4`); part 2, vendor linking, is merged (PR #9, `3ddc886`); part 3, corrections, is merged (PR #10, `34fdd1c`); part 4, fewer needless flags, is merged (PR #11, `06b4ace`); part 5, scans and photos, is merged (PR #12, `d7899ee`); document indexing is still open; Day 3 is merged, with three items still open (below); Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`; Day 3 in PR #7, `0254936`) · **Deadline:** 2 Jan 2027
+**Updated:** 2026-12-29 · **Live:** https://mizan.abansal.dev · **Day:** 7 in progress: part 1, the policy search, is on branch `day-7-policy-search`, waiting for the owner's review; part 2, the investigation, isn't started. Day 6: Google Sheets is merged (PR #15, `58aad3f`). Day 5: part 1, all checks of the policy, is merged (PR #13, `0f7cae6`); part 2, clear and approve, is merged (PR #14, `e558552`). Day 4: the policy documents are merged (PR #8, `1659fc4`); part 2, vendor linking, is merged (PR #9, `3ddc886`); part 3, corrections, is merged (PR #10, `34fdd1c`); part 4, fewer needless flags, is merged (PR #11, `06b4ace`); part 5, scans and photos, is merged (PR #12, `d7899ee`); Day 3 is merged, with three items still open (below); Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`; Day 3 in PR #7, `0254936`) · **Deadline:** 2 Jan 2027
 **Design baseline:** Technical Design v0.4.1 plus the v0.6 addendum (API-first, 24 Dec; the addendum wins), `docs/ARCHITECTURE.md`
 **Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
@@ -116,6 +116,8 @@
   - Test groups can run at the same time only with their own database: `TEST_DB_SUFFIX=_2`.
   - Start the new worker before the new api: there is a new job type.
 
+- **Day 7, part 1 (policy search):** migration 0018; `chunks.py`, `embeddings.py`, `embedding_calls.py`, `policies.py` (`python -m mizan.policies`, job `embed_policy`), `search.py`, and `policy_pages.py` (`GET /policies`, `GET /policies/{id}`, `POST /policies/search`; a client app may search too). The Policies page. The `retrieval` eval suite, replayed in CI. ADR-006b accepted. The api now gets the Gemini key, to embed a question. Tried in a separate local database with real calls, and looked at in a browser at desktop and phone size. Part 2 should call `search.search()`. Run `alembic upgrade head` and `python -m mizan.policies` before using it locally, and start the new worker: an old one fails the job `embed_policy`.
+
 ## Known limits
 - **Rows moved in the moment between reading and writing** the tracker can get a neighbour's values (SHEETS_SYNC §3.4, 6).
 - **`Last follow-up` isn't written,** because Mizan has no follow-ups yet.
@@ -129,6 +131,8 @@
 - **A misread supplier name already saved beside a GSTIN can't be deleted.** It can cause a wrong suggestion, never a link.
 - **A supplier without a GSTIN can't become a vendor yet,** so its invoices stay in `NEEDS_REVIEW`.
 - The document list shows the name as printed. The search also finds the linked vendor's name, so a row can be found by a name that it doesn't show.
+- **Policy search: the limit for "nothing suitable" is strict.** "Who has to agree when a price is too high?" finds nothing, although the right section ranks first (distance 0.304, the limit is 0.30). The limit was set with 20 dev questions and not changed after the eval run. Write more dev questions before changing it.
+- **Policy search: which version counts.** The owner decided that the date of the invoice counts. Section 1 of policy version 2 says that it applies to every invoice *checked* from 1 April 2026, whatever date is printed on it. The two disagree for an invoice from before April that is checked later. Decide before part 2 quotes a policy.
 
 ## Found in the scores, not fixed (owner, 27 Dec: leave the rupee sign alone)
 - **The baseline flags too many right values** (535; 60 of 138 documents need a person) **and marks wrong line descriptions as verified** (37). **Mostly fixed (Day 4 part 4):** 1 needless flag and 16 such descriptions are left, with the same answers. Don't look for them in E01–E50.
@@ -175,7 +179,7 @@ The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
 
    A role-played session doesn't count, so they would stay assumptions.
 3. Owner: the Google Cloud project and its six settings (`docs/RUNBOOK.md`, "Google"), then try one decision with a test account. Evidence goes to `docs/evidence/`. Also: spend-capped API keys.
-4. Owner: review `day-6-google-sheets` and open its pull request. Try D01 and D04 with real readings. Then the rest of "Still open in Day 3".
+4. Owner: review `day-7-policy-search` and open its pull request. Then Day 7, part 2: the investigation. Try D01 and D04 with real readings. Then the rest of "Still open in Day 3".
    - **Day 5, next parts:** goods or service action, withdraw and restore, revised invoices, saving new policy versions and case owner.
    - **The outcome scorer knows the flags of the dev sets only.** `missing_gstin`, `missing_hsn`, `tax_inclusive`, `po_not_found` and `type_mismatch` need a mapping in `eval/outcomes.py` before the eval split.
 5. Check that the GST rates in `reconciliation/gst.py` agree with the official notifications (cbic-gst.gov.in couldn't be opened; the list comes from third-party copies).
@@ -227,3 +231,5 @@ The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
 | Right values flagged without need | 535 | 1 |
 | Wrong critical values marked verified | 0 | 0 |
 | Other wrong values marked verified (all line descriptions) | 37 | 16 |
+
+**Policy search (29 Dec), 27 questions about five synthetic documents, a small set:** `eval/results/retrieval/`. Right section first, words / meaning / both: dev 9 / 16 / 16 of 17, eval (run once) 2 / 5 / 5 of 5. "Nothing suitable" rightly: dev 2 / 3 / 3 of 3, eval 2 / 2 / 2 of 2. Both ways together aren't better than meaning alone.

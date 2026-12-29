@@ -116,6 +116,16 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
   - E01–E50 has now been used twice. The checks weren't made with it, but it must not be used to choose between versions.
 - **Not known yet:** scans, real documents, and how much answers vary over several runs.
 
+### ADR-006b · Embeddings with `gemini-embedding-2`, 1024 numbers — Accepted (owner, 29 Dec 2026)
+- **Context:** the policy search needs embeddings, and the owner already has a Gemini key. No models were compared.
+- **Decision:** `gemini-embedding-2` with 1024 dimensions and the same key as the reading AI, also when `LLM_PROVIDER=anthropic`. Only the policy documents are indexed. No re-ranker and no upload screen.
+- **Checked on Google's page (29 Dec):** several plain texts in one call come back as one single embedding, so each text gets its own `Content`, and any other number of answers is refused. The model ignores `task_type`, so the task stands in the text: `task: search result | query: …` and `title: … | text: …`. Embeddings of another model can't be compared, so model, size and text format are stored with each one.
+- **The api calls Google too.** It embeds a user's question while the user waits, so it gets `GEMINI_API_KEY` and the two budgets. It never gets the Anthropic key. Without a key, the search is by words only.
+- **Measured:** the table in ARCHITECTURE F7. 27 questions about five synthetic documents: a small set. Meaning alone was as good as both ways together. The limits were chosen on the dev questions, and the 7 eval questions were run once.
+- **Privacy limit:** as in ADR-006a, on the free tier Google may use what is sent. That now includes the questions that people type; the page says so.
+- **Cost:** $0.20 for a million tokens on the paid tier (checked 29 Dec). All five documents cost less than $0.001. Nothing was paid.
+- **Consequences:** another model, size or text format is a new `KIND`. Then load the documents again; until every section has its new embedding, the search is by words only. Run the retrieval eval again before trusting it, because the limits belong to this model.
+
 ### ADR-007 · Google OAuth with `drive.file` + `gmail.send`, Testing mode — Accepted (pending Day 0 verification)
 - **Context:** need an authenticated integration with systems the customer uses.
 - **Decision:** authorization-code flow with PKCE; Mizan creates the AP Register sheet (`drive.file`, non-sensitive); Gmail send-only scope; encrypted refresh token; personal test Gmail account.
