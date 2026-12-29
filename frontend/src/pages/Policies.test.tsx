@@ -46,8 +46,8 @@ async function ask(question = "Who pays freight?") {
   await userEvent.type(await screen.findByLabelText(/^Question/), question);
   await userEvent.click(screen.getByRole("button", { name: "Search" }));
 }
-const answer = (sections: Found[], keyword_only = false, invoice_date = "2026-12-29") =>
-  reply("POST search", 200, { sections, keyword_only, invoice_date });
+const answer = (sections: Found[], keyword_only = false, checked_on = "2026-12-29") =>
+  reply("POST search", 200, { sections, keyword_only, checked_on });
 
 test.each([CLERK, MANAGER, ADMIN])("the $role sees the documents, valid and old", async (user) => {
   show(user);
@@ -88,13 +88,13 @@ test("the vendor and the date go along", async () => {
   show();
   answer([found()], false, "2026-03-15");
   await userEvent.selectOptions(await screen.findByLabelText(/^Vendor/), "Udaharan Bearings");
-  fireEvent.change(screen.getByLabelText(/^Invoice date/), { target: { value: "2026-03-15" } });
+  fireEvent.change(screen.getByLabelText(/^Checked on/), { target: { value: "2026-03-15" } });
   await ask();
   await screen.findByText(/as valid on 15 Mar 2026, for Udaharan Bearings/);
   expect(await requests("POST search")[0]?.json()).toEqual({
     question: "Who pays freight?",
     vendor_id: "v-4",
-    invoice_date: "2026-03-15",
+    checked_on: "2026-03-15",
   });
 });
 

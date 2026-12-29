@@ -163,8 +163,9 @@ def search(
     vendor_id: UUID | None,
     on: date,
 ) -> Answer:
-    """`on` is the date of the invoice: the version that was valid on that day is searched. Without
-    a vendor, no vendor's own document is searched."""
+    """`on` is the day on which Mizan checked the invoice, in Indian time. The version that was
+    valid then is searched. Never the date printed on the invoice: a supplier could write an old
+    date to get older, softer rules. Without a vendor, no vendor's own document is searched."""
     question = clean(question)
     where = {"org_id": org_id, "vendor_id": vendor_id, "on": on}
     if not question:

@@ -4884,7 +4884,7 @@
           },
           "state": {
             "$ref": "#/components/schemas/PolicyState",
-            "description": "Today, in India. An `old` one still counts for an invoice from its time."
+            "description": "Today, in India. An `old` one still counts for an invoice that was checked in its time."
           },
           "vendor": {
             "anyOf": [
@@ -4980,7 +4980,7 @@
           },
           "state": {
             "$ref": "#/components/schemas/PolicyState",
-            "description": "Today, in India. An `old` one still counts for an invoice from its time."
+            "description": "Today, in India. An `old` one still counts for an invoice that was checked in its time."
           },
           "vendor": {
             "anyOf": [
@@ -5447,7 +5447,7 @@
             "title": "Vendor Id",
             "description": "Also search this vendor's own documents. Null: only general ones."
           },
-          "invoice_date": {
+          "checked_on": {
             "anyOf": [
               {
                 "type": "string",
@@ -5457,8 +5457,8 @@
                 "type": "null"
               }
             ],
-            "title": "Invoice Date",
-            "description": "The version that was valid on this day is searched. Null: today, in India."
+            "title": "Checked On",
+            "description": "The day on which Mizan checked the invoice, not the date printed on it. The version that was valid on this day is searched. Null: today, in India."
           }
         },
         "additionalProperties": false,
@@ -5483,10 +5483,10 @@
             "title": "Keyword Only",
             "description": "True: the search by meaning didn't work this time, so sections that say the same in other words may be missing."
           },
-          "invoice_date": {
+          "checked_on": {
             "type": "string",
             "format": "date",
-            "title": "Invoice Date",
+            "title": "Checked On",
             "description": "The day that was used."
           }
         },
@@ -5494,7 +5494,7 @@
         "required": [
           "sections",
           "keyword_only",
-          "invoice_date"
+          "checked_on"
         ],
         "title": "SearchOut"
       },

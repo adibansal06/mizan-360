@@ -206,7 +206,7 @@ def test_each_answer_is_in_the_named_section_on_the_named_page(question: dict[st
         assert place == [None] * 4
         return
     document = next(d for d in documents() if d["file"] == question["document"])
-    asked_for = question.get("invoice_date", "2026-12-15")
+    asked_for = question.get("checked_on", "2026-12-15")
     assert document["effective_from"] <= asked_for <= (document["effective_to"] or asked_for)
     assert document["vendor"] == question["vendor"]
     text = sections(document["file"])[question["page"], question["section"]]

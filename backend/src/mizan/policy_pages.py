@@ -46,7 +46,8 @@ class PolicyOut(BaseModel):
     valid_from: date
     valid_to: date | None = Field(description="The last day. Null: no end.")
     state: PolicyState = Field(
-        description="Today, in India. An `old` one still counts for an invoice from its time."
+        description="Today, in India. An `old` one still counts for an invoice that was checked in"
+        " its time."
     )
     vendor: PolicyVendorOut | None = Field(description="Null: it is for every vendor.")
     section_count: int
@@ -83,9 +84,10 @@ class SearchIn(BaseModel):
         default=None,
         description="Also search this vendor's own documents. Null: only general ones.",
     )
-    invoice_date: date | None = Field(
+    checked_on: date | None = Field(
         default=None,
-        description="The version that was valid on this day is searched. Null: today, in India.",
+        description="The day on which Mizan checked the invoice, not the date printed on it. The"
+        " version that was valid on this day is searched. Null: today, in India.",
     )
 
 
@@ -105,7 +107,7 @@ class SearchOut(BaseModel):
         description="True: the search by meaning didn't work this time, so sections that say the"
         " same in other words may be missing."
     )
-    invoice_date: date = Field(description="The day that was used.")
+    checked_on: date = Field(description="The day that was used.")
 
 
 def today() -> date:
@@ -180,7 +182,7 @@ def search_policies(request: Request, db: Db, principal: Reader, body: SearchIn)
     if body.vendor_id and db.get(Vendor, body.vendor_id) is None:
         raise ApiError(404, "not_found", "Not found")
     db.commit()  # hands the connection back while we wait for the embedding
-    on = body.invoice_date or today()
+    on = body.checked_on or today()
     answer = search.search(
         request.app.state.engine, principal.org_id, request.app.state.embedder, body.question,
         vendor_id=body.vendor_id, on=on,
@@ -195,5 +197,5 @@ def search_policies(request: Request, db: Db, principal: Reader, body: SearchIn)
             for found in answer.sections
         ],
         keyword_only=answer.keyword_only,
-        invoice_date=on,
+        checked_on=on,
     )  # fmt: skip

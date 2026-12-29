@@ -93,7 +93,7 @@ function SearchCard({ policies }: { policies: Policy[] }) {
           if (!question.trim()) return;
           const body: Search = { question: question.trim() };
           if (vendor) body.vendor_id = vendor;
-          if (date) body.invoice_date = date;
+          if (date) body.checked_on = date;
           search.mutate(body);
         }}
       >
@@ -129,7 +129,7 @@ function SearchCard({ policies }: { policies: Policy[] }) {
           </span>
         </label>
         <label className="block">
-          Invoice date
+          Checked on
           <input
             type="date"
             value={date}
@@ -137,7 +137,7 @@ function SearchCard({ policies }: { policies: Policy[] }) {
             className={INPUT}
           />
           <span className="text-sm text-slate-600">
-            The version valid on that day is searched. Empty: today.
+            The day Mizan checked the invoice, not the date printed on it. Empty: today.
           </span>
         </label>
         <div>
@@ -157,7 +157,7 @@ function SearchCard({ policies }: { policies: Policy[] }) {
             {search.data.sections.length === 0
               ? "Nothing suitable found"
               : `Sections found: ${search.data.sections.length}`}{" "}
-            for “{search.variables.question}”, as valid on {day(search.data.invoice_date)}
+            for “{search.variables.question}”, as valid on {day(search.data.checked_on)}
             {search.variables.vendor_id && `, for ${vendors.get(search.variables.vendor_id)}`}.
           </p>
           {search.data.keyword_only && (

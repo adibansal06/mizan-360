@@ -1701,7 +1701,7 @@ export interface components {
              * @description The last day. Null: no end.
              */
             valid_to: string | null;
-            /** @description Today, in India. An `old` one still counts for an invoice from its time. */
+            /** @description Today, in India. An `old` one still counts for an invoice that was checked in its time. */
             state: components["schemas"]["PolicyState"];
             /** @description Null: it is for every vendor. */
             vendor: components["schemas"]["PolicyVendorOut"] | null;
@@ -1741,7 +1741,7 @@ export interface components {
              * @description The last day. Null: no end.
              */
             valid_to: string | null;
-            /** @description Today, in India. An `old` one still counts for an invoice from its time. */
+            /** @description Today, in India. An `old` one still counts for an invoice that was checked in its time. */
             state: components["schemas"]["PolicyState"];
             /** @description Null: it is for every vendor. */
             vendor: components["schemas"]["PolicyVendorOut"] | null;
@@ -1933,10 +1933,10 @@ export interface components {
              */
             vendor_id?: string | null;
             /**
-             * Invoice Date
-             * @description The version that was valid on this day is searched. Null: today, in India.
+             * Checked On
+             * @description The day on which Mizan checked the invoice, not the date printed on it. The version that was valid on this day is searched. Null: today, in India.
              */
-            invoice_date?: string | null;
+            checked_on?: string | null;
         };
         /** SearchOut */
         SearchOut: {
@@ -1951,11 +1951,11 @@ export interface components {
              */
             keyword_only: boolean;
             /**
-             * Invoice Date
+             * Checked On
              * Format: date
              * @description The day that was used.
              */
-            invoice_date: string;
+            checked_on: string;
         };
         /** SectionOut */
         SectionOut: {

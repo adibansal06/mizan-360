@@ -339,6 +339,12 @@ def _pair(line: Billed | ReceiptLineIn, order: OrderIn) -> OrderLineIn | str:
     return "line_ambiguous" if same_item else "line_unpaired"
 
 
+def order_line_of(row: Billed | ReceiptLineIn, order: OrderIn) -> OrderLineIn | None:
+    """The order's line that the rules compared this row with. Null: there is no certain one."""
+    found = _pair(row, order)
+    return None if isinstance(found, str) else found
+
+
 _UNPAIRED = {
     "line_unpaired": "no line of order {number} has the same item code",
     "line_ambiguous": "more than one line of order {number} has the same item code",
