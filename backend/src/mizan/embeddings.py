@@ -10,11 +10,14 @@ import hashlib
 import json
 import math
 import struct
+from collections import OrderedDict
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
+from threading import Lock
 from typing import NamedTuple, Protocol
+from uuid import UUID
 
 from mizan.config import EmbeddingSettings
 from mizan.external import CallFailed
@@ -93,6 +96,26 @@ def worst_cost(request: EmbeddingRequest) -> Decimal:
     return embedding_cost(request.model, sum(map(most_tokens, request.texts)))
 
 
+class Asked:
+    """The last questions of this process, so that the same one isn't sent twice in a row. Kept as
+    a hash, and apart for each client."""
+
+    def __init__(self, size: int = 500) -> None:
+        self._size = size
+        self._known: OrderedDict[tuple[UUID, str], Embedding] = OrderedDict()
+        self._lock = Lock()  # the api answers several requests at once
+
+    def get(self, org_id: UUID, question: str) -> Embedding | None:
+        with self._lock:
+            return self._known.get((org_id, text_hash(question)))
+
+    def keep(self, org_id: UUID, question: str, embedding: Embedding) -> None:
+        with self._lock:
+            self._known[org_id, text_hash(question)] = embedding
+            if len(self._known) > self._size:
+                self._known.popitem(last=False)
+
+
 @dataclass(frozen=True)
 class Embedder:
     """What the api and the worker need to use embeddings."""
@@ -101,6 +124,7 @@ class Embedder:
     daily_budget: Decimal = Decimal("2.00")  # shared with the reading AI
     document_budget: Decimal = Decimal("0.10")
     fault: str | None = None
+    asked: Asked = field(default_factory=Asked, repr=False, compare=False)
 
 
 def embedder_from(settings: EmbeddingSettings, fault: str | None = None) -> Embedder:
