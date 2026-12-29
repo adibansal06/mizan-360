@@ -1616,6 +1616,230 @@
           }
         }
       }
+    },
+    "/api/v1/integrations/google": {
+      "get": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "See the Google connection",
+        "operationId": "get_google_api_v1_integrations_google_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/google/connect": {
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Start connecting Google",
+        "description": "Also to connect again. Only the browser session that starts this can finish it. 409\n`google_not_set_up`.",
+        "operationId": "connect_api_v1_integrations_google_connect_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/google/callback": {
+      "get": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Finish connecting Google",
+        "description": "Google sends the browser here. It always goes on to `/integrations`, with the result in\n`google`: `connected` · `refused` (the person said no) · `missing_permission`, with the\nunticked ones in `missing` · `link_not_valid` (`state` is unknown, was used, is older than ten\nminutes or belongs to another session) · `unavailable` · `bad_client` · `failed`.",
+        "operationId": "callback_api_v1_integrations_google_callback_get",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "State"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "From Google, if the person said no.",
+              "default": "",
+              "title": "Error"
+            },
+            "description": "From Google, if the person said no."
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/google/disconnect": {
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Disconnect Google",
+        "description": "Withdraws the permission at Google too. Decisions keep working. 409 `not_connected` · 503\n`google_unavailable`: nothing has changed.",
+        "operationId": "disconnect_api_v1_integrations_google_disconnect_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisconnectOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2021,6 +2245,29 @@
         ],
         "title": "ConfirmIn"
       },
+      "ConnectOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Send the browser here. It works once, for ten minutes."
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "ConnectOut"
+      },
+      "ConnectionState": {
+        "type": "string",
+        "enum": [
+          "not_connected",
+          "connected",
+          "needs_reconnect"
+        ],
+        "title": "ConnectionState"
+      },
       "CorrectionAction": {
         "type": "string",
         "enum": [
@@ -2331,6 +2578,20 @@
         ],
         "title": "DetectedType",
         "description": "What the AI thinks a document is."
+      },
+      "DisconnectOut": {
+        "properties": {
+          "withdrawn_at_google": {
+            "type": "boolean",
+            "title": "Withdrawn At Google",
+            "description": "False: Mizan has forgotten the permission, but couldn't withdraw it. Do that in the Google account."
+          }
+        },
+        "type": "object",
+        "required": [
+          "withdrawn_at_google"
+        ],
+        "title": "DisconnectOut"
       },
       "DocumentDetail": {
         "properties": {
@@ -2974,6 +3235,92 @@
           "problem"
         ],
         "title": "FieldProblem"
+      },
+      "GoogleOut": {
+        "properties": {
+          "set_up": {
+            "type": "boolean",
+            "title": "Set Up",
+            "description": "False: the server has no usable settings for Google yet."
+          },
+          "missing_settings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Settings",
+            "description": "The names of the settings that are missing or can't be right, never a value."
+          },
+          "state": {
+            "$ref": "#/components/schemas/ConnectionState",
+            "description": "`needs_reconnect`: Google no longer accepts the permission."
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account",
+            "description": "The Google account that is connected."
+          },
+          "connected_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "connected_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected By"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At",
+            "description": "In Google's Testing mode a permission ends after 7 days."
+          },
+          "ends_soon": {
+            "type": "boolean",
+            "title": "Ends Soon",
+            "description": "From day 5 on."
+          }
+        },
+        "type": "object",
+        "required": [
+          "set_up",
+          "missing_settings",
+          "state",
+          "account",
+          "connected_at",
+          "connected_by",
+          "ends_at",
+          "ends_soon"
+        ],
+        "title": "GoogleOut"
       },
       "LineKind": {
         "type": "string",

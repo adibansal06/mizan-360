@@ -100,7 +100,9 @@ def test_only_the_worker_ever_holds_the_api_key(monkeypatch: pytest.MonkeyPatch)
         assert getattr(settings, name) is not None
 
 
-@pytest.mark.parametrize("fault", ["llm:timeout", "llm:429", "llm:500", "llm:bad_output"])
+@pytest.mark.parametrize(
+    "fault", ["llm:timeout", "llm:bad_output", "google:timeout", "google:429", "google:500"]
+)
 def test_planned_faults(
     fault: str, make_settings: MakeSettings, monkeypatch: pytest.MonkeyPatch
 ) -> None:

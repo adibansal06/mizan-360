@@ -25,10 +25,11 @@ from mizan.auth import CurrentUser
 from mizan.db import Db, scope_to_org
 from mizan.jobs import ClaimedJob
 from mizan.migrations.isolation import isolate
-from mizan.models import AuditEvent, ErrorEvent, Job, User
+from mizan.models import AuditEvent, ErrorEvent, Job, OauthCredential, User
 from mizan.policy import Role
 from mizan.worker import JobType
-from tests.conftest import PASSWORD_HASH, log_in
+from tests.conftest import PASSWORD_HASH, csrf, log_in
+from tests.google import ACCOUNT, REFRESH_TOKEN, FakeGoogle
 from tests.test_jobs import add_job
 
 LEASES = {"extract": timedelta(minutes=5)}
@@ -527,6 +528,32 @@ def test_each_request_runs_as_the_logged_in_users_client(
         for username, org_id in (("user-a", org_a), ("user-b", org_b)):
             log_in(client, username)
             assert client.get("/current-client").json() == str(org_id)
+
+
+def test_another_clients_google_connection_is_never_seen_or_used(
+    app: FastAPI, owner_engine: Engine, org_a: UUID, org_b: UUID
+) -> None:
+    fake = FakeGoogle()
+    app.state.google = fake.google
+    user_a = add_user(owner_engine, org_a, "admin-a")
+    add_user(owner_engine, org_b, "admin-b")
+    with Session(owner_engine) as db, db.begin():
+        db.add(
+            OauthCredential(
+                org_id=org_a, status="connected", account_id="1", account_email=ACCOUNT,
+                refresh_token_encrypted=fake.google.encrypt(REFRESH_TOKEN), connected_by=user_a,
+            )
+        )  # fmt: skip
+    google = "/api/v1/integrations/google"
+    with TestClient(app) as client:
+        log_in(client, "admin-b")
+        found = client.get(google).json()
+        assert (found["state"], found["account"]) == ("not_connected", None)
+        done = client.post(f"{google}/disconnect", headers=csrf(client))
+        assert done.status_code == 409
+        log_in(client, "admin-a")
+        assert client.get(google).json()["account"] == ACCOUNT
+    assert fake.calls == []
 
 
 # ---- The queue and the worker ----

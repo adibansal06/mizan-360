@@ -892,3 +892,72 @@ class Approval(Base):
     basis: Mapped[str | None] = _text()
     decided_by: Mapped[UUID]
     created_at: Mapped[datetime] = _now()
+
+
+# ---- Google (mizan.google_connection) ----
+
+
+class OauthCredential(Base):
+    """The client's one connection to Google. Its refresh token is encrypted, and is gone once it
+    is disconnected. An access token is never stored."""
+
+    __tablename__ = "oauth_credentials"
+    __table_args__ = (
+        _link("connected_by", "users"),
+        CheckConstraint(
+            "status IN ('connected', 'needs_reconnect', 'disconnected')", name="status"
+        ),
+        CheckConstraint(
+            "(status = 'disconnected') = (refresh_token_encrypted IS NULL)", name="token"
+        ),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    status: Mapped[str] = mapped_column(Text)
+    account_id: Mapped[str] = mapped_column(Text)  # Google's own number for the account
+    account_email: Mapped[str] = mapped_column(Text)
+    refresh_token_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
+    connected_by: Mapped[UUID]
+    connected_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
+
+
+class OauthState(Base):
+    """One click on Connect that hasn't come back from Google. Deleted when it is used."""
+
+    __tablename__ = "oauth_states"
+    __table_args__ = (
+        _link("user_id", "users"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "state_hash"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    user_id: Mapped[UUID]
+    state_hash: Mapped[str] = mapped_column(Text)
+    session_hash: Mapped[str] = mapped_column(Text)
+    verifier_encrypted: Mapped[bytes] = mapped_column(LargeBinary)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class IntegrationCall(Base):
+    """One attempt at calling Google. Never holds what was sent or answered."""
+
+    __tablename__ = "integration_calls"
+    __table_args__ = (
+        UniqueConstraint("org_id", "id"),
+        Index(None, "org_id", "created_at"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    provider: Mapped[str] = mapped_column(Text)
+    operation: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text)  # ok, or the kind of failure
+    latency_ms: Mapped[int]
+    request_id: Mapped[str | None] = _text()
+    created_at: Mapped[datetime] = _now()

@@ -22,6 +22,7 @@ from mizan.models import (
     Invoice,
     Job,
     LlmCall,
+    OauthCredential,
     ReconciliationRun,
     RuleConfigVersion,
     Vendor,
@@ -31,6 +32,7 @@ from mizan.policy import CLIENT_APP_PERMISSIONS, Permission, Role, is_allowed
 from mizan.policy_config import DEFAULT_POLICY
 from mizan.reconciliation import runs
 from tests.conftest import as_app, csrf, log_in
+from tests.google import ACCOUNT, REFRESH_TOKEN, FakeGoogle
 from tests.pdfs import make_pdf
 
 pytestmark = pytest.mark.usefixtures("users")
@@ -66,6 +68,7 @@ class Access:
 
 
 DOCUMENT = "/api/v1/documents/{document_id}"
+GOOGLE = "/api/v1/integrations/google"
 UPLOADERS = frozenset({CLERK, MANAGER})
 RUN_ID = UUID("00000000-0000-4000-8000-0000000000aa")
 VENDOR_ID = UUID("00000000-0000-4000-8000-0000000000bb")
@@ -104,6 +107,10 @@ ROUTES = {
         frozenset({MANAGER}), apps=False, type_known=True, body={"version": 1}
     ),
     ("get", "/api/v1/vendors"): Access(frozenset(Role), apps=True),
+    ("get", GOOGLE): Access(frozenset({ADMIN}), apps=False),
+    ("post", f"{GOOGLE}/connect"): Access(frozenset({ADMIN}), apps=False),
+    ("get", f"{GOOGLE}/callback"): Access(frozenset({ADMIN}), apps=False),
+    ("post", f"{GOOGLE}/disconnect"): Access(frozenset({ADMIN}), apps=False),
     ("get", f"{DOCUMENT}/vendor"): Access(frozenset(Role), apps=True),
     ("post", f"{DOCUMENT}/vendor/link"): Access(
         UPLOADERS, apps=False, body={"vendor_id": str(VENDOR_ID), "current_vendor_id": None}
@@ -162,6 +169,18 @@ def add_failed_document(engine: Engine, new_vendor: bool = False, type_known: bo
         _add_result(db, org_id, document.id, GSTIN if new_vendor else None)
         _add_vendor(db, document, new_vendor)
         return document.id
+
+
+def add_google(engine: Engine, fake: FakeGoogle) -> None:
+    """A connection, as if an admin had made it."""
+    with Session(engine) as db, db.begin():
+        admin = db.execute(text("SELECT id, org_id FROM users WHERE role = 'admin'")).one()
+        db.add(
+            OauthCredential(
+                org_id=admin.org_id, status="connected", account_id="1", account_email=ACCOUNT,
+                refresh_token_encrypted=fake.google.encrypt(REFRESH_TOKEN), connected_by=admin.id,
+            )
+        )  # fmt: skip
 
 
 def _add_vendor(db: Session, document: Document, is_new: bool) -> None:
@@ -233,6 +252,7 @@ def test_every_route_is_listed_here(app: FastAPI) -> None:
 @pytest.mark.parametrize("caller", CALLERS)
 @pytest.mark.parametrize("route", ROUTES)
 def test_every_route_with_every_caller(
+    app: FastAPI,
     client: TestClient,
     users: dict[Role, UUID],
     owner_engine: Engine,
@@ -267,14 +287,19 @@ def test_every_route_with_every_caller(
         document_id=add_failed_document(owner_engine, access.new_vendor, access.type_known),
         page_no=1,
     )
+    fake = FakeGoogle()
+    app.state.google = fake.google
+    add_google(owner_engine, fake)
     form: dict[str, Any] = {"json": access.body} if access.body else {}
     if access.form:
         form = {"files": {"file": ("x.pdf", make_pdf())}, "data": {"doc_type": "invoice"}}
-    response = client.request(route[0].upper(), path, headers=headers, **form)
+    response = client.request(
+        route[0].upper(), path, headers=headers, follow_redirects=False, **form
+    )
     if expected:
         assert (response.status_code, response.json()["error"]["code"]) == expected
     else:
-        assert 200 <= response.status_code < 300
+        assert 200 <= response.status_code < 400
 
 
 @pytest.mark.parametrize(

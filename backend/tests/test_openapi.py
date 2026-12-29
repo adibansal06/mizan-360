@@ -69,6 +69,10 @@ def test_every_declared_error_uses_our_format(spec: dict[str, Any]) -> None:
             {"401", "403", "404", "409", "422"},
         ),
         ("/api/v1/vendors", "get", {"401", "403", "422"}),
+        ("/api/v1/integrations/google", "get", {"401", "403"}),
+        ("/api/v1/integrations/google/connect", "post", {"401", "403", "409"}),
+        ("/api/v1/integrations/google/callback", "get", {"401", "403", "422"}),
+        ("/api/v1/integrations/google/disconnect", "post", {"401", "403", "409"}),
         ("/api/v1/documents/{document_id}/vendor", "get", {"401", "403", "404", "422"}),
         (
             "/api/v1/documents/{document_id}/vendor/link",

@@ -25,6 +25,16 @@ x-ai-environment: &ai-environment
   LLM_DAILY_BUDGET_USD: ${LLM_DAILY_BUDGET_USD:-}
   LLM_PER_DOCUMENT_BUDGET_USD: ${LLM_PER_DOCUMENT_BUDGET_USD:-}
 
+# The api connects the account, and the worker writes to the tracker. Without these, the
+# Integrations page says that Google isn't set up.
+x-google-environment: &google-environment
+  GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+  GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+  GOOGLE_OAUTH_REDIRECT_URI: ${GOOGLE_OAUTH_REDIRECT_URI:-}
+  GOOGLE_PICKER_API_KEY: ${GOOGLE_PICKER_API_KEY:-}
+  GOOGLE_PROJECT_NUMBER: ${GOOGLE_PROJECT_NUMBER:-}
+  TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:-}
+
 services:
   db:
     image: pgvector/pgvector:pg16
@@ -55,7 +65,8 @@ services:
 
   api:
     <<: *app
-    environment: *app-environment
+    environment:
+      <<: [*app-environment, *google-environment]
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     depends_on:
@@ -75,7 +86,7 @@ services:
     <<: *app
     command: ["python", "-m", "mizan.worker"]
     environment:
-      <<: [*app-environment, *ai-environment]
+      <<: [*app-environment, *ai-environment, *google-environment]
     depends_on:
       migrate: { condition: service_completed_successfully }
     # A crashed worker's jobs are only picked up again while some worker is running. Not

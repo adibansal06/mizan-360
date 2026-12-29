@@ -5,6 +5,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ErrorText } from "./components/states";
 import { Button } from "./components/ui";
 import { canWork } from "./documents";
+import { canConnect } from "./integrations";
 import { ROLE } from "./words";
 
 /** The frame around every page once logged in: the menu on the left, or on top on a phone.
@@ -20,6 +21,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
           <MenuLink to="/">Home</MenuLink>
           <MenuLink to="/documents">Documents</MenuLink>
           {canWork(me) && <MenuLink to="/upload">Upload</MenuLink>}
+          {canConnect(me) && <MenuLink to="/integrations">Integrations</MenuLink>}
         </nav>
         <div className="ml-auto flex items-center gap-3 md:mt-6 md:ml-0 md:flex-col md:items-stretch md:border-t md:border-slate-200 md:pt-4">
           <p>

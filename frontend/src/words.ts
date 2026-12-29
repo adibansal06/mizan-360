@@ -262,3 +262,38 @@ export const inSentence = (label: string) =>
 const ORDER = Object.keys(FIELD);
 export const inOrder = (names: string[]) =>
   names.toSorted((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+
+// ---- Google ----
+
+export const CONNECTION: Record<Schemas["ConnectionState"], Words> = {
+  not_connected: { label: "Not connected", tone: "grey" },
+  connected: { label: "Connected", tone: "green" },
+  needs_reconnect: { label: "Connect again", tone: "red" },
+};
+
+/** How connecting ended: the word that the server puts in the address. */
+export const CONNECTED: Record<string, Words | undefined> = {
+  connected: { label: "Google is connected.", tone: "green" },
+  refused: { label: "Google wasn't connected, because you didn't agree.", tone: "amber" },
+  missing_permission: {
+    label: "Google wasn't connected, because a permission was unticked. Connect again and leave every box ticked.",
+    tone: "amber",
+  },
+  link_not_valid: {
+    label: "This sign-in was no longer valid. Nothing was connected. Press Connect again.",
+    tone: "amber",
+  },
+  unavailable: { label: "Google didn't answer. Nothing was connected. Try again soon.", tone: "amber" },
+  bad_client: {
+    label: "Google refused Mizan's own client ID or secret. Check the server's settings.",
+    tone: "red",
+  },
+  failed: { label: "Google wasn't connected. Try again.", tone: "red" },
+};
+
+export const PERMISSION: Record<string, string | undefined> = {
+  openid: "sign in with Google",
+  email: "see your email address",
+  "drive.file": "open the spreadsheet that you choose",
+  "gmail.send": "send emails",
+};
