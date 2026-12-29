@@ -70,7 +70,7 @@ Supplier invoice arrives → upload → AI extraction with evidence → link PO 
 | G16 | Gmail fails | Before sending → `failed`, can be retried. Timeout or crash after sending started → `unknown`, **never resent automatically** | "Not sent" + **Retry**, or "Check your Sent folder before trying again" | Connection error → `failed`; timeout → `unknown`; a job found already `sending` → `unknown`, no second send | 7 |
 | G17 | Webhook receiver is down | Retried, then `failed`; the result can still be polled | "Delivery failed" + **Send again** | 500s → retried, then `failed`; the document result is unchanged | 9 |
 
-**Showing it in the demo.** `call_external()` reads one setting, `MIZAN_FAULT` (for example `llm:timeout`, `embedding:500`, `sheets:429`), so any outside failure can be shown on request. The app refuses to start with it set when `APP_ENV=demo`, so these failures are shown locally or in the video, never on the public site.
+**Showing it in the demo.** `call_external()` reads one setting, `MIZAN_FAULT` (for example `llm:timeout`, `embedding:500`, `google:429`), so any outside failure can be shown on request. The app refuses to start with it set when `APP_ENV=demo`, so these failures are shown locally or in the video, never on the public site.
 
 ## 3c. Frontend standard (updated by the owner, 26 Dec)
 Every screen has loading, empty and error states built from the same shared components. No charts or animation. One simple shared style, built with the Tailwind we already have:

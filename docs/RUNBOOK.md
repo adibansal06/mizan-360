@@ -129,6 +129,38 @@ docker compose run --rm seed
 
 Old images fill the disk: check with `df -h`, and clean up with `docker image prune`.
 
+**For the version with Google Sheets (Day 6, migrations 0015 to 0017), start the new worker first**, because it adds a job type (`sheets_writeback`): use the two lines above. It works without any Google setting; to use the tracker, see "Google" below.
+
+## Google
+Mizan works without this. The Integrations page then says that Google isn't set up, and names the missing settings.
+
+**Once, in the Google Cloud project** (console.cloud.google.com):
+1. **APIs & Services → Library:** enable the **Google Sheets API** and the **Google Picker API**.
+2. **Google Auth Platform → Audience:** external, publishing status **Testing**, and add the Google account that you will connect as a **test user**.
+3. **Google Auth Platform → Data access:** add `openid`, `.../auth/userinfo.email`, `.../auth/drive.file` and `.../auth/gmail.send`, nothing more.
+4. **Google Auth Platform → Clients:** a client of type **Web application**. The authorised redirect URI must be exactly `GOOGLE_OAUTH_REDIRECT_URI`.
+5. **APIs & Services → Credentials:** an API key. Restrict it to the Google Picker API, and to the websites `http://localhost:8000/*` (or the public address) and `https://docs.google.com/*`.
+
+**Settings in `.env`** (never in the repository):
+
+| Setting | Value |
+|---|---|
+| `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | From step 4 |
+| `GOOGLE_OAUTH_REDIRECT_URI` | `http://localhost:8000/api/v1/integrations/google/callback`, or `https://<hostname>/api/v1/integrations/google/callback` |
+| `GOOGLE_PICKER_API_KEY` | From step 5 |
+| `GOOGLE_PROJECT_NUMBER` | The number on the project's dashboard: digits only, not the project ID |
+| `TOKEN_ENCRYPTION_KEY` | Make one: `uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` in `backend/` |
+
+Then start the api **and** the worker again: `docker compose up -d --wait api worker`. Open Mizan at the same host as in the redirect URI: with `127.0.0.1` instead of `localhost` the login isn't found when Google sends you back.
+
+**Connect again after 7 days.** In Testing mode Google ends every permission after 7 days. The Integrations page warns from day 5. Decisions are still saved; their state is "Sync pending".
+1. Log in as the admin, open **Integrations**, and press **Reconnect**. Leave every box ticked.
+2. The tracker stays chosen. Press **Send the missing decisions**.
+
+**If `TOKEN_ENCRYPTION_KEY` changes or is lost,** the stored permission can't be read any more: connect again. Keep the key in the password manager. A database backup without it gives nobody access to Google.
+
+**Many decisions at once:** Google allows 60 reads and 60 writes a minute for one account, and Mizan needs two reads and one write for each decision. If some end as failed, wait a minute and press the button again.
+
 ## Backup
 `docker/backup/backup.sh` writes `/var/backups/mizan/mizan-<UTC time>.dump` and deletes dumps older than 7 days. `BACKUP_DIR` changes the folder. If a dump fails, the script exits with an error, and nothing is saved or deleted.
 

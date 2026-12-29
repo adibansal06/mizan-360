@@ -2,7 +2,7 @@
 
 > Hand-off note for the next work session. Update at the end of every session.
 
-**Updated:** 2026-12-28 · **Live:** https://mizan.abansal.dev · **Day:** 5 in progress: part 1, all checks of the policy, is merged (PR #13, `0f7cae6`); part 2, clear and approve, is on branch `day-5-approvals`, waiting for the owner's review. Day 4: the policy documents are merged (PR #8, `1659fc4`); part 2, vendor linking, is merged (PR #9, `3ddc886`); part 3, corrections, is merged (PR #10, `34fdd1c`); part 4, fewer needless flags, is merged (PR #11, `06b4ace`); part 5, scans and photos, is merged (PR #12, `d7899ee`); document indexing is still open; Day 3 is merged, with three items still open (below); Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`; Day 3 in PR #7, `0254936`) · **Deadline:** 2 Jan 2027
+**Updated:** 2026-12-29 · **Live:** https://mizan.abansal.dev · **Day:** 6 in progress: Google Sheets is on branch `day-6-google-sheets`, waiting for the owner's review and the first try with a real Google account. Day 5: part 1, all checks of the policy, is merged (PR #13, `0f7cae6`); part 2, clear and approve, is merged (PR #14, `e558552`). Day 4: the policy documents are merged (PR #8, `1659fc4`); part 2, vendor linking, is merged (PR #9, `3ddc886`); part 3, corrections, is merged (PR #10, `34fdd1c`); part 4, fewer needless flags, is merged (PR #11, `06b4ace`); part 5, scans and photos, is merged (PR #12, `d7899ee`); document indexing is still open; Day 3 is merged, with three items still open (below); Day 2 is still open for Discovery 2B (merged to `main`: Day 1 in PR #1, `4482b06`; client isolation, identity check and error states in PR #2, `c68f279`; deployment files in PR #3, `3f3bf00`; deployment record in PR #4, `a8f32bb`; dataset stage 1 in PR #5, `37bc362`; the rest of the dataset in PR #6, `d271b71`; Day 3 in PR #7, `0254936`) · **Deadline:** 2 Jan 2027
 **Design baseline:** Technical Design v0.4.1 plus the v0.6 addendum (API-first, 24 Dec; the addendum wins), `docs/ARCHITECTURE.md`
 **Repo:** https://github.com/adibansal06/mizan-360.git (branch `main`)
 
@@ -108,7 +108,17 @@
   - Not built: an idempotency key for decisions (a repeated final decision is refused with 409), and saving the proposed difference.
   - Run `alembic upgrade head` with the worker stopped, run the seed, then start the new worker.
 
+- **Day 6, Google Sheets (no AI call; `cryptography` is now a direct dependency):** migrations 0015 to 0017, `mizan/google.py` (the only code that talks to Google), `google_connection.py`, `tracker.py`, `sync.py`, `integrations.py`, the Integrations page, and the Tracker card on the result page. Design and differences: `docs/SHEETS_SYNC.md`.
+  - **Never tried against real Google.** All tests use `backend/tests/google.py` and `sheet.py`. Steps for the owner: `docs/RUNBOOK.md`, "Google".
+  - A decision only saves a record and a job in its own transaction; the worker writes later. A new reader or writer of the sheet must use `tracker.read_rows()` (it checks the headers) and hold `tracker.lock()`.
+  - **An invoice from which no line was read can't be approved** (409 `must_be_checked`). Reading it again isn't possible, because Retry works only for a failed reading: reject it, then upload a better copy.
+  - An invoice that matches gets a `closed` case when its row is linked, with an empty `closed_because`.
+  - Test groups can run at the same time only with their own database: `TEST_DB_SUFFIX=_2`.
+  - Start the new worker before the new api: there is a new job type.
+
 ## Known limits
+- **Rows moved in the moment between reading and writing** the tracker can get a neighbour's values (SHEETS_SYNC §3.4, 6).
+- **`Last follow-up` isn't written,** because Mizan has no follow-ups yet.
 - **A scan needs much more checking than a digital document.** That is intended.
 - **A GSTIN that OCR misreads can't lead to a new vendor,** also after a person corrected it, because it isn't in the page's text. The same rule as for digital pages.
 - **A page turned by 90 or 180 degrees isn't turned by Mizan;** the uploader must scan it again.
@@ -164,8 +174,8 @@ The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
    - Whoever marks a page as blank may still approve the invoice.
 
    A role-played session doesn't count, so they would stay assumptions.
-3. Owner: Day 0 accounts: Google Cloud project per ARCHITECTURE F11 checklist (add Google Picker API key), spend-capped API keys.
-4. Owner: review `day-5-approvals` and open its pull request. Try D01 and D04 with real readings. Then the rest of "Still open in Day 3".
+3. Owner: the Google Cloud project and its six settings (`docs/RUNBOOK.md`, "Google"), then try one decision with a test account. Evidence goes to `docs/evidence/`. Also: spend-capped API keys.
+4. Owner: review `day-6-google-sheets` and open its pull request. Try D01 and D04 with real readings. Then the rest of "Still open in Day 3".
    - **Day 5, next parts:** goods or service action, withdraw and restore, revised invoices, saving new policy versions and case owner.
    - **The outcome scorer knows the flags of the dev sets only.** `missing_gstin`, `missing_hsn`, `tax_inclusive`, `po_not_found` and `type_mismatch` need a mapping in `eval/outcomes.py` before the eval split.
 5. Check that the GST rates in `reconciliation/gst.py` agree with the official notifications (cbic-gst.gov.in couldn't be opened; the list comes from third-party copies).
