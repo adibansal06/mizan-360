@@ -27,7 +27,8 @@ class CallFailed(Exception):
 
     def __init__(self, kind: str, *, billed: bool) -> None:
         super().__init__(kind)
-        self.kind = kind  # one of MAY_PASS, or not_authorised, bad_request, daily_limit
+        # One of MAY_PASS, or not_authorised, bad_request, daily_limit, and those of mizan.google.
+        self.kind = kind
         self.billed = billed  # may the service charge for it all the same?
 
 

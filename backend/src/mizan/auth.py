@@ -50,6 +50,11 @@ def _hash(request: Request, purpose: str, value: str) -> str:
     return keyed_hash(_settings(request).secret_key.get_secret_value(), purpose, value)
 
 
+def session_hash(request: Request, purpose: str) -> str:
+    """Ties something to this login. The session itself can't be found with it."""
+    return _hash(request, purpose, request.cookies.get(SESSION_COOKIE, ""))
+
+
 # ---- Checks used by other routes ----
 
 

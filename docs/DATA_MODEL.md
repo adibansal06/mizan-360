@@ -72,17 +72,17 @@ erDiagram
 | Retrieval | `text_chunks`, `embedding_models`, `chunk_embeddings` | vector(1024); identifiers text[]; tsvector |
 | AI | `investigations`, `ask_sessions`, `ask_turns` (P1) | output jsonb, evidence ids, validator results |
 | Email | `email_messages` | draft → confirmed (body_sha256) → sending → sent / failed / unknown; provider_message_id; case_id |
-| Google | `oauth_credentials`, **`tracker_connections`**, **`tracker_rows`**, `sheet_sync_records`, `integration_calls` | see `docs/SHEETS_SYNC.md` §4 |
+| Google | `oauth_credentials`, `oauth_states`, **`tracker_connections`**, **`tracker_rows`**, `sheet_sync_records`, `integration_calls` | see `docs/SHEETS_SYNC.md` §4. Migrations 0015 to 0017. The refresh token is encrypted (Fernet); an access token is never stored |
 | Observability | `llm_calls`, `embedding_calls`, `error_events`, `audit_events` | latency, tokens, estimated cost, status; **org_id on all**. `llm_calls` is saved before the call with its highest possible cost (is_worst_case), then updated; it never holds the question or the answer. Day 8 adds a nullable `api_client_id` to `documents`, `jobs`, `llm_calls`, `embedding_calls` and `audit_events` |
 
 ## Key invariants (enforced in DB and/or tested)
 1. `approvals` for `cleared` only when the current run outcome is `MATCHED` or `MATCHED_WITHIN_TOLERANCE` and no open duplicate review exists.
-2. `sheet_sync_records` require an `approval_id` (no write-back without a decision).
+2. `sheet_sync_records` require a decision of the same case (`decision_id`, linked together with `case_id`): no write-back without a decision. They are saved in the decision's transaction.
 3. `email_messages.status = 'sending'` only from `confirmed` with a matching `body_sha256`.
 4. A `superseded` invoice can't receive new approvals.
 5. `rule_configs` rows are never updated after creation.
 6. `field_corrections` never delete or change the extracted original. The value in use is the latest correction, or else what was read, and `records.values_of()` is the only code that decides it. The order, receipt or invoice row and the number and name on the document are updated in the same transaction.
-7. `tracker_rows.mizan_case_id` is unique; at most one tracker row per case.
+7. `tracker_rows` has at most one row for each case and tracker, and at most one tracker is in use for each client.
 8. An `approvals` row that clears or approves an invoice is rejected if its user made any `field_corrections` entry, a confirmation included (assumption, policy §6), on a critical field (the trust gate's list: supplier GSTIN, invoice number, invoice date, PO reference, line quantity, price and amount, and totals) of that invoice, **its order or its receipts**, even if the current run outcome is `MATCHED`. Nor by an AP Executive if the result rests on a value that a person changed, nor by the person who confirmed the vendor while none of its invoices has been cleared or approved (`mizan/decisions.py`, tested).
 9. A decision is saved only if a new check would use exactly what its result was based on. Both happen in one transaction that holds the client's `vendors.lock`, as every check, correction and vendor link does. A cleared or approved invoice is never checked again, and always counts for the others.
 10. No query, link or unique key crosses clients (Client isolation, above).

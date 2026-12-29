@@ -8,11 +8,12 @@ from uuid import UUID
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, func, text
+from sqlalchemy import Engine, func, select, text
 from sqlalchemy.orm import Session
 
 from mizan.auth import ClientApp, require
 from mizan.models import (
+    Approval,
     Case,
     Document,
     DocumentBlob,
@@ -22,16 +23,22 @@ from mizan.models import (
     Invoice,
     Job,
     LlmCall,
+    OauthCredential,
     ReconciliationRun,
     RuleConfigVersion,
+    SheetSyncRecord,
+    TrackerConnection,
     Vendor,
     VendorIdentifier,
 )
 from mizan.policy import CLIENT_APP_PERMISSIONS, Permission, Role, is_allowed
 from mizan.policy_config import DEFAULT_POLICY
 from mizan.reconciliation import runs
+from mizan.tracker import layout_of
 from tests.conftest import as_app, csrf, log_in
+from tests.google import ACCOUNT, REFRESH_TOKEN, FakeGoogle
 from tests.pdfs import make_pdf
+from tests.sheet import ADDED, FILE, HEADERS
 
 pytestmark = pytest.mark.usefixtures("users")
 
@@ -63,9 +70,13 @@ class Access:
     body: dict[str, Any] | None = field(default=None, hash=False)  # send this as JSON
     new_vendor: bool = False  # the document is linked to a vendor that nobody has confirmed
     type_known: bool = False  # nobody has to choose the document's type
+    sync: str | None = None  # the invoice was put on hold, and this is how far the tracker is
 
 
 DOCUMENT = "/api/v1/documents/{document_id}"
+GOOGLE = "/api/v1/integrations/google"
+TRACKER = "/api/v1/integrations/tracker"
+LAYOUT = layout_of([HEADERS + ADDED])
 UPLOADERS = frozenset({CLERK, MANAGER})
 RUN_ID = UUID("00000000-0000-4000-8000-0000000000aa")
 VENDOR_ID = UUID("00000000-0000-4000-8000-0000000000bb")
@@ -103,7 +114,27 @@ ROUTES = {
     ("post", f"{DOCUMENT}/pages/{{page_no}}/blank"): Access(
         frozenset({MANAGER}), apps=False, type_known=True, body={"version": 1}
     ),
+    ("post", f"{DOCUMENT}/sync/retry"): Access(UPLOADERS, apps=False, sync="failed"),
+    ("post", f"{DOCUMENT}/sync/resolve"): Access(
+        UPLOADERS, apps=False, sync="conflict", body={"choice": "use_mizan", "attempt": 1}
+    ),
     ("get", "/api/v1/vendors"): Access(frozenset(Role), apps=True),
+    ("get", GOOGLE): Access(frozenset({ADMIN}), apps=False),
+    ("post", f"{GOOGLE}/connect"): Access(frozenset({ADMIN}), apps=False),
+    ("get", f"{GOOGLE}/callback"): Access(frozenset({ADMIN}), apps=False),
+    ("post", f"{GOOGLE}/disconnect"): Access(frozenset({ADMIN}), apps=False),
+    ("post", f"{GOOGLE}/picker-token"): Access(frozenset({ADMIN}), apps=False),
+    ("get", TRACKER): Access(frozenset({ADMIN}), apps=False),
+    ("post", f"{TRACKER}/check"): Access(
+        frozenset({ADMIN}), apps=False, body={"spreadsheet_id": FILE}
+    ),
+    ("post", f"{TRACKER}/prepare"): Access(
+        frozenset({ADMIN}),
+        apps=False,
+        body={"spreadsheet_id": FILE, "sheet_id": 7, "fingerprint": LAYOUT.fingerprint},
+    ),
+    ("post", f"{TRACKER}/link"): Access(frozenset({ADMIN}), apps=False),
+    ("post", f"{TRACKER}/send-missing"): Access(frozenset({ADMIN}), apps=False),
     ("get", f"{DOCUMENT}/vendor"): Access(frozenset(Role), apps=True),
     ("post", f"{DOCUMENT}/vendor/link"): Access(
         UPLOADERS, apps=False, body={"vendor_id": str(VENDOR_ID), "current_vendor_id": None}
@@ -162,6 +193,46 @@ def add_failed_document(engine: Engine, new_vendor: bool = False, type_known: bo
         _add_result(db, org_id, document.id, GSTIN if new_vendor else None)
         _add_vendor(db, document, new_vendor)
         return document.id
+
+
+def add_google(engine: Engine, fake: FakeGoogle) -> None:
+    """A connection and a prepared tracker, as if an admin had made them."""
+    fake.tab.grid, fake.tab.columns = [HEADERS + ADDED], 12
+    with Session(engine) as db, db.begin():
+        admin = db.execute(text("SELECT id, org_id FROM users WHERE role = 'admin'")).one()
+        db.add(
+            OauthCredential(
+                org_id=admin.org_id, status="connected", account_id="1", account_email=ACCOUNT,
+                refresh_token_encrypted=fake.google.encrypt(REFRESH_TOKEN), connected_by=admin.id,
+            )
+        )  # fmt: skip
+        db.add(
+            TrackerConnection(
+                org_id=admin.org_id, spreadsheet_id=FILE, spreadsheet_name="x", sheet_id=7,
+                sheet_title=fake.tab.title, column_map=dict(LAYOUT.columns),
+                header_fingerprint=LAYOUT.fingerprint, prepared_by=admin.id,
+            )
+        )  # fmt: skip
+
+
+def add_hold(engine: Engine, status: str) -> None:
+    """A decision about the invoice above, on its way into the tracker."""
+    with Session(engine) as db, db.begin():
+        case = db.scalars(select(Case)).one()
+        manager = db.scalar(text("SELECT id FROM users WHERE role = 'manager'"))
+        hold = Approval(
+            org_id=case.org_id, case_id=case.id, invoice_id=case.invoice_id, run_id=RUN_ID,
+            outcome="HOLD", decision="hold", reason="x", decided_by=manager,
+        )  # fmt: skip
+        db.add(hold)
+        db.flush()
+        tracker = db.scalars(select(TrackerConnection)).one()
+        db.add(
+            SheetSyncRecord(
+                org_id=case.org_id, connection_id=tracker.id, case_id=case.id, decision_id=hold.id,
+                status=status,
+            )
+        )  # fmt: skip
 
 
 def _add_vendor(db: Session, document: Document, is_new: bool) -> None:
@@ -233,6 +304,7 @@ def test_every_route_is_listed_here(app: FastAPI) -> None:
 @pytest.mark.parametrize("caller", CALLERS)
 @pytest.mark.parametrize("route", ROUTES)
 def test_every_route_with_every_caller(
+    app: FastAPI,
     client: TestClient,
     users: dict[Role, UUID],
     owner_engine: Engine,
@@ -267,14 +339,21 @@ def test_every_route_with_every_caller(
         document_id=add_failed_document(owner_engine, access.new_vendor, access.type_known),
         page_no=1,
     )
+    fake = FakeGoogle()
+    app.state.google = fake.google
+    add_google(owner_engine, fake)
+    if access.sync:
+        add_hold(owner_engine, access.sync)
     form: dict[str, Any] = {"json": access.body} if access.body else {}
     if access.form:
         form = {"files": {"file": ("x.pdf", make_pdf())}, "data": {"doc_type": "invoice"}}
-    response = client.request(route[0].upper(), path, headers=headers, **form)
+    response = client.request(
+        route[0].upper(), path, headers=headers, follow_redirects=False, **form
+    )
     if expected:
         assert (response.status_code, response.json()["error"]["code"]) == expected
     else:
-        assert 200 <= response.status_code < 300
+        assert 200 <= response.status_code < 400
 
 
 @pytest.mark.parametrize(

@@ -18,6 +18,7 @@ export type DocumentType = Schemas["DocumentType"];
 export type Filters = NonNullable<paths["/api/v1/documents"]["get"]["parameters"]["query"]>;
 
 const POLL_MS = 2000;
+const SYNC_POLL_MS = 5000;
 
 /** What the server allows too. Here it only decides which buttons to show. */
 export const canWork = (me: Me) => me.role !== "admin"; // upload, retry, choose the type
@@ -71,6 +72,8 @@ export function useResult(document: Document) {
     queryFn: ({ signal }) =>
       unwrap(api.GET("/api/v1/documents/{document_id}/result", { ...path(document.id), signal })),
     placeholderData: keepPreviousData,
+    refetchInterval: ({ state }) =>
+      state.data?.sync?.status === "queued" ? SYNC_POLL_MS : false,
   });
 }
 
@@ -166,6 +169,16 @@ export const useMarkBlank = ({ id, version }: Document) =>
 export const useDecide = (id: string) =>
   useChange(id, (body: Schemas["DecisionIn"]) =>
     unwrap(api.POST("/api/v1/documents/{document_id}/decisions", { ...path(id), body })),
+  );
+
+export const useRetrySync = (id: string) =>
+  useChange<void>(id, () =>
+    unwrap(api.POST("/api/v1/documents/{document_id}/sync/retry", path(id))),
+  );
+
+export const useResolveSync = (id: string) =>
+  useChange(id, (body: Schemas["ResolveIn"]) =>
+    unwrap(api.POST("/api/v1/documents/{document_id}/sync/resolve", { ...path(id), body })),
   );
 
 /** After a 409 this waits for the new state, and gives its version. */

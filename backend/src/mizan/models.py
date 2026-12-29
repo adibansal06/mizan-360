@@ -6,6 +6,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -822,7 +823,8 @@ class Case(Base):
     org_id: Mapped[UUID] = _org()
     invoice_id: Mapped[UUID]
     status: Mapped[str] = mapped_column(Text, server_default="open")
-    # The codes of the reasons it was open for, when it closed by itself.
+    # The codes of the reasons it was open for, when it closed by itself. Empty: it never was open,
+    # and exists because its invoice was linked to a row of the tracker.
     closed_because: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = _now()
@@ -871,6 +873,7 @@ class Approval(Base):
         ),
         *(CheckConstraint(rule, name=name) for name, rule in APPROVAL_RULES.items()),
         UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "case_id", "id"),
         Index(
             "uq_approvals_one_final", "org_id", "invoice_id", unique=True,
             postgresql_where=text("decision <> 'hold'"),
@@ -892,3 +895,172 @@ class Approval(Base):
     basis: Mapped[str | None] = _text()
     decided_by: Mapped[UUID]
     created_at: Mapped[datetime] = _now()
+
+
+# ---- Google (mizan.google_connection) ----
+
+
+class OauthCredential(Base):
+    """The client's one connection to Google. Its refresh token is encrypted, and is gone once it
+    is disconnected. An access token is never stored."""
+
+    __tablename__ = "oauth_credentials"
+    __table_args__ = (
+        _link("connected_by", "users"),
+        CheckConstraint(
+            "status IN ('connected', 'needs_reconnect', 'disconnected')", name="status"
+        ),
+        CheckConstraint(
+            "(status = 'disconnected') = (refresh_token_encrypted IS NULL)", name="token"
+        ),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    status: Mapped[str] = mapped_column(Text)
+    account_id: Mapped[str] = mapped_column(Text)  # Google's own number for the account
+    account_email: Mapped[str] = mapped_column(Text)
+    refresh_token_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
+    connected_by: Mapped[UUID]
+    connected_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
+
+
+class OauthState(Base):
+    """One click on Connect that hasn't come back from Google. Deleted when it is used."""
+
+    __tablename__ = "oauth_states"
+    __table_args__ = (
+        _link("user_id", "users"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "state_hash"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    user_id: Mapped[UUID]
+    state_hash: Mapped[str] = mapped_column(Text)
+    session_hash: Mapped[str] = mapped_column(Text)
+    verifier_encrypted: Mapped[bytes] = mapped_column(LargeBinary)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class IntegrationCall(Base):
+    """One attempt at calling Google. Never holds what was sent or answered."""
+
+    __tablename__ = "integration_calls"
+    __table_args__ = (
+        UniqueConstraint("org_id", "id"),
+        Index(None, "org_id", "created_at"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    provider: Mapped[str] = mapped_column(Text)
+    operation: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text)  # ok, or the kind of failure
+    latency_ms: Mapped[int]
+    request_id: Mapped[str | None] = _text()
+    created_at: Mapped[datetime] = _now()
+
+
+# ---- The tracker (mizan.tracker) ----
+
+
+class TrackerConnection(Base):
+    """A worksheet that the admin has chosen and prepared. One is in use: the others were replaced
+    by it. `paused`: its headers have changed, so nothing is written until the admin confirms."""
+
+    __tablename__ = "tracker_connections"
+    __table_args__ = (
+        _link("prepared_by", "users"),
+        CheckConstraint("status IN ('ready', 'paused')", name="status"),
+        UniqueConstraint("org_id", "id"),
+        Index(
+            "uq_tracker_connections_one_in_use", "org_id", unique=True,
+            postgresql_where=text("replaced_at IS NULL"),
+        ),
+    )  # fmt: skip
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    spreadsheet_id: Mapped[str] = mapped_column(Text)
+    spreadsheet_name: Mapped[str] = mapped_column(Text)
+    sheet_id: Mapped[int] = mapped_column(BigInteger)
+    sheet_title: Mapped[str] = mapped_column(Text)
+    column_map: Mapped[dict[str, Any]] = _json()  # our name for a column -> its number, from 0
+    header_fingerprint: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default="ready")
+    prepared_by: Mapped[UUID]
+    prepared_at: Mapped[datetime] = _now()
+    replaced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _now()
+
+
+class TrackerRow(Base):
+    """A row of the tracker that belongs to a case. The sheet holds the case's id in a hidden cell,
+    and only that finds the row again."""
+
+    __tablename__ = "tracker_rows"
+    __table_args__ = (
+        _link("connection_id", "tracker_connections"),
+        _link("case_id", "cases"),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "connection_id", "case_id"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    connection_id: Mapped[UUID]
+    case_id: Mapped[UUID]
+    # Mizan's own columns: what stood there when the row was linked or read again, and what Mizan
+    # has written since. A cell that holds neither was changed by a person.
+    last_seen_values: Mapped[dict[str, Any]] = _json()
+    last_written_values: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, server_default=text("'{}'::jsonb")
+    )
+    created_by_mizan: Mapped[bool]
+    linked_at: Mapped[datetime] = _now()
+
+
+class SheetSyncRecord(Base):
+    """One decision's way into the tracker (mizan.sync). The database refuses one without a
+    decision, or with the decision of another case."""
+
+    __tablename__ = "sheet_sync_records"
+    __table_args__ = (
+        _link("connection_id", "tracker_connections"),
+        ForeignKeyConstraint(
+            ["org_id", "case_id", "decision_id"],
+            ["approvals.org_id", "approvals.case_id", "approvals.id"],
+            name="fk_sheet_sync_records_decision",
+        ),
+        CheckConstraint(
+            "status IN ('queued', 'written', 'failed', 'conflict', 'row_missing', 'left_out',"
+            " 'paused', 'needs_reconnect', 'superseded')",
+            name="status",
+        ),
+        CheckConstraint(
+            "choice IN ('keep_tracker', 'use_mizan', 'leave_out', 'add_again')", name="choice"
+        ),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "connection_id", "decision_id"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    connection_id: Mapped[UUID]
+    case_id: Mapped[UUID]
+    decision_id: Mapped[UUID]
+    status: Mapped[str] = mapped_column(Text, server_default="queued")
+    reason: Mapped[str | None] = _text()  # a fixed code of ours
+    # Goes up with every Retry and every choice. A job of an older attempt does nothing.
+    attempt: Mapped[int] = mapped_column(server_default="1")
+    # For a conflict: the column, the value in the tracker and the one from Mizan.
+    conflicts: Mapped[list[dict[str, str]] | None] = mapped_column(JSONB(none_as_null=True))
+    choice: Mapped[str | None] = _text()  # a person's, for the values in `conflicts`
+    written_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()

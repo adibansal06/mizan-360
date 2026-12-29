@@ -296,6 +296,28 @@ def test_nothing_is_approved_while_a_line_amount_is_uncertain(
     assert pay(manager, invoice, "reject").status_code == 201
 
 
+@pytest.mark.parametrize("decision", APPROVALS)
+def test_an_invoice_without_a_line_is_never_approved(
+    app: FastAPI, org: UUID, manager: TestClient, second: TestClient, owner_engine: Engine,
+    decision: str,
+) -> None:  # fmt: skip
+    """Its quantities would never count on the order, so the same goods could be paid again."""
+    confirmed(app, second, read(app, org, *D04[:2]))
+    answer = perfect_answer(D04[2])
+    answer["lines"] = []
+    invoice = add(app, org, D04[2], answer)
+    assert "no_lines" in [r["code"] for r in result(manager, invoice)["run"]["reasons"]]
+    done = pay(manager, invoice, decision)
+    assert refused(done) == (409, "must_be_checked")
+    message = done.json()["error"]["message"]
+    assert "No line was read" in message and "upload a better copy" in message
+    assert count(owner_engine, "approvals") == 0
+    may = options(manager, invoice)
+    assert (may["hold"], may["reject"]) == (None, None)
+    assert pay(manager, invoice, "hold").status_code == 201
+    assert pay(manager, invoice, "reject").status_code == 201
+
+
 def test_uncertain_values_on_the_order_can_still_be_approved(
     app: FastAPI, org: UUID, manager: TestClient, second: TestClient
 ) -> None:

@@ -7,7 +7,9 @@ from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
+from cryptography.fernet import Fernet
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -46,7 +48,12 @@ class Settings(BaseSettings):
     frontend_dir: Path | None = None  # the built frontend; unset in development (Vite serves it)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # Makes an outside call fail on purpose (mizan.external), to show what Mizan does then.
-    mizan_fault: Literal["llm:timeout", "llm:429", "llm:500", "llm:bad_output"] | None = None
+    mizan_fault: (
+        Literal[
+            "llm:timeout", "llm:429", "llm:500", "llm:bad_output",
+            "google:timeout", "google:429", "google:500",
+        ] | None
+    ) = None  # fmt: skip
 
     @model_validator(mode="after")
     def _nothing_unsafe_in_public(self) -> "Settings":
@@ -91,6 +98,54 @@ class AiSettings(BaseSettings):
     def api_key(self) -> SecretStr | None:
         """The chosen provider's own key. Never the other one."""
         return self.gemini_api_key if self.llm_provider == "gemini" else self.anthropic_api_key
+
+
+GOOGLE_CALLBACK_PATH = "/api/v1/integrations/google/callback"
+
+
+class GoogleSettings(BaseSettings):
+    """For the Google connection. Without them everything else works, so a wrong one never stops
+    the app: it counts as missing, and the Integrations page names it."""
+
+    model_config = _CONFIG
+
+    google_oauth_client_id: str | None = None
+    google_oauth_client_secret: SecretStr | None = None
+    google_oauth_redirect_uri: str | None = None
+    google_picker_api_key: SecretStr | None = None
+    google_project_number: str | None = None
+    token_encryption_key: SecretStr | None = None
+
+    @property
+    def missing(self) -> list[str]:
+        """The names of those that are missing or can't be right."""
+        wrong = {
+            "google_oauth_redirect_uri": not _is_callback(self.google_oauth_redirect_uri),
+            "google_project_number": not (self.google_project_number or "").isdecimal(),
+            "token_encryption_key": not _is_fernet_key(self.token_encryption_key),
+        }
+        return [
+            name.upper()
+            for name in type(self).model_fields
+            if getattr(self, name) is None or wrong.get(name)
+        ]
+
+
+def _is_callback(uri: str | None) -> bool:
+    """HTTPS, or this computer. Google asks for the same."""
+    url = urlsplit(uri or "")
+    is_safe = url.scheme == "https" or (
+        url.scheme == "http" and url.hostname in ("localhost", "127.0.0.1")
+    )
+    return is_safe and url.path == GOOGLE_CALLBACK_PATH and not url.query
+
+
+def _is_fernet_key(key: SecretStr | None) -> bool:
+    try:
+        Fernet(key.get_secret_value() if key else "")
+    except ValueError:
+        return False
+    return True
 
 
 class MigrationSettings(BaseSettings):

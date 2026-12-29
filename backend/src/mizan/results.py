@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from mizan import audit, records, vendors
+from mizan import audit, records, sync, tracker, vendors
 from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
 from mizan.decisions import PAYS, Decision, last_of, problems_of, proposed_difference, refusals
@@ -35,10 +35,13 @@ from mizan.models import (
     InvoiceLine,
     ReconciliationRun,
     RuleConfigVersion,
+    SheetSyncRecord,
+    TrackerConnection,
     User,
 )
 from mizan.policy import Permission
 from mizan.reconciliation import runs
+from mizan.sync import Choice, SyncStatus
 
 router = APIRouter(prefix=UPLOAD_PATH, tags=["results"])
 
@@ -122,7 +125,8 @@ class CaseOut(BaseModel):
         " approved it. It opens again if a later result doesn't match."
     )
     closed_because: list[str] | None = Field(
-        description="Only when `closed`: the codes of the reasons it was open for."
+        description="Only when `closed`: the codes of the reasons it was open for. Empty: it never"
+        " was open."
     )
     created_at: datetime
     updated_at: datetime
@@ -197,6 +201,28 @@ class OptionOut(BaseModel):
     refusal: RefusalOut | None = Field(description="Null: you may do this.")
 
 
+class SyncConflictOut(BaseModel):
+    column: str
+    in_tracker: str
+    from_mizan: str
+
+
+class SyncOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    status: SyncStatus = Field(
+        description="`conflict`: a person has changed a cell of Mizan's · `row_missing`: a person"
+        " has deleted the row · `paused`: the tracker's headers have changed. In these three, and"
+        " in `failed` and `needs_reconnect`, nothing was written."
+    )
+    reason: str | None = Field(
+        description="A fixed code. With `queued`: why the last attempt failed."
+    )
+    attempt: int = Field(description="Send it with a choice.")
+    conflicts: list[SyncConflictOut] = Field(description="Only with `conflict`.")
+    written_at: datetime | None
+
+
 class ResultOut(BaseModel):
     run: RunOut | None = Field(description="The newest result. Null until the first check.")
     case: CaseOut | None = Field(description="Opened when an invoice doesn't match.")
@@ -211,6 +237,10 @@ class ResultOut(BaseModel):
     proposed_difference: Decimal | None = Field(
         description="What was billed above the order's prices and the quantities received or"
         " ordered, before tax. PROPOSED, NOT A PAYABLE AMOUNT: only a person decides what is paid."
+    )
+    sync: SyncOut | None = Field(
+        description="The last decision's way into the tracker, a Google Sheet. Null: there is no"
+        " decision, or it wasn't sent. The decision counts either way."
     )
 
 
@@ -239,8 +269,9 @@ def get_result(db: Db, principal: Reader, document_id: UUID) -> ResultOut:
     invoice = _invoice(db, document_id)
     if invoice is None:
         return ResultOut(
-            run=None, case=None, decisions=[], by_people=[], options=[], proposed_difference=None
-        )
+            run=None, case=None, decisions=[], by_people=[], options=[], proposed_difference=None,
+            sync=None,
+        )  # fmt: skip
     run = runs.current(db, invoice.id)
     case = db.scalar(select(Case).where(Case.invoice_id == invoice.id))
     decisions = db.execute(
@@ -248,7 +279,8 @@ def get_result(db: Db, principal: Reader, document_id: UUID) -> ResultOut:
         .join(User, User.id == Approval.decided_by)
         .where(Approval.invoice_id == invoice.id)
         .order_by(Approval.created_at, Approval.id)
-    )
+    ).all()
+    record = sync.of(db, decisions[-1][0].id) if decisions else None
     caller = principal.caller
     return ResultOut(
         run=_run(db, run) if run else None,
@@ -264,6 +296,7 @@ def get_result(db: Db, principal: Reader, document_id: UUID) -> ResultOut:
         if run and isinstance(caller, User)
         else [],
         proposed_difference=proposed_difference(db, run) if run else None,
+        sync=_sync(record) if record else None,
     )
 
 
@@ -449,8 +482,8 @@ def decide(
     changed, and the new result isn't there yet) · `check_failed` (that check failed: `POST
     /documents/{id}/retry` tries it again) · `already_rejected` · `already_on_hold` (on this same
     result) · `already_decided` · `not_checked_yet` · `not_matched` · `already_matches` (clear it) ·
-    `must_be_checked` (a critical field of the invoice is missing or not certain) ·
-    `must_be_solved` (a duplicate, or no order) · `vendor_unconfirmed` · `no_total`. 422
+    `must_be_checked` (a critical field of the invoice is missing or not certain, or no line was
+    read) · `must_be_solved` (a duplicate, or no order) · `vendor_unconfirmed` · `no_total`. 422
     `invalid_decision` names each field and its problem.
     """
     find_document(db, document_id)
@@ -511,7 +544,100 @@ def decide(
         actor=user,
         after={"run_id": str(run.id), "outcome": run.outcome, **paid},
     )
+    sync.after_decision(db, principal.org_id, decision)  # a job, so nothing here waits for Google
     db.flush()
     result = _decision(decision, user.display_name)
     db.commit()
     return result
+
+
+# ---- The decision's way into the tracker ----
+
+
+def _sync(record: SheetSyncRecord) -> SyncOut:
+    return SyncOut(
+        status=SyncStatus(record.status), reason=record.reason, attempt=record.attempt,
+        conflicts=[SyncConflictOut(**each) for each in record.conflicts or []],
+        written_at=record.written_at,
+    )  # fmt: skip
+
+
+def _last_record(db: Session, document_id: UUID) -> tuple[Approval, SheetSyncRecord] | None:
+    """Locked, so two clicks wait for each other."""
+    invoice = _invoice(db, document_id)
+    decision = last_of(db, invoice.id) if invoice else None
+    record = sync.of(db, decision.id, lock=True) if decision else None
+    return (decision, record) if decision and record else None
+
+
+@router.post(
+    "/{document_id}/sync/retry",
+    status_code=202,
+    summary="Try again to write the last decision to the tracker",
+    responses=error_responses(401, 403, 404, 409, 422),
+)
+def retry_sync(db: Db, principal: Decider, user: CurrentUser, document_id: UUID) -> SyncOut:
+    """Only a logged-in person. The decision itself doesn't change. 409 `nothing_to_retry`: it is
+    waiting, written, or needs a choice."""
+    found = _last_record(db, document_id)
+    connection = tracker.in_use(db)
+    if found is None or connection is None or found[1].status not in sync.CAN_RETRY:
+        raise ApiError(409, "nothing_to_retry", "There is nothing to try again")
+    return _again(db, principal, connection, found[0])
+
+
+def _again(
+    db: Session, principal: Principal, connection: TrackerConnection, decision: Approval,
+    choice: Choice | None = None,
+) -> SyncOut:  # fmt: skip
+    done = _sync(sync.queue(db, principal.org_id, connection, decision, choice))
+    db.commit()
+    return done
+
+
+class ResolveIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    choice: Choice = Field(
+        description="For a `conflict`: `keep_tracker` leaves the changed cells as they are and"
+        " writes the others, `use_mizan` writes them all. For a `row_missing`: `leave_out`, or"
+        " `add_again` as a new row."
+    )
+    attempt: int = Field(ge=1, description="`sync.attempt` of the result you are looking at.")
+
+
+@router.post(
+    "/{document_id}/sync/resolve",
+    status_code=202,
+    summary="Choose between the tracker's value and Mizan's",
+    responses=error_responses(401, 403, 404, 409, 422),
+)
+def resolve_sync(
+    db: Db, principal: Decider, user: CurrentUser, document_id: UUID, body: ResolveIn
+) -> SyncOut:
+    """Only a logged-in person. It counts for the values that were shown: if a cell has changed
+    again since, there is a new conflict. 409 `sync_changed`: look at the result again."""
+    found = _last_record(db, document_id)
+    connection = tracker.in_use(db)
+    if (
+        found is None
+        or connection is None
+        or found[1].attempt != body.attempt
+        or body.choice not in sync.CHOICES.get(SyncStatus(found[1].status), ())
+    ):
+        raise ApiError(409, "sync_changed", "This has changed in the meantime. Look at it again")
+    decision, record = found
+    columns = [each["column"] for each in record.conflicts or []]
+    audit.record(
+        db, "tracker.conflict_resolved", entity_type="invoice", entity_id=decision.invoice_id,
+        org_id=principal.org_id, actor=user,
+        after={"choice": body.choice.value, "columns": columns, "decision_id": str(decision.id)},
+    )  # fmt: skip
+    if body.choice is Choice.LEAVE_OUT:
+        record.status, record.reason, record.choice = SyncStatus.LEFT_OUT, None, body.choice
+        record.updated_at = func.now()
+        db.flush()
+        done = _sync(record)
+        db.commit()
+        return done
+    return _again(db, principal, connection, decision, body.choice)

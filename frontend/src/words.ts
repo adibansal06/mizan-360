@@ -262,3 +262,71 @@ export const inSentence = (label: string) =>
 const ORDER = Object.keys(FIELD);
 export const inOrder = (names: string[]) =>
   names.toSorted((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+
+// ---- Google ----
+
+export const CONNECTION: Record<Schemas["ConnectionState"], Words> = {
+  not_connected: { label: "Not connected", tone: "grey" },
+  connected: { label: "Connected", tone: "green" },
+  needs_reconnect: { label: "Connect again", tone: "red" },
+};
+
+/** How connecting ended: the word that the server puts in the address. */
+export const CONNECTED: Record<string, Words | undefined> = {
+  connected: { label: "Google is connected.", tone: "green" },
+  refused: { label: "Google wasn't connected, because you didn't agree.", tone: "amber" },
+  missing_permission: {
+    label: "Google wasn't connected, because a permission was unticked. Connect again and leave every box ticked.",
+    tone: "amber",
+  },
+  link_not_valid: {
+    label: "This sign-in was no longer valid. Nothing was connected. Press Connect again.",
+    tone: "amber",
+  },
+  unavailable: { label: "Google didn't answer. Nothing was connected. Try again soon.", tone: "amber" },
+  bad_client: {
+    label: "Google refused Mizan's own client ID or secret. Check the server's settings.",
+    tone: "red",
+  },
+  failed: { label: "Google wasn't connected. Try again.", tone: "red" },
+};
+
+export const PERMISSION: Record<string, string | undefined> = {
+  openid: "sign in with Google",
+  email: "see your email address",
+  "drive.file": "open the spreadsheet that you choose",
+  "gmail.send": "send emails",
+};
+
+/** How far a decision is on its way into the tracker. */
+export const SYNC: Record<Schemas["SyncStatus"], Words> = {
+  queued: { label: "Decision saved. Sync pending", tone: "grey" },
+  written: { label: "Written to the tracker", tone: "green" },
+  failed: { label: "Decision saved. Sync pending: it failed", tone: "red" },
+  conflict: { label: "Decision saved. A person has changed the tracker, so choose", tone: "amber" },
+  row_missing: { label: "Decision saved. Its row was deleted from the tracker", tone: "amber" },
+  left_out: { label: "Decision saved, and left out of the tracker", tone: "grey" },
+  paused: { label: "Decision saved. Sync pending: the tracker is paused", tone: "amber" },
+  needs_reconnect: { label: "Decision saved. Sync pending: Google must be connected again", tone: "amber" },
+  superseded: { label: "Replaced by a later decision", tone: "grey" },
+};
+
+export const SYNC_REASON: Record<string, string | undefined> = {
+  google_unavailable: "Google didn't answer.",
+  needs_reconnect: "An admin has to connect Google again, on the Integrations page.",
+  layout_changed:
+    "The tracker's first row has changed. An admin has to look at it and confirm, on the Integrations page.",
+  tracker_unreachable:
+    "Mizan can't open the tracker any more. An admin has to choose it again, on the Integrations page.",
+  google_api_disabled: "The Google Sheets API is switched off in Mizan's Google project.",
+  google_client_refused: "Google refused Mizan's own client ID or secret.",
+  google_refused: "Google refused the change, for example because the cells are protected.",
+  key_twice: "Two rows in the tracker have the same hidden key. Delete the copied row, then retry.",
+  row_unclear: "More than one row fits this invoice, or its order differs. Correct the rows, then retry.",
+  row_differs:
+    "The row with this invoice's hidden key has another invoice number. This happens when only some columns are sorted. Undo the sorting or correct the number, then retry.",
+  row_missing: "Mizan doesn't add it again without asking.",
+  changed_in_tracker: "Nothing was written.",
+  worker_crashed: "Mizan stopped while writing. Nothing is doubled if you retry.",
+  internal_error: "Something went wrong in Mizan.",
+};

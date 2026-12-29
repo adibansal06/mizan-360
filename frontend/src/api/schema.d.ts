@@ -341,11 +341,53 @@ export interface paths {
          *     changed, and the new result isn't there yet) · `check_failed` (that check failed: `POST
          *     /documents/{id}/retry` tries it again) · `already_rejected` · `already_on_hold` (on this same
          *     result) · `already_decided` · `not_checked_yet` · `not_matched` · `already_matches` (clear it) ·
-         *     `must_be_checked` (a critical field of the invoice is missing or not certain) ·
-         *     `must_be_solved` (a duplicate, or no order) · `vendor_unconfirmed` · `no_total`. 422
+         *     `must_be_checked` (a critical field of the invoice is missing or not certain, or no line was
+         *     read) · `must_be_solved` (a duplicate, or no order) · `vendor_unconfirmed` · `no_total`. 422
          *     `invalid_decision` names each field and its problem.
          */
         post: operations["decide_api_v1_documents__document_id__decisions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/sync/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try again to write the last decision to the tracker
+         * @description Only a logged-in person. The decision itself doesn't change. 409 `nothing_to_retry`: it is
+         *     waiting, written, or needs a choice.
+         */
+        post: operations["retry_sync_api_v1_documents__document_id__sync_retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/sync/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose between the tracker's value and Mizan's
+         * @description Only a logged-in person. It counts for the values that were shown: if a cell has changed
+         *     again since, there is a new conflict. 409 `sync_changed`: look at the result again.
+         */
+        post: operations["resolve_sync_api_v1_documents__document_id__sync_resolve_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -436,6 +478,214 @@ export interface paths {
          *     `already_decided` · `not_read_yet`.
          */
         post: operations["confirm_vendor_api_v1_documents__document_id__vendor_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** See the Google connection */
+        get: operations["get_google_api_v1_integrations_google_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/google/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start connecting Google
+         * @description Also to connect again. Only the browser session that starts this can finish it. 409
+         *     `google_not_set_up`.
+         */
+        post: operations["connect_api_v1_integrations_google_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finish connecting Google
+         * @description Google sends the browser here. It always goes on to `/integrations`, with the result in
+         *     `google`: `connected` · `refused` (the person said no) · `missing_permission`, with the
+         *     unticked ones in `missing` · `link_not_valid` (`state` is unknown, was used, is older than ten
+         *     minutes or belongs to another session) · `unavailable` · `bad_client` · `failed`.
+         */
+        get: operations["callback_api_v1_integrations_google_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/google/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disconnect Google
+         * @description Withdraws the permission at Google too. Decisions keep working. 409 `not_connected` · 503
+         *     `google_unavailable`: Mizan still has the permission, so try again.
+         */
+        post: operations["disconnect_api_v1_integrations_google_disconnect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/google/picker-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a token for Google's file picker
+         * @description Google's picker runs in the browser and needs an access token there. Each one works for at
+         *     most an hour, and only for files that the person chooses.
+         */
+        post: operations["picker_token_api_v1_integrations_google_picker_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/tracker": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See the tracker
+         * @description Null: none was chosen yet.
+         */
+        get: operations["get_tracker_api_v1_integrations_tracker_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/tracker/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look at a spreadsheet before using it
+         * @description Writes nothing. 409: `needs_reconnect` · `tracker_unreachable` (choose it again in the
+         *     picker) · `google_api_disabled` · `google_refused`. 503 `google_unavailable`.
+         */
+        post: operations["check_tracker_api_v1_integrations_tracker_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/tracker/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm: add Mizan's columns and use this tracker
+         * @description Adds exactly what the look named, and hides the key column. 409, also: `layout_changed` since
+         *     that look · `headers_not_right`.
+         */
+        post: operations["prepare_tracker_api_v1_integrations_tracker_prepare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/tracker/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link the tracker's rows to invoices
+         * @description Only to invoices that Mizan already has: the same number and vendor. It writes the hidden key
+         *     and no other cell, and can be repeated. 409, also: `no_tracker` · `layout_changed`.
+         */
+        post: operations["link_rows_api_v1_integrations_tracker_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/tracker/send-missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the decisions that are missing in the tracker
+         * @description Those from before the tracker was chosen, and those that couldn't be written. A conflict or a
+         *     deleted row still needs a person's choice. 409: `no_tracker` · `layout_changed` ·
+         *     `needs_reconnect`.
+         */
+        post: operations["send_missing_api_v1_integrations_tracker_send_missing_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -560,7 +810,7 @@ export interface components {
             status: components["schemas"]["CaseStatus"];
             /**
              * Closed Because
-             * @description Only when `closed`: the codes of the reasons it was open for.
+             * @description Only when `closed`: the codes of the reasons it was open for. Empty: it never was open.
              */
             closed_because: string[] | null;
             /**
@@ -607,6 +857,11 @@ export interface components {
          */
         CheckStatus: "waiting" | "done" | "failed";
         /**
+         * Choice
+         * @enum {string}
+         */
+        Choice: "keep_tracker" | "use_mizan" | "leave_out" | "add_again";
+        /**
          * Confidence
          * @enum {string}
          */
@@ -618,6 +873,19 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** ConnectOut */
+        ConnectOut: {
+            /**
+             * Url
+             * @description Send the browser here. It works once, for ten minutes.
+             */
+            url: string;
+        };
+        /**
+         * ConnectionState
+         * @enum {string}
+         */
+        ConnectionState: "not_connected" | "connected" | "needs_reconnect";
         /**
          * CorrectionAction
          * @enum {string}
@@ -742,6 +1010,14 @@ export interface components {
          * @enum {string}
          */
         DetectedType: "invoice" | "purchase_order" | "goods_receipt" | "credit_note" | "other";
+        /** DisconnectOut */
+        DisconnectOut: {
+            /**
+             * Withdrawn At Google
+             * @description False: Mizan has forgotten the permission, but couldn't withdraw it. Do that in the Google account.
+             */
+            withdrawn_at_google: boolean;
+        };
         /** DocumentDetail */
         DocumentDetail: {
             /**
@@ -994,6 +1270,40 @@ export interface components {
             /** Problem */
             problem: string;
         };
+        /** GoogleOut */
+        GoogleOut: {
+            /**
+             * Set Up
+             * @description False: the server has no usable settings for Google yet.
+             */
+            set_up: boolean;
+            /**
+             * Missing Settings
+             * @description The names of the settings that are missing or can't be right, never a value.
+             */
+            missing_settings: string[];
+            /** @description `needs_reconnect`: Google no longer accepts the permission. */
+            state: components["schemas"]["ConnectionState"];
+            /**
+             * Account
+             * @description The Google account that is connected.
+             */
+            account: string | null;
+            /** Connected At */
+            connected_at: string | null;
+            /** Connected By */
+            connected_by: string | null;
+            /**
+             * Ends At
+             * @description In Google's Testing mode a permission ends after 7 days.
+             */
+            ends_at: string | null;
+            /**
+             * Ends Soon
+             * @description From day 5 on.
+             */
+            ends_soon: boolean;
+        };
         /**
          * LineKind
          * @enum {string}
@@ -1077,6 +1387,39 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** LinkOut */
+        LinkOut: {
+            /**
+             * Read
+             * @description Rows with something in them.
+             */
+            read: number;
+            /**
+             * Linked
+             * @description Rows that belong to an invoice in Mizan now.
+             */
+            linked: number;
+            /**
+             * Newly Linked
+             * @description Of those, the ones that were linked just now.
+             */
+            newly_linked: number;
+            /**
+             * Not Found
+             * @description Mizan has no such invoice. Nothing was created.
+             */
+            not_found: number;
+            /**
+             * Unclear
+             * @description More than one fit, another order, a copied row or a changed key. Not linked.
+             */
+            unclear: number;
+            /**
+             * Unclear Rows
+             * @description The first 20 of them, as numbered in the sheet.
+             */
+            unclear_rows: number[];
+        };
         /**
          * LinkStatus
          * @enum {string}
@@ -1132,6 +1475,65 @@ export interface components {
             /** @description The last decision about an invoice. Null: nobody has decided yet. */
             decision: components["schemas"]["Decision"] | null;
         };
+        /** LookIn */
+        LookIn: {
+            /**
+             * Spreadsheet Id
+             * @description From the file picker.
+             */
+            spreadsheet_id: string;
+            /**
+             * Sheet Id
+             * @description The tab. Needed only if there are several.
+             */
+            sheet_id?: number | null;
+        };
+        /** LookOut */
+        LookOut: {
+            /** Spreadsheet Id */
+            spreadsheet_id: string;
+            /** Name */
+            name: string;
+            /** Tabs */
+            tabs: components["schemas"]["TabOut"][];
+            /**
+             * Sheet Id
+             * @description Null: choose one of `tabs` first.
+             */
+            sheet_id: number | null;
+            /** Tab */
+            tab: string | null;
+            /**
+             * Missing
+             * @description Headers that the first row must have.
+             */
+            missing: string[];
+            /**
+             * Repeated
+             * @description Headers that stand there more than once.
+             */
+            repeated: string[];
+            /**
+             * Unnamed
+             * @description Columns without a header, by their letters.
+             */
+            unnamed: string[];
+            /**
+             * Will Add
+             * @description The columns that Confirm adds, on the right.
+             */
+            will_add: string[];
+            /**
+             * Already There
+             * @description Of Mizan's own columns.
+             */
+            already_there: string[];
+            /**
+             * Fingerprint
+             * @description Send it with Confirm.
+             */
+            fingerprint: string | null;
+        };
         /**
          * Mark
          * @enum {string}
@@ -1180,6 +1582,33 @@ export interface components {
          * @enum {string}
          */
         Outcome: "MATCHED" | "MATCHED_WITHIN_TOLERANCE" | "NEEDS_REVIEW" | "INCOMPLETE" | "MISMATCH" | "HOLD";
+        /** PickerOut */
+        PickerOut: {
+            /**
+             * Access Token
+             * @description For the file picker only. Never keep it.
+             */
+            access_token: string;
+            /** Api Key */
+            api_key: string;
+            /**
+             * App Id
+             * @description The number of Mizan's Google Cloud project.
+             */
+            app_id: string;
+        };
+        /** PrepareIn */
+        PrepareIn: {
+            /** Spreadsheet Id */
+            spreadsheet_id: string;
+            /** Sheet Id */
+            sheet_id: number;
+            /**
+             * Fingerprint
+             * @description From the look that the admin confirms.
+             */
+            fingerprint: string;
+        };
         /**
          * ReasonCode
          * @description Why another amount than the invoice's is approved.
@@ -1231,6 +1660,16 @@ export interface components {
              */
             why: string;
         };
+        /** ResolveIn */
+        ResolveIn: {
+            /** @description For a `conflict`: `keep_tracker` leaves the changed cells as they are and writes the others, `use_mizan` writes them all. For a `row_missing`: `leave_out`, or `add_again` as a new row. */
+            choice: components["schemas"]["Choice"];
+            /**
+             * Attempt
+             * @description `sync.attempt` of the result you are looking at.
+             */
+            attempt: number;
+        };
         /** ResultOut */
         ResultOut: {
             /** @description The newest result. Null until the first check. */
@@ -1257,6 +1696,8 @@ export interface components {
              * @description What was billed above the order's prices and the quantities received or ordered, before tax. PROPOSED, NOT A PAYABLE AMOUNT: only a person decides what is paid.
              */
             proposed_difference: string | null;
+            /** @description The last decision's way into the tracker, a Google Sheet. Null: there is no decision, or it wasn't sent. The decision counts either way. */
+            sync: components["schemas"]["SyncOut"] | null;
         };
         /**
          * Role
@@ -1311,6 +1752,14 @@ export interface components {
              */
             created_at: string;
         };
+        /** SentOut */
+        SentOut: {
+            /**
+             * Queued
+             * @description Decisions that Mizan writes now, one after the other.
+             */
+            queued: number;
+        };
         /** SourceOut */
         SourceOut: {
             /**
@@ -1327,6 +1776,77 @@ export interface components {
             /** @description `same_pan`: the same company with a new GST registration. `similar_name`: only a hint. */
             because: components["schemas"]["Because"];
         };
+        /** SyncConflictOut */
+        SyncConflictOut: {
+            /** Column */
+            column: string;
+            /** In Tracker */
+            in_tracker: string;
+            /** From Mizan */
+            from_mizan: string;
+        };
+        /** SyncOut */
+        SyncOut: {
+            /** @description `conflict`: a person has changed a cell of Mizan's · `row_missing`: a person has deleted the row · `paused`: the tracker's headers have changed. In these three, and in `failed` and `needs_reconnect`, nothing was written. */
+            status: components["schemas"]["SyncStatus"];
+            /**
+             * Reason
+             * @description A fixed code. With `queued`: why the last attempt failed.
+             */
+            reason: string | null;
+            /**
+             * Attempt
+             * @description Send it with a choice.
+             */
+            attempt: number;
+            /**
+             * Conflicts
+             * @description Only with `conflict`.
+             */
+            conflicts: components["schemas"]["SyncConflictOut"][];
+            /** Written At */
+            written_at: string | null;
+        };
+        /**
+         * SyncStatus
+         * @enum {string}
+         */
+        SyncStatus: "queued" | "written" | "failed" | "conflict" | "row_missing" | "left_out" | "paused" | "needs_reconnect" | "superseded";
+        /** TabOut */
+        TabOut: {
+            /** Sheet Id */
+            sheet_id: number;
+            /** Title */
+            title: string;
+        };
+        /** TrackerOut */
+        TrackerOut: {
+            /** Spreadsheet Id */
+            spreadsheet_id: string;
+            /** Name */
+            name: string;
+            /** Tab */
+            tab: string;
+            /** Sheet Id */
+            sheet_id: number;
+            /** @description `paused`: its headers have changed, so nothing is written until an admin looks at it and confirms again. */
+            state: components["schemas"]["TrackerState"];
+            /**
+             * Prepared At
+             * Format: date-time
+             */
+            prepared_at: string;
+            /**
+             * Missing Decisions
+             * @description Decisions that aren't in this tracker, and that sending again can add.
+             */
+            missing_decisions: number;
+        };
+        /**
+         * TrackerState
+         * @enum {string}
+         */
+        TrackerState: "ready" | "paused";
         /** TypeChoice */
         TypeChoice: {
             doc_type: components["schemas"]["DocumentType"];
@@ -2365,6 +2885,144 @@ export interface operations {
             };
         };
     };
+    retry_sync_api_v1_documents__document_id__sync_retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    resolve_sync_api_v1_documents__document_id__sync_resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_document_vendor_api_v1_documents__document_id__vendor_get: {
         parameters: {
             query?: never;
@@ -2607,6 +3265,487 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_google_api_v1_integrations_google_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    connect_api_v1_integrations_google_connect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    callback_api_v1_integrations_google_callback_get: {
+        parameters: {
+            query?: {
+                state?: string;
+                code?: string;
+                /** @description From Google, if the person said no. */
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    disconnect_api_v1_integrations_google_disconnect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisconnectOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    picker_token_api_v1_integrations_google_picker_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickerOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_tracker_api_v1_integrations_tracker_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerOut"] | null;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    check_tracker_api_v1_integrations_tracker_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    prepare_tracker_api_v1_integrations_tracker_prepare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepareIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    link_rows_api_v1_integrations_tracker_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    send_missing_api_v1_integrations_tracker_send_missing_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
