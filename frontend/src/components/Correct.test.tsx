@@ -267,7 +267,7 @@ test("the keyboard goes from one value that needs a check to the next", async ()
 
 test("G8: a page that can't be read is said in plain words", async () => {
   show(doc({ unreadable_pages: [2], fields: [field("document_number", "UB-1")] }));
-  await screen.findByText(/This scan is too unclear to read. Upload a clearer copy or check the fields/);
+  await screen.findByText(/Page 2 can't be read. It may be blurred or damaged. Upload a clearer copy/);
   expect(screen.getByText(/stays in review/)).toBeTruthy();
 });
 

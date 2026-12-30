@@ -48,7 +48,7 @@ TABLES = (ExtractionRun, ExtractedField, ExtractedLine, Invoice, InvoiceLine, Pu
 @pytest.fixture(autouse=True)
 def pages_are_read_once(monkeypatch: pytest.MonkeyPatch) -> None:
     """Opening a PDF is slow, and tested elsewhere."""
-    monkeypatch.setattr(pdf, "page_image", lambda data, page_no, kind="png": b"\x89PNG" + bytes(20))
+    monkeypatch.setattr(pdf, "page_image", lambda *args: b"\x89PNG" + bytes(20))
 
 
 def add(

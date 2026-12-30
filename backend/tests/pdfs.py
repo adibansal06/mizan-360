@@ -1,10 +1,12 @@
 """Small PDFs made on the spot, so tests don't depend on dataset files."""
 
+import io
 import zlib
 from collections.abc import Sequence
 from typing import Any
 
 import pymupdf
+from PIL import Image, ImageFilter
 
 fitz: Any = pymupdf  # it has no type information
 
@@ -64,6 +66,30 @@ def scanned(data: bytes, *, turned: int = 0, dpi: int = 200) -> bytes:
             (0, 0, *size), stream=picture.tobytes("jpeg", jpg_quality=80)
         )
     result: bytes = scan.tobytes()
+    return result
+
+
+def blurred(data: bytes) -> bytes:
+    """A scan of the first page, so far out of focus that nobody can read it."""
+    seen = fitz.open(stream=data)[0].get_pixmap(dpi=200, alpha=False)
+    picture = Image.frombytes("RGB", (seen.width, seen.height), seen.samples)
+    saved = io.BytesIO()
+    picture.filter(ImageFilter.GaussianBlur(5)).save(saved, "JPEG", quality=80)
+    scan = fitz.open()
+    size = seen.width * 72 / 200, seen.height * 72 / 200
+    scan.new_page(width=size[0], height=size[1]).insert_image(
+        (0, 0, *size), stream=saved.getvalue()
+    )
+    result: bytes = scan.tobytes()
+    return result
+
+
+def marked_as_turned(data: bytes, degrees: int) -> bytes:
+    """The same file, with a note to show each page turned clockwise by this much more."""
+    document = fitz.open(stream=data)
+    for page in document:
+        page.set_rotation((page.rotation + degrees) % 360)
+    result: bytes = document.tobytes()
     return result
 
 

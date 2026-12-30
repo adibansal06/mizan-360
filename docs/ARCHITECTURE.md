@@ -378,7 +378,7 @@ Each feature covers: **Purpose · Architecture & flow · Technologies · Alterna
   2. RAG must index text that wasn't written by the LLM. If the LLM transcribes a page and hallucinates, the hallucination ends up in the index.
   - *Cost:* about 30 MB in the image and CPU time per scanned page.
   - **[C]** Tesseract struggles on very poor scans; such fields fall to "plausible/low" confidence and go to human review.
-- **Scans as built (28 Dec, ADR-005):** the AI gets the picture of a scanned page and **never its OCR text**, so the two readings are independent. `document_pages.text_source` says where a page's text comes from. OCR runs page by page, 30 s at most for each, and the job's lease is renewed before every page. OCR text must contain common business words, or the page counts as unreadable.
+- **Scans as built (28 Dec, ADR-005):** the AI gets the picture of a scanned page and **never its OCR text**, so the two readings are independent. `document_pages.text_source` says where a page's text comes from. OCR runs page by page, 30 s at most for each, and the job's lease is renewed before every page. OCR text must contain common business words. If it doesn't, the page is tried turned by 90, 180 and 270 degrees within the same 30 s (30 Dec, `document_pages.turned`); if that doesn't help, it counts as unreadable.
 - **LLM call:** one call per document, up to the limit of 20 pages (owner, 27 Dec; no batches). If the answer to a long document is cut off, it is asked once more; if that is cut off too, the document fails visibly (`schema`). A part of an answer is never saved as the document's values. Input: page images plus the text of digital pages, each marked with its page number. Output: a Pydantic schema:
 
 ```python

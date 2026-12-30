@@ -1163,7 +1163,7 @@ export interface components {
             id: string;
             doc_type: components["schemas"]["DocumentType"];
             status: components["schemas"]["DocumentStatus"];
-            /** @description Set only when the status is `failed`. `unreadable_scan`: no page is clear enough to read. `scan_failed`: reading a scanned page took too long or crashed. `no_text_layer`: a scan from before Mizan could read them; retry it. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again. */
+            /** @description Set only when the status is `failed`. `unreadable_scan`: no page is clear enough to read, whichever way it is turned. `scan_failed`: reading a scanned page took too long or crashed. `no_text_layer`: a scan from before Mizan could read them; retry it. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again. */
             failure_reason: components["schemas"]["FailureReason"] | null;
             /**
              * File Name
@@ -1216,6 +1216,11 @@ export interface components {
              * @description Pages without text of their own, which were read from their picture (OCR). Expect more values that a person must check.
              */
             scanned_pages: number[];
+            /**
+             * Turned Pages
+             * @description Scanned pages that lay sideways or upside down, so Mizan turned them. The page's picture is upright; the original file is unchanged.
+             */
+            turned_pages: components["schemas"]["TurnedPageOut"][];
             /** @description Matching the invoices of this document's order, whichever document caused it. Null: not started. `failed`: the document is fine, and `POST /documents/{id}/retry` tries again. */
             check_status: components["schemas"]["CheckStatus"] | null;
             /**
@@ -1243,7 +1248,7 @@ export interface components {
             id: string;
             doc_type: components["schemas"]["DocumentType"];
             status: components["schemas"]["DocumentStatus"];
-            /** @description Set only when the status is `failed`. `unreadable_scan`: no page is clear enough to read. `scan_failed`: reading a scanned page took too long or crashed. `no_text_layer`: a scan from before Mizan could read them; retry it. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again. */
+            /** @description Set only when the status is `failed`. `unreadable_scan`: no page is clear enough to read, whichever way it is turned. `scan_failed`: reading a scanned page took too long or crashed. `no_text_layer`: a scan from before Mizan could read them; retry it. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again. */
             failure_reason: components["schemas"]["FailureReason"] | null;
             /**
              * File Name
@@ -1675,7 +1680,7 @@ export interface components {
             id: string;
             doc_type: components["schemas"]["DocumentType"];
             status: components["schemas"]["DocumentStatus"];
-            /** @description Set only when the status is `failed`. `unreadable_scan`: no page is clear enough to read. `scan_failed`: reading a scanned page took too long or crashed. `no_text_layer`: a scan from before Mizan could read them; retry it. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again. */
+            /** @description Set only when the status is `failed`. `unreadable_scan`: no page is clear enough to read, whichever way it is turned. `scan_failed`: reading a scanned page took too long or crashed. `no_text_layer`: a scan from before Mizan could read them; retry it. `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used. `budget_exceeded`: the AI budget is used up. The file is safe, and `POST /documents/{id}/retry` tries again. */
             failure_reason: components["schemas"]["FailureReason"] | null;
             /**
              * File Name
@@ -2285,6 +2290,17 @@ export interface components {
          * @enum {string}
          */
         TrackerState: "ready" | "paused";
+        /** TurnedPageOut */
+        TurnedPageOut: {
+            /** Page No */
+            page_no: number;
+            /**
+             * Degrees
+             * @description How far it was turned, clockwise.
+             * @enum {integer}
+             */
+            degrees: 90 | 180 | 270;
+        };
         /** TypeChoice */
         TypeChoice: {
             doc_type: components["schemas"]["DocumentType"];

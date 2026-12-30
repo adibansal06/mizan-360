@@ -1,0 +1,410 @@
+{
+ "suite": "extraction",
+ "tag": "practice-scans-turned",
+ "tier": [
+  "synthetic"
+ ],
+ "cases": [
+  "S01",
+  "S02",
+  "S03",
+  "S04",
+  "S05",
+  "S06",
+  "S07",
+  "S08"
+ ],
+ "git_sha": "f17671c63c55f73b58737e94b0d87b2fbeaafed7",
+ "uncommitted_changes": true,
+ "dataset_hash": "b3fc6bda28f022b4ebe3ff84cdd5f1239b0f930dcc0eff3a530be01b02dea83c",
+ "gold_hash": "16829ad6643b7a6b4b2cb5923cad732f383664c075fa5b30fe8cbe664927986c",
+ "model": "gemini-3.5-flash-lite",
+ "effort": "low",
+ "prompt_version": "extraction/v1-2bd693bf",
+ "price_version": "2026-12-27",
+ "stopped": null,
+ "documents": 8,
+ "statuses": {
+  "extracted": 1,
+  "needs_review": 7
+ },
+ "cost_usd": "0.0501023",
+ "cost_per_document_usd": "0.0062627875",
+ "seconds_p50": 0.0,
+ "seconds_p95": 0.0,
+ "calls": 8,
+ "new_calls": 0,
+ "input_tokens": 18291,
+ "output_tokens": 17846,
+ "values": {
+  "right": 610,
+  "wrong": 0,
+  "missed": 1,
+  "invented": 0,
+  "printed": 532
+ },
+ "rows": {
+  "printed": 47,
+  "found": 47,
+  "missed": 0,
+  "extra": 0
+ },
+ "flags": {
+  "flagged": 54,
+  "flagged_but_right": 53
+ },
+ "types": {
+  "right_type": 8,
+  "wrongly_questioned": 0
+ },
+ "fields": {
+  "buyer_gstin": {
+   "right": 7,
+   "printed": 7
+  },
+  "buyer_name": {
+   "right": 7,
+   "printed": 7
+  },
+  "cgst": {
+   "right": 6,
+   "printed": 3
+  },
+  "cgst_rate": {
+   "right": 6,
+   "printed": 3
+  },
+  "currency": {
+   "right": 7,
+   "printed": 7
+  },
+  "discount": {
+   "right": 7
+  },
+  "document_date": {
+   "right": 8,
+   "printed": 8
+  },
+  "document_number": {
+   "right": 8,
+   "printed": 8
+  },
+  "due_date": {
+   "right": 6,
+   "printed": 6
+  },
+  "grand_total": {
+   "right": 7,
+   "printed": 7
+  },
+  "igst": {
+   "right": 6,
+   "printed": 3
+  },
+  "igst_rate": {
+   "right": 6,
+   "printed": 3
+  },
+  "line.accepted_qty": {
+   "right": 1,
+   "printed": 1
+  },
+  "line.amount": {
+   "right": 46,
+   "printed": 46
+  },
+  "line.description": {
+   "right": 47,
+   "printed": 47
+  },
+  "line.discount": {
+   "right": 46
+  },
+  "line.goods_or_service": {
+   "right": 2,
+   "printed": 2
+  },
+  "line.hsn_sac": {
+   "right": 46,
+   "printed": 46
+  },
+  "line.item_code": {
+   "right": 47,
+   "printed": 47
+  },
+  "line.line_no": {
+   "right": 47,
+   "printed": 47
+  },
+  "line.qty": {
+   "right": 46,
+   "printed": 46
+  },
+  "line.received_qty": {
+   "right": 1,
+   "printed": 1
+  },
+  "line.rejected_qty": {
+   "right": 1,
+   "printed": 1
+  },
+  "line.tax_rate": {
+   "right": 46,
+   "printed": 46
+  },
+  "line.unit": {
+   "right": 47,
+   "printed": 47
+  },
+  "line.unit_price": {
+   "right": 46,
+   "printed": 46
+  },
+  "place_of_supply": {
+   "right": 6,
+   "printed": 6
+  },
+  "po_reference": {
+   "right": 7,
+   "printed": 7
+  },
+  "round_off": {
+   "right": 6
+  },
+  "sgst": {
+   "right": 6,
+   "printed": 3
+  },
+  "sgst_rate": {
+   "right": 6,
+   "printed": 3
+  },
+  "subtotal": {
+   "right": 7,
+   "printed": 7
+  },
+  "tax_total": {
+   "right": 7,
+   "printed": 5
+  },
+  "vendor_gstin": {
+   "right": 7,
+   "printed": 8,
+   "missed": 1
+  },
+  "vendor_name": {
+   "right": 8,
+   "printed": 8
+  }
+ },
+ "failures": [
+  "S02/invoice vendor_gstin: right, but flagged (evidence_not_found)",
+  "S02/invoice row 1 line.qty: right, but flagged (evidence_not_found)",
+  "S02/invoice row 1 line.unit_price: right, but flagged (evidence_not_found)",
+  "S02/invoice row 1 line.amount: right, but flagged (evidence_not_found)",
+  "S02/invoice row 2 line.qty: right, but flagged (evidence_not_found)",
+  "S02/invoice row 2 line.unit_price: right, but flagged (evidence_not_found)",
+  "S02/invoice row 2 line.amount: right, but flagged (evidence_not_found)",
+  "S02/invoice row 3 line.qty: right, but flagged (evidence_not_found)",
+  "S02/invoice row 3 line.unit_price: right, but flagged (evidence_not_found)",
+  "S02/invoice row 3 line.amount: right, but flagged (evidence_not_found)",
+  "S03/invoice vendor_gstin: right, but flagged (evidence_not_found)",
+  "S03/invoice row 1 line.qty: right, but flagged (evidence_not_found)",
+  "S03/invoice row 1 line.unit_price: right, but flagged (evidence_not_found)",
+  "S03/invoice row 1 line.amount: right, but flagged (evidence_not_found)",
+  "S04/grn-1 vendor_gstin: right, but flagged (evidence_not_found)",
+  "S04/grn-1 row 1 line.received_qty: right, but flagged (evidence_not_found)",
+  "S04/grn-1 row 1 line.accepted_qty: right, but flagged (evidence_not_found)",
+  "S05/po subtotal: right, but flagged (evidence_not_found)",
+  "S05/po tax_total: right, but flagged (evidence_not_found)",
+  "S05/po grand_total: right, but flagged (evidence_not_found)",
+  "S05/po row 1 line.qty: right, but flagged (evidence_not_found)",
+  "S05/po row 1 line.unit_price: right, but flagged (evidence_not_found)",
+  "S05/po row 1 line.amount: right, but flagged (evidence_not_found)",
+  "S06/invoice vendor_gstin: right, but flagged (evidence_not_found)",
+  "S06/invoice tax_total: right, but flagged (evidence_not_found)",
+  "S06/invoice grand_total: right, but flagged (evidence_not_found)",
+  "S07/invoice vendor_gstin: right, but flagged (evidence_not_found)",
+  "S07/invoice tax_total: right, but flagged (evidence_not_found)",
+  "S07/invoice grand_total: right, but flagged (evidence_not_found)",
+  "S08/invoice vendor_gstin: missed (invalid_gstin)",
+  "S08/invoice row 1 line.qty: right, but flagged (wrong_column)",
+  "S08/invoice row 17 line.qty: right, but flagged (evidence_not_found)",
+  "S08/invoice row 17 line.unit_price: right, but flagged (evidence_not_found)",
+  "S08/invoice row 17 line.amount: right, but flagged (evidence_not_found)",
+  "S08/invoice row 18 line.qty: right, but flagged (evidence_not_found)",
+  "S08/invoice row 18 line.unit_price: right, but flagged (evidence_not_found)",
+  "S08/invoice row 18 line.amount: right, but flagged (evidence_not_found)",
+  "S08/invoice row 19 line.qty: right, but flagged (evidence_not_found)",
+  "S08/invoice row 19 line.unit_price: right, but flagged (evidence_not_found)",
+  "S08/invoice row 19 line.amount: right, but flagged (evidence_not_found)",
+  "S08/invoice row 20 line.qty: right, but flagged (evidence_not_found)",
+  "S08/invoice row 20 line.unit_price: right, but flagged (evidence_not_found)",
+  "S08/invoice row 20 line.amount: right, but flagged (evidence_not_found)",
+  "S08/invoice row 23 line.qty: right, but flagged (wrong_column)",
+  "S08/invoice row 24 line.qty: right, but flagged (wrong_column)",
+  "S08/invoice row 25 line.qty: right, but flagged (wrong_column)",
+  "S08/invoice row 26 line.qty: right, but flagged (wrong_column)",
+  "S08/invoice row 27 line.qty: right, but flagged (wrong_column)",
+  "S08/invoice row 31 line.qty: right, but flagged (wrong_row)",
+  "S08/invoice row 31 line.unit_price: right, but flagged (wrong_row)",
+  "S08/invoice row 31 line.amount: right, but flagged (wrong_row)",
+  "S08/invoice row 33 line.qty: right, but flagged (evidence_not_found)",
+  "S08/invoice row 33 line.unit_price: right, but flagged (evidence_not_found)",
+  "S08/invoice row 33 line.amount: right, but flagged (evidence_not_found)"
+ ],
+ "per_document": [
+  {
+   "where": "S01/invoice",
+   "uploaded_as": "invoice",
+   "status": "extracted",
+   "type_mismatch": false,
+   "cost_usd": "0.0047082",
+   "seconds": 0.0,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 0,
+     "cost_usd": "0.0047082",
+     "input_tokens": 2144,
+     "output_tokens": 1626,
+     "max_tokens": 12500,
+     "stored": true
+    }
+   ]
+  },
+  {
+   "where": "S02/invoice",
+   "uploaded_as": "invoice",
+   "status": "needs_review",
+   "type_mismatch": false,
+   "cost_usd": "0.0052232",
+   "seconds": 0.0,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 0,
+     "cost_usd": "0.0052232",
+     "input_tokens": 2144,
+     "output_tokens": 1832,
+     "max_tokens": 12500,
+     "stored": true
+    }
+   ]
+  },
+  {
+   "where": "S03/invoice",
+   "uploaded_as": "invoice",
+   "status": "needs_review",
+   "type_mismatch": false,
+   "cost_usd": "0.0042332",
+   "seconds": 0.0,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 0,
+     "cost_usd": "0.0042332",
+     "input_tokens": 2144,
+     "output_tokens": 1436,
+     "max_tokens": 12500,
+     "stored": true
+    }
+   ]
+  },
+  {
+   "where": "S04/grn-1",
+   "uploaded_as": "goods_receipt",
+   "status": "needs_review",
+   "type_mismatch": false,
+   "cost_usd": "0.0019079",
+   "seconds": 0.0,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 0,
+     "cost_usd": "0.0019079",
+     "input_tokens": 2143,
+     "output_tokens": 506,
+     "max_tokens": 12500,
+     "stored": true
+    }
+   ]
+  },
+  {
+   "where": "S05/po",
+   "uploaded_as": "purchase_order",
+   "status": "needs_review",
+   "type_mismatch": false,
+   "cost_usd": "0.0035251",
+   "seconds": 0.0,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 0,
+     "cost_usd": "0.0035251",
+     "input_tokens": 2142,
+     "output_tokens": 1153,
+     "max_tokens": 12500,
+     "stored": true
+    }
+   ]
+  },
+  {
+   "where": "S06/invoice",
+   "uploaded_as": "invoice",
+   "status": "needs_review",
+   "type_mismatch": false,
+   "cost_usd": "0.0047807",
+   "seconds": 0.0,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 0,
+     "cost_usd": "0.0047807",
+     "input_tokens": 2144,
+     "output_tokens": 1655,
+     "max_tokens": 12500,
+     "stored": true
+    }
+   ]
+  },
+  {
+   "where": "S07/invoice",
+   "uploaded_as": "invoice",
+   "status": "needs_review",
+   "type_mismatch": false,
+   "cost_usd": "0.0048157",
+   "seconds": 0.0,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 0,
+     "cost_usd": "0.0048157",
+     "input_tokens": 2144,
+     "output_tokens": 1669,
+     "max_tokens": 12500,
+     "stored": true
+    }
+   ]
+  },
+  {
+   "where": "S08/invoice",
+   "uploaded_as": "invoice",
+   "status": "needs_review",
+   "type_mismatch": false,
+   "cost_usd": "0.0209083",
+   "seconds": 0.0,
+   "calls": [
+    {
+     "status": "ok",
+     "latency_ms": 0,
+     "cost_usd": "0.0209083",
+     "input_tokens": 3286,
+     "output_tokens": 7969,
+     "max_tokens": 21500,
+     "stored": true
+    }
+   ]
+  }
+ ]
+}

@@ -7,7 +7,8 @@ several threads, so running it inside the API would hold up other requests.
 The process gets the file on standard input and none of our settings or secrets.
 
 A page without text of its own is a scan. Tesseract, which PyMuPDF has built in, reads its picture
-(OCR). That text can be wrong, so it only ever serves to check what the AI read (ADR-005).
+(OCR). That text can be wrong, so it only ever serves to check what the AI read (ADR-005). A page
+that gives no text that way may have been scanned sideways, so it is also tried turned.
 """
 
 import base64
@@ -17,7 +18,7 @@ import os
 import re
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -37,7 +38,8 @@ OPEN_SECONDS = 30
 RENDER_SECONDS = 10
 OCR_DPI = 300
 MAX_OCR_PIXELS = 9_000_000  # A4 at 300 DPI is 8.7 million
-# For one page. A normal one takes 1 to 2 seconds; one full of noise can take a minute.
+# For one page, with every turn that is tried. One try takes 1 to 2 seconds; on a page full of noise
+# it can take a minute.
 OCR_SECONDS = 30
 TESSDATA = Path(__file__).with_name("tessdata")
 JPEG_QUALITY = 85  # for pictures of scans: as a PNG, a page with noise has about 5 MB
@@ -72,9 +74,18 @@ _COMMON_WORDS = frozenset(
 MIN_COMMON_WORDS = 8
 
 
+def _common_words(text: str) -> int:
+    return len(_COMMON_WORDS.intersection(re.findall(r"[a-z]+", text.lower())))
+
+
 def reads_like_a_document(text: str) -> bool:
     """OCR also makes letters of a turned page or of noise, hundreds of them. They aren't words."""
-    return len(_COMMON_WORDS.intersection(re.findall(r"[a-z]+", text.lower()))) >= MIN_COMMON_WORDS
+    return _common_words(text) >= MIN_COMMON_WORDS
+
+
+def _is_clear(text: str) -> bool:
+    """What OCR saw on a page, whichever way it was turned."""
+    return has_usable_text([text]) and reads_like_a_document(text)
 
 
 class OcrFailed(Exception):
@@ -97,6 +108,9 @@ class PageText:
     # positions are parts of the width and height of the page as it is shown, from the top left.
     words: list[tuple[float, float, float, float, str]]
     source: Literal["file", "ocr"] = "file"
+    # Degrees clockwise that Mizan turned the page to read it. The words' positions, and the
+    # picture made with the same number, are those of the turned page.
+    turned: int = 0
 
 
 @dataclass(frozen=True)
@@ -128,22 +142,43 @@ def read_lines(data: bytes) -> list[Line]:
 
 
 def read_scan(data: bytes, page_no: int) -> PageText | None:
-    """The text that OCR sees on one page. None: the page is too unclear, or it is turned."""
-    try:
-        page = _run(data, "ocr", OCR_SECONDS, str(page_no))
-    except UnreadablePdf:  # the file was opened before, so this is about the OCR
-        raise OcrFailed from None
-    if not (has_usable_text([page["text"]]) and reads_like_a_document(page["text"])):
+    """The text that OCR sees on one page, turned if that is needed. None: too unclear to read.
+
+    If time or memory runs out during the turns, what was seen until then counts: an unclear page
+    is unclear, and trying it again wouldn't help.
+    """
+    _, said = _start(data, "ocr", OCR_SECONDS, str(page_no))
+    answers = [json.loads(line) for line in said.split(b"\n")[:-1]]  # the last may be cut off
+    tries = [answer["result"] for answer in answers if "result" in answer]
+    if not tries:  # the file was opened before, so this is about the OCR
+        raise OcrFailed
+    best = max(tries, key=lambda page: (_is_clear(page["text"]), _common_words(page["text"])))
+    if not _is_clear(best["text"]):
         return None
-    return PageText(page["text"], [tuple(word) for word in page["words"]], source="ocr")
+    words = [tuple(word) for word in best["words"]]
+    return PageText(best["text"], words, source="ocr", turned=best["turned"])
 
 
-def page_image(data: bytes, page_no: int, kind: Literal["png", "jpeg"] = "png") -> bytes:
-    """One page at a time, so that 20 large pictures are never in memory together."""
-    return base64.b64decode(_run(data, "image", RENDER_SECONDS, str(page_no), kind))
+def page_image(
+    data: bytes, page_no: int, kind: Literal["png", "jpeg"] = "png", turned: int = 0
+) -> bytes:
+    """One page at a time, so that 20 large pictures are never in memory together. `turned`: as in
+    PageText."""
+    return base64.b64decode(_run(data, "image", RENDER_SECONDS, str(page_no), kind, str(turned)))
 
 
 def _run(data: bytes, action: str, seconds: int, *args: str) -> Any:
+    code, said = _start(data, action, seconds, *args)
+    if code != 0:  # it took too long, crashed, or was killed for using too much memory
+        raise UnreadablePdf("damaged_file")
+    answer = json.loads(said)
+    if "error" in answer:
+        raise UnreadablePdf(answer["error"])
+    return answer["result"]
+
+
+def _start(data: bytes, action: str, seconds: int, *args: str) -> tuple[int | None, bytes]:
+    """How the process ended (None: it took too long) and what it said until then."""
     try:
         done = subprocess.run(  # noqa: S603 - fixed arguments, no shell
             [sys.executable, "-m", "mizan.pdf", action, *args],
@@ -153,16 +188,11 @@ def _run(data: bytes, action: str, seconds: int, *args: str) -> Any:
             timeout=seconds,
             env={name: os.environ[name] for name in ("PATH", "SYSTEMROOT") if name in os.environ},
         )
-    except subprocess.TimeoutExpired:
-        raise UnreadablePdf("damaged_file") from None
-    if done.returncode == 1:  # an exception outside _answer(): our fault, not the file's
+    except subprocess.TimeoutExpired as exc:
+        return None, exc.output or b""
+    if done.returncode == 1:  # an exception outside _answers(): our fault, not the file's
         raise RuntimeError("The PDF reader could not run")
-    if done.returncode != 0:  # it crashed, or was killed for using too much memory
-        raise UnreadablePdf("damaged_file")
-    answer = json.loads(done.stdout)
-    if "error" in answer:
-        raise UnreadablePdf(answer["error"])
-    return answer["result"]
+    return done.returncode, done.stdout
 
 
 # ---- Inside the separate process ----
@@ -199,6 +229,18 @@ def _dpi(page: Any, wanted: int, most_pixels: int) -> float:
     return min(wanted, math.sqrt(most_pixels / inches) * 0.99)  # 0.99: sizes are rounded up
 
 
+def _redrawn(pymupdf: Any, document: Any, page_no: int, turned: int) -> Any:
+    """The page as it is shown, turned further, on a new page that has no note to turn it. With
+    such a note, PyMuPDF puts the words in the order of the page as it lies in the file."""
+    if document.is_pdf:
+        alone = pymupdf.open()
+        alone.insert_pdf(document, from_page=page_no - 1, to_page=page_no - 1)
+    else:  # a photo, which has one page
+        alone = pymupdf.open("pdf", document.convert_to_pdf())
+    alone[0].set_rotation((alone[0].rotation + turned) % 360)
+    return pymupdf.open("pdf", alone.convert_to_pdf())[0]
+
+
 def _image(pymupdf: Any, page: Any, kind: str) -> str:
     dpi = _dpi(page, DPI, MAX_PIXELS)
     picture = page.get_pixmap(matrix=pymupdf.Matrix(dpi / 72, dpi / 72), alpha=False)
@@ -213,6 +255,19 @@ def _ocr(pymupdf: Any, page: Any) -> dict[str, Any]:
     if len(text) > MAX_TEXT or len(words) > MAX_WORDS:
         raise UnreadablePdf("damaged_file")
     return {"text": text, "words": words}
+
+
+def _tries(pymupdf: Any, document: Any, page_no: int) -> Iterator[dict[str, Any]]:
+    """As it is shown, and only if that is unclear, turned each other way."""
+    page = document[page_no - 1]
+    if page.rotation:
+        page = _redrawn(pymupdf, document, page_no, 0)
+    seen = _ocr(pymupdf, page)
+    yield {**seen, "turned": 0}
+    if _is_clear(seen["text"]):
+        return
+    for turned in (90, 180, 270):
+        yield {**_ocr(pymupdf, _redrawn(pymupdf, document, page_no, turned)), "turned": turned}
 
 
 def _clean(text: str) -> str:
@@ -281,23 +336,30 @@ def _lines(document: Any) -> list[dict[str, Any]]:
     return found
 
 
-def _answer(pymupdf: Any, data: bytes, action: str, args: list[str]) -> dict[str, Any]:
+def _answers(pymupdf: Any, data: bytes, action: str, args: list[str]) -> Iterator[dict[str, Any]]:
+    """One, except for `ocr`: one for each try, so that a later one that hangs loses nothing."""
     try:
         document = _open(pymupdf, data)
         if action == "image":
-            return {"result": _image(pymupdf, document[int(args[0]) - 1], args[1])}
-        if action == "ocr":
-            return {"result": _ocr(pymupdf, document[int(args[0]) - 1])}
-        if action == "count" and pictures.media_type(data):
-            _image(pymupdf, document[0], "jpeg")  # can it be unpacked at all?
-        if action == "lines":
-            return {"result": _lines(document)}
-        texts = _texts(pymupdf, document)  # opens every page
-        return {"result": texts if action == "texts" else len(texts)}
+            page_no, turned = int(args[0]), int(args[2])
+            page = document[page_no - 1]
+            if turned:
+                page = _redrawn(pymupdf, document, page_no, turned)
+            yield {"result": _image(pymupdf, page, args[1])}
+        elif action == "ocr":
+            for seen in _tries(pymupdf, document, int(args[0])):
+                yield {"result": seen}
+        elif action == "lines":
+            yield {"result": _lines(document)}
+        else:
+            if action == "count" and pictures.media_type(data):
+                _image(pymupdf, document[0], "jpeg")  # can it be unpacked at all?
+            texts = _texts(pymupdf, document)  # opens every page
+            yield {"result": texts if action == "texts" else len(texts)}
     except UnreadablePdf as exc:
-        return {"error": exc.code}
+        yield {"error": exc.code}
     except Exception:  # PyMuPDF raises many kinds
-        return {"error": "damaged_file"}
+        yield {"error": "damaged_file"}
 
 
 def _limit_memory() -> None:
@@ -312,8 +374,9 @@ def _main() -> None:
     import pymupdf
 
     try:
-        answer = _answer(pymupdf, sys.stdin.buffer.read(), sys.argv[1], sys.argv[2:])
-        sys.stdout.write(json.dumps(answer))
+        for answer in _answers(pymupdf, sys.stdin.buffer.read(), sys.argv[1], sys.argv[2:]):
+            sys.stdout.write(json.dumps(answer) + "\n")
+            sys.stdout.flush()
     except MemoryError:  # the file's fault. Python's own exit code, 1, would mean ours
         raise SystemExit(3) from None
 

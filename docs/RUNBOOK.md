@@ -125,7 +125,9 @@ docker compose up -d --build --wait caddy worker
 docker compose run --rm seed
 ```
 
-**Not measured on the server yet: the memory and the time that OCR needs for a page.** On a normal computer, one A4 page took 1 to 2 seconds and about 190 MB. A 50 megapixel photo needed 470 MB in the Linux image, of the 512 MB that the process may use (the worker's container has 700 MB). After the update, upload one scan of made-up data, watch `docker stats`, and write both numbers here. A page may take 30 seconds (`OCR_SECONDS` in `mizan/pdf.py`); then the document fails with "Reading this scan took too long", and Retry reads on from that page.
+**Memory for scans, on the live server (29 Dec):** the worker used at most 331 MB while it read a photo and a scan; its container has 700 MB. **The time per page isn't measured there yet.** On a normal computer, one try of OCR took 1 to 2 seconds, and about 3 in the Linux image. A page that is unclear is tried four ways (30 Dec), so it takes about four times as long, still 30 seconds at most in all (`OCR_SECONDS` in `mizan/pdf.py`). In the Linux image, a 50 megapixel photo without a note to turn it needed 464 MB for all four, of the 512 MB that the process may use. If the first try takes too long, the document fails with "Reading this scan took too long", and Retry reads on from that page. If the time ends during the turns, the page counts as unreadable.
+
+**For the version that turns pages (migration 0020), stop the worker first:** `docker compose stop worker`, then the `up` line above. The migration queues every document that was refused as unreadable, because uploading the same file again only finds the refused one. An old worker would refuse them again. The AI is asked only for those that can be read now. This update hasn't been tried on the server yet.
 
 Old images fill the disk: check with `df -h`, and clean up with `docker image prune`.
 

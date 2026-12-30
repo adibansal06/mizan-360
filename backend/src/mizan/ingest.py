@@ -64,7 +64,7 @@ def _save_pages(db: Session, job: ClaimedJob, document_id: UUID) -> None:
             is_scan = not has_usable_text([page.text])
             if is_scan:
                 page = pdf.read_scan(data, page_no) or page
-            image = pdf.page_image(data, page_no, "jpeg" if is_scan else "png")
+            image = pdf.page_image(data, page_no, "jpeg" if is_scan else "png", page.turned)
             db.execute(
                 insert(DocumentPage)
                 .values(
@@ -72,6 +72,7 @@ def _save_pages(db: Session, job: ClaimedJob, document_id: UUID) -> None:
                     page_no=page_no,
                     text=page.text,
                     text_source=page.source,
+                    turned=page.turned,
                     words=page.words,
                     image=image,
                 )

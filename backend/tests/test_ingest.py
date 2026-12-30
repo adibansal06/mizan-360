@@ -179,7 +179,7 @@ def test_running_out_of_memory_is_the_files_fault(monkeypatch: pytest.MonkeyPatc
     def no_memory(*args: object) -> None:
         raise MemoryError
 
-    monkeypatch.setattr(pdf, "_answer", no_memory)
+    monkeypatch.setattr(pdf, "_answers", no_memory)
     monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(b"")))
     monkeypatch.setattr(sys, "argv", ["mizan.pdf", "count"])
     monkeypatch.setattr(pdf, "_limit_memory", lambda: None)

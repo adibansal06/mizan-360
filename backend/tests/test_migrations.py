@@ -233,3 +233,58 @@ def test_0011_says_that_older_pages_have_their_text_from_the_file(second_databas
     engine.dispose()
     command.downgrade(config, "0010")
     command.upgrade(config, "head")
+
+
+def test_0020_reads_refused_scans_again_and_nothing_else(second_database: str) -> None:
+    """Uploading the same file again only finds the refused document, and Retry isn't offered."""
+    config = alembic_config(second_database)
+    command.upgrade(config, "0019")
+    engine = create_engine(second_database)
+    reasons = {"refused": "unreadable_scan", "crashed": "scan_failed", "read": None}
+    with engine.begin() as conn:
+        org = conn.scalar(text("INSERT INTO orgs (name) VALUES ('A') RETURNING id"))
+        for name, reason in reasons.items():
+            values = {"org": org, "name": name, "reason": reason}
+            values["status"] = "failed" if reason else "needs_review"
+            values["job"] = "failed" if reason else "done"
+            values["id"] = conn.scalar(
+                text(
+                    "INSERT INTO documents (org_id, doc_type, sha256, file_name, byte_size,"
+                    " page_count, status, failure_reason)"
+                    " VALUES (:org, 'invoice', :name, :name, 1, 1, :status, :reason) RETURNING id"
+                ),
+                values,
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO document_pages (org_id, document_id, page_no, text, text_source,"
+                    " words, image) VALUES (:org, :id, 1, '', 'file', '[]', 'x')"
+                ),
+                values,
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO jobs (org_id, type, payload, idempotency_key, status, attempts,"
+                    " max_attempts) VALUES (:org, 'ingest', jsonb_build_object('document_id',"
+                    " CAST(:id AS text)), 'ingest:' || :id, :job, 1, 5)"
+                ),
+                values | {"id": str(values["id"])},
+            )
+    command.upgrade(config, "0020")
+    with engine.connect() as conn:
+        found = conn.execute(
+            text(
+                "SELECT d.file_name, d.status, d.failure_reason, j.status, count(p.id)"
+                " FROM documents d JOIN jobs j ON j.payload->>'document_id' = d.id::text"
+                " LEFT JOIN document_pages p ON p.document_id = d.id"
+                " GROUP BY 1, 2, 3, 4 ORDER BY 1"
+            )
+        )
+        assert [tuple(row) for row in found] == [
+            ("crashed", "failed", "scan_failed", "failed", 1),
+            ("read", "needs_review", None, "done", 1),
+            ("refused", "uploaded", None, "queued", 0),
+        ]
+    engine.dispose()
+    command.downgrade(config, "0019")
+    command.upgrade(config, "head")

@@ -74,9 +74,8 @@ const UNREAD: Failure = {
   words: "Couldn't read this automatically. Your file is safe.",
   retry: true,
 };
-/** PRODUCT_REQUIREMENTS G8, for one page and for a whole document. */
-export const TOO_UNCLEAR =
-  "This scan is too unclear to read. Upload a clearer copy or check the fields.";
+/** PRODUCT_REQUIREMENTS G8. The same words after "This scan" and after "Page 2". */
+export const CANT_BE_READ = "can't be read. It may be blurred or damaged. Upload a clearer copy.";
 export const FAILURE: Record<Schemas["FailureReason"], Failure> = {
   ai_unavailable: { ...UNREAD, next: "The AI service didn't answer." },
   schema: { ...UNREAD, next: "The AI's answer couldn't be used, so nothing from it was saved." },
@@ -103,7 +102,7 @@ export const FAILURE: Record<Schemas["FailureReason"], Failure> = {
     retry: true,
   },
   // Trying again wouldn't help with these two.
-  unreadable_scan: { words: TOO_UNCLEAR, retry: false },
+  unreadable_scan: { words: `This scan ${CANT_BE_READ}`, retry: false },
   damaged_file: { words: "This file is damaged. Upload a fresh copy.", retry: false },
 };
 
