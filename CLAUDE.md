@@ -27,7 +27,7 @@
 No `make`. Database, from the repo root: `docker compose up -d --wait db` (Postgres on port 5433).
 Backend, from `backend/`:
 - Migrate: `uv run alembic upgrade head` · Demo users: `uv run python -m mizan.seed` · Run the API: `uv run uvicorn --factory mizan.main:create_app --reload` · Run the worker: `uv run python -m mizan.worker`
-- Test: `uv run pytest` · Lint and types: `uv run ruff check . ../data/generators ../eval`, `uv run ruff format --check . ../data/generators ../eval`, `uv run mypy`
+- Test: `uv run pytest` · A new test file also goes into one group of `tests/ci_groups.py`: CI runs the three groups at the same time · Lint and types: `uv run ruff check . ../data/generators ../eval`, `uv run ruff format --check . ../data/generators ../eval`, `uv run mypy`
 - Documents to click through without an AI key: `uv run python -m tests.local_data`, with the worker running. The readings are made up, never an AI result. Two of the cases (X01, X02) aren't in the dataset
 - Load the policy documents for the search, with the worker running: `uv run python -m mizan.policies`
 - After changing a route or its models: `uv run python -m mizan.openapi`, then `npm run types` in `frontend/`
@@ -37,7 +37,7 @@ Test dataset, from `data/`: `uv run --project ../backend python -m generators` r
 Frontend, from `frontend/` (Node 24.15+): `npm ci` · Dev server (needs the API running): `npm run dev` · Checks: `npm run lint`, `npm test`, `npm run build`
 Whole app in Docker, from the repo root: `docker compose up -d --build --wait api worker` · Demo users: `docker compose run --rm seed` · Image and stack test: `bash docker/smoke-test.sh` · Production files: `bash docker/smoke-test-prod.sh`
 
-Eval, from the repo root: `uv run --project backend python -m eval run --suite extraction --split dev --tag NAME [--model …] [--cases D01-D10]`. It calls the real AI and stops at `--max-cost` (default $1). `--estimate` prints the highest cost and stops; `--replay` uses the answers stored under that tag. Never run `--split eval` to try something out. Policy search: `uv run --project backend python -m eval run --suite retrieval --split dev --replay`; without `--replay`, only texts that aren't stored yet are sent.
+Eval, from the repo root: `uv run --project backend python -m eval run --suite extraction --split dev --tag NAME [--model …] [--cases D01-D10]`. It calls the real AI and stops at `--max-cost` (default $1). `--estimate` prints the highest cost and stops; `--replay` uses the answers stored under that tag. Never run `--split eval` to try something out. Policy search: `uv run --project backend python -m eval run --suite retrieval --split dev --replay`; without `--replay`, only texts that aren't stored yet are sent. Investigation: `uv run --project backend python -m eval run --suite investigation --split dev --prompt v2 --replay`; `--split final` was asked once and is only replayed. It needs a migrated database. After changing a fixed question to the policies: the same command with `--embed-questions`, and nothing else.
 
 The reset-demo command is added here when it exists.
 

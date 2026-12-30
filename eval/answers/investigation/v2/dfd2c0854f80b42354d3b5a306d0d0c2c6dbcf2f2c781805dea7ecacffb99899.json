@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"facts\": [\n    {\n      \"text\": \"Invoice SH-G-3127 lists 4 of Hydraulic gear pump 8 cc on order NIS-PO-2361, but the goods receipt is missing.\",\n      \"ids\": [\"R1\", \"E1\", \"E2\", \"E3\"]\n    },\n    {\n      \"text\": \"According to the Procurement and Invoice Matching Policy, if goods have no goods receipt yet, the invoice is incomplete and waits for it.\",\n      \"ids\": [\"P1\"]\n    },\n    {\n      \"text\": \"The Vendor Communication SOP states that when there is no goods receipt yet, we must ask our own warehouse whether the goods have arrived.\",\n      \"ids\": [\"P2\"]\n    }\n  ],\n  \"interpretation\": [\n    {\n      \"text\": \"The warehouse may have received the items but not entered the receipt yet.\",\n      \"ids\": [\"R1\"]\n    }\n  ],\n  \"unknowns\": [\n    \"The goods receipt for line 1 on order NIS-PO-2361\"\n  ],\n  \"conflicts\": [],\n  \"actions\": [\n    \"ask_warehouse\",\n    \"wait_for_receipt\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 1339,
+ "output_tokens": 283,
+ "stored": false,
+ "cached_tokens": null
+}

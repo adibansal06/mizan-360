@@ -48,7 +48,7 @@ ANSWERS = ROOT / "eval" / "answers" / "retrieval"
 RESULTS = ROOT / "eval" / "results" / "retrieval"
 CALLS = ANSWERS / "calls.jsonl"  # every real call: how many texts, tokens and milliseconds
 MAX_CALLS = 60  # real ones, over all runs together
-INVOICE_DATE = date(2026, 12, 15)  # for a question that names no other
+CHECKED_ON = date(2026, 12, 15)  # for a question that names no other
 
 
 def questions(split: str) -> list[dict[str, Any]]:
@@ -147,7 +147,7 @@ def find(client: Client, asked: Asked, way: Way, limits: Limits = LIMITS) -> lis
         None if way is Way.WORDS else vector,
         # Any vendor but V04 has no document, so any other id is the same.
         vendor_id=client.vendor_id if vendor == "V04" else uuid4() if vendor else None,
-        on=date.fromisoformat(question.get("invoice_date", INVOICE_DATE.isoformat())),
+        on=date.fromisoformat(question.get("checked_on", CHECKED_ON.isoformat())),
         use_words=way is not Way.MEANING,
         limits=limits,
     )

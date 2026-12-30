@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"facts\": [\n    {\n      \"text\": \"Invoice PMC/00263 names no order, stating Emergency repair of conveyor drive and Labour, 2 technicians.\",\n      \"ids\": [\"R1\", \"E1\", \"E2\"]\n    },\n    {\n      \"text\": \"An invoice without a valid purchase order is put on hold until a person marks it as goods or service.\",\n      \"ids\": [\"P1\"]\n    }\n  ],\n  \"interpretation\": [\n    {\n      \"text\": \"The invoice might be for an unregistered service or un-ordered goods.\",\n      \"ids\": [\"R1\", \"P1\"]\n    }\n  ],\n  \"unknowns\": [\n    \"The purchase order. The invoice names no order\"\n  ],\n  \"conflicts\": [],\n  \"actions\": [\n    \"ask_procurement\",\n    \"ask_finance_manager\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 1204,
+ "output_tokens": 213,
+ "stored": false,
+ "cached_tokens": null
+}

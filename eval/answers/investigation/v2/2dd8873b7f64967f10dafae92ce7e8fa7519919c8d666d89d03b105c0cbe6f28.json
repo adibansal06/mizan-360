@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"facts\": [\n    {\n      \"text\": \"Invoice UB-7724 states a quantity of 120 for Ball bearing 6205-2RS, but goods receipt GRN-5119 shows only 100 accepted.\",\n      \"ids\": [\"R1\", \"E1\", \"E2\", \"E6\"]\n    },\n    {\n      \"text\": \"The company policy states that Northline pays only for goods that were received and accepted, and the quantity limit is 0 units so nothing may be billed beyond the accepted quantity.\",\n      \"ids\": [\"P1\"]\n    },\n    {\n      \"text\": \"The difference is 20 units and the limit is 0.\",\n      \"ids\": [\"R1\"]\n    }\n  ],\n  \"interpretation\": [\n    {\n      \"text\": \"The supplier might have billed for the full order quantity before the remaining goods arrived.\",\n      \"ids\": [\"R1\", \"E2\", \"E3\", \"E4\"]\n    },\n    {\n      \"text\": \"The missing 20 items may arrive in a future delivery.\",\n      \"ids\": [\"R1\", \"P1\"]\n    }\n  ],\n  \"unknowns\": [\n    \"Whether the remaining 20 items will be delivered and accepted later.\"\n  ],\n  \"conflicts\": [],\n  \"actions\": [\n    \"ask_supplier_credit_note\",\n    \"ask_supplier_corrected_invoice\",\n    \"wait_for_receipt\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 1488,
+ "output_tokens": 351,
+ "stored": false,
+ "cached_tokens": null
+}

@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"facts\": [\n    {\n      \"text\": \"Invoice KSP-D-0641 lists 600 of Knitted cotton hand gloves, 10 gauge and 400 of Dotted cotton hand gloves, size 9 on order NIS-PO-2333, but the goods receipts are waiting.\",\n      \"ids\": [\"R1\", \"R2\", \"E1\", \"E2\", \"E3\", \"E5\", \"E6\", \"E7\"]\n    },\n    {\n      \"text\": \"Goods require three-way matching between the invoice, the purchase order, and the goods receipt, and must wait if the goods receipt is missing.\",\n      \"ids\": [\"P1\"]\n    },\n    {\n      \"text\": \"When there is no goods receipt yet, you must ask the warehouse whether the goods have arrived.\",\n      \"ids\": [\"P2\"]\n    }\n  ],\n  \"interpretation\": [\n    {\n      \"text\": \"The warehouse might have the goods, but the receipt may not be entered yet.\",\n      \"ids\": [\"R1\", \"R2\"]\n    }\n  ],\n  \"unknowns\": [\n    \"The goods receipt for line 1 on order NIS-PO-2333\",\n    \"The goods receipt for line 2 on order NIS-PO-2333\"\n  ],\n  \"conflicts\": [],\n  \"actions\": [\n    \"ask_warehouse\",\n    \"wait_for_receipt\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 1606,
+ "output_tokens": 344,
+ "stored": false,
+ "cached_tokens": null
+}

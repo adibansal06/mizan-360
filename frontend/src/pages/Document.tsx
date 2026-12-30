@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { useSearchParams } from "react-router";
 import type { components } from "../api/schema";
 import type { Me } from "../auth";
 import { Checked, Corrections, ToCheck, useIsEditing } from "../components/Correct";
@@ -35,7 +36,11 @@ export function DocumentPage({ id, me }: { id: string; me: Me }) {
 }
 
 function Opened({ document, me }: { document: Document; me: Me }) {
-  const [page, setPage] = useState(1);
+  // A link from an explanation opens the page that holds the value.
+  const asked = useSearchParams()[0].get("page");
+  const [page, setPage] = useState(
+    () => Array.from({ length: document.page_count }, (_, n) => n + 1).find((n) => `${n}` === asked) ?? 1,
+  );
   const download = useDownload(document);
   const { fields, lines } = document;
   const wasRead = fields.length > 0;

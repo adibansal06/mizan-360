@@ -208,6 +208,46 @@ const PROBLEM: Record<string, string> = {
 export const problemWords = (problem: string | null) =>
   PROBLEM[problem ?? ""] ?? "This couldn't be verified.";
 
+// ---- The AI's explanation ----
+
+/** After "AI explanation unavailable". */
+export const EXPLANATION_FAILURE: Record<Schemas["ExplanationError"], string> = {
+  ai_unavailable: "The AI service didn't answer.",
+  ai_not_configured: "The AI isn't set up yet, or its key was refused. Ask your admin.",
+  budget_exceeded: "AI budget reached.",
+  schema: "The AI's answer couldn't be used, so nothing from it is shown.",
+  result_changed: "The documents have changed since this result.",
+  worker_crashed: "It stopped before it was finished.",
+  internal_error: "Something went wrong on our side.",
+};
+
+/** What a person could do next. None of them decides about the invoice. */
+export const ACTION: Record<Schemas["Action"], string> = {
+  ask_supplier_corrected_invoice: "Ask the supplier for a corrected invoice",
+  ask_supplier_credit_note: "Ask the supplier for a credit note",
+  ask_supplier_to_explain: "Ask the supplier to explain it",
+  wait_for_receipt: "Wait for the goods receipt",
+  ask_warehouse: "Ask the warehouse what arrived",
+  ask_procurement: "Ask procurement about the order or the price",
+  ask_finance_manager: "Ask the Finance Manager",
+  check_value_on_document: "Check the value on the document, and confirm or correct it",
+  confirm_vendor: "Have the vendor confirmed",
+};
+
+export const LEFT_OUT: Record<Schemas["LeftOutBecause"]["code"], string> = {
+  no_source: "It names no evidence",
+  no_such_source: "It names evidence that doesn't exist",
+  number_not_found: "This doesn't stand in the evidence it names",
+  number_in_words: "A number written as a word can't be checked",
+  quote_not_found: "These quoted words don't stand in the evidence it names",
+  says_approved: "It speaks of approving, rejecting or paying. Only a person decides that",
+  other_digits: "It has digits or number signs other than 0 to 9",
+  not_english: "It isn't in English, so it can't be checked",
+};
+
+/** "5. Quantity" becomes "section-5", the place on the policy's page. */
+export const sectionId = (heading: string) => `section-${/^\d+/.exec(heading)?.[0] ?? "other"}`;
+
 type Kind = "text" | "printed" | "money" | "quantity" | "rate" | "date";
 type Field = { label: string; kind: Kind };
 const text = (label: string): Field => ({ label, kind: "text" });

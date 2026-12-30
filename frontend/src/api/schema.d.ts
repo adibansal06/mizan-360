@@ -394,6 +394,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/investigation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the newest explanation of an invoice's result
+         * @description Null: nobody has asked for one. 404 `not_an_invoice` for other documents.
+         */
+        get: operations["get_investigation_api_v1_documents__document_id__investigation_get"];
+        put?: never;
+        /**
+         * Ask for an explanation of an invoice's result
+         * @description The worker writes it. Read it with GET until `state` isn't `waiting`. Asking again for the
+         *     same result gives the same explanation, unless it failed or had nothing to show: then it is
+         *     tried again.
+         *
+         *     409: `not_checked_yet` · `check_waiting` (a document of this order has changed, so a new result
+         *     is on its way) · `nothing_to_explain` (the result has no reasons).
+         */
+        post: operations["ask_for_investigation_api_v1_documents__document_id__investigation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/vendor": {
         parameters: {
             query?: never;
@@ -779,6 +808,13 @@ export interface components {
             pan: string;
         };
         /**
+         * Action
+         * @description What a person could do next. No code decides about the invoice, and there must never be one:
+         *     not approve, clear, reject, hold or pay. The words for each are ours (frontend/src/words.ts).
+         * @enum {string}
+         */
+        Action: "ask_supplier_corrected_invoice" | "ask_supplier_credit_note" | "ask_supplier_to_explain" | "wait_for_receipt" | "ask_warehouse" | "ask_procurement" | "ask_finance_manager" | "check_value_on_document" | "confirm_vendor";
+        /**
          * Because
          * @enum {string}
          */
@@ -916,11 +952,51 @@ export interface components {
          * @enum {string}
          */
         CheckStatus: "waiting" | "done" | "failed";
+        /** Checked */
+        Checked: {
+            /**
+             * Facts
+             * @default []
+             */
+            facts: components["schemas"]["Claim"][];
+            /**
+             * Interpretation
+             * @default []
+             */
+            interpretation: components["schemas"]["Claim"][];
+            /**
+             * Conflicts
+             * @default []
+             */
+            conflicts: components["schemas"]["Claim"][];
+            /**
+             * Unknowns
+             * @default []
+             */
+            unknowns: string[];
+            /**
+             * Actions
+             * @default []
+             */
+            actions: components["schemas"]["Action"][];
+            /**
+             * Left Out
+             * @default []
+             */
+            left_out: components["schemas"]["LeftOut"][];
+        };
         /**
          * Choice
          * @enum {string}
          */
         Choice: "keep_tracker" | "use_mizan" | "leave_out" | "add_again";
+        /** Claim */
+        Claim: {
+            /** Text */
+            text: string;
+            /** Ids */
+            ids: string[];
+        };
         /**
          * Confidence
          * @enum {string}
@@ -1282,6 +1358,16 @@ export interface components {
             error: components["schemas"]["ErrorDetail"];
         };
         /**
+         * ExplanationError
+         * @enum {string}
+         */
+        ExplanationError: "ai_unavailable" | "ai_not_configured" | "budget_exceeded" | "schema" | "result_changed" | "worker_crashed" | "internal_error";
+        /**
+         * ExplanationState
+         * @enum {string}
+         */
+        ExplanationState: "waiting" | "done" | "insufficient_evidence" | "unusable" | "failed";
+        /**
          * FailureReason
          * @description Why a document is `failed`. Fixed codes, which the screens turn into sentences.
          * @enum {string}
@@ -1386,6 +1472,73 @@ export interface components {
              * @description From day 5 on.
              */
             ends_soon: boolean;
+        };
+        /** InvestigationOut */
+        InvestigationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             * @description The result that it explains.
+             */
+            run_id: string;
+            /** @description `insufficient_evidence`: nothing to explain it with, so the AI wasn't asked. `unusable`: the check left out every fact that the AI gave. */
+            state: components["schemas"]["ExplanationState"];
+            /** @description Only for `failed`. */
+            error: components["schemas"]["ExplanationError"] | null;
+            /**
+             * Out Of Date
+             * @description There is a newer result. This isn't about it.
+             */
+            out_of_date: boolean;
+            /** @description Collected by code. It can be there before the AI has answered, and after it failed. `keyword_only`: the policies were searched by words, not by meaning. */
+            evidence: components["schemas"]["Pack"] | null;
+            /** @description Written by AI, and checked against the evidence by code. `left_out` holds what the check refused: never show it as a fact. */
+            answer: components["schemas"]["Checked"] | null;
+            /** Model */
+            model: string | null;
+            /** Prompt Version */
+            prompt_version: string | null;
+            /**
+             * Asked By
+             * @description Null: a client app.
+             */
+            asked_by: string | null;
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /** Finished At */
+            finished_at: string | null;
+        };
+        /** LeftOut */
+        LeftOut: {
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "facts" | "interpretation" | "unknowns" | "conflicts";
+            /** Text */
+            text: string;
+            /** Ids */
+            ids: string[];
+            /** Because */
+            because: components["schemas"]["LeftOutBecause"][];
+        };
+        /** LeftOutBecause */
+        LeftOutBecause: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "no_source" | "no_such_source" | "number_not_found" | "number_in_words" | "quote_not_found" | "says_approved" | "not_english" | "other_digits";
+            /** Detail */
+            detail?: string | null;
         };
         /**
          * LineKind
@@ -1635,6 +1788,16 @@ export interface components {
             display_name: string;
             role: components["schemas"]["Role"];
         };
+        /** Missing */
+        Missing: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "order" | "receipt" | "value" | "page" | "vendor" | "lines" | "policy";
+            /** Text */
+            text: string;
+        };
         /**
          * Mode
          * @enum {string}
@@ -1665,6 +1828,19 @@ export interface components {
          * @enum {string}
          */
         Outcome: "MATCHED" | "MATCHED_WITHIN_TOLERANCE" | "NEEDS_REVIEW" | "INCOMPLETE" | "MISMATCH" | "HOLD";
+        /** Pack */
+        Pack: {
+            /** Reasons */
+            reasons: components["schemas"]["RuleReason"][];
+            /** Values */
+            values: components["schemas"]["Value"][];
+            /** Policies */
+            policies: components["schemas"]["PolicyText"][];
+            /** Missing */
+            missing: components["schemas"]["Missing"][];
+            /** Keyword Only */
+            keyword_only: boolean;
+        };
         /** PickerOut */
         PickerOut: {
             /**
@@ -1701,7 +1877,7 @@ export interface components {
              * @description The last day. Null: no end.
              */
             valid_to: string | null;
-            /** @description Today, in India. An `old` one still counts for an invoice from its time. */
+            /** @description Today, in India. An `old` one still counts for an invoice that was checked in its time. */
             state: components["schemas"]["PolicyState"];
             /** @description Null: it is for every vendor. */
             vendor: components["schemas"]["PolicyVendorOut"] | null;
@@ -1741,7 +1917,7 @@ export interface components {
              * @description The last day. Null: no end.
              */
             valid_to: string | null;
-            /** @description Today, in India. An `old` one still counts for an invoice from its time. */
+            /** @description Today, in India. An `old` one still counts for an invoice that was checked in its time. */
             state: components["schemas"]["PolicyState"];
             /** @description Null: it is for every vendor. */
             vendor: components["schemas"]["PolicyVendorOut"] | null;
@@ -1758,6 +1934,30 @@ export interface components {
          * @enum {string}
          */
         PolicyState: "valid" | "old" | "coming";
+        /** PolicyText */
+        PolicyText: {
+            /** Id */
+            id: string;
+            /** About */
+            about: string[];
+            /**
+             * Policy Id
+             * Format: uuid
+             */
+            policy_id: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+            /** Page */
+            page: number;
+            /** Heading */
+            heading: string;
+            /** Text */
+            text: string;
+            /** For Vendor */
+            for_vendor: boolean;
+        };
         /** PolicyVendorOut */
         PolicyVendorOut: {
             /**
@@ -1881,6 +2081,27 @@ export interface components {
             /** Position */
             position: number;
         };
+        /** RuleReason */
+        RuleReason: {
+            /** Id */
+            id: string;
+            /** Outcome */
+            outcome: string;
+            /** Rule */
+            rule: string | null;
+            /** Code */
+            code: string | null;
+            /** Line */
+            line: number | null;
+            /** Sentence */
+            sentence: string;
+            /** Difference */
+            difference: string | null;
+            /** Limits */
+            limits: {
+                [key: string]: string;
+            };
+        };
         /** RunOut */
         RunOut: {
             /**
@@ -1933,10 +2154,10 @@ export interface components {
              */
             vendor_id?: string | null;
             /**
-             * Invoice Date
-             * @description The version that was valid on this day is searched. Null: today, in India.
+             * Checked On
+             * @description The day on which Mizan checked the invoice, not the date printed on it. The version that was valid on this day is searched. Null: today, in India.
              */
-            invoice_date?: string | null;
+            checked_on?: string | null;
         };
         /** SearchOut */
         SearchOut: {
@@ -1951,11 +2172,11 @@ export interface components {
              */
             keyword_only: boolean;
             /**
-             * Invoice Date
+             * Checked On
              * Format: date
              * @description The day that was used.
              */
-            invoice_date: string;
+            checked_on: string;
         };
         /** SectionOut */
         SectionOut: {
@@ -2097,6 +2318,42 @@ export interface components {
             role: components["schemas"]["Role"];
             /** Is Active */
             is_active: boolean;
+        };
+        /** Value */
+        Value: {
+            /** Id */
+            id: string;
+            /** About */
+            about: string[];
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Document Type */
+            document_type: string;
+            /** Number */
+            number: string | null;
+            /** Page */
+            page: number | null;
+            /** Line */
+            line: number | null;
+            /** Line Kind */
+            line_kind: ("line" | "charge") | null;
+            /** Name */
+            name: string;
+            /** Kind */
+            kind: string;
+            /** Text */
+            text: string | null;
+            /** Value */
+            value: string | null;
+            /** Currency */
+            currency: string | null;
+            /** Is Certain */
+            is_certain: boolean;
+            /** Changed By Person */
+            changed_by_person: boolean;
         };
         /** ValueOut */
         ValueOut: {
@@ -3196,6 +3453,131 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SyncOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_investigation_api_v1_documents__document_id__investigation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigationOut"] | null;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ask_for_investigation_api_v1_documents__document_id__investigation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigationOut"];
                 };
             };
             /** @description Unauthorized */

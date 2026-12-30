@@ -1,6 +1,6 @@
 /** The customer's policies, and the search in them. The search finds sections. It never answers. */
-import { useState } from "react";
-import { Link } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router";
 import { ErrorText, Empty, Loaded } from "../components/states";
 import { Badge, Button, Card, INPUT, LINK, Notice, Page, Table, Td, Th } from "../components/ui";
 import { day } from "../format";
@@ -12,7 +12,7 @@ import {
   type Policy,
   type Search,
 } from "../policies";
-import { FOUND_BY, POLICY_STATE } from "../words";
+import { FOUND_BY, POLICY_STATE, sectionId } from "../words";
 
 const validity = ({ valid_from, valid_to }: Policy) =>
   valid_to ? `${day(valid_from)} to ${day(valid_to)}` : `From ${day(valid_from)}`;
@@ -93,7 +93,7 @@ function SearchCard({ policies }: { policies: Policy[] }) {
           if (!question.trim()) return;
           const body: Search = { question: question.trim() };
           if (vendor) body.vendor_id = vendor;
-          if (date) body.invoice_date = date;
+          if (date) body.checked_on = date;
           search.mutate(body);
         }}
       >
@@ -129,7 +129,7 @@ function SearchCard({ policies }: { policies: Policy[] }) {
           </span>
         </label>
         <label className="block">
-          Invoice date
+          Checked on
           <input
             type="date"
             value={date}
@@ -137,7 +137,7 @@ function SearchCard({ policies }: { policies: Policy[] }) {
             className={INPUT}
           />
           <span className="text-sm text-slate-600">
-            The version valid on that day is searched. Empty: today.
+            The day Mizan checked the invoice, not the date printed on it. Empty: today.
           </span>
         </label>
         <div>
@@ -157,7 +157,7 @@ function SearchCard({ policies }: { policies: Policy[] }) {
             {search.data.sections.length === 0
               ? "Nothing suitable found"
               : `Sections found: ${search.data.sections.length}`}{" "}
-            for “{search.variables.question}”, as valid on {day(search.data.invoice_date)}
+            for “{search.variables.question}”, as valid on {day(search.data.checked_on)}
             {search.variables.vendor_id && `, for ${vendors.get(search.variables.vendor_id)}`}.
           </p>
           {search.data.keyword_only && (
@@ -203,6 +203,11 @@ function Result({ found }: { found: Found }) {
 
 export function PolicyPage({ id }: { id: string }) {
   const query = usePolicy(id);
+  const place = useLocation().hash.slice(1);
+  const isLoaded = query.data !== undefined;
+  useEffect(() => {
+    if (isLoaded && place) document.getElementById(place)?.scrollIntoView();
+  }, [isLoaded, place]);
   return (
     <Page title={query.data?.title ?? "Policy"}>
       <p>
@@ -223,8 +228,17 @@ export function PolicyPage({ id }: { id: string }) {
                 <p className="mt-2">Until this document is prepared, searches are by keyword only.</p>
               )}
             </Card>
-            {policy.sections.map((section) => (
-              <Card key={`${section.page} ${section.heading}`} title={section.heading}>
+            {policy.sections.map((section, n) => (
+              <Card
+                key={`${section.page} ${section.heading}`}
+                // A section that goes on over the page stands here twice. A link goes to its start.
+                id={
+                  policy.sections[n - 1]?.heading === section.heading
+                    ? undefined
+                    : sectionId(section.heading)
+                }
+                title={section.heading}
+              >
                 <p className="break-words whitespace-pre-line">{section.text}</p>
                 <p className="mt-2 text-sm text-slate-600">Page {section.page}</p>
               </Card>

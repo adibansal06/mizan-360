@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"facts\": [\n    {\n      \"text\": \"Invoice UB-7724 lists 120 for line 1.\",\n      \"ids\": [\n        \"E2\"\n      ]\n    },\n    {\n      \"text\": \"Goods receipt GRN-5119 shows an accepted quantity of 100 for line 1.\",\n      \"ids\": [\n        \"E6\"\n      ]\n    },\n    {\n      \"text\": \"Purchase order NIS-PO-2318 lists a quantity of 120 for line 1.\",\n      \"ids\": [\n        \"E3\"\n      ]\n    },\n    {\n      \"text\": \"The difference between invoiced and accepted quantity is 20.\",\n      \"ids\": [\n        \"R1\"\n      ]\n    },\n    {\n      \"text\": \"The quantity limit is 0 units.\",\n      \"ids\": [\n        \"R1\",\n        \"P1\"\n      ]\n    }\n  ],\n  \"interpretation\": [\n    {\n      \"text\": \"The excess quantity of 20 might have been billed before the warehouse accepted those items.\",\n      \"ids\": [\n        \"R1\",\n        \"E2\",\n        \"E6\"\n      ]\n    },\n    {\n      \"text\": \"The remaining 20 might be billed later once accepted.\",\n      \"ids\": [\n        \"P1\"\n      ]\n    }\n  ],\n  \"unknowns\": [],\n  \"conflicts\": [],\n  \"actions\": [\n    \"ask_supplier_credit_note\",\n    \"ask_warehouse\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 1333,
+ "output_tokens": 383,
+ "stored": false,
+ "cached_tokens": null
+}

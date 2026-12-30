@@ -131,6 +131,8 @@ Old images fill the disk: check with `df -h`, and clean up with `docker image pr
 
 **For the version with Google Sheets (Day 6, migrations 0015 to 0017), start the new worker first**, because it adds a job type (`sheets_writeback`): use the two lines above. It works without any Google setting; to use the tracker, see "Google" below.
 
+**The version with the investigation (Day 7, migration 0019) adds the job type `investigate`, so the same holds for it: the new worker first.** This update hasn't been tried on the server yet.
+
 **For the version with the policy search (Day 7, migration 0018), start the new worker first**, because it adds a job type (`embed_policy`): use the two lines above. The api now gets `GEMINI_API_KEY` too. This update hasn't been tried on the server yet. Then load the policies, see below.
 
 ## Policies

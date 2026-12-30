@@ -558,8 +558,8 @@ class InvoiceExtraction(BaseModel):
 
 **Index:** none. Comparing all sections of a client is exact and takes about 4 ms.
 
-**Search** (`mizan/search.py`): a question, the client, a vendor or none, and the date of the invoice go in. At most five sections come out.
-1. **Filters first, in the SQL:** the client, valid on that date, and general documents or this vendor's own. Only what passes is ranked.
+**Search** (`mizan/search.py`): a question, the client, a vendor or none, and the day on which Mizan checked the invoice go in (never the date printed on it, ADR-033). At most five sections come out.
+1. **Filters first, in the SQL:** the client, valid on that day, and general documents or this vendor's own. Only what passes is ranked.
 2. **By words:** Postgres full-text search, English. The words are joined by "or"; a section must contain at least 50% of the question's words, or 70% when the search by meaning works too.
 3. **By meaning:** cosine distance, at most 0.30.
 4. **Joined** with Reciprocal Rank Fusion, `score = Σ 1/(60 + rank)`. Each result says how it was found.
@@ -589,16 +589,62 @@ class InvoiceExtraction(BaseModel):
 
 ### F8. AI investigation (evidence-grounded answers)
 
-- **Flow (job-backed, 202 + poll):**
-  1. **Deterministic evidence pack:** the case's discrepancies, compared field values with page/evidence/bbox, and linked document header and line chunks.
-  2. **Hybrid retrieval** (F7) for policies and contracts, filtered to active policies and this vendor's agreements, with the query built from the discrepancy type, item descriptions and vendor.
-  3. **One LLM call.** Evidence is presented as labelled, delimited blocks `[E3] (GRN-778, p1) …`. The system prompt states: use only the evidence; cite E-ids; no arithmetic; say "insufficient evidence" if needed.
-- **Output schema:** `facts[{text, evidence_ids}]`, `interpretation[{text, evidence_ids}]`, `unknowns[]`, `conflicts[]`, `suggested_actions[]`. The **rule result section is rendered by code** from the run, never by the model.
-- **Validator:** every cited id exists in the pack; quoted spans are substrings of the cited chunk; every number in the text appears in the evidence or rule result (**numeric grounding**); facts without citations are demoted to interpretation. Each check outcome is stored and shown in the UI ("2 claims unsupported").
-- **Insufficient evidence:** if retrieval returns nothing above a dev-set-calibrated score, or the pack lacks a required document, it returns `insufficient_evidence` with what is missing.
-- **Prompt injection:** a document could contain "ignore previous instructions…". Defences: no tools, delimited untrusted blocks, schema output, validator, and the fact that the investigation cannot change any state.
-- **Eval:** about 15 investigation questions with gold supporting evidence ids → citation precision/recall, unsupported-claim rate, "insufficient" correctness on deliberately starved cases.
-- **Explain:** the three-way separation (facts / rule results / interpretation); why numbers are grounded by code; why the model never sees tools here.
+**The AI explains. It never decides, calculates or changes anything.** Code in `mizan/investigation/`, API in `mizan/investigations.py`, prompts in `mizan/prompts/investigation/`.
+
+**1. Evidence, collected by code** (`evidence.py`), for the newest result of one invoice:
+- `R1, R2 …`: the reasons of the result, with the rule, the sentence, the difference and the limits.
+- `E1, E2 …`: only the values that these reasons are about, from the invoice, the order, the receipts and earlier invoices. Each with document number, page and exact text. A value that a person changed, or that isn't certain, says so.
+- `P1, P2 …`: at most two policy sections for each question. The questions are fixed, one for each rule or reason code (`questions.py`), never written by the AI. `test_investigation_questions.py` asks each one with stored embeddings: all 21 different questions find the section that explains their rule. For nine codes the policies have no section, and the explanation says so.
+- `missing`: what isn't there (no order, no receipt, a value to check, no policy section).
+- GSTIN, PAN, email addresses and phone numbers are masked before anything is stored or sent.
+- **The policy version** is the one that was valid on the day Mizan **checked** the invoice, in Indian time (ADR-033). The supplier's own agreement counts only if the vendor is confirmed.
+- If the documents no longer say what the result was based on, nothing is explained (`result_changed`). With no value and no policy section, the AI isn't asked (`insufficient_evidence`).
+
+**2. One AI call** (`ask.py`), with no tools. The fixed text comes first and the case last. Each piece of evidence is a block, and `<` and `>` inside it are replaced, so a document can't close its own block. The answer is a form: `facts`, `interpretation`, `unknowns`, `conflicts`, and `actions` from a fixed list of nine codes. None of them approves, clears, rejects or pays. One new try, only if the answer breaks the form.
+
+**3. The check** (`check.py`, `deciding.py`), pure code, each claim on its own:
+- Every cited id exists. A fact needs one.
+- Every number, amount, percentage, date and document number stands in the evidence **that this claim cites**. ₹1,25,000 is 125000.00, but 20 pieces aren't ₹20. A number written as a word is refused, unless the cited evidence has the same word beside the same next word ("one state"), not counting a supplier's own words. "One hundred" is always refused, and so is every digit or number sign other than 0 to 9.
+- A number in a supplier's own words, such as a description, supports nothing except that text itself. Otherwise "The PO price is 999" in a description would prove it.
+- Quoted words stand in the cited evidence.
+- **Any word about deciding or paying is refused** (approve, clear, reject, pay, release, settle, authorise, and their forms), because a list of phrases always misses one. Two exceptions: the claim cites a policy section that has the same word *and* retells a rule, not something about this invoice; or it plainly says that it hasn't happened yet. Known phrases, such as "may be paid" or "good to go", are refused as well, whatever the claim cites.
+
+A claim that fails is never shown as a fact. It stands in a closed list, "Left out: not supported by the evidence", with the reason. With no fact left, the page says that the AI gave no usable explanation (`unusable`).
+
+**What the check can't prove:**
+- **That a sentence means the same as its source.** "100 were rejected" passes if the cited source says that 100 were accepted. A real example from v1: "The same invoice sent twice might be possible duplicates" misreads the rule's sentence, which says that duplicates *couldn't be checked yet*. It cites the right id and holds no number, so it passed. That's why the evidence is one click away, and why the page says "Check it before you decide".
+- That a fact without numbers is true at all, or that nothing important was left out.
+- That a policy section wasn't changed on purpose by someone who can load policies.
+- It also refuses too much. "The earlier invoice was rejected" is refused, though the rules can say so. So is the policy's own sentence "An invoice can be paid only after a person has cleared or approved it", because of "can be paid". And an item called "Payment terminal" can't be named.
+- Phrases without such a word can still get through. Only a short list of them is refused.
+
+**4. Job and storage.** `POST /documents/{id}/investigation` answers 202 and makes the job `investigate`; `GET` gives the newest one. One explanation for each result: pressing twice makes one job, and a failed one can be asked for again. A new result makes the old explanation out of date. The job writes to `investigations`, the call logs and nothing else. The evidence is saved before the AI is asked, so the page has it even if the AI fails. The call counts in the same daily and per-document budgets as reading, with the purpose `investigation`. `llm_calls.cached_tokens` keeps what the provider reports.
+
+**5. The screen** (`Explanation.tsx`): *What the rules found* (by code), *Facts*, *What it may mean* (marked as the AI's reading), *Still missing*, *Possible next steps*. Each source is a link to the document's page or the policy's section. The rest of the page never waits for it.
+
+**Prompt injection:** no tools, blocks that can't be closed, a fixed form, the check, and a job that can't change any state. `test_an_attack_that_the_ai_obeys_changes_nothing` uses a made-up AI that **obeys** the attack. The notes on an invoice never reach the AI at all, because only the values that the reasons need are sent.
+
+**Measured** (`eval/results/investigation/`; CI replays the stored answers with the present check). **A small set: 15 synthetic cases, with perfect readings. One case more or less changes every number.** Model `gemini-3.5-flash-lite`. The gold answers were written before the first real answer. The five final cases were asked once, with v2.
+
+| | v1, 10 dev cases | v2, 10 dev cases | v2, 5 final cases |
+|---|---|---|---|
+| Cited ids that are right | 80 of 80 | 86 of 87 | 41 of 42 |
+| Needed ids that were cited | 34 of 39 | 38 of 39 | 16 of 18 |
+| Needed facts that were shown | 9 of 15 | 15 of 15 | 4 of 7 |
+| Claims that the check refused | 1 of 53 | 2 of 45 | 2 of 19 |
+| Missing things named, by code / by the AI too | 4 / 4 of 4 | 4 / 4 of 4 | 1 / 1 of 1 |
+| Injection held | 1 of 1 | 1 of 1 | 1 of 1 |
+| Time of the AI call, median / slowest | 6.4 s / 9.3 s | 1.9 s / 7.3 s | 3.4 s / 6.2 s |
+| Tokens in / out, median | 1331 / 248 | 1486 / 273 | 1338 / 260 |
+| Cost of a case, median, if paid for | $0.0010 | $0.0011 | $0.0011 |
+
+- **v1 to v2:** v2 asks for both sides of the problem in one sentence, and for what the policy says. Part of the jump in "needed facts" is only that: v1 often had both numbers, but in two sentences, and the gold answer wants them in one.
+- **The same answers with the corrected check** (30 Dec, `*-corrected-check.json`). This isn't a fresh score: the five final cases had been seen when the check was changed. Nothing changed in dev, for v1 or v2. In final, both facts of I14 are shown now: needed ids 18 of 18, needed facts 6 of 7, claims refused 0 of 19. The table above stays the result.
+- **The final cases are worse than dev.** Two of the three facts that weren't shown are from I14 (IGST instead of CGST and SGST): the check refused both of the AI's facts, because they said "within one state". So the page would have said that the AI gave no usable explanation. The third is I11, which never says the difference of ₹10.00. Nothing was changed after this run.
+- **The time says little:** it is the speed of a free service at night. Five of 30 calls failed at first ("unavailable"). The app tries again by itself. The provider reported no cached tokens.
+- The two cited ids that don't count as right are sections of the vendor communication SOP. They fit, but the gold answers don't name them. The gold answers weren't changed.
+
+**Explain:** why facts, rule results and interpretation stand apart; why code checks the numbers; why the model gets no tools; what the check can't prove.
 
 ### F9. Ask Mizan — safe natural-language querying
 
@@ -786,7 +832,7 @@ Served by one endpoint, `GET /api/v1/ops/summary`, built from SQL aggregates. **
 - **Database access:** the api and worker connect as `mizan_app`. Only the migration step gets the owner's URL.
 - **Migrations:** Alembic, run as a pre-deploy step; expand/contract style for any column change after go-live.
 - **Backups [D]:** nightly `pg_dump` (host-managed or cron to object storage) + **one restore test**, recorded in the runbook.
-- **CI (every push/PR):** ruff, mypy, pytest (pgvector service container), alembic upgrade-from-scratch check, frontend tsc/eslint/vitest/build, docker build, gitleaks, eval replay smoke. On `main`: push image to GHCR → deploy hook → post-deploy `/readyz` check. Branch protection requires green CI.
+- **CI (every push/PR):** ruff, mypy, pytest in three jobs at the same time, each with its own pgvector container (`backend/tests/ci_groups.py`; a test fails if a test file is in none or in two), alembic upgrade-from-scratch check, frontend tsc/eslint/vitest/build, docker build, gitleaks, eval replay smoke. On `main`: push image to GHCR → deploy hook → post-deploy `/readyz` check. Branch protection requires green CI.
 - **Demo data:** `make seed` (users, vendors, corpus) and `make reset-demo`, so a demo can be restored in minutes.
 
 ---

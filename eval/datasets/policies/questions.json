@@ -266,7 +266,7 @@
       "page": 1,
       "section": "7. Extra charges",
       "answer": "up to ₹500.00 per invoice are accepted without review",
-      "invoice_date": "2026-03-15"
+      "checked_on": "2026-03-15"
     },
     {
       "id": "PQ25",
@@ -279,7 +279,7 @@
       "section": "5. Quantity and partial deliveries",
       "answer": "nothing may be billed beyond the accepted quantity",
       "old_answer": "may be up to 2% higher than the received quantity",
-      "invoice_date": "2026-05-10"
+      "checked_on": "2026-05-10"
     },
     {
       "id": "PQ26",

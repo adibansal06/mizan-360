@@ -138,6 +138,7 @@ def _result(response: types.GenerateContentResponse) -> LLMResult:
         input_tokens=used.prompt_token_count or 0,
         # Thinking is reported apart, but costs the same as the answer.
         output_tokens=(used.candidates_token_count or 0) + (used.thoughts_token_count or 0),
+        cached_tokens=used.cached_content_token_count,
     )
 
 

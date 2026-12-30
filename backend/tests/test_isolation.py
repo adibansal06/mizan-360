@@ -25,11 +25,22 @@ from mizan.auth import CurrentUser
 from mizan.db import Db, scope_to_org
 from mizan.jobs import ClaimedJob
 from mizan.migrations.isolation import isolate
-from mizan.models import AuditEvent, ErrorEvent, Job, OauthCredential, User
+from mizan.models import (
+    AuditEvent,
+    ErrorEvent,
+    Investigation,
+    Invoice,
+    Job,
+    OauthCredential,
+    ReconciliationRun,
+    User,
+)
 from mizan.policy import Role
+from mizan.policy_config import add_default_policy
 from mizan.worker import JobType
 from tests.conftest import PASSWORD_HASH, csrf, log_in
 from tests.google import ACCOUNT, REFRESH_TOKEN, FakeGoogle
+from tests.reading import add_read, check_all
 from tests.test_jobs import add_job
 
 LEASES = {"extract": timedelta(minutes=5)}
@@ -601,6 +612,40 @@ def test_a_section_or_embedding_cannot_belong_to_another_clients_document(
         ):
             with pytest.raises(IntegrityError, match="fk_"):
                 db.execute(link, values)
+            db.rollback()
+
+
+def test_an_explanation_cannot_belong_to_another_clients_result(
+    queue: Engine, org_a: UUID, org_b: UUID
+) -> None:
+    ours = add_read(queue, "D19/invoice", org_a), add_read(queue, "D19/invoice", org_b)
+    for org in (org_a, org_b):
+        with Session(queue) as db, db.begin():
+            scope_to_org(db, org)
+            add_default_policy(db)
+    check_all(queue)
+    ids = []
+    for org, document in zip((org_a, org_b), ours, strict=True):
+        with Session(queue) as db:
+            scope_to_org(db, org)
+            ids.append(
+                db.execute(
+                    select(Invoice.id, ReconciliationRun.id)
+                    .join(ReconciliationRun, ReconciliationRun.invoice_id == Invoice.id)
+                    .where(Invoice.document_id == document)
+                ).one()
+            )
+    (invoice_a, run_a), (invoice_b, run_b) = ids
+    with Session(queue) as db, db.begin():
+        scope_to_org(db, org_a)
+        db.add(Investigation(invoice_id=invoice_a, run_id=run_a, state="waiting"))
+    with Session(queue) as db:
+        scope_to_org(db, org_b)
+        assert db.scalars(select(Investigation)).all() == []
+        for invoice, run in ((invoice_a, run_b), (invoice_b, run_a)):
+            db.add(Investigation(invoice_id=invoice, run_id=run, state="waiting"))
+            with pytest.raises(IntegrityError, match="fk_"):
+                db.flush()
             db.rollback()
 
 

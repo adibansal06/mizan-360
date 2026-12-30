@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"facts\": [\n    {\n      \"text\": \"The invoice price is ₹4,830.00.\",\n      \"ids\": [\"R1\", \"E2\"]\n    },\n    {\n      \"text\": \"The order price is ₹4,800.00.\",\n      \"ids\": [\"R1\", \"E3\"]\n    },\n    {\n      \"text\": \"The difference is within the limit.\",\n      \"ids\": [\"R1\"]\n    }\n  ],\n  \"interpretation\": [\n    {\n      \"text\": \"The price variance might be acceptable.\",\n      \"ids\": [\"R1\", \"P1\"]\n    }\n  ],\n  \"unknowns\": [],\n  \"conflicts\": [],\n  \"actions\": []\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 1148,
+ "output_tokens": 179,
+ "stored": false,
+ "cached_tokens": null
+}

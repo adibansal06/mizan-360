@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"facts\": [\n    {\n      \"text\": \"Invoice DE/P/2290 lists 48 for the quantity.\",\n      \"ids\": [\"E2\"]\n    },\n    {\n      \"text\": \"Goods receipt GRN-5163 shows 40 for the accepted quantity.\",\n      \"ids\": [\"E6\"]\n    },\n    {\n      \"text\": \"The difference is 8.\",\n      \"ids\": [\"R1\"]\n    },\n    {\n      \"text\": \"The quantity limit is 0.\",\n      \"ids\": [\"R1\"]\n    }\n  ],\n  \"interpretation\": [\n    {\n      \"text\": \"The excess quantity might be due to a partial delivery.\",\n      \"ids\": [\"R1\", \"P1\"]\n    }\n  ],\n  \"unknowns\": [\n    \"Whether the remaining goods will be delivered.\"\n  ],\n  \"conflicts\": [],\n  \"actions\": [\n    \"ask_supplier_credit_note\",\n    \"ask_supplier_corrected_invoice\",\n    \"wait_for_receipt\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 1364,
+ "output_tokens": 257,
+ "stored": false,
+ "cached_tokens": null
+}

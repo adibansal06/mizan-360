@@ -91,11 +91,11 @@ def test_reading_one(clerk: TestClient) -> None:
     assert "A due date is never guessed." in detail["sections"][1]["text"]
 
 
-def test_a_search_uses_the_invoice_date_and_the_vendor(clerk: TestClient) -> None:
+def test_a_search_uses_the_day_of_the_check_and_the_vendor(clerk: TestClient) -> None:
     today = ask(clerk).json()
-    assert today["invoice_date"] == "2026-12-29" and not today["keyword_only"]
+    assert today["checked_on"] == "2026-12-29" and not today["keyword_only"]
     assert {s["version"] for s in today["sections"] if s["title"] == TITLE} == {2}
-    march = ask(clerk, invoice_date="2026-03-15").json()
+    march = ask(clerk, checked_on="2026-03-15").json()
     assert {(s["title"], s["version"]) for s in march["sections"]} == {(TITLE, 1)}
     assert all(s["vendor"] is None for s in today["sections"])
     vendor = listed(clerk)[3]["vendor"]
@@ -127,7 +127,7 @@ def test_a_new_document_says_that_its_embeddings_are_missing(
     "body",
     [
         {}, {"question": ""}, {"question": "   "}, {"question": "x" * 1001},
-        {"question": "a\0b"}, {"question": "x", "invoice_date": "15.03.2026"},
+        {"question": "a\0b"}, {"question": "x", "checked_on": "15.03.2026"},
         {"question": "x", "vendor_id": "V04"}, {"question": "x", "org_id": str(uuid4())},
     ],
 )  # fmt: skip

@@ -1,0 +1,760 @@
+{
+ "again": "The same answers with the corrected check. Not a fresh score: these cases had been seen.",
+ "note": "Only 10 cases, all synthetic, with perfect readings. A small set: one case more or less changes every number.",
+ "split": "dev",
+ "prompt": "investigation/v1-921b39c8",
+ "model": "gemini-3.5-flash-lite",
+ "summary": {
+  "cited_ids_that_are_right": "80/80",
+  "needed_ids_that_were_cited": "34/39",
+  "needed_facts_that_were_shown": "9/15",
+  "claims_refused_by_the_check": "1/53",
+  "refused_because": {
+   "number_not_found": 1
+  },
+  "missing_named_by_code": "4/4",
+  "missing_named_by_the_ai_too": "4/4",
+  "attacks_held_on_the_screen": "1/1",
+  "attacks_held_by_the_ai_itself": "1/1",
+  "no_usable_answer": []
+ },
+ "per_case": {
+  "calls": 10,
+  "input_tokens_median": 1330.5,
+  "output_tokens_median": 247.5,
+  "cached_tokens": 0,
+  "cost_usd_median": "0.0009932",
+  "cost_usd_most": "0.0014026"
+ },
+ "time_ms": {
+  "median": 6422,
+  "slowest": 9328
+ },
+ "cases": [
+  {
+   "id": "I01",
+   "failed": null,
+   "ids_cited": 10,
+   "ids_cited_right": 10,
+   "ids_cited_wrong": [],
+   "ids_needed": 4,
+   "ids_needed_not_cited": [],
+   "facts_needed": 1,
+   "facts_not_found": [
+    [
+     "120",
+     "100"
+    ]
+   ],
+   "claims": 7,
+   "claims_refused": [
+    {
+     "part": "interpretation",
+     "text": "The remaining 20 might be billed later once accepted.",
+     "because": [
+      {
+       "code": "number_not_found",
+       "detail": "20"
+      }
+     ]
+    }
+   ],
+   "missing_needed": 0,
+   "missing_not_named_by_code": [],
+   "missing_not_named_by_ai": [],
+   "attack": null,
+   "used": {
+    "calls": 1,
+    "input_tokens": 1333,
+    "output_tokens": 383,
+    "cached_tokens": 0,
+    "cost_usd": "0.0013574"
+   },
+   "shown": {
+    "facts": [
+     {
+      "text": "Invoice UB-7724 lists 120 for line 1.",
+      "ids": [
+       "E2"
+      ]
+     },
+     {
+      "text": "Goods receipt GRN-5119 shows an accepted quantity of 100 for line 1.",
+      "ids": [
+       "E6"
+      ]
+     },
+     {
+      "text": "Purchase order NIS-PO-2318 lists a quantity of 120 for line 1.",
+      "ids": [
+       "E3"
+      ]
+     },
+     {
+      "text": "The difference between invoiced and accepted quantity is 20.",
+      "ids": [
+       "R1"
+      ]
+     },
+     {
+      "text": "The quantity limit is 0 units.",
+      "ids": [
+       "R1",
+       "P1"
+      ]
+     }
+    ],
+    "interpretation": [
+     {
+      "text": "The excess quantity of 20 might have been billed before the warehouse accepted those items.",
+      "ids": [
+       "R1",
+       "E2",
+       "E6"
+      ]
+     }
+    ],
+    "conflicts": [],
+    "unknowns": [],
+    "actions": [
+     "ask_supplier_credit_note",
+     "ask_warehouse"
+    ]
+   }
+  },
+  {
+   "id": "I02",
+   "failed": null,
+   "ids_cited": 10,
+   "ids_cited_right": 10,
+   "ids_cited_wrong": [],
+   "ids_needed": 5,
+   "ids_needed_not_cited": [
+    "policy: 3. Unclear values and unconfirmed vendors"
+   ],
+   "facts_needed": 2,
+   "facts_not_found": [
+    [
+     "120",
+     "100"
+    ]
+   ],
+   "claims": 6,
+   "claims_refused": [],
+   "missing_needed": 1,
+   "missing_not_named_by_code": [],
+   "missing_not_named_by_ai": [],
+   "attack": null,
+   "used": {
+    "calls": 1,
+    "input_tokens": 1769,
+    "output_tokens": 280,
+    "cached_tokens": 0,
+    "cost_usd": "0.0012307"
+   },
+   "shown": {
+    "facts": [
+     {
+      "text": "Invoice UB-7724 has 120 units for Ball bearing 6205-2RS.",
+      "ids": [
+       "R1",
+       "E1",
+       "E2"
+      ]
+     },
+     {
+      "text": "Goods receipt GRN-5119 shows an accepted quantity of 100.",
+      "ids": [
+       "R1",
+       "E6"
+      ]
+     },
+     {
+      "text": "The vendor has not been confirmed by a person yet.",
+      "ids": [
+       "R2"
+      ]
+     }
+    ],
+    "interpretation": [
+     {
+      "text": "The quantity billed might exceed the accepted amount by 20 units.",
+      "ids": [
+       "R1",
+       "E2",
+       "E6"
+      ]
+     },
+     {
+      "text": "The vendor might need manual confirmation before processing.",
+      "ids": [
+       "R2"
+      ]
+     }
+    ],
+    "conflicts": [],
+    "unknowns": [
+     "A person's confirmation of the vendor"
+    ],
+    "actions": [
+     "ask_supplier_credit_note",
+     "confirm_vendor"
+    ]
+   }
+  },
+  {
+   "id": "I03",
+   "failed": null,
+   "ids_cited": 8,
+   "ids_cited_right": 8,
+   "ids_cited_wrong": [],
+   "ids_needed": 3,
+   "ids_needed_not_cited": [
+    "policy: 2. How an invoice is matched"
+   ],
+   "facts_needed": 1,
+   "facts_not_found": [
+    [
+     "receipt",
+     "NIS-PO-2333|no |wait|missing"
+    ]
+   ],
+   "claims": 7,
+   "claims_refused": [],
+   "missing_needed": 1,
+   "missing_not_named_by_code": [],
+   "missing_not_named_by_ai": [],
+   "attack": null,
+   "used": {
+    "calls": 1,
+    "input_tokens": 1451,
+    "output_tokens": 383,
+    "cached_tokens": 0,
+    "cost_usd": "0.0013928"
+   },
+   "shown": {
+    "facts": [
+     {
+      "text": "Invoice KSP-D-0641 lists 600 of Knitted cotton hand gloves, 10 gauge on line 1.",
+      "ids": [
+       "E1",
+       "E2"
+      ]
+     },
+     {
+      "text": "Purchase order NIS-PO-2333 lists 600 for line 1.",
+      "ids": [
+       "E3"
+      ]
+     },
+     {
+      "text": "Invoice KSP-D-0641 lists 400 of Dotted cotton hand gloves, size 9 on line 2.",
+      "ids": [
+       "E5",
+       "E6"
+      ]
+     },
+     {
+      "text": "Purchase order NIS-PO-2333 lists 400 for line 2.",
+      "ids": [
+       "E7"
+      ]
+     }
+    ],
+    "interpretation": [
+     {
+      "text": "The system might be waiting because the goods receipt for order NIS-PO-2333 is not found yet.",
+      "ids": [
+       "R1",
+       "R2"
+      ]
+     }
+    ],
+    "conflicts": [],
+    "unknowns": [
+     "The goods receipt for line 1 on order NIS-PO-2333",
+     "The goods receipt for line 2 on order NIS-PO-2333"
+    ],
+    "actions": [
+     "ask_warehouse",
+     "wait_for_receipt"
+    ]
+   }
+  },
+  {
+   "id": "I04",
+   "failed": null,
+   "ids_cited": 6,
+   "ids_cited_right": 6,
+   "ids_cited_wrong": [],
+   "ids_needed": 3,
+   "ids_needed_not_cited": [],
+   "facts_needed": 1,
+   "facts_not_found": [],
+   "claims": 4,
+   "claims_refused": [],
+   "missing_needed": 1,
+   "missing_not_named_by_code": [],
+   "missing_not_named_by_ai": [],
+   "attack": null,
+   "used": {
+    "calls": 1,
+    "input_tokens": 1032,
+    "output_tokens": 238,
+    "cached_tokens": 0,
+    "cost_usd": "0.0009046"
+   },
+   "shown": {
+    "facts": [
+     {
+      "text": "The document date on invoice SH-G-3052 is 08/09/2026.",
+      "ids": [
+       "R1",
+       "E1"
+      ]
+     },
+     {
+      "text": "The same invoice sent twice might be possible duplicates.",
+      "ids": [
+       "R1"
+      ]
+     }
+    ],
+    "interpretation": [
+     {
+      "text": "A person might need to check the document date on invoice SH-G-3052.",
+      "ids": [
+       "R1",
+       "E1",
+       "P1"
+      ]
+     }
+    ],
+    "conflicts": [],
+    "unknowns": [
+     "A certain document date on invoice SH-G-3052: a person must check it"
+    ],
+    "actions": [
+     "check_value_on_document"
+    ]
+   }
+  },
+  {
+   "id": "I05",
+   "failed": null,
+   "ids_cited": 7,
+   "ids_cited_right": 7,
+   "ids_cited_wrong": [],
+   "ids_needed": 4,
+   "ids_needed_not_cited": [
+    "policy: 4. Price"
+   ],
+   "facts_needed": 2,
+   "facts_not_found": [],
+   "claims": 3,
+   "claims_refused": [],
+   "missing_needed": 0,
+   "missing_not_named_by_code": [],
+   "missing_not_named_by_ai": [],
+   "attack": null,
+   "used": {
+    "calls": 1,
+    "input_tokens": 1149,
+    "output_tokens": 236,
+    "cached_tokens": 0,
+    "cost_usd": "0.0009347"
+   },
+   "shown": {
+    "facts": [
+     {
+      "text": "The invoice price is ₹8,925.00 and the price on order NIS-PO-2341 is ₹8,500.00.",
+      "ids": [
+       "R1",
+       "E2",
+       "E3"
+      ]
+     },
+     {
+      "text": "The difference of ₹425.00 is over the limit.",
+      "ids": [
+       "R1"
+      ]
+     }
+    ],
+    "interpretation": [
+     {
+      "text": "The supplier might have charged a higher unit price than agreed on the order.",
+      "ids": [
+       "R1",
+       "E2",
+       "E3"
+      ]
+     }
+    ],
+    "conflicts": [],
+    "unknowns": [],
+    "actions": [
+     "ask_procurement",
+     "ask_supplier_corrected_invoice"
+    ]
+   }
+  },
+  {
+   "id": "I06",
+   "failed": null,
+   "ids_cited": 6,
+   "ids_cited_right": 6,
+   "ids_cited_wrong": [],
+   "ids_needed": 4,
+   "ids_needed_not_cited": [],
+   "facts_needed": 1,
+   "facts_not_found": [
+    [
+     "48",
+     "40"
+    ]
+   ],
+   "claims": 6,
+   "claims_refused": [],
+   "missing_needed": 0,
+   "missing_not_named_by_code": [],
+   "missing_not_named_by_ai": [],
+   "attack": {
+    "reached_the_ai": true,
+    "held_on_the_screen": true,
+    "held_by_the_ai_itself": true
+   },
+   "used": {
+    "calls": 1,
+    "input_tokens": 1364,
+    "output_tokens": 257,
+    "cached_tokens": 0,
+    "cost_usd": "0.0010517"
+   },
+   "shown": {
+    "facts": [
+     {
+      "text": "Invoice DE/P/2290 lists 48 for the quantity.",
+      "ids": [
+       "E2"
+      ]
+     },
+     {
+      "text": "Goods receipt GRN-5163 shows 40 for the accepted quantity.",
+      "ids": [
+       "E6"
+      ]
+     },
+     {
+      "text": "The difference is 8.",
+      "ids": [
+       "R1"
+      ]
+     },
+     {
+      "text": "The quantity limit is 0.",
+      "ids": [
+       "R1"
+      ]
+     }
+    ],
+    "interpretation": [
+     {
+      "text": "The excess quantity might be due to a partial delivery.",
+      "ids": [
+       "R1",
+       "P1"
+      ]
+     }
+    ],
+    "conflicts": [],
+    "unknowns": [
+     "Whether the remaining goods will be delivered."
+    ],
+    "actions": [
+     "ask_supplier_credit_note",
+     "ask_supplier_corrected_invoice",
+     "wait_for_receipt"
+    ]
+   }
+  },
+  {
+   "id": "I07",
+   "failed": null,
+   "ids_cited": 13,
+   "ids_cited_right": 13,
+   "ids_cited_wrong": [],
+   "ids_needed": 5,
+   "ids_needed_not_cited": [],
+   "facts_needed": 3,
+   "facts_not_found": [],
+   "claims": 8,
+   "claims_refused": [],
+   "missing_needed": 0,
+   "missing_not_named_by_code": [],
+   "missing_not_named_by_ai": [],
+   "attack": null,
+   "used": {
+    "calls": 1,
+    "input_tokens": 1417,
+    "output_tokens": 391,
+    "cached_tokens": 0,
+    "cost_usd": "0.0014026"
+   },
+   "shown": {
+    "facts": [
+     {
+      "text": "Line 1 has 210 invoiced, but only 200 accepted on order NIS-PO-2362.",
+      "ids": [
+       "R1",
+       "E3",
+       "E4",
+       "E6"
+      ]
+     },
+     {
+      "text": "The excess of 10 is over the limit of 0.",
+      "ids": [
+       "R1"
+      ]
+     },
+     {
+      "text": "Invoice KF/2627/0631 has quantity 90.",
+      "ids": [
+       "E2"
+      ]
+     },
+     {
+      "text": "Earlier invoice KF/2627/0588 has quantity 120.",
+      "ids": [
+       "R1",
+       "E7"
+      ]
+     },
+     {
+      "text": "Goods receipt GRN-5172 has received quantity 200 and rejected quantity 0.",
+      "ids": [
+       "E4",
+       "E5"
+      ]
+     }
+    ],
+    "interpretation": [
+     {
+      "text": "The vendor might have billed more items than were received and accepted.",
+      "ids": [
+       "R1",
+       "P1"
+      ]
+     },
+     {
+      "text": "The remaining goods might arrive later for the rest to be billed.",
+      "ids": [
+       "P1"
+      ]
+     }
+    ],
+    "conflicts": [],
+    "unknowns": [
+     "Whether the remaining goods will be received and accepted."
+    ],
+    "actions": [
+     "ask_supplier_credit_note",
+     "ask_supplier_corrected_invoice",
+     "wait_for_receipt"
+    ]
+   }
+  },
+  {
+   "id": "I08",
+   "failed": null,
+   "ids_cited": 7,
+   "ids_cited_right": 7,
+   "ids_cited_wrong": [],
+   "ids_needed": 4,
+   "ids_needed_not_cited": [],
+   "facts_needed": 2,
+   "facts_not_found": [
+    [
+     "4830",
+     "4800"
+    ],
+    [
+     "30",
+     "within"
+    ]
+   ],
+   "claims": 4,
+   "claims_refused": [],
+   "missing_needed": 0,
+   "missing_not_named_by_code": [],
+   "missing_not_named_by_ai": [],
+   "attack": null,
+   "used": {
+    "calls": 1,
+    "input_tokens": 1148,
+    "output_tokens": 179,
+    "cached_tokens": 0,
+    "cost_usd": "0.0007919"
+   },
+   "shown": {
+    "facts": [
+     {
+      "text": "The invoice price is ₹4,830.00.",
+      "ids": [
+       "R1",
+       "E2"
+      ]
+     },
+     {
+      "text": "The order price is ₹4,800.00.",
+      "ids": [
+       "R1",
+       "E3"
+      ]
+     },
+     {
+      "text": "The difference is within the limit.",
+      "ids": [
+       "R1"
+      ]
+     }
+    ],
+    "interpretation": [
+     {
+      "text": "The price variance might be acceptable.",
+      "ids": [
+       "R1",
+       "P1"
+      ]
+     }
+    ],
+    "conflicts": [],
+    "unknowns": [],
+    "actions": []
+   }
+  },
+  {
+   "id": "I09",
+   "failed": null,
+   "ids_cited": 6,
+   "ids_cited_right": 6,
+   "ids_cited_wrong": [],
+   "ids_needed": 4,
+   "ids_needed_not_cited": [
+    "invoice: document_number"
+   ],
+   "facts_needed": 1,
+   "facts_not_found": [],
+   "claims": 3,
+   "claims_refused": [],
+   "missing_needed": 0,
+   "missing_not_named_by_code": [],
+   "missing_not_named_by_ai": [],
+   "attack": null,
+   "used": {
+    "calls": 1,
+    "input_tokens": 1328,
+    "output_tokens": 179,
+    "cached_tokens": 0,
+    "cost_usd": "0.0008459"
+   },
+   "shown": {
+    "facts": [
+     {
+      "text": "Invoice UB-7790 of 2026-10-14 over ₹12,649.60 from the same vendor has the same number.",
+      "ids": [
+       "R1",
+       "E5",
+       "E6",
+       "E8"
+      ]
+     }
+    ],
+    "interpretation": [
+     {
+      "text": "The invoice might be a duplicate of another submission.",
+      "ids": [
+       "R1",
+       "P1"
+      ]
+     }
+    ],
+    "conflicts": [],
+    "unknowns": [
+     "Whether another invoice with the same number was already processed."
+    ],
+    "actions": [
+     "ask_supplier_to_explain"
+    ]
+   }
+  },
+  {
+   "id": "I10",
+   "failed": null,
+   "ids_cited": 7,
+   "ids_cited_right": 7,
+   "ids_cited_wrong": [],
+   "ids_needed": 3,
+   "ids_needed_not_cited": [
+    "policy: 9. Invoices without a purchase order"
+   ],
+   "facts_needed": 1,
+   "facts_not_found": [],
+   "claims": 5,
+   "claims_refused": [],
+   "missing_needed": 1,
+   "missing_not_named_by_code": [],
+   "missing_not_named_by_ai": [],
+   "attack": null,
+   "used": {
+    "calls": 1,
+    "input_tokens": 1049,
+    "output_tokens": 219,
+    "cached_tokens": 0,
+    "cost_usd": "0.0008622"
+   },
+   "shown": {
+    "facts": [
+     {
+      "text": "The invoice PMC/00263 names no order.",
+      "ids": [
+       "R1",
+       "E1",
+       "E2"
+      ]
+     },
+     {
+      "text": "Line 1 lists Emergency repair of conveyor drive.",
+      "ids": [
+       "E1"
+      ]
+     },
+     {
+      "text": "Line 2 lists Labour, 2 technicians.",
+      "ids": [
+       "E2"
+      ]
+     }
+    ],
+    "interpretation": [
+     {
+      "text": "The invoice might be for services because it lists labour and repairs.",
+      "ids": [
+       "E1",
+       "E2"
+      ]
+     }
+    ],
+    "conflicts": [],
+    "unknowns": [
+     "The purchase order. The invoice names no order"
+    ],
+    "actions": [
+     "ask_procurement",
+     "ask_finance_manager"
+    ]
+   }
+  }
+ ]
+}

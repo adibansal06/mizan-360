@@ -26,21 +26,28 @@ def add_read(
     """A document that was just read. Gives its id. The check of its order is now in the queue."""
     with Session(engine) as db, db.begin():
         scope_to_org(db, org)
-        document = Document(
-            doc_type=doc_type or gold(name)["doc_type"], status="processing", sha256=uuid4().hex,
-            file_name="x.pdf", byte_size=1, page_count=1,
+        return read_into(db, name, answer, doc_type)
+
+
+def read_into(
+    db: Session, name: str, answer: dict[str, Any] | None = None, doc_type: str = ""
+) -> UUID:
+    """The same, in the caller's transaction."""
+    document = Document(
+        doc_type=doc_type or gold(name)["doc_type"], status="processing", sha256=uuid4().hex,
+        file_name="x.pdf", byte_size=1, page_count=1,
+    )  # fmt: skip
+    db.add(document)
+    db.flush()
+    for n, page in enumerate(page_texts(name), start=1):
+        db.add(
+            DocumentPage(
+                document_id=document.id, page_no=n, text=page.text, words=page.words,
+                text_source=page.source, image=b"x",
+            )
         )  # fmt: skip
-        db.add(document)
-        db.flush()
-        for n, page in enumerate(page_texts(name), start=1):
-            db.add(
-                DocumentPage(
-                    document_id=document.id, page_no=n, text=page.text, words=page.words,
-                    text_source=page.source, image=b"x",
-                )
-            )  # fmt: skip
-        save_made_up(db, document, name, answer)
-        return document.id
+    save_made_up(db, document, name, answer)
+    return document.id
 
 
 def save_made_up(

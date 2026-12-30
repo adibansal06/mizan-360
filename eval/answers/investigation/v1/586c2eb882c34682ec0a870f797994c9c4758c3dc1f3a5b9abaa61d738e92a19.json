@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"facts\": [\n    {\n      \"text\": \"Invoice KSP-D-0641 lists 600 of Knitted cotton hand gloves, 10 gauge on line 1.\",\n      \"ids\": [\n        \"E1\",\n        \"E2\"\n      ]\n    },\n    {\n      \"text\": \"Purchase order NIS-PO-2333 lists 600 for line 1.\",\n      \"ids\": [\n        \"E3\"\n      ]\n    },\n    {\n      \"text\": \"Invoice KSP-D-0641 lists 400 of Dotted cotton hand gloves, size 9 on line 2.\",\n      \"ids\": [\n        \"E5\",\n        \"E6\"\n      ]\n    },\n    {\n      \"text\": \"Purchase order NIS-PO-2333 lists 400 for line 2.\",\n      \"ids\": [\n        \"E7\"\n      ]\n    }\n  ],\n  \"interpretation\": [\n    {\n      \"text\": \"The system might be waiting because the goods receipt for order NIS-PO-2333 is not found yet.\",\n      \"ids\": [\n        \"R1\",\n        \"R2\"\n      ]\n    }\n  ],\n  \"unknowns\": [\n    \"The goods receipt for line 1 on order NIS-PO-2333\",\n    \"The goods receipt for line 2 on order NIS-PO-2333\"\n  ],\n  \"conflicts\": [],\n  \"actions\": [\n    \"ask_warehouse\",\n    \"wait_for_receipt\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 1451,
+ "output_tokens": 383,
+ "stored": false,
+ "cached_tokens": null
+}

@@ -17,6 +17,7 @@ from mizan.chunks import CHUNKER_VERSION
 from mizan.models import (
     Approval,
     Case,
+    Discrepancy,
     Document,
     DocumentBlob,
     DocumentPage,
@@ -103,6 +104,8 @@ ROUTES = {
     ("post", f"{DOCUMENT}/retry"): Access(UPLOADERS, apps=True),
     ("post", f"{DOCUMENT}/type"): Access(UPLOADERS, apps=False, body={"doc_type": "invoice"}),
     ("get", f"{DOCUMENT}/result"): Access(frozenset(Role), apps=True),
+    ("get", f"{DOCUMENT}/investigation"): Access(frozenset(Role), apps=True),
+    ("post", f"{DOCUMENT}/investigation"): Access(UPLOADERS, apps=True),
     ("post", f"{DOCUMENT}/decisions"): Access(
         frozenset({MANAGER}),
         apps=False,
@@ -311,6 +314,13 @@ def _add_result(db: Session, org_id: UUID, document_id: UUID, gstin: str | None)
             id=RUN_ID, org_id=org_id, invoice_id=invoice.id, run_no=1, rule_config_id=policy.id,
             outcome="HOLD", snapshot={"order": None, "currency": None}, snapshot_hash="x",
             engine_version="1", limits=DEFAULT_POLICY, not_checked=[],
+        )
+    )  # fmt: skip
+    db.flush()
+    db.add(
+        Discrepancy(
+            org_id=org_id, run_id=RUN_ID, position=1, outcome="HOLD", code="awaiting_receipt",
+            rule_version="1", values={}, limits={}, sentence="x",
         )
     )  # fmt: skip
     db.add(Case(org_id=org_id, invoice_id=invoice.id))

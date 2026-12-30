@@ -18,6 +18,7 @@ from sqlalchemy import (
     Numeric,
     Text,
     UniqueConstraint,
+    false,
     func,
     text,
     true,
@@ -350,6 +351,7 @@ class LlmCall(Base):
     status: Mapped[str] = mapped_column(Text)  # started, ok, or what went wrong (mizan.external)
     input_tokens: Mapped[int | None]
     output_tokens: Mapped[int | None]
+    cached_tokens: Mapped[int | None]  # of the input. Null: the provider didn't say
     cost_usd: Mapped[Decimal] = mapped_column(Numeric)
     is_worst_case: Mapped[bool]  # no answer arrived, but it may have been billed
     price_version: Mapped[str] = mapped_column(Text)
@@ -806,6 +808,49 @@ class Discrepancy(Base):
     difference: Mapped[Decimal | None] = _number()
     limits: Mapped[dict[str, Any]] = _json()
     sentence: Mapped[str] = mapped_column(Text)
+
+
+class Investigation(Base):
+    """The AI's explanation of one result. It decides nothing. One per result: a failed one is tried
+    again with a higher `attempt`."""
+
+    __tablename__ = "investigations"
+    __table_args__ = (
+        _link("invoice_id", "invoices"),
+        _link("run_id", "reconciliation_runs"),
+        _link("asked_by", "users"),
+        CheckConstraint(
+            "state IN ('waiting', 'done', 'insufficient_evidence', 'unusable', 'failed')",
+            name="state",
+        ),
+        CheckConstraint("(state = 'failed') = (error IS NOT NULL)", name="error"),
+        CheckConstraint("(state = 'waiting') = (finished_at IS NULL)", name="finished_at"),
+        CheckConstraint(
+            "state NOT IN ('done', 'unusable') OR (evidence IS NOT NULL AND answer IS NOT NULL"
+            " AND checked IS NOT NULL AND model IS NOT NULL AND prompt_version IS NOT NULL)",
+            name="answer",
+        ),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "run_id"),
+        Index(None, "org_id", "invoice_id"),
+    )
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    invoice_id: Mapped[UUID]
+    run_id: Mapped[UUID]
+    attempt: Mapped[int] = mapped_column(server_default=text("1"))
+    state: Mapped[str] = mapped_column(Text)  # mizan.investigation.job.ExplanationState
+    error: Mapped[str | None] = _text()
+    evidence: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    answer: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))  # as it came
+    checked: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    keyword_only: Mapped[bool] = mapped_column(server_default=false())
+    model: Mapped[str | None] = _text()
+    prompt_version: Mapped[str | None] = _text()
+    asked_by: Mapped[UUID | None]  # null: a client app
+    asked_at: Mapped[datetime] = _now()
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Case(Base):

@@ -223,3 +223,13 @@ def test_the_worst_case_covers_the_longer_schema_and_the_image() -> None:
     small = LLMRequest(MODEL, "low", "rules", [], {}, 4000)
     referenced = len(json.dumps(no_page.schema)) // 2
     assert worst_cost(no_page) - worst_cost(small) > 2 * prices.cost(MODEL, referenced, 0)
+
+
+@pytest.mark.parametrize("cached", [None, 8])
+def test_cached_tokens_are_reported_if_google_says_so(cached: int | None) -> None:
+    used = {"promptTokenCount": 10, "candidatesTokenCount": 20}
+    if cached:
+        used["cachedContentTokenCount"] = cached
+    model, _ = provider(reply(usageMetadata=used))
+    result = model.generate_structured(REQUEST)
+    assert (result.input_tokens, result.cached_tokens) == (10, cached)

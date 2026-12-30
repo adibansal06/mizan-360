@@ -276,3 +276,9 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 - **Also:** while a check of the policy is missing, no result is better than `NEEDS_REVIEW (checks_not_built)`. Otherwise a duplicate would look ready to clear.
 - **Alternatives:** a `document_links` table (a second place for the same fact, while each document has one vendor); storing suggestions (out of date as soon as another vendor is confirmed); one lock per PAN (two documents could wait for each other).
 - **Consequences:** a supplier without a GSTIN can't become a vendor yet. One lock for all vendors of a client means that linking runs one document at a time.
+
+### ADR-033 · The day of the check decides which policy version counts — Accepted (owner, 29 Dec 2026)
+- **Context:** version 2 of the matching policy says that it applies to every invoice *checked* from 1 April 2026, whatever date is printed on it. The search used the date of the invoice.
+- **Decision:** the version that was valid on the day Mizan checked the invoice counts, in Indian time. An explanation uses the day of the result it explains. In the API, `invoice_date` of the policy search is now `checked_on`.
+- **Alternatives:** the date printed on the invoice. Then a supplier could write an old date to get older, softer rules.
+- **Consequences:** an old invoice that is checked today follows today's policy. A new result after a policy change can quote another version than the last one.

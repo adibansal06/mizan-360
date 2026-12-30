@@ -41,6 +41,7 @@ export const isBusy = (document: Document) =>
   isBeingRead(document) || document.check_status === "waiting";
 
 const one = (id: string) => ["document", id];
+const explanationOf = (id: string) => [...one(id), "investigation"];
 const path = (document_id: string) => ({ params: { path: { document_id } } });
 
 export function useDocuments(filters: Filters) {
@@ -74,6 +75,20 @@ export function useResult(document: Document) {
     placeholderData: keepPreviousData,
     refetchInterval: ({ state }) =>
       state.data?.sync?.status === "queued" ? SYNC_POLL_MS : false,
+  });
+}
+
+/** Of its own, so that the page never waits for the AI. `run_id`: a new result may make it old. */
+export function useInvestigation(document: Document, run_id: string) {
+  return useQuery({
+    queryKey: [...explanationOf(document.id), run_id],
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET("/api/v1/documents/{document_id}/investigation", { ...path(document.id), signal }),
+      ),
+    placeholderData: keepPreviousData,
+    refetchInterval: ({ state }) =>
+      state.data?.state === "waiting" && !state.data.out_of_date ? POLL_MS : false,
   });
 }
 
@@ -180,6 +195,27 @@ export const useResolveSync = (id: string) =>
   useChange(id, (body: Schemas["ResolveIn"]) =>
     unwrap(api.POST("/api/v1/documents/{document_id}/sync/resolve", { ...path(id), body })),
   );
+
+/** Loads only the explanation again. Everything else on the page stays as it is. */
+export function useExplain(id: string) {
+  const client = useQueryClient();
+  const isSending = useRef(false);
+  const { mutate, isPending, error } = useMutation({
+    mutationFn: () =>
+      unwrap(api.POST("/api/v1/documents/{document_id}/investigation", path(id))),
+    onSuccess: () => client.invalidateQueries({ queryKey: explanationOf(id) }),
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) void reload(client, id);
+    },
+    onSettled: () => void (isSending.current = false),
+  });
+  function send() {
+    if (isSending.current) return;
+    isSending.current = true;
+    mutate();
+  }
+  return { send, isPending, error };
+}
 
 /** After a 409 this waits for the new state, and gives its version. */
 export function useCorrect(id: string) {

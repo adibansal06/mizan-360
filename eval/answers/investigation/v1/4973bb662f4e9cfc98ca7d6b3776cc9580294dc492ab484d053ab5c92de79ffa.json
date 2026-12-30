@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"facts\": [\n    {\n      \"text\": \"The document date on invoice SH-G-3052 is 08/09/2026.\",\n      \"ids\": [\n        \"R1\",\n        \"E1\"\n      ]\n    },\n    {\n      \"text\": \"The same invoice sent twice might be possible duplicates.\",\n      \"ids\": [\n        \"R1\"\n      ]\n    }\n  ],\n  \"interpretation\": [\n    {\n      \"text\": \"A person might need to check the document date on invoice SH-G-3052.\",\n      \"ids\": [\n        \"R1\",\n        \"E1\",\n        \"P1\"\n      ]\n    }\n  ],\n  \"unknowns\": [\n    \"A certain document date on invoice SH-G-3052: a person must check it\"\n  ],\n  \"conflicts\": [],\n  \"actions\": [\n    \"check_value_on_document\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 1032,
+ "output_tokens": 238,
+ "stored": false,
+ "cached_tokens": null
+}

@@ -204,3 +204,81 @@ export const decision = (
   created_at: "2026-12-27T05:00:00Z",
   ...changes,
 });
+
+const claim = (text: string, ...ids: string[]) => ({ text, ids });
+
+const value = (
+  id: string,
+  changes: Partial<Schemas["Value"]> = {},
+): Schemas["Value"] => ({
+  id,
+  about: ["R1"],
+  document_id: "inv-1",
+  document_type: "invoice",
+  number: "UB-7724",
+  page: 1,
+  line: 1,
+  line_kind: "line",
+  name: "qty",
+  kind: "quantity",
+  text: "120",
+  value: "120",
+  currency: "INR",
+  is_certain: true,
+  changed_by_person: false,
+  ...changes,
+});
+
+/** An explanation that came back whole. */
+export const investigation = (
+  changes: Partial<Schemas["InvestigationOut"]> = {},
+): Schemas["InvestigationOut"] => ({
+  id: "i-1",
+  run_id: "run-1",
+  state: "done",
+  error: null,
+  out_of_date: false,
+  evidence: {
+    reasons: [
+      {
+        id: "R1", outcome: "MISMATCH", rule: "QTY_VS_RECEIVED", code: null, line: 1,
+        sentence: "Line 1: 20 more than accepted.", difference: "20", limits: { qty_tol: "0" },
+      },
+    ],
+    values: [
+      value("E1", { changed_by_person: true, text: "210" }),
+      value("E2", {
+        document_id: "grn-1", document_type: "goods_receipt", number: "GRN-778", page: 2,
+        name: "accepted_qty", text: "100", value: "100",
+      }),
+    ],
+    policies: [
+      {
+        id: "P1", about: ["R1"], policy_id: "pol-2", title: "Matching Policy", version: 2, page: 2,
+        heading: "5. Quantity and partial deliveries", text: "Only the accepted quantity.",
+        for_vendor: false,
+      },
+    ],
+    missing: [{ code: "receipt", text: "The goods receipt for line 3" }],
+    keyword_only: false,
+  },
+  answer: {
+    facts: [claim("The invoice bills 120, but 100 were accepted.", "R1", "E1", "E2", "P1")],
+    interpretation: [claim("The rest may come later.", "R1")],
+    conflicts: [],
+    unknowns: ["Whether the other goods were sent."],
+    actions: ["ask_warehouse", "ask_supplier_credit_note"],
+    left_out: [
+      {
+        part: "facts", text: "The order allows 500.", ids: ["R1"],
+        because: [{ code: "number_not_found", detail: "500" }],
+      },
+    ],
+  },
+  model: "a-model",
+  prompt_version: "investigation/v1-12345678",
+  asked_by: "Asha Clerk",
+  asked_at: "2026-12-29T10:00:00Z",
+  finished_at: "2026-12-29T10:00:05Z",
+  ...changes,
+});
