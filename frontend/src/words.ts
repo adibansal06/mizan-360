@@ -60,6 +60,51 @@ export const STEP: Record<Schemas["Step"], Words & { one: string; many: string }
   decided: { label: "Decided", tone: "grey", one: "is decided", many: "are decided" },
 };
 
+/** Who acts next, as a sentence at the top of an invoice. */
+export const NEXT: Record<Schemas["Step"], string> = {
+  check_values: "An AP Executive must check it on the document.",
+  clear: "An AP Executive can clear it.",
+  missing_document: "An AP Executive must find the missing order or receipt.",
+  unread: "An AP Executive must try it again, or upload a better copy.",
+  decide: "Needs a Finance Manager's decision.",
+  confirm_vendor: "A Finance Manager must confirm the vendor.",
+  on_hold: "It is on hold until a Finance Manager decides.",
+  supplier: "Waits for the supplier's answer.",
+  reading: "Nobody has to do anything yet.",
+  decided: "Nobody has to do anything any more.",
+};
+
+/** After the name of a person, "Mizan" or "Another program". */
+export const HISTORY: Record<Schemas["HistoryAction"], string> = {
+  document_uploaded: "uploaded the document",
+  document_retried: "had the document read again",
+  document_check_retried: "had it compared again",
+  document_type_chosen: "chose which type of document it is",
+  document_fields_corrected: "corrected or confirmed values",
+  document_page_marked_blank: "marked a page as blank",
+  document_vendor_unlinked: "removed the link to the vendor",
+  document_vendor_linked: "linked it to a vendor",
+  vendor_confirmed: "confirmed the vendor",
+  case_closed: "closed the case, because the invoice matches now",
+  case_opened_again: "opened the case again, because the invoice no longer matches",
+  investigation_asked: "asked the AI for an explanation",
+  email_drafted: "asked for a draft of an email to the vendor",
+  email_confirmed: "confirmed the email to the vendor",
+  email_send_requested: "asked to send the email",
+  email_sent: "sent the email",
+  email_failed: "couldn't send the email",
+  email_unknown: "isn't sure whether the email was sent",
+  email_settled_as_sent: "said that the email was sent",
+  email_settled_as_not_sent: "said that the email wasn't sent",
+  invoice_cleared: "cleared the invoice",
+  invoice_approve_as_invoiced: "approved the invoice as invoiced",
+  invoice_approve_with_adjustment: "approved another amount",
+  invoice_hold: "put the invoice on hold",
+  invoice_reject: "rejected the invoice",
+  tracker_written: "wrote the decision to the Google Sheet",
+  tracker_conflict_resolved: "chose what stands in the Google Sheet",
+};
+
 /** What stops an invoice. */
 export const STOPS: Record<Schemas["StoppedBy"], string> = {
   value: "A value must be checked",
@@ -169,6 +214,14 @@ export const DECISION: Record<Schemas["Decision"], Words> = {
   approve_with_adjustment: { label: "Approved with an adjustment", tone: "done" },
   hold: { label: "On hold", tone: "amber" },
   reject: { label: "Rejected", tone: "red" },
+};
+/** The same as a choice. */
+export const CHOICE: Record<Schemas["Decision"], string> = {
+  cleared: "Clear",
+  approve_as_invoiced: "Approve as invoiced",
+  approve_with_adjustment: "Approve another amount",
+  hold: "Hold",
+  reject: "Reject",
 };
 export const isFinal = (decision: Schemas["Decision"] | null | undefined) =>
   !!decision && decision !== "hold";

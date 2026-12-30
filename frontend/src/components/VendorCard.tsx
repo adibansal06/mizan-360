@@ -17,15 +17,21 @@ import { BECAUSE, VENDOR_STATUS } from "../words";
 import { Contacts } from "./Contacts";
 import { ErrorText, Loaded } from "./states";
 import { Badge, Button, Card, INPUT, Notice } from "./ui";
+import { CONFIRM_ID } from "./vendorPlaces";
 
 type Schemas = components["schemas"];
 type Link = Schemas["DocumentVendorOut"];
 type Vendor = Schemas["VendorOut"];
 
 export function VendorCard({ document, me }: { document: Document; me: Me }) {
+  const query = useDocumentVendor(document);
   return (
-    <Card title="Vendor">
-      <Loaded query={useDocumentVendor(document)}>
+    <Card
+      id="vendor"
+      title="Vendor"
+      aside={query.data && <Badge {...VENDOR_STATUS[query.data.status]} />}
+    >
+      <Loaded query={query}>
         {(link) => <Details document={document} link={link} me={me} />}
       </Loaded>
     </Card>
@@ -71,11 +77,8 @@ function Details({ document, link, me }: { document: Document; link: Link; me: M
 
   return (
     <div className="space-y-3">
-      <p className="flex flex-wrap items-center gap-3">
-        <span className="min-w-0 font-medium break-words">
-          {vendor ? (vendor.name ?? "Name not readable") : "Not linked to a vendor"}
-        </span>
-        <Badge {...VENDOR_STATUS[link.status]} />
+      <p className="font-medium break-words">
+        {vendor ? (vendor.name ?? "Name not readable") : "Not linked to a vendor"}
       </p>
       {vendor && <Origin link={link} />}
       {vendor?.status === "confirmed" && (
@@ -85,7 +88,7 @@ function Details({ document, link, me }: { document: Document; link: Link; me: M
       {suggestions.map(({ vendor: suggested, because }, n) => (
         <div key={suggested.id} className="space-y-3">
           <p>{BECAUSE[because]}</p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-3">
             <Facts title="Printed on this document" names={link.printed_name} gstins={link.printed_gstin} />
             <Facts title="Suggested vendor" names={suggested.name} gstins={suggested.gstins.join(", ")} />
           </div>
@@ -155,6 +158,7 @@ function Details({ document, link, me }: { document: Document; link: Link; me: M
             )}
             {reasonInput}
             <Button
+              id={CONFIRM_ID}
               disabled={disabled}
               onClick={() =>
                 confirm.send({ accepted: to_confirm, reason: reason.trim() || null }, done)

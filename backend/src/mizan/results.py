@@ -27,7 +27,7 @@ from mizan.documents import (
 )
 from mizan.errors import ApiError, FieldProblem, error_responses
 from mizan.extraction.fields import SPECS, critical_cells
-from mizan.metrics import NextStep
+from mizan.metrics import Acts, NextStep, Step
 from mizan.models import (
     Approval,
     Case,
@@ -229,7 +229,15 @@ class SyncOut(BaseModel):
     written_at: datetime | None
 
 
+class NextStepOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    step: Step
+    acts: Acts = Field(description="Who acts next: a role, never one person.")
+
+
 class ResultOut(BaseModel):
+    next_step: NextStepOut = Field(description="The same as in the list and on Home.")
     run: RunOut | None = Field(description="The newest result. Null until the first check.")
     case: CaseOut | None = Field(description="Opened when an invoice doesn't match.")
     decisions: list[DecisionOut] = Field(description="Oldest first.")
@@ -273,10 +281,14 @@ def get_result(db: Db, principal: Reader, document_id: UUID) -> ResultOut:
     strings, never JSON numbers. 404 `not_an_invoice` for other documents.
     """
     invoice = _invoice(db, document_id)
+    found = metrics.of(db, document_id)
+    if found is None:  # it became another type a moment ago
+        raise ApiError(404, "not_an_invoice", "Only an invoice has a result")
+    next_step = NextStepOut.model_validate(found)
     if invoice is None:
         return ResultOut(
-            run=None, case=None, decisions=[], by_people=[], options=[], proposed_difference=None,
-            sync=None,
+            next_step=next_step, run=None, case=None, decisions=[], by_people=[], options=[],
+            proposed_difference=None, sync=None,
         )  # fmt: skip
     run = runs.current(db, invoice.id)
     case = db.scalar(select(Case).where(Case.invoice_id == invoice.id))
@@ -287,11 +299,11 @@ def get_result(db: Db, principal: Reader, document_id: UUID) -> ResultOut:
         .order_by(Approval.created_at, Approval.id)
     ).all()
     record = sync.of(db, decisions[-1][0].id) if decisions else None
-    next_step = metrics.of(db, document_id)
     caller = principal.caller
     return ResultOut(
+        next_step=next_step,
         run=_run(db, run) if run else None,
-        case=_case(case, next_step) if case and next_step else None,
+        case=_case(case, found) if case else None,
         decisions=[_decision(row, name) for row, name in decisions],
         by_people=_by_people(db, invoice),
         options=[

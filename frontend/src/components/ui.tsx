@@ -74,7 +74,7 @@ export function Card(props: {
 }) {
   const { id, title, aside } = props;
   return (
-    <section id={id} className="min-w-0 rounded-card border border-line bg-card p-5 shadow-xs">
+    <section id={id} tabIndex={id ? -1 : undefined} className="min-w-0 rounded-card border border-line bg-card p-5 shadow-xs">
       {title && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <h2 className="min-w-0 break-words">{title}</h2>

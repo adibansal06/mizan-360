@@ -107,6 +107,7 @@ def test_an_invoice_that_was_not_checked_yet(
 ) -> None:
     document = str(add_read(app.state.engine, "D04/invoice", org))
     assert result(clerk, document) == {
+        "next_step": {"step": "reading", "acts": "nobody"},
         "run": None, "case": None, "decisions": [], "by_people": [],
         "options": [], "proposed_difference": None, "sync": None,
     }  # fmt: skip

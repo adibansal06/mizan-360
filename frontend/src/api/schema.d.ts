@@ -461,6 +461,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List who did what with a document
+         * @description For an invoice, also what happened to its result, its decisions and its emails. Never a
+         *     value, a reason, an address or a text: only the action, who did it and when.
+         */
+        get: operations["get_history_api_v1_documents__document_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/investigation": {
         parameters: {
             query?: never;
@@ -1985,6 +2006,36 @@ export interface components {
              */
             ends_soon: boolean;
         };
+        /**
+         * HistoryAction
+         * @description In the order in which they happen, for those that were saved at the same moment.
+         * @enum {string}
+         */
+        HistoryAction: "document_uploaded" | "document_retried" | "document_check_retried" | "document_type_chosen" | "document_fields_corrected" | "document_page_marked_blank" | "document_vendor_unlinked" | "document_vendor_linked" | "vendor_confirmed" | "case_closed" | "case_opened_again" | "investigation_asked" | "email_drafted" | "email_confirmed" | "email_send_requested" | "email_sent" | "email_failed" | "email_unknown" | "email_settled_as_sent" | "email_settled_as_not_sent" | "invoice_cleared" | "invoice_approve_as_invoiced" | "invoice_approve_with_adjustment" | "invoice_hold" | "invoice_reject" | "tracker_written" | "tracker_conflict_resolved";
+        /** HistoryItem */
+        HistoryItem: {
+            action: components["schemas"]["HistoryAction"];
+            /** @description `program`: a client app. `mizan`: Mizan did it by itself. */
+            who: components["schemas"]["Who"];
+            /**
+             * Name
+             * @description Of the person. Null for the others.
+             */
+            name: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /** HistoryOut */
+        HistoryOut: {
+            /**
+             * Items
+             * @description Oldest first.
+             */
+            items: components["schemas"]["HistoryItem"][];
+        };
         /** HomeOut */
         HomeOut: {
             /**
@@ -2370,6 +2421,12 @@ export interface components {
          * @enum {string}
          */
         Mode: "three_way" | "two_way";
+        /** NextStepOut */
+        NextStepOut: {
+            step: components["schemas"]["Step"];
+            /** @description Who acts next: a role, never one person. */
+            acts: components["schemas"]["Acts"];
+        };
         /** OptionOut */
         OptionOut: {
             decision: components["schemas"]["Decision"];
@@ -2677,6 +2734,8 @@ export interface components {
         };
         /** ResultOut */
         ResultOut: {
+            /** @description The same as in the list and on Home. */
+            next_step: components["schemas"]["NextStepOut"];
             /** @description The newest result. Null until the first check. */
             run: components["schemas"]["RunOut"] | null;
             /** @description Opened when an invoice doesn't match. */
@@ -3188,6 +3247,11 @@ export interface components {
          * @enum {string}
          */
         Way: "words" | "meaning" | "both";
+        /**
+         * Who
+         * @enum {string}
+         */
+        Who: "person" | "program" | "mizan";
     };
     responses: never;
     parameters: never;
@@ -4405,6 +4469,64 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_history_api_v1_documents__document_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

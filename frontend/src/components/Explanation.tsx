@@ -14,7 +14,7 @@ import {
   sectionId,
 } from "../words";
 import { ErrorText } from "./states";
-import { Badge, Button, Card, LINK, Notice } from "./ui";
+import { Badge, Button, Card, LINK, NOTE, Notice } from "./ui";
 
 type Schemas = components["schemas"];
 type Investigation = Schemas["InvestigationOut"];
@@ -35,7 +35,12 @@ export function Explanation({ document, run_id, me }: { document: Document; run_
       </Button>
     );
   return (
-    <Card title="Explanation">
+    <Card
+      title="Explanation"
+      aside={
+        found?.answer && !isOld && <span className={NOTE}>Written by AI, checked by code</span>
+      }
+    >
       <div className="space-y-4">
         {/* Always there, so that a screen reader hears it change. */}
         <p role="status" className={isWorking ? "" : "sr-only"}>

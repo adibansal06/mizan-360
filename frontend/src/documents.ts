@@ -112,6 +112,30 @@ export function useResult(document: Document) {
   });
 }
 
+/** Who did what, and when. */
+export function useHistory(document: Document) {
+  return useQuery({
+    queryKey: [...one(document.id), "history", isBusy(document)],
+    queryFn: ({ signal }) =>
+      unwrap(api.GET("/api/v1/documents/{document_id}/history", { ...path(document.id), signal })),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Asked each time, and never kept: the oldest other invoice with this step, and how many. */
+export function useNextInvoice(id: string, step: Schemas["Step"], isStillThere: boolean) {
+  const query = { doc_type: "invoice", step, sort: "oldest", limit: 2 } as const;
+  return useQuery({
+    queryKey: ["next-invoice", id, step],
+    queryFn: async ({ signal }) => {
+      const found = await unwrap(api.GET("/api/v1/documents", { params: { query }, signal }));
+      const next = found.items.find((item) => item.id !== id) ?? null;
+      return { next, left: next ? found.total - (isStillThere ? 1 : 0) : 0 };
+    },
+    gcTime: 0,
+  });
+}
+
 /** Of its own, so that the page never waits for the AI. `run_id`: a new result may make it old. */
 export function useInvestigation(document: Document, run_id: string) {
   return useQuery({

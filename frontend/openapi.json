@@ -1864,6 +1864,80 @@
         }
       }
     },
+    "/api/v1/documents/{document_id}/history": {
+      "get": {
+        "tags": [
+          "results"
+        ],
+        "summary": "List who did what with a document",
+        "description": "For an invoice, also what happened to its result, its decisions and its emails. Never a\nvalue, a reason, an address or a text: only the action, who did it and when.",
+        "operationId": "get_history_api_v1_documents__document_id__history_get",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
     "/api/v1/documents/{document_id}/investigation": {
       "get": {
         "tags": [
@@ -6325,6 +6399,93 @@
         ],
         "title": "GoogleOut"
       },
+      "HistoryAction": {
+        "type": "string",
+        "enum": [
+          "document_uploaded",
+          "document_retried",
+          "document_check_retried",
+          "document_type_chosen",
+          "document_fields_corrected",
+          "document_page_marked_blank",
+          "document_vendor_unlinked",
+          "document_vendor_linked",
+          "vendor_confirmed",
+          "case_closed",
+          "case_opened_again",
+          "investigation_asked",
+          "email_drafted",
+          "email_confirmed",
+          "email_send_requested",
+          "email_sent",
+          "email_failed",
+          "email_unknown",
+          "email_settled_as_sent",
+          "email_settled_as_not_sent",
+          "invoice_cleared",
+          "invoice_approve_as_invoiced",
+          "invoice_approve_with_adjustment",
+          "invoice_hold",
+          "invoice_reject",
+          "tracker_written",
+          "tracker_conflict_resolved"
+        ],
+        "title": "HistoryAction",
+        "description": "In the order in which they happen, for those that were saved at the same moment."
+      },
+      "HistoryItem": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/HistoryAction"
+          },
+          "who": {
+            "$ref": "#/components/schemas/Who",
+            "description": "`program`: a client app. `mizan`: Mizan did it by itself."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Of the person. Null for the others."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "who",
+          "name",
+          "at"
+        ],
+        "title": "HistoryItem"
+      },
+      "HistoryOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryItem"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Oldest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "HistoryOut"
+      },
       "HomeOut": {
         "properties": {
           "total": {
@@ -7374,6 +7535,23 @@
         ],
         "title": "Mode"
       },
+      "NextStepOut": {
+        "properties": {
+          "step": {
+            "$ref": "#/components/schemas/Step"
+          },
+          "acts": {
+            "$ref": "#/components/schemas/Acts",
+            "description": "Who acts next: a role, never one person."
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "acts"
+        ],
+        "title": "NextStepOut"
+      },
       "OptionOut": {
         "properties": {
           "decision": {
@@ -8118,6 +8296,10 @@
       },
       "ResultOut": {
         "properties": {
+          "next_step": {
+            "$ref": "#/components/schemas/NextStepOut",
+            "description": "The same as in the list and on Home."
+          },
           "run": {
             "anyOf": [
               {
@@ -8190,6 +8372,7 @@
         },
         "type": "object",
         "required": [
+          "next_step",
           "run",
           "case",
           "decisions",
@@ -9406,6 +9589,15 @@
           "both"
         ],
         "title": "Way"
+      },
+      "Who": {
+        "type": "string",
+        "enum": [
+          "person",
+          "program",
+          "mizan"
+        ],
+        "title": "Who"
       }
     }
   }

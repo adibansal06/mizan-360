@@ -21,7 +21,7 @@ export function SyncCard({ sync, id, me }: { sync: Sync; id: string; me: Me }) {
     resolve.send({ choice, attempt: sync.attempt });
   const why = sync.reason && SYNC_REASON[sync.reason];
   return (
-    <Card title="Tracker">
+    <Card title="Google Sheet">
       <div className="space-y-3">
         <Notice tone={tone}>
           <p role="status" className="font-medium">

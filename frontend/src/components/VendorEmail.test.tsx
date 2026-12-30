@@ -45,7 +45,7 @@ test("if our own team comes first, it says whom to ask, and offers no draft", as
 
 test("an invoice that needs no email has no card", async () => {
   show(emails({ about: null, proposed_request: null, before: [] }));
-  await screen.findByRole("heading", { name: "Result" });
+  await screen.findByRole("heading", { name: "The reasons" });
   await waitFor(() => expect(screen.queryByRole("heading", { name: "Vendor email" })).toBeNull());
 });
 

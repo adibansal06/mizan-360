@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { components } from "../api/schema";
 import type { Me } from "../auth";
-import { canWork, type Document } from "../documents";
+import { canConfirmVendor, canEditContacts, canWork, type Document } from "../documents";
 import {
   useChangeEmail,
   useDraftEmail,
-  useEmails,
+  type useEmails,
   useSendEmail,
   useSettleEmail,
   type Email,
@@ -17,10 +17,16 @@ import { moment } from "../format";
 import { ASK_FIRST, BEFORE, EMAIL_ERROR, REQUEST, TEMPLATE_BECAUSE } from "../words";
 import { ErrorText } from "./states";
 import { Button, Card, INPUT, Notice } from "./ui";
+import { ADDRESS_ID, CONFIRM_ID } from "./vendorPlaces";
 
 type Schemas = components["schemas"];
 type Request = Schemas["Request"];
-type Props = { document: Document; run_id: string; me: Me };
+type Props = {
+  document: Document;
+  run_id: string;
+  me: Me;
+  query: ReturnType<typeof useEmails>;
+};
 
 const STATUS: Partial<Record<Email["state"], string>> = {
   writing: "Mizan is drafting the email. You can go on working while it does.",
@@ -28,8 +34,7 @@ const STATUS: Partial<Record<Email["state"], string>> = {
   sending: "Mizan is sending the email…",
 };
 
-export function VendorEmail({ document, run_id, me }: Props) {
-  const query = useEmails(document, run_id);
+export function VendorEmail({ document, run_id, me, query }: Props) {
   const { data } = query;
   if (data?.about === null && data.ask_first.length + data.emails.length === 0) return null;
   const open = data?.emails.find((email) => email.run_id === run_id && email.state !== "sent");
@@ -89,7 +94,24 @@ function CannotWrite({ data }: { data: Emails }) {
   );
 }
 
-function AskFirst({ data }: { data: Emails }) {
+/** Takes a person to the place on this page where they can go on. */
+function goTo(id: string) {
+  (window.document.getElementById(id) ?? window.document.getElementById("vendor"))?.focus();
+}
+
+function NoAddress({ me }: { me: Me }) {
+  return (
+    <Notice tone="amber">
+      <p>
+        This vendor has no email address.
+        {!canEditContacts(me) && " A Finance Manager can add one on the vendor's card."}
+      </p>
+      {canEditContacts(me) && <Button onClick={() => goTo(ADDRESS_ID)}>Add an address</Button>}
+    </Notice>
+  );
+}
+
+function AskFirst({ data, me }: { data: Emails; me: Me }) {
   if (data.ask_first.length === 0) return null;
   return (
     <Notice tone="amber">
@@ -101,6 +123,12 @@ function AskFirst({ data }: { data: Emails }) {
           <li key={code}>{ASK_FIRST[code]}</li>
         ))}
       </ul>
+      {data.ask_first.includes("confirm_vendor") &&
+        (canConfirmVendor(me) ? (
+          <Button onClick={() => goTo(CONFIRM_ID)}>Go to “Confirm this vendor”</Button>
+        ) : (
+          <p>A Finance Manager must confirm the vendor on this page before an email can go out.</p>
+        ))}
     </Notice>
   );
 }
@@ -116,7 +144,7 @@ function Start(props: { id: string; run_id: string; data: Emails; me: Me }) {
   if (data.about && data.cannot_write) return <CannotWrite data={data} />;
   return (
     <>
-      <AskFirst data={data} />
+      <AskFirst data={data} me={me} />
       {data.about && request && (
         <>
           {!wasSent && (
@@ -134,6 +162,9 @@ function Start(props: { id: string; run_id: string; data: Emails; me: Me }) {
                 ))}
               </ul>
             </div>
+          )}
+          {data.recipients.length === 0 && !data.ask_first.includes("confirm_vendor") && (
+            <NoAddress me={me} />
           )}
           {canWork(me) && (
             <>
@@ -198,7 +229,7 @@ function Open({ id, email, data, me }: OpenProps) {
           <p>{EMAIL_ERROR[email.error]}</p>
         </Notice>
       )}
-      <AskFirst data={data} />
+      <AskFirst data={data} me={me} />
       <CannotWrite data={data} />
       {!canWork(me) || data.cannot_write ? (
         <>
@@ -206,7 +237,7 @@ function Open({ id, email, data, me }: OpenProps) {
           <Preview email={email} />
         </>
       ) : isEditing ? (
-        <Edit id={id} email={email} data={data} focus={hasMoved} onDone={() => go(false)} />
+        <Edit id={id} email={email} data={data} me={me} focus={hasMoved} onDone={() => go(false)} />
       ) : (
         <LastLook id={id} email={email} focus={hasMoved} onBack={() => go(true)} />
       )}
@@ -223,7 +254,7 @@ function useFocus(focus: boolean) {
   return heading;
 }
 
-function Edit(props: Omit<OpenProps, "me"> & { focus: boolean; onDone: () => void }) {
+function Edit(props: OpenProps & { focus: boolean; onDone: () => void }) {
   const { id, email, data, onDone } = props;
   const change = useChangeEmail(id, email.id);
   const heading = useFocus(props.focus);
@@ -261,11 +292,7 @@ function Edit(props: Omit<OpenProps, "me"> & { focus: boolean; onDone: () => voi
       <div className="grid gap-4 md:grid-cols-2">
         <div className="min-w-0 space-y-4">
           {recipients.length === 0 ? (
-            <Notice tone="amber">
-              <p>
-                This vendor has no email address. A Finance Manager can add one on the vendor's card.
-              </p>
-            </Notice>
+            <NoAddress me={props.me} />
           ) : (
             <label className="block">
               To

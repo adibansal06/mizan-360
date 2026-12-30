@@ -224,6 +224,7 @@ export const options = (
   }));
 
 export const result = (changes: Partial<Schemas["ResultOut"]> = {}): Schemas["ResultOut"] => ({
+  next_step: { step: "decide", acts: "finance_manager" },
   run: run(),
   case: {
     status: "open",

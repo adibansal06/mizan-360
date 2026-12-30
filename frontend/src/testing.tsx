@@ -66,6 +66,7 @@ const USUAL: Record<string, () => unknown> = {
   "GET vendor": linked,
   "GET investigation": () => null,
   "GET emails": () => emails({ recipients: [] }),
+  "GET history": () => ({ items: [] }),
   "GET contacts": () => ({ items: [] }),
 };
 const usual = (call: string) => (USUAL[call] ? json(200, USUAL[call]()) : undefined);

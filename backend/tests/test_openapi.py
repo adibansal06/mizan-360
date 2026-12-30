@@ -64,6 +64,7 @@ def test_every_declared_error_uses_our_format(spec: dict[str, Any]) -> None:
         ),
         ("/api/v1/documents/{document_id}/retry", "post", {"401", "403", "404", "409", "422"}),
         ("/api/v1/documents/{document_id}/result", "get", {"401", "403", "404", "422"}),
+        ("/api/v1/documents/{document_id}/history", "get", {"401", "403", "404", "422"}),
         ("/api/v1/documents/{document_id}/investigation", "get", {"401", "403", "404", "422"}),
         (
             "/api/v1/documents/{document_id}/investigation",

@@ -121,6 +121,7 @@ ROUTES = {
     ("post", f"{DOCUMENT}/retry"): Access(UPLOADERS, apps=True),
     ("post", f"{DOCUMENT}/type"): Access(UPLOADERS, apps=False, body={"doc_type": "invoice"}),
     ("get", f"{DOCUMENT}/result"): Access(frozenset(Role), apps=True),
+    ("get", f"{DOCUMENT}/history"): Access(frozenset(Role), apps=True),
     ("get", f"{DOCUMENT}/investigation"): Access(frozenset(Role), apps=True),
     ("post", f"{DOCUMENT}/investigation"): Access(UPLOADERS, apps=True),
     ("post", f"{DOCUMENT}/decisions"): Access(
