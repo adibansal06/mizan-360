@@ -10,14 +10,14 @@ from eval import extraction
 from eval.score import score_document
 from generators.scans import PRACTICE_SCANS, build_scans
 
-from mizan import pictures
+from mizan import pdf, pictures
 from mizan.ai import Ai
 from mizan.extraction.answer import parse_answer
 from mizan.extraction.check import check
 from mizan.extraction.evidence import Page
 from mizan.llm import ReplayProvider
 from tests.gold import CASES, gold, page_texts, perfect_answer
-from tests.pdfs import fitz
+from tests.pdfs import fitz, marked_as_turned
 
 SCANS = extraction.SCANS
 MODEL = "gemini-3.5-flash-lite"
@@ -85,4 +85,29 @@ def test_no_wrong_critical_value_was_marked_verified() -> None:
     assert result.score.flagged["critical_verified_but_wrong"] == 0
     assert result.score.flagged["verified_in_extra_rows"] == 0
     status = {document.where: document.status for document in result.documents}
-    assert status["S06/invoice"] == "unreadable_scan"  # turned by 90 degrees
+    assert status["S06/invoice"] == "needs_review"  # turned by 90 degrees
+
+
+@pytest.mark.parametrize("more", [0, 90, 180])
+def test_a_page_that_lies_on_either_side_or_on_its_head_is_read(more: int) -> None:
+    """S06 must be turned by 90 degrees; with a note to show it turned further, by 180 or 270. The
+    picture that the AI gets is then the same, so its stored answer fits."""
+    [upload] = [
+        upload for upload in extraction.uploads_of(extraction.cases_of("practice-scans"))
+        if upload.case == "S06"
+    ]  # fmt: skip
+    data = marked_as_turned((SCANS / "S06" / "invoice.pdf").read_bytes(), -more)
+
+    def pages_of(_: extraction.Upload) -> list[tuple[pdf.PageText, bytes]]:
+        page = pdf.read_scan(data, 1)
+        assert page is not None and page.turned == 90 + more
+        return [(page, pdf.page_image(data, 1, "jpeg", page.turned))]
+
+    ai = Ai(provider=ReplayProvider(command.ANSWERS / "practice-scans"), model=MODEL)
+    result = extraction.run([upload], ai, max_cost=Ai().daily_budget, pages_of=pages_of)
+    assert result.stopped is None and result.documents[0].status == "needs_review"
+    score = result.score
+    assert score.flagged["verified_but_wrong"] == score.flagged["verified_in_extra_rows"] == 0
+    assert score.total("wrong") == score.total("invented") == 0
+    assert score.rows["missed"] == score.rows["extra"] == 0
+    assert score.total("right") - score.flagged["flagged_but_right"] >= 20  # read without a check

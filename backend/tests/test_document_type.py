@@ -15,7 +15,7 @@ from mizan.models import AuditEvent, Invoice, Job, PurchaseOrder
 from tests.ai import answered, down, make_ai, perfect
 from tests.conftest import as_app, csrf
 from tests.gold import pdf_bytes, perfect_answer
-from tests.pdfs import fitz
+from tests.pdfs import fitz, joined, scanned
 from tests.test_documents import (  # noqa: F401 - fixtures
     URL,
     clerk,
@@ -32,7 +32,7 @@ pytestmark = pytest.mark.usefixtures("users")
 
 @pytest.fixture(autouse=True)
 def small_pictures(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(pdf, "page_image", lambda data, page_no, kind="png": b"\x89PNG" + bytes(20))
+    monkeypatch.setattr(pdf, "page_image", lambda *args: b"\x89PNG" + bytes(20))
 
 
 def work(app: FastAPI, ai: Ai) -> None:
@@ -90,6 +90,16 @@ def test_an_unreadable_page_is_named(app: FastAPI, clerk: TestClient) -> None:  
     work(app, make_ai(perfect(D04))[0])
     found = clerk.get(f"{URL}/{document}").json()
     assert (found["status"], found["unreadable_pages"]) == ("needs_review", [2])
+
+
+def test_a_turned_page_is_named_and_shown_upright(app: FastAPI, clerk: TestClient) -> None:  # noqa: F811
+    data = joined(pdf_bytes(D04), scanned(pdf_bytes(D04), turned=90))
+    document = upload(clerk, data).json()["document"]["id"]
+    work(app, make_ai(perfect(D04))[0])
+    found = clerk.get(f"{URL}/{document}").json()
+    assert found["turned_pages"] == [{"page_no": 2, "degrees": 270}]
+    assert (found["scanned_pages"], found["unreadable_pages"]) == ([2], [])
+    assert clerk.get(f"{URL}/{document}/file").content == data
 
 
 def test_nothing_was_read_yet(clerk: TestClient) -> None:  # noqa: F811

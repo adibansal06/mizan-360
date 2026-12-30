@@ -13,7 +13,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import Row, func, select
 from sqlalchemy.orm import Session
 
 from mizan import jobs
@@ -317,6 +317,15 @@ def scanned_pages(db: Session, document_id: UUID) -> list[int]:
         DocumentPage.document_id == document_id, DocumentPage.text_source == "ocr"
     )
     return list(db.scalars(pages.order_by(DocumentPage.page_no)))
+
+
+def turned_pages(db: Session, document_id: UUID) -> Sequence[Row[int, int]]:
+    """Scans that Mizan turned to read them: page_no and turned."""
+    return db.execute(
+        select(DocumentPage.page_no, DocumentPage.turned)
+        .where(DocumentPage.document_id == document_id, DocumentPage.turned != 0)
+        .order_by(DocumentPage.page_no)
+    ).all()
 
 
 def show_values(db: Session, document: Document, values: Values) -> None:

@@ -4,6 +4,7 @@ The AI gets only the picture of such a page, so its answer and the OCR text are 
 readings (ADR-005).
 """
 
+import json
 import subprocess
 from datetime import timedelta
 from functools import lru_cache
@@ -11,7 +12,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session
 
 from mizan import ingest, jobs, pdf, worker
@@ -25,13 +26,14 @@ from mizan.jobs import JobLost
 from mizan.llm import Image, LLMRequest, Text, worst_cost
 from mizan.models import DocumentPage, ExtractedField, Invoice, LlmCall
 from mizan.pdf import OcrFailed, PageText, reads_like_a_document
-from mizan.records import scanned_pages, unreadable_pages
+from mizan.records import scanned_pages, turned_pages, unreadable_pages
+from mizan.storage import blobs
 from tests.ai import MODEL, answered, make_ai, perfect
 from tests.conftest import TEST_ORG
 from tests.gold import page_texts, pdf_bytes, perfect_answer
-from tests.pdfs import fitz, joined, make_pdf, scanned
+from tests.pdfs import blurred, fitz, joined, make_pdf, photo, scanned
 from tests.test_document_jobs import job_of, state
-from tests.test_ingest import add_upload, saved_pages
+from tests.test_ingest import add_upload, image_size, saved_pages
 from tests.test_jobs import get_errors
 from tests.test_reading import rows, work
 
@@ -42,6 +44,11 @@ REAL_RUN = subprocess.run
 @lru_cache
 def scan(name: str = D04, turned: int = 0) -> bytes:
     return scanned(pdf_bytes(name), turned=turned)
+
+
+@lru_cache
+def unclear() -> bytes:
+    return blurred(pdf_bytes(D04))
 
 
 @lru_cache
@@ -88,9 +95,79 @@ def test_a_scan_with_a_rotation_mark_is_read_as_it_is_shown() -> None:
     assert_same_places(page)
 
 
+@pytest.fixture
+def tries(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """How often each page was put through OCR."""
+    counts: list[int] = []
+
+    def run(command: list[str], **kwargs: Any) -> Any:
+        done = REAL_RUN(command, **kwargs)
+        if "ocr" in command:
+            counts.append(len(done.stdout.splitlines()))
+        return done
+
+    monkeypatch.setattr(subprocess, "run", run)
+    return counts
+
+
 @pytest.mark.parametrize("turned", [90, 180, 270])
-def test_a_turned_page_gives_letters_but_no_text(turned: int) -> None:
-    assert pdf.read_scan(scan(turned=turned), 1) is None
+def test_a_turned_page_is_turned_back_with_its_picture_and_its_words(turned: int) -> None:
+    data = scan(turned=turned)
+    page = pdf.read_scan(data, 1)
+    assert page is not None
+    assert page.turned == 360 - turned
+    assert "Udaharan Bearings" in page.text
+    assert_same_places(page)
+    [upright] = fitz.open(stream=pdf.page_image(data, 1, "png", page.turned))
+    [expected] = fitz.open(stream=pdf.page_image(scan(), 1, "png"))
+    seen, wanted = (each.get_pixmap(dpi=30, colorspace="gray") for each in (upright, expected))
+    assert (seen.width, seen.height) == (wanted.width, wanted.height)
+    apart = sum(abs(a - b) for a, b in zip(seen.samples, wanted.samples, strict=True))
+    assert apart / len(seen.samples) < 3  # of 255
+
+
+def test_a_photo_without_a_note_is_turned_too() -> None:
+    lying = photo(scan(turned=90))
+    page = pdf.read_scan(lying, 1)
+    assert page is not None and page.turned == 270
+    assert_same_places(page)
+    width, height = image_size(pdf.page_image(lying, 1, "png", page.turned))
+    assert height > width
+
+
+def test_a_straight_page_is_put_through_ocr_only_once(tries: list[int]) -> None:
+    page = pdf.read_scan(scan(), 1)
+    assert page is not None and page.turned == 0
+    assert tries == [1]
+
+
+def test_an_unclear_page_is_still_refused_after_every_turn(tries: list[int]) -> None:
+    assert pdf.read_scan(unclear(), 1) is None
+    assert tries == [4]
+
+
+def stops_after(monkeypatch: pytest.MonkeyPatch, said: bytes, code: int | None) -> None:
+    def run(command: list[str], **kwargs: Any) -> Any:
+        if code is None:
+            raise subprocess.TimeoutExpired(command, kwargs["timeout"], output=said)
+        return subprocess.CompletedProcess(command, code, said)
+
+    monkeypatch.setattr(subprocess, "run", run)
+
+
+@pytest.mark.parametrize("code", [None, 3, -9])
+def test_what_was_seen_counts_when_the_turns_run_out_of_time_or_memory(
+    monkeypatch: pytest.MonkeyPatch, code: int | None
+) -> None:
+    """Otherwise an unclear page, refused as such before, would now fail as "took too long"."""
+    noise = json.dumps({"result": {"text": "x7 " * 100, "words": [], "turned": 0}}).encode()
+    good = {"text": page_texts(D04)[0].text, "words": [], "turned": 90}
+    read = json.dumps({"result": good}).encode()
+    stops_after(monkeypatch, noise + b"\n" + read[:50], code)
+    assert pdf.read_scan(b"", 1) is None
+    stops_after(monkeypatch, noise + b"\n" + read + b"\n" + read[:50], code)
+    page = pdf.read_scan(b"", 1)
+    assert page is not None and page.turned == 90
 
 
 def test_letters_alone_are_not_text() -> None:
@@ -198,8 +275,27 @@ def test_a_mixed_pdf_keeps_its_digital_page_as_it_is(queue: Engine) -> None:
         assert scanned_pages(db, document) == [2] and unreadable_pages(db, document) == []
 
 
+def test_a_turned_page_is_saved_upright_beside_one_that_was_not(queue: Engine) -> None:
+    data = joined(scan(), scan(turned=90))
+    document = add_upload(queue, data, pages=2)
+    ai, provider = make_ai(perfect(D04))
+    work(queue, ai)
+    first, second = saved_pages(queue)
+    assert (first.turned, second.turned) == (0, 270)
+    assert "UB-7724" in second.text
+    [request] = provider.requests
+    sent = [part.data for part in request.content if isinstance(part, Image)]
+    assert sent == [pdf.page_image(data, 1, "jpeg"), pdf.page_image(data, 2, "jpeg", 270)]
+    with Session(queue) as db:
+        scope_to_org(db, TEST_ORG)
+        assert sent == list(db.scalars(select(DocumentPage.image).order_by(DocumentPage.page_no)))
+        assert blobs.get(db, document) == data  # the file itself never changes
+        assert [(page.page_no, page.turned) for page in turned_pages(db, document)] == [(2, 270)]
+        assert unreadable_pages(db, document) == []
+
+
 def test_no_readable_page_means_failed_and_the_ai_is_not_asked(queue: Engine) -> None:
-    document = add_upload(queue, scan(turned=90))
+    document = add_upload(queue, unclear())
     ai, provider = make_ai()
     work(queue, ai)
     assert state(queue, document) == ("failed", "unreadable_scan")
@@ -210,7 +306,7 @@ def test_no_readable_page_means_failed_and_the_ai_is_not_asked(queue: Engine) ->
 
 
 def test_one_unreadable_page_means_review(queue: Engine) -> None:
-    document = add_upload(queue, joined(pdf_bytes(D04), scan(turned=90)), pages=2)
+    document = add_upload(queue, joined(pdf_bytes(D04), unclear()), pages=2)
     work(queue, make_ai(perfect(D04))[0])
     assert state(queue, document) == ("needs_review", None)
     with Session(queue) as db:

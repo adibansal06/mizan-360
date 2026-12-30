@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from eval.score import RESULTS, Score, score_document
 from mizan import pdf
@@ -219,7 +219,8 @@ def pages_of(upload: Upload) -> list[tuple[pdf.PageText, bytes]]:
         is_scan = not pdf.has_usable_text([page.text])  # as in mizan.ingest
         if is_scan:
             page = pdf.read_scan(data, number) or page
-        pages.append((page, pdf.page_image(data, number, "jpeg" if is_scan else "png")))
+        kind: Literal["png", "jpeg"] = "jpeg" if is_scan else "png"
+        pages.append((page, pdf.page_image(data, number, kind, page.turned)))
     return pages
 
 

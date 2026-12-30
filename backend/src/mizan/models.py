@@ -273,6 +273,7 @@ class DocumentPage(Base):
         ForeignKeyConstraint(["org_id", "document_id"], ["documents.org_id", "documents.id"]),
         CheckConstraint("page_no >= 1", name="page_no"),
         CheckConstraint("text_source IN ('file', 'ocr')", name="text_source"),
+        CheckConstraint("turned IN (0, 90, 180, 270)", name="turned"),
         UniqueConstraint("org_id", "id"),
         UniqueConstraint("org_id", "document_id", "page_no"),
     )
@@ -285,6 +286,8 @@ class DocumentPage(Base):
     words: Mapped[list[Any]] = mapped_column(JSONB)
     # `ocr`: read from the picture of a scan. It can be wrong, and the AI must never get it.
     text_source: Mapped[str] = mapped_column(Text)
+    # Degrees clockwise that Mizan turned a scan to read it. `words` and `image` are turned already.
+    turned: Mapped[int] = mapped_column(server_default="0")
     image: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)  # large: load it when needed
 
 

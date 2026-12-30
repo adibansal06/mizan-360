@@ -7,7 +7,7 @@ import re
 from collections.abc import Iterable, Mapping
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from urllib.parse import quote
 from uuid import UUID
 
@@ -96,7 +96,8 @@ class DocumentOut(BaseModel):
     status: DocumentStatus
     failure_reason: FailureReason | None = Field(
         description="Set only when the status is `failed`. `unreadable_scan`: no page is"
-        " clear enough to read. `scan_failed`: reading a scanned page took too long or crashed."
+        " clear enough to read, whichever way it is turned. `scan_failed`: reading a scanned page"
+        " took too long or crashed."
         " `no_text_layer`: a scan from before Mizan could read them; retry it."
         " `ai_unavailable`: the AI service didn't answer. `schema`: its answer couldn't be used."
         " `budget_exceeded`: the AI budget is used up. The file is safe,"
@@ -190,6 +191,11 @@ class BlankPageOut(BaseModel):
     at: datetime
 
 
+class TurnedPageOut(BaseModel):
+    page_no: int
+    degrees: Literal[90, 180, 270] = Field(description="How far it was turned, clockwise.")
+
+
 class DocumentDetail(DocumentOut):
     fields: list[FieldOut] = Field(description="Empty until the document has been read.")
     lines: list[LineOut]
@@ -202,6 +208,10 @@ class DocumentDetail(DocumentOut):
     scanned_pages: list[int] = Field(
         description="Pages without text of their own, which were read from their picture (OCR)."
         " Expect more values that a person must check."
+    )
+    turned_pages: list[TurnedPageOut] = Field(
+        description="Scanned pages that lay sideways or upside down, so Mizan turned them. The"
+        " page's picture is upright; the original file is unchanged."
     )
     check_status: CheckStatus | None = Field(
         description="Matching the invoices of this document's order, whichever document caused it."
@@ -583,6 +593,10 @@ def show_document(db: Session, document: Document) -> DocumentDetail:
             for page in blank
         ],
         scanned_pages=records.scanned_pages(db, document.id),
+        turned_pages=[
+            TurnedPageOut(page_no=page.page_no, degrees=page.turned)
+            for page in records.turned_pages(db, document.id)
+        ],
         check_status=_check_status(db, document),
         version=document.version,
     )  # fmt: skip

@@ -54,6 +54,7 @@ export const document_ = (
   unreadable_pages: [],
   blank_pages: [],
   scanned_pages: [],
+  turned_pages: [],
   check_status: "done",
   version: 4,
   ...changes,

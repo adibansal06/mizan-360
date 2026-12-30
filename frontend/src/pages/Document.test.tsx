@@ -94,7 +94,7 @@ test.each([
   ["G6", "worker_crashed", SAFE, true],
   ["no key", "ai_not_configured", "AI reading isn't set up yet. Your file is safe", true],
   ["a fault of ours", "internal_error", SAFE, true],
-  ["G8", "unreadable_scan", "This scan is too unclear to read. Upload a clearer copy", false],
+  ["G8", "unreadable_scan", "This scan can't be read. It may be blurred or damaged. Upload a clearer copy.", false],
   ["slow OCR", "scan_failed", "Reading this scan took too long or stopped", true],
   ["an old scan", "no_text_layer", "Mizan can read scans now", true],
   ["a damaged file", "damaged_file", "Upload a fresh copy", false],
@@ -151,13 +151,21 @@ test("a scanned page is named, so that more values to check are no surprise", as
   expect(await screen.findByText(/Pages 2, 3 are scans.*two separate ways/)).toBeTruthy();
 });
 
+test("a page that Mizan turned is named", async () => {
+  const turned_pages = [{ page_no: 1, degrees: 90 as const }, { page_no: 3, degrees: 180 as const }];
+  show(document_({ scanned_pages: [1, 2, 3], turned_pages, status: "needs_review" }));
+  await screen.findByText("Page 1 was scanned sideways, so Mizan turned it.");
+  await screen.findByText("Page 3 was scanned upside down, so Mizan turned it.");
+  expect(screen.queryByText(/Page 2 was scanned/)).toBeNull();
+});
+
 test("a page without a picture says so, and the fields still show", async () => {
   reply("GET me", 200, CLERK);
   reply("GET inv-1", 200, document_({ unreadable_pages: [2] }));
   refuse("GET image", 404, "not_found", "Not found");
   open("/documents/inv-1");
   await screen.findByText(/no picture of this page/i);
-  expect(screen.getByText(/Page 2 couldn't be read/)).toBeTruthy();
+  expect(screen.getByText(/Page 2 can't be read/)).toBeTruthy();
   expect(screen.getAllByText("UB-7724").length).toBeGreaterThan(0);
 });
 
