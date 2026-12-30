@@ -613,6 +613,74 @@ export interface paths {
         patch: operations["change_email_api_v1_documents__document_id__emails__email_id__patch"];
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/emails/{email_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an email exactly as the preview shows it
+         * @description Only a logged-in AP Executive or Finance Manager, who signs it. This sends nothing.
+         *
+         *     409: `email_changed` (look at it again) · `not_editable` · `no_recipient` · `numbers_not_seen`.
+         */
+        post: operations["confirm_email_api_v1_documents__document_id__emails__email_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/emails/{email_id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a confirmed email
+         * @description Only a logged-in AP Executive or Finance Manager. The worker sends it, once: read it with GET
+         *     until `state` is `sent`, `failed` or `unknown`. A second click on the same email does nothing.
+         *
+         *     409: `not_confirmed` · `email_changed` · `maybe_sent` (it is `unknown`: settle that first) ·
+         *     `already_sent` (send `send_another`) · `out_of_date` · `address_removed` ·
+         *     `address_not_allowed` · `google_not_connected`.
+         */
+        post: operations["send_email_api_v1_documents__document_id__emails__email_id__send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/emails/{email_id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say whether an unknown email was sent
+         * @description Only a logged-in AP Executive or Finance Manager. If it wasn't sent it becomes `failed`, and
+         *     a person may send it again. 409 `not_unknown`: somebody has said so already.
+         */
+        post: operations["settle_email_api_v1_documents__document_id__emails__email_id__settle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations/google": {
         parameters: {
             query?: never;
@@ -1044,6 +1112,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Waiting For Supplier Since
+             * @description An email about this invoice went to the supplier then, the last one, and the case is still open.
+             */
+            waiting_for_supplier_since?: string | null;
         };
         /**
          * CaseStatus
@@ -1127,6 +1200,25 @@ export interface components {
          * @enum {string}
          */
         Confidence: "verified" | "plausible" | "low" | "missing" | "human_confirmed";
+        /** ConfirmEmailIn */
+        ConfirmEmailIn: {
+            /**
+             * Version
+             * @description The email's `version`.
+             */
+            version: number;
+            /**
+             * Sha256
+             * @description Of the `preview` that you have read.
+             */
+            sha256: string;
+            /**
+             * Numbers Seen
+             * @description You have seen `numbers_not_in_case`. Needed if there are any.
+             * @default false
+             */
+            numbers_seen: boolean;
+        };
         /** ConfirmIn */
         ConfirmIn: {
             /** @description `to_confirm`, exactly as you saw it. */
@@ -1521,6 +1613,12 @@ export interface components {
             /** @description Another request: the text is written again, and yours is lost. */
             request?: components["schemas"]["Request"] | null;
         };
+        /**
+         * EmailError
+         * @description Why an email is `failed` or `unknown`, or can't be sent.
+         * @enum {string}
+         */
+        EmailError: "out_of_date" | "address_removed" | "address_not_allowed" | "google_not_connected" | "no_gmail_permission" | "google_unavailable" | "email_changed" | "no_connection" | "not_sent" | "no_answer" | "refused_by_google" | "gmail_api_disabled" | "worker_stopped";
         /** EmailIn */
         EmailIn: {
             /**
@@ -1589,6 +1687,15 @@ export interface components {
             numbers_not_in_case: string[];
             /** @description Null while it is written. */
             preview: components["schemas"]["PreviewOut"] | null;
+            /** @description Only when `failed` or `unknown`: why. */
+            error: components["schemas"]["EmailError"] | null;
+            /** @description What would stop it now. Null: nothing, or it has gone out already. */
+            cannot_send: components["schemas"]["EmailError"] | null;
+            /**
+             * Sent Before
+             * @description Another email about this result has been sent. Sending needs `send_another`.
+             */
+            sent_before: boolean;
             /** Created By */
             created_by: string;
             /**
@@ -1596,6 +1703,17 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Confirmed By */
+            confirmed_by: string | null;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /**
+             * Sent By
+             * @description Who pressed Send.
+             */
+            sent_by: string | null;
+            /** Sent At */
+            sent_at: string | null;
         };
         /**
          * EmailState
@@ -2540,6 +2658,20 @@ export interface components {
              */
             text: string;
         };
+        /** SendIn */
+        SendIn: {
+            /**
+             * Sha256
+             * @description Of the email that was confirmed.
+             */
+            sha256: string;
+            /**
+             * Send Another
+             * @description Needed if `sent_before`: yes, send a second one.
+             * @default false
+             */
+            send_another: boolean;
+        };
         /** SentOut */
         SentOut: {
             /**
@@ -2547,6 +2679,19 @@ export interface components {
              * @description Decisions that Mizan writes now, one after the other.
              */
             queued: number;
+        };
+        /** SettleIn */
+        SettleIn: {
+            /**
+             * Version
+             * @description The email's `version`.
+             */
+            version: number;
+            /**
+             * Was Sent
+             * @description Did you find it in the Sent folder, by its reference?
+             */
+            was_sent: boolean;
         };
         /** SourceOut */
         SourceOut: {
@@ -4574,6 +4719,222 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["EmailChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    confirm_email_api_v1_documents__document_id__emails__email_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                email_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmEmailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    send_email_api_v1_documents__document_id__emails__email_id__send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                email_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    settle_email_api_v1_documents__document_id__emails__email_id__settle_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                email_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettleIn"];
             };
         };
         responses: {

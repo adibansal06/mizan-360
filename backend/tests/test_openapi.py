@@ -89,6 +89,14 @@ def test_every_declared_error_uses_our_format(spec: dict[str, Any]) -> None:
             "patch",
             {"401", "403", "404", "409", "422"},
         ),
+        *(
+            (
+                f"/api/v1/documents/{{document_id}}/emails/{{email_id}}/{step}",
+                "post",
+                {"401", "403", "404", "409", "422"},
+            )
+            for step in ("confirm", "send", "settle")
+        ),
         ("/api/v1/policies", "get", {"401", "403"}),
         ("/api/v1/policies/{policy_id}", "get", {"401", "403", "404", "422"}),
         ("/api/v1/policies/search", "post", {"401", "403", "404", "422"}),

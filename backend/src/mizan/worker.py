@@ -5,7 +5,7 @@ Run with: python -m mizan.worker
 
 import signal
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from functools import partial
@@ -17,10 +17,16 @@ from sqlalchemy.orm import Session
 
 from mizan import jobs, policies, sync
 from mizan.ai import Ai, ai_from
-from mizan.config import AiSettings, EmbeddingSettings, GoogleSettings, get_settings
+from mizan.config import (
+    AiSettings,
+    EmailSettings,
+    EmbeddingSettings,
+    GoogleSettings,
+    get_settings,
+)
 from mizan.db import UnsafeDatabaseRole, check_database_role, make_engine, scope_to_org
 from mizan.documents import fail_document
-from mizan.emails import draft
+from mizan.emails import draft, sending
 from mizan.embeddings import Embedder, embedder_from
 from mizan.google import Google
 from mizan.ingest import LEASE, ingest
@@ -46,9 +52,11 @@ class JobType:
 
 
 def job_types(
-    ai: Ai, google: Google | None = None, embedder: Embedder | None = None
-) -> dict[str, JobType]:
-    """Every job type is listed here. Without `google` or `embedder`, none is set up."""
+    ai: Ai, google: Google | None = None, embedder: Embedder | None = None,
+    allowed: Collection[str] = (),
+) -> dict[str, JobType]:  # fmt: skip
+    """Every job type is listed here. Without `google` or `embedder`, none is set up. `allowed`: the
+    addresses that an email may go to."""
     google = google or Google(GoogleSettings.model_construct())
     return {
         "ingest": JobType(partial(ingest, ai=ai), LEASE, fail_document),
@@ -66,6 +74,9 @@ def job_types(
             investigation.give_up,
         ),
         draft.JOB: JobType(partial(draft.draft, ai=ai), draft.LEASE, draft.give_up),
+        sending.JOB: JobType(
+            partial(sending.send, google=google, allowed=allowed), sending.LEASE, sending.give_up
+        ),
     }
 
 
@@ -148,10 +159,13 @@ def main() -> None:
     engine = make_engine(settings)
     ai = ai_from(AiSettings(), settings.mizan_fault)
     google = Google(GoogleSettings(), settings.mizan_fault)
-    types = job_types(ai, google, embedder_from(EmbeddingSettings(), settings.mizan_fault))
+    allowed = EmailSettings().allowed
+    embedder = embedder_from(EmbeddingSettings(), settings.mizan_fault)
+    types = job_types(ai, google, embedder, allowed)
     log.info(
         "worker_started", job_types=sorted(types), ai=ai.provider is not None, model=ai.model,
         planned_fault=settings.mizan_fault, google=google.is_set_up,
+        allowed_recipients=len(allowed),
     )  # fmt: skip
     try:
         run_forever(engine, types, stop, on_start=_after_an_update)

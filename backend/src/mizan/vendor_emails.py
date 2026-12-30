@@ -1,13 +1,14 @@
-"""An email to the vendor about an invoice's result: draft it, change it, and see it. Nothing here
-changes the result or a decision."""
+"""An email to the vendor about an invoice's result: draft it, change it, confirm it and send it.
+Nothing here changes the result or a decision, and nothing here calls Google: the worker sends."""
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
+from fastapi import Request as HttpRequest
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from sqlalchemy import Select, select
+from sqlalchemy import Select, exists, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -15,8 +16,9 @@ from mizan import audit, vendor_contacts
 from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
 from mizan.documents import UPLOAD_PATH, find_document, names_of
-from mizan.emails import draft, write
+from mizan.emails import draft, sending, write
 from mizan.emails.facts import About, Advice, AskFirst, Before, advise
+from mizan.emails.sending import EmailError
 from mizan.emails.states import EDITABLE, EmailState, Request, TemplateBecause
 from mizan.errors import ApiError, error_responses
 from mizan.models import (
@@ -79,8 +81,19 @@ class EmailOut(BaseModel):
         " more."
     )
     preview: PreviewOut | None = Field(description="Null while it is written.")
+    error: EmailError | None = Field(description="Only when `failed` or `unknown`: why.")
+    cannot_send: EmailError | None = Field(
+        description="What would stop it now. Null: nothing, or it has gone out already."
+    )
+    sent_before: bool = Field(
+        description="Another email about this result has been sent. Sending needs `send_another`."
+    )
     created_by: str
     created_at: datetime
+    confirmed_by: str | None
+    confirmed_at: datetime | None
+    sent_by: str | None = Field(description="Who pressed Send.")
+    sent_at: datetime | None
 
 
 class EmailsOut(BaseModel):
@@ -134,11 +147,13 @@ def _address(db: Session, row: EmailMessage) -> str | None:
     )
 
 
-def _show(db: Session, row: EmailMessage, user: User) -> EmailOut:
+def _show(db: Session, http: HttpRequest, row: EmailMessage, user: User) -> EmailOut:
     newest = runs.current(db, row.invoice_id)
     contact = db.get(VendorContact, row.contact_id) if row.contact_id else None
     has_ended = row.body is not None
-    names = names_of(db, [row.created_by])
+    people = [row.created_by, row.confirmed_by, row.sent_by]
+    names = names_of(db, [person for person in people if person])
+    can_go = row.state in EDITABLE
     return EmailOut(
         id=row.id, run_id=row.run_id, out_of_date=newest is None or newest.id != row.run_id,
         reference=row.reference, state=EmailState(row.state), version=row.version,
@@ -150,8 +165,28 @@ def _show(db: Session, row: EmailMessage, user: User) -> EmailOut:
         template_because=TemplateBecause(row.template_because) if row.template_because else None,
         numbers_not_in_case=_unknown_numbers(row),
         preview=_preview(db, row, user),
+        error=EmailError(row.error) if row.error else None,
+        cannot_send=_refusal(db, http, row) if can_go else None,
+        sent_before=_sent_before(db, row),
         created_by=names[row.created_by], created_at=row.created_at,
+        confirmed_by=names[row.confirmed_by] if row.confirmed_by else None,
+        confirmed_at=row.confirmed_at,
+        sent_by=names[row.sent_by] if row.sent_by else None, sent_at=row.sent_at,
     )  # fmt: skip
+
+
+def _refusal(db: Session, http: HttpRequest, row: EmailMessage) -> EmailError | None:
+    state = http.app.state
+    return sending.refusal(db, row, state.google, state.allowed_recipients)
+
+
+def _sent_before(db: Session, row: EmailMessage) -> bool:
+    sent = exists().where(
+        EmailMessage.run_id == row.run_id,
+        EmailMessage.id != row.id,
+        EmailMessage.state == EmailState.SENT,
+    )
+    return bool(db.scalar(select(sent)))
 
 
 def _unknown_numbers(row: EmailMessage) -> list[str]:
@@ -164,7 +199,9 @@ def _unknown_numbers(row: EmailMessage) -> list[str]:
     summary="See the emails about an invoice, and what a new one would be about",
     responses=error_responses(401, 403, 404, 422),
 )
-def list_emails(db: Db, user: CurrentUser, principal: Reader, document_id: UUID) -> EmailsOut:
+def list_emails(
+    db: Db, http: HttpRequest, user: CurrentUser, principal: Reader, document_id: UUID
+) -> EmailsOut:
     """Only a logged-in person. 404 `not_an_invoice` for other documents."""
     document, invoice = _invoice(db, document_id)
     run = runs.current(db, invoice.id) if invoice else None
@@ -181,7 +218,7 @@ def list_emails(db: Db, user: CurrentUser, principal: Reader, document_id: UUID)
         run_id=run.id if run else None, about=advice.about, proposed_request=advice.proposed,
         ask_first=advice.ask_first, before=advice.before,
         recipients=[RecipientOut(id=contact.id, email=contact.email) for contact, _ in contacts],
-        emails=[_show(db, row, user) for row in emails],
+        emails=[_show(db, http, row, user) for row in emails],
     )  # fmt: skip
 
 
@@ -243,8 +280,9 @@ class EmailIn(BaseModel):
     responses=error_responses(401, 403, 404, 409, 422),
 )
 def draft_email(
-    db: Db, principal: Sender, user: CurrentUser, document_id: UUID, body: EmailIn
-) -> EmailOut:
+    db: Db, http: HttpRequest, principal: Sender, user: CurrentUser, document_id: UUID,
+    body: EmailIn,
+) -> EmailOut:  # fmt: skip
     """Only a logged-in AP Executive or Finance Manager. The worker writes the text: read it with
     GET until `state` isn't `writing`. There is always a draft, also if the AI is down. If there is
     an email about this result that wasn't sent, you get that one.
@@ -257,7 +295,7 @@ def draft_email(
         raise ApiError(409, "not_checked_yet", "This invoice hasn't been checked yet")
     run = _newest_result(db, document, invoice, body.run_id)
     if there := db.scalar(_unsent(run)):
-        return _show(db, there, user)
+        return _show(db, http, there, user)
     advice = advise(db, invoice, run)
     if advice.about is None or advice.proposed is None:
         raise ApiError(
@@ -284,7 +322,7 @@ def draft_email(
     if added:
         draft.queue(db, row)
         _audit(db, principal, user, "email.drafted", row, request=row.request)
-    shown = _show(db, row, user)
+    shown = _show(db, http, row, user)
     db.commit()
     return shown
 
@@ -350,8 +388,8 @@ class EmailChange(BaseModel):
     responses=error_responses(401, 403, 404, 409, 422),
 )
 def change_email(
-    db: Db, principal: Sender, user: CurrentUser, document_id: UUID, email_id: UUID,
-    body: EmailChange,
+    db: Db, http: HttpRequest, principal: Sender, user: CurrentUser, document_id: UUID,
+    email_id: UUID, body: EmailChange,
 ) -> EmailOut:  # fmt: skip
     """Only a logged-in AP Executive or Finance Manager. What you leave out stays. Any change takes
     a confirmation away. The answer names numbers that aren't in the case.
@@ -373,6 +411,7 @@ def change_email(
         row.text = body.text.replace("\r\n", "\n").replace("\r", "\n")
     row.state, row.error = EmailState.DRAFT, None
     row.recipient = row.body = row.sha256 = row.confirmed_by = row.confirmed_at = None
+    row.sent_by = row.sending_at = None
     row.version += 1
     if body.request:
         _newest_result(db, document, invoice, row.run_id)
@@ -381,6 +420,170 @@ def change_email(
         draft.queue(db, row)
         _audit(db, principal, user, "email.drafted", row, request=row.request)
     db.flush()
-    shown = _show(db, row, user)
+    shown = _show(db, http, row, user)
+    db.commit()
+    return shown
+
+
+# ---- Confirm it and send it ----
+
+
+class ConfirmEmailIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: int = Field(ge=1, description="The email's `version`.")
+    sha256: str = Field(max_length=64, description="Of the `preview` that you have read.")
+    numbers_seen: bool = Field(
+        default=False, description="You have seen `numbers_not_in_case`. Needed if there are any."
+    )
+
+
+@router.post(
+    "/{email_id}/confirm",
+    summary="Confirm an email exactly as the preview shows it",
+    responses=error_responses(401, 403, 404, 409, 422),
+)
+def confirm_email(
+    db: Db, http: HttpRequest, principal: Sender, user: CurrentUser, document_id: UUID,
+    email_id: UUID, body: ConfirmEmailIn,
+) -> EmailOut:  # fmt: skip
+    """Only a logged-in AP Executive or Finance Manager, who signs it. This sends nothing.
+
+    409: `email_changed` (look at it again) · `not_editable` · `no_recipient` · `numbers_not_seen`.
+    """
+    _, _, row = _find(db, document_id, email_id)
+    if row.state not in EDITABLE:
+        raise ApiError(409, "not_editable", "This email can't be confirmed now")
+    if row.state == EmailState.DRAFT:
+        _confirm(db, principal, user, row, body)
+    elif row.sha256 != body.sha256 or row.version != body.version:
+        raise _changed()
+    shown = _show(db, http, row, user)
+    db.commit()
+    return shown
+
+
+def _changed() -> ApiError:
+    return ApiError(409, "email_changed", "This email has changed. Look at it again")
+
+
+def _confirm(
+    db: Session, principal: Principal, user: User, row: EmailMessage, seen: ConfirmEmailIn
+) -> None:
+    if row.version != seen.version:
+        raise _changed()
+    preview = _preview(db, row, user)
+    if preview is None or preview.recipient is None:
+        raise ApiError(409, "no_recipient", "Choose an address of the vendor first")
+    if preview.sha256 != seen.sha256:
+        raise _changed()
+    numbers = _unknown_numbers(row)
+    if numbers and not seen.numbers_seen:
+        raise ApiError(
+            409, "numbers_not_seen", "The email has numbers that aren't in the case. Look at them"
+        )
+    row.recipient, row.body, row.sha256 = preview.recipient, preview.body, preview.sha256
+    row.confirmed_by, row.confirmed_at = user.id, func.now()
+    row.state = EmailState.CONFIRMED
+    row.version += 1
+    db.flush()
+    # How many, and not which: a person's own text may hold anything.
+    _audit(db, principal, user, "email.confirmed", row, sha256=row.sha256, own_numbers=len(numbers))
+
+
+class SendIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sha256: str = Field(max_length=64, description="Of the email that was confirmed.")
+    send_another: bool = Field(
+        default=False, description="Needed if `sent_before`: yes, send a second one."
+    )
+
+
+_REFUSED: dict[EmailError, str] = {
+    EmailError.OUT_OF_DATE: "This result is out of date. Look at the new one first",
+    EmailError.ADDRESS_REMOVED: "This address was removed from the vendor",
+    EmailError.ADDRESS_NOT_ALLOWED: "This installation isn't allowed to send to this address",
+    EmailError.GOOGLE_NOT_CONNECTED: "Google isn't connected. An administrator can connect it",
+}
+
+
+@router.post(
+    "/{email_id}/send",
+    status_code=202,
+    summary="Send a confirmed email",
+    responses=error_responses(401, 403, 404, 409, 422),
+)
+def send_email(
+    db: Db, http: HttpRequest, principal: Sender, user: CurrentUser, document_id: UUID,
+    email_id: UUID, body: SendIn,
+) -> EmailOut:  # fmt: skip
+    """Only a logged-in AP Executive or Finance Manager. The worker sends it, once: read it with GET
+    until `state` is `sent`, `failed` or `unknown`. A second click on the same email does nothing.
+
+    409: `not_confirmed` · `email_changed` · `maybe_sent` (it is `unknown`: settle that first) ·
+    `already_sent` (send `send_another`) · `out_of_date` · `address_removed` ·
+    `address_not_allowed` · `google_not_connected`.
+    """
+    _, _, row = _find(db, document_id, email_id)
+    if row.state in (EmailState.WRITING, EmailState.DRAFT):
+        raise ApiError(409, "not_confirmed", "Confirm this email first")
+    if row.sha256 != body.sha256:
+        raise _changed()
+    if row.state == EmailState.UNKNOWN:
+        raise ApiError(
+            409,
+            "maybe_sent",
+            "This email may have been sent. Look in the Sent folder first",
+        )
+    if row.state in EDITABLE:  # else it is on its way, or was sent: another click
+        if stopped := _refusal(db, http, row):
+            raise ApiError(409, stopped.value, _REFUSED[stopped])
+        if _sent_before(db, row) and not body.send_another:
+            raise ApiError(
+                409, "already_sent", "An email about this result was sent already. Send another?"
+            )
+        row.state, row.error, row.sent_by = EmailState.QUEUED, None, user.id
+        row.settled_by = row.settled_at = None
+        row.version += 1
+        db.flush()
+        sending.queue(db, row)
+        more: dict[str, Any] = {"another": True} if body.send_another else {}
+        _audit(db, principal, user, "email.send_requested", row, **more)
+    shown = _show(db, http, row, user)
+    db.commit()
+    return shown
+
+
+class SettleIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: int = Field(ge=1, description="The email's `version`.")
+    was_sent: bool = Field(description="Did you find it in the Sent folder, by its reference?")
+
+
+@router.post(
+    "/{email_id}/settle",
+    summary="Say whether an unknown email was sent",
+    responses=error_responses(401, 403, 404, 409, 422),
+)
+def settle_email(
+    db: Db, http: HttpRequest, principal: Sender, user: CurrentUser, document_id: UUID,
+    email_id: UUID, body: SettleIn,
+) -> EmailOut:  # fmt: skip
+    """Only a logged-in AP Executive or Finance Manager. If it wasn't sent it becomes `failed`, and
+    a person may send it again. 409 `not_unknown`: somebody has said so already."""
+    _, _, row = _find(db, document_id, email_id)
+    if row.state != EmailState.UNKNOWN or row.version != body.version:
+        raise ApiError(409, "not_unknown", "Somebody has settled this already")
+    if body.was_sent:
+        row.state, row.error, row.sent_at = EmailState.SENT, None, row.sending_at
+    else:
+        row.state, row.error = EmailState.FAILED, EmailError.NOT_SENT
+    row.settled_by, row.settled_at = user.id, func.now()
+    row.version += 1
+    db.flush()
+    _audit(db, principal, user, "email.settled", row, was_sent=body.was_sent)
+    shown = _show(db, http, row, user)
     db.commit()
     return shown
