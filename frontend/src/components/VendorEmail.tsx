@@ -35,6 +35,7 @@ export function VendorEmail({ document, run_id, me }: Props) {
   const open = data?.emails.find((email) => email.run_id === run_id && email.state !== "sent");
   const others = data?.emails.filter((email) => email !== open) ?? [];
   const status = open && STATUS[open.state];
+  const isUnsettled = others.some(({ state }) => state === "unknown" || STATUS[state]);
   return (
     <Card title="Vendor email">
       <div className="space-y-4">
@@ -51,6 +52,14 @@ export function VendorEmail({ document, run_id, me }: Props) {
         {others.map((email) => (
           <Earlier key={email.id} id={document.id} email={email} me={me} />
         ))}
+        {isUnsettled && (
+          <Notice tone="amber">
+            <p>
+              An earlier email about this invoice may have been sent. Until that is clear, no other
+              one can go out.
+            </p>
+          </Notice>
+        )}
         {data && !open && <Start id={document.id} run_id={run_id} data={data} me={me} />}
         {data && open && !status && (
           <Open key={open.id} id={document.id} email={open} data={data} me={me} />
@@ -66,6 +75,16 @@ function Problem({ error }: { error: Error | null }) {
       <p role="alert" className="text-red-800">
         <ErrorText error={error} />
       </p>
+    )
+  );
+}
+
+function CannotWrite({ data }: { data: Emails }) {
+  return (
+    data.cannot_write && (
+      <Notice tone="amber">
+        <p>{EMAIL_ERROR[data.cannot_write]}</p>
+      </Notice>
     )
   );
 }
@@ -93,7 +112,8 @@ function Start(props: { id: string; run_id: string; data: Emails; me: Me }) {
   const draft = useDraftEmail(id);
   const [chosen, setChosen] = useState<Request | null>(null);
   const request = chosen ?? data.proposed_request;
-  const wasSent = data.emails.some((email) => email.run_id === run_id);
+  const wasSent = data.emails.some((email) => email.state === "sent");
+  if (data.about && data.cannot_write) return <CannotWrite data={data} />;
   return (
     <>
       <AskFirst data={data} />
@@ -179,7 +199,8 @@ function Open({ id, email, data, me }: OpenProps) {
         </Notice>
       )}
       <AskFirst data={data} />
-      {!canWork(me) ? (
+      <CannotWrite data={data} />
+      {!canWork(me) || data.cannot_write ? (
         <>
           <p>This email hasn't been sent.</p>
           <Preview email={email} />
@@ -371,6 +392,7 @@ function LastLook(props: { id: string; email: Email; focus: boolean; onBack: () 
   const isReady =
     sha256 !== "" &&
     !email.cannot_send &&
+    !email.settle_first &&
     (numbers.length === 0 || seen === sha256) &&
     (!email.sent_before || another === sha256);
   const tick = (label: string, value: string, set: (value: string) => void) => (
@@ -398,8 +420,13 @@ function LastLook(props: { id: string; email: Email; focus: boolean; onBack: () 
       )}
       {email.sent_before && (
         <Notice tone="amber">
-          <p>An email about this result was sent already.</p>
+          <p>An email about this invoice was sent already.</p>
           {tick("Send another one", another, setAnother)}
+        </Notice>
+      )}
+      {email.settle_first && (
+        <Notice tone="amber">
+          <p>First say whether the earlier email about this invoice was sent.</p>
         </Notice>
       )}
       {email.cannot_send && (

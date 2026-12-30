@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"text\": \"We have reviewed invoice PMC/00263 and noticed that the purchase order number is not on the invoice. The details are provided below. Could you please tell us the purchase order number for this invoice?\"\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 502,
+ "output_tokens": 52,
+ "stored": false,
+ "cached_tokens": null
+}

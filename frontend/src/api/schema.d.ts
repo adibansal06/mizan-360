@@ -578,8 +578,8 @@ export interface paths {
          *     GET until `state` isn't `writing`. There is always a draft, also if the AI is down. If there is
          *     an email about this result that wasn't sent, you get that one.
          *
-         *     409: `newer_result` · `check_waiting` · `not_checked_yet` · `ask_first` (the vendor can't solve
-         *     this) · `not_an_address_of_the_vendor`.
+         *     409: `newer_result` · `check_waiting` · `decided_and_changed` · `not_checked_yet` ·
+         *     `ask_first` (the vendor can't solve this) · `not_an_address_of_the_vendor`.
          */
         post: operations["draft_email_api_v1_documents__document_id__emails_post"];
         delete?: never;
@@ -607,8 +607,8 @@ export interface paths {
          *     a confirmation away. The answer names numbers that aren't in the case.
          *
          *     409: `email_changed` (look at it again) · `not_editable` (it is being written or sent, was sent,
-         *     or may have been) · `not_an_address_of_the_vendor` · with `request`: `newer_result` and
-         *     `check_waiting`.
+         *     or may have been) · `not_an_address_of_the_vendor` · with `request`: `newer_result`,
+         *     `check_waiting` and `decided_and_changed`.
          */
         patch: operations["change_email_api_v1_documents__document_id__emails__email_id__patch"];
         trace?: never;
@@ -649,9 +649,10 @@ export interface paths {
          * @description Only a logged-in AP Executive or Finance Manager. The worker sends it, once: read it with GET
          *     until `state` is `sent`, `failed` or `unknown`. A second click on the same email does nothing.
          *
-         *     409: `not_confirmed` · `email_changed` · `maybe_sent` (it is `unknown`: settle that first) ·
-         *     `already_sent` (send `send_another`) · `out_of_date` · `address_removed` ·
-         *     `address_not_allowed` · `google_not_connected`.
+         *     409: `not_confirmed` · `email_changed` · `maybe_sent` (it is `unknown`, or another one about
+         *     this invoice is `queued`, `sending` or `unknown`: settle that first) · `already_sent` (another
+         *     one about this invoice: send `send_another`) · `out_of_date` · `decided_and_changed` ·
+         *     `address_removed` · `address_not_allowed` · `google_not_connected`.
          */
         post: operations["send_email_api_v1_documents__document_id__emails__email_id__send_post"];
         delete?: never;
@@ -1618,7 +1619,7 @@ export interface components {
          * @description Why an email is `failed` or `unknown`, or can't be sent.
          * @enum {string}
          */
-        EmailError: "out_of_date" | "address_removed" | "address_not_allowed" | "google_not_connected" | "no_gmail_permission" | "google_unavailable" | "email_changed" | "no_connection" | "not_sent" | "no_answer" | "refused_by_google" | "gmail_api_disabled" | "worker_stopped";
+        EmailError: "out_of_date" | "decided_and_changed" | "address_removed" | "address_not_allowed" | "google_not_connected" | "no_gmail_permission" | "google_unavailable" | "email_changed" | "no_connection" | "not_sent" | "no_answer" | "refused_by_google" | "gmail_api_disabled" | "worker_stopped";
         /** EmailIn */
         EmailIn: {
             /**
@@ -1693,9 +1694,14 @@ export interface components {
             cannot_send: components["schemas"]["EmailError"] | null;
             /**
              * Sent Before
-             * @description Another email about this result has been sent. Sending needs `send_another`.
+             * @description Another email about this invoice has been sent. Sending needs `send_another`.
              */
             sent_before: boolean;
+            /**
+             * Settle First
+             * @description Another email about this invoice is on its way or `unknown`, so it may have been sent. Until that is settled, this one can't be sent.
+             */
+            settle_first: boolean;
             /** Created By */
             created_by: string;
             /**
@@ -1729,6 +1735,8 @@ export interface components {
             run_id: string | null;
             /** @description What an email about this result says, collected by code. Null: write none now. */
             about: components["schemas"]["About"] | null;
+            /** @description `decided_and_changed`: the invoice was decided, and something has changed since. No email can be drafted or sent. Null: nothing stops it. */
+            cannot_write: components["schemas"]["EmailError"] | null;
             proposed_request: components["schemas"]["Request"] | null;
             /**
              * Ask First

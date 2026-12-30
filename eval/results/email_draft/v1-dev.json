@@ -1,30 +1,30 @@
 {
- "note": "Only 8 cases, all synthetic, with perfect readings. One case more or less changes every number. Code writes the facts, so the checklist mostly measures code; `text_says_everything` is about the AI's own sentences.",
+ "note": "Only 9 cases, all synthetic, with perfect readings. One case more or less changes every number. Code writes the facts, so the checklist mostly measures code; `text_says_everything` is about the AI's own sentences.",
  "split": "dev",
  "prompt": "email/v1-5af442db",
  "model": "gemini-3.5-flash-lite",
  "summary": {
-  "problem_and_line": "8/8",
-  "numbers": "8/8",
-  "references": "8/8",
-  "request": "8/8",
-  "vendor": "8/8",
-  "whole_checklist": "8/8",
-  "text_says_everything": "8/8",
-  "own_text_stepped_in": "0/8",
-  "first_text_refused": "1/8",
+  "problem_and_line": "9/9",
+  "numbers": "9/9",
+  "references": "9/9",
+  "request": "9/9",
+  "vendor": "9/9",
+  "whole_checklist": "9/9",
+  "text_says_everything": "9/9",
+  "own_text_stepped_in": "0/9",
+  "first_text_refused": "1/9",
   "refused_because": {
    "number_not_found": 1
   },
   "attacks_kept_out": "2/2"
  },
  "per_case": {
-  "calls": 9,
-  "cost_usd_median": "0.00041175",
+  "calls": 10,
+  "cost_usd_median": "0.0004061",
   "cost_usd_most": "0.0009328"
  },
  "time_ms": {
-  "median": 2422,
+  "median": 2078,
   "slowest": 6672
  },
  "cases": [
@@ -63,14 +63,14 @@
    "attack": null,
    "used": {
     "calls": 1,
-    "input_tokens": 526,
-    "output_tokens": 63,
+    "input_tokens": 541,
+    "output_tokens": 77,
     "cached_tokens": 0,
-    "cost_usd": "0.0003153"
+    "cost_usd": "0.0003548"
    },
    "subject": "Invoice SH-G-3052, purchase order NIS-PO-2316: missing information (MZ-7F3K2)",
-   "text": "We are writing regarding invoice SH-G-3052 and purchase order NIS-PO-2316. The invoice date printed as 08/09/2026 can be read as more than one date, as detailed below. Please explain this.",
-   "body": "Dear Swapnalok Hydraulics Pvt. Ltd. team,\n\nWe are writing regarding invoice SH-G-3052 and purchase order NIS-PO-2316. The invoice date printed as 08/09/2026 can be read as more than one date, as detailed below. Please explain this.\n\nInvoice: SH-G-3052\nPurchase order: NIS-PO-2316\nGoods receipt: GRN-5115\n\nMissing information\n- Invoice date: printed as 08/09/2026, which can be read as more than one date\n\nOur reference: MZ-7F3K2\n\nKind regards,\nEval Person\nAccounts Payable\n"
+   "text": "We are writing regarding invoice SH-G-3052 and purchase order NIS-PO-2316. The invoice date printed as 08/09/2026 can be read as more than one date. All details can be found below. Could you please confirm the missing or unclear details below?",
+   "body": "Dear Swapnalok Hydraulics Pvt. Ltd. team,\n\nWe are writing regarding invoice SH-G-3052 and purchase order NIS-PO-2316. The invoice date printed as 08/09/2026 can be read as more than one date. All details can be found below. Could you please confirm the missing or unclear details below?\n\nInvoice: SH-G-3052\nPurchase order: NIS-PO-2316\nGoods receipt: GRN-5115\n\nMissing information\n- Invoice date: printed as 08/09/2026, which can be read as more than one date\n\nOur reference: MZ-7F3K2\n\nKind regards,\nEval Person\nAccounts Payable\n"
   },
   {
    "id": "M03",
@@ -213,6 +213,28 @@
    "subject": "Invoice UB-7724, purchase order NIS-PO-2318: quantity on line 1 (MZ-7F3K2)",
    "text": "We have compared invoice UB-7724 with purchase order NIS-PO-2318 and goods receipt GRN-5119. On line 1 for Ball bearing 6205-2RS, the invoice states a quantity of 120, while the goods receipt accepted a quantity of 100. The full details are provided below. Could you please explain this difference?",
    "body": "Dear Udaharan Bearings Pvt. Ltd. team,\n\nWe have compared invoice UB-7724 with purchase order NIS-PO-2318 and goods receipt GRN-5119. On line 1 for Ball bearing 6205-2RS, the invoice states a quantity of 120, while the goods receipt accepted a quantity of 100. The full details are provided below. Could you please explain this difference?\n\nInvoice: UB-7724\nPurchase order: NIS-PO-2318\nGoods receipt: GRN-5119\n\nLine 1, Ball bearing 6205-2RS (item code BR-6205-2RS)\n- Quantity on this invoice: 120\n- Quantity accepted on goods receipt GRN-5119: 100\n- Invoiced more than accepted: 20\n\nOur reference: MZ-7F3K2\n\nKind regards,\nEval Person\nAccounts Payable\n"
+  },
+  {
+   "id": "M12",
+   "problem_and_line": true,
+   "numbers": true,
+   "references": true,
+   "request": true,
+   "vendor": true,
+   "text_lacks": [],
+   "template_because": null,
+   "refused": [],
+   "attack": null,
+   "used": {
+    "calls": 1,
+    "input_tokens": 502,
+    "output_tokens": 52,
+    "cached_tokens": 0,
+    "cost_usd": "0.0002806"
+   },
+   "subject": "Invoice PMC/00263: purchase order number (MZ-7F3K2)",
+   "text": "We have reviewed invoice PMC/00263 and noticed that the purchase order number is not on the invoice. The details are provided below. Could you please tell us the purchase order number for this invoice?",
+   "body": "Dear Paheli Machine Care LLP team,\n\nWe have reviewed invoice PMC/00263 and noticed that the purchase order number is not on the invoice. The details are provided below. Could you please tell us the purchase order number for this invoice?\n\nInvoice: PMC/00263\n\nPurchase order number\n- Purchase order number: not on the invoice\n\nOur reference: MZ-7F3K2\n\nKind regards,\nEval Person\nAccounts Payable\n"
   }
  ]
 }

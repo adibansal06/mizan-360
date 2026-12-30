@@ -17,7 +17,7 @@ SAVED = sorted(email_draft.RESULTS.glob("*.json"))
 EMBEDDINGS = ReplayEmbeddings(retrieval.ANSWERS)
 
 
-@pytest.mark.parametrize(("split", "count"), [("dev", 8), ("final", 4)])
+@pytest.mark.parametrize(("split", "count"), [("dev", 9), ("final", 3)])
 def test_our_own_text_alone_passes_the_checklist(queue: Engine, split: str, count: int) -> None:
     """Without an AI every draft is still right, and no attack gets into it."""
     found = email_draft.run(queue, split, Ai(None, "none"), "v1", EMBEDDINGS)

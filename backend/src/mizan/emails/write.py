@@ -11,6 +11,7 @@ import re
 import secrets
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from enum import StrEnum
 from functools import lru_cache
 from importlib.resources import files
 from typing import Any
@@ -52,7 +53,8 @@ def _where(problem: Problem) -> str:
 
 def subject(about: About, reference: str) -> str:
     topics = list(dict.fromkeys(_where(problem) for problem in about.problems))
-    what = topics[0] if len(topics) == 1 else f"{topics[0]} and {len(topics) - 1} more"
+    # No count: it would be a number that isn't in the case.
+    what = topics[0] if len(topics) == 1 else f"{topics[0]} and other points"
     order = f", purchase order {about.order}" if about.order else ""
     return " ".join(f"Invoice {about.invoice}{order}: {what} ({reference})".split())
 
@@ -88,6 +90,21 @@ def sha256(recipient: str, subject: str, body: str) -> str:
     return hashlib.sha256(json.dumps([recipient, subject, body]).encode()).hexdigest()
 
 
+class _Missing(StrEnum):
+    """What the vendor only has to tell us. "Please explain" would be a riddle then."""
+
+    ORDER_NUMBER = "Could you please tell us the purchase order number for this invoice?"
+    DETAILS = "Could you please confirm the missing or unclear details below?"
+
+
+def _missing(about: About, request: Request) -> _Missing | None:
+    """Null: another request, or something else is wrong as well."""
+    kinds = {problem.rule for problem in about.problems}
+    if request is not Request.EXPLAIN or not kinds <= {"no_order_number", "missing_value"}:
+        return None
+    return _Missing.ORDER_NUMBER if kinds == {"no_order_number"} else _Missing.DETAILS
+
+
 _ASKS = {
     Request.EXPLAIN: "Could you please check this and explain it to us?",
     Request.CORRECTED_INVOICE: "Could you please check this and send us a corrected invoice?",
@@ -103,7 +120,7 @@ def template(about: About, request: Request) -> str:
     what = ", ".join(dict.fromkeys(_where(problem) for problem in about.problems))
     return (
         f"We have checked invoice {about.invoice}{compared}, and we need your help with this:"
-        f" {what}. You will find the details below.\n\n{_ASKS[request]}"
+        f" {what}. You will find the details below.\n\n{_missing(about, request) or _ASKS[request]}"
     )
 
 
@@ -144,6 +161,18 @@ _EXPLAIN = re.compile(
 )
 
 
+# In one sentence: a number that is only named isn't asked for.
+_TELL = r"\b(?:confirm|clarify|provide|share|send|advise|tell us|let us know|inform us)\b[^.?!]*"
+_ASKED = {
+    _Missing.ORDER_NUMBER: re.compile(rf"{_TELL}\border number\b"),
+    _Missing.DETAILS: re.compile(_TELL),
+}
+
+
+def _asks_for_missing(text: str, missing: _Missing) -> bool:
+    return bool(_ASKED[missing].search(text)) and not re.search(r"\bexpla(?:in|nation)", text)
+
+
 def _asks_for(text: str, request: Request) -> bool:
     """This request, and neither of the other two that ask for a document."""
     found = {
@@ -175,7 +204,8 @@ def problems_in(text: str, about: About, request: Request) -> list[str]:
             found.append(f"{name}: {match[0]}")
     if _NOT_ONLY_TEXT.search(text.casefold()):
         found.append("not_only_the_text")
-    if not _asks_for(lower, request):
+    missing = _missing(about, request)
+    if not _asks_for(lower, request) or (missing and not _asks_for_missing(lower, missing)):
         found.append("another_request")
     if len(text) > LONGEST_TEXT:
         found.append("too_long")
@@ -231,7 +261,11 @@ _REQUESTS = {
 def first_request(ai: Ai, about: About, request: Request, prompt: str = PROMPT) -> LLMRequest:
     """No name of a vendor or a person, no address and no reference: the AI doesn't need them."""
     assert ai.model is not None  # noqa: S101 - `write` checks it
-    case = f"<facts>\n{_no_tags(facts(about))}\n</facts>\n\n<request>\n{_REQUESTS[request]}\n"
+    asked = _REQUESTS[request]
+    if missing := _missing(about, request):
+        asked = f"Ask the supplier for exactly this: {missing} Don't ask for anything else, and"
+        asked += " don't ask them to explain."
+    case = f"<facts>\n{_no_tags(facts(about))}\n</facts>\n\n<request>\n{asked}\n"
     return LLMRequest(
         model=ai.model, effort=ai.effort, system=_prompt(prompt),
         content=[Text(f"{case}</request>")],

@@ -27,7 +27,9 @@ from tests.conftest import as_app, csrf, log_in
 from tests.emails import ADDRESS, URL, add_contact, change, contacts, said, seen, start, work
 from tests.google import FakeGoogle
 from tests.reading import add_read, check_all
-from tests.test_decisions import invoice, manager, org, read, result  # noqa: F401
+from tests.test_corrections import change as corrected
+from tests.test_corrections import saved
+from tests.test_decisions import decide, invoice, manager, org, read, result  # noqa: F401
 from tests.test_documents import clerk, error_code, stranger  # noqa: F401
 from tests.test_email_drafts import drafted, good, ready  # noqa: F401
 from tests.test_google_connection import admin, connect, fake  # noqa: F401
@@ -533,6 +535,123 @@ def test_a_second_email_about_the_same_result_is_asked_for(
     assert send(manager, ready, second, send_another=True).status_code == 202
     run()
     assert fake.count(SEND) == 2
+
+
+def _after_a_new_check(app: FastAPI, client: TestClient, invoice: str) -> Any:
+    """The quantity is corrected, the invoice is checked again, and a new email is confirmed."""
+    old = seen(client, invoice)["run_id"]
+    saved(app, client, invoice, corrected("qty", "110", row=1))
+    assert seen(client, invoice)["run_id"] != old
+    assert start(client, invoice).status_code == 202
+    work(app.state.engine, said(good(client, invoice).replace("120", "110")))
+    done = confirm(client, invoice, newest(client, invoice))
+    assert done.status_code == 200, done.text
+    return done.json()
+
+
+def test_a_second_email_about_a_newer_result_is_asked_for_too(
+    app: FastAPI, ready: str, manager: TestClient, fake: FakeGoogle, confirmed: Any,
+    run: Callable[..., None],
+) -> None:  # fmt: skip
+    assert not confirmed["sent_before"]
+    send(manager, ready, confirmed)
+    run()
+    second = _after_a_new_check(app, manager, ready)
+    assert (second["sent_before"], second["settle_first"]) == (True, False)
+    asked = send(manager, ready, second)
+    assert (asked.status_code, error_code(asked)) == (409, "already_sent")
+    assert "about this invoice" in asked.json()["error"]["message"]
+    assert send(manager, ready, second, send_another=True).status_code == 202
+    run()
+    assert (newest(manager, ready)["state"], fake.count(SEND)) == ("sent", 2)
+
+
+def test_an_unknown_email_must_be_settled_before_one_about_a_newer_result(
+    app: FastAPI, ready: str, manager: TestClient, fake: FakeGoogle, unknown: Any,
+    run: Callable[..., None],
+) -> None:  # fmt: skip
+    second = _after_a_new_check(app, manager, ready)
+    assert (second["sent_before"], second["settle_first"]) == (False, True)
+    for another in (False, True):  # a tick isn't enough
+        refused = send(manager, ready, second, send_another=another)
+        assert (refused.status_code, error_code(refused)) == (409, "maybe_sent")
+    old = next(e for e in seen(manager, ready)["emails"] if e["id"] == unknown["id"])
+    done = step(manager, ready, old, "settle", version=old["version"], was_sent=False)
+    assert done.status_code == 200
+    assert send(manager, ready, second).status_code == 202
+    run()
+    assert (newest(manager, ready)["state"], fake.count(SEND)) == ("sent", 2)
+
+
+@pytest.mark.parametrize("state", ["queued", "sending"])
+def test_one_on_its_way_stops_one_about_a_newer_result(
+    app: FastAPI, ready: str, manager: TestClient, unknown: Any, owner_engine: Engine, state: str
+) -> None:
+    second = _after_a_new_check(app, manager, ready)
+    with owner_engine.begin() as conn:
+        conn.execute(
+            text("UPDATE email_messages SET state = :state, error = NULL WHERE id = :id"),
+            {"state": state, "id": unknown["id"]},
+        )
+    refused = send(manager, ready, second)
+    assert (refused.status_code, error_code(refused)) == (409, "maybe_sent")
+
+
+def test_two_emails_of_one_invoice_wait_for_each_other(
+    app: FastAPI, ready: str, manager: TestClient, confirmed: Any, owner_engine: Engine
+) -> None:
+    """While one request holds the invoice, another can't read the states of its emails."""
+    with ThreadPoolExecutor() as pool:
+        with owner_engine.begin() as conn:
+            conn.execute(text("SELECT 1 FROM invoices FOR NO KEY UPDATE"))
+            waiting = pool.submit(send, manager, ready, confirmed)
+            with pytest.raises(TimeoutError):
+                waiting.result(timeout=1)
+        assert waiting.result(timeout=20).status_code == 202
+
+
+# ---- An invoice that was decided ----
+
+
+def test_a_decided_invoice_whose_result_is_still_true_may_have_an_email(
+    ready: str, manager: TestClient, fake: FakeGoogle, confirmed: Any, run: Callable[..., None]
+) -> None:
+    assert decide(manager, ready).status_code == 201
+    assert seen(manager, ready)["cannot_write"] is None
+    assert send(manager, ready, confirmed).status_code == 202
+    run()
+    assert (newest(manager, ready)["state"], fake.count(SEND)) == ("sent", 1)
+
+
+def test_a_decided_invoice_that_has_changed_since_never_waits_for_a_new_result(
+    app: FastAPI, ready: str, manager: TestClient, fake: FakeGoogle, confirmed: Any,
+    run: Callable[..., None],
+) -> None:  # fmt: skip
+    code = "decided_and_changed"
+    assert decide(manager, ready).status_code == 201
+    _new_receipt(app, manager, ready)
+    check_all(app.state.engine)  # it checks everything but this invoice
+    found = seen(manager, ready)
+    assert (found["cannot_write"], found["emails"][0]["cannot_send"]) == (code, code)
+    for refused in (
+        send(manager, ready, confirmed),
+        change(manager, ready, confirmed, request="explain"),
+    ):
+        assert (refused.status_code, error_code(refused)) == (409, code)
+        assert "contact the supplier yourself" in refused.json()["error"]["message"]
+    run()
+    assert fake.count(SEND) == 0
+
+
+def test_a_decided_invoice_that_has_changed_since_gets_no_draft(
+    app: FastAPI, ready: str, manager: TestClient
+) -> None:
+    assert decide(manager, ready).status_code == 201
+    _new_receipt(app, manager, ready)
+    check_all(app.state.engine)
+    refused = start(manager, ready)
+    assert (refused.status_code, error_code(refused)) == (409, "decided_and_changed")
+    assert seen(manager, ready)["emails"] == []
 
 
 # ---- Small things ----

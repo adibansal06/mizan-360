@@ -256,14 +256,15 @@ export const email = (changes: Partial<Schemas["EmailOut"]> = {}): Schemas["Emai
     body: "Dear Udaharan team,\n\nCould you please send us a corrected invoice?\n\nKind regards,\nRavi Manager\n",
     sha256: "a".repeat(64),
   },
-  error: null, cannot_send: null, sent_before: false, created_by: "Ravi Manager",
+  error: null, cannot_send: null, sent_before: false, settle_first: false,
+  created_by: "Ravi Manager",
   created_at: "2026-12-29T10:00:00Z", confirmed_by: null, confirmed_at: null, sent_by: null,
   sent_at: null,
   ...changes,
 });
 
 export const emails = (changes: Partial<Schemas["EmailsOut"]> = {}): Schemas["EmailsOut"] => ({
-  run_id: "run-1", about, proposed_request: "corrected_invoice", ask_first: [],
+  run_id: "run-1", about, cannot_write: null, proposed_request: "corrected_invoice", ask_first: [],
   before: ["count_confirmed"], recipients: [contact], emails: [],
   ...changes,
 });

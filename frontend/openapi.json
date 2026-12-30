@@ -2287,7 +2287,7 @@
           "emails"
         ],
         "summary": "Draft an email to the vendor",
-        "description": "Only a logged-in AP Executive or Finance Manager. The worker writes the text: read it with\nGET until `state` isn't `writing`. There is always a draft, also if the AI is down. If there is\nan email about this result that wasn't sent, you get that one.\n\n409: `newer_result` · `check_waiting` · `not_checked_yet` · `ask_first` (the vendor can't solve\nthis) · `not_an_address_of_the_vendor`.",
+        "description": "Only a logged-in AP Executive or Finance Manager. The worker writes the text: read it with\nGET until `state` isn't `writing`. There is always a draft, also if the AI is down. If there is\nan email about this result that wasn't sent, you get that one.\n\n409: `newer_result` · `check_waiting` · `decided_and_changed` · `not_checked_yet` ·\n`ask_first` (the vendor can't solve this) · `not_an_address_of_the_vendor`.",
         "operationId": "draft_email_api_v1_documents__document_id__emails_post",
         "parameters": [
           {
@@ -2381,7 +2381,7 @@
           "emails"
         ],
         "summary": "Change a draft",
-        "description": "Only a logged-in AP Executive or Finance Manager. What you leave out stays. Any change takes\na confirmation away. The answer names numbers that aren't in the case.\n\n409: `email_changed` (look at it again) · `not_editable` (it is being written or sent, was sent,\nor may have been) · `not_an_address_of_the_vendor` · with `request`: `newer_result` and\n`check_waiting`.",
+        "description": "Only a logged-in AP Executive or Finance Manager. What you leave out stays. Any change takes\na confirmation away. The answer names numbers that aren't in the case.\n\n409: `email_changed` (look at it again) · `not_editable` (it is being written or sent, was sent,\nor may have been) · `not_an_address_of_the_vendor` · with `request`: `newer_result`,\n`check_waiting` and `decided_and_changed`.",
         "operationId": "change_email_api_v1_documents__document_id__emails__email_id__patch",
         "parameters": [
           {
@@ -2589,7 +2589,7 @@
           "emails"
         ],
         "summary": "Send a confirmed email",
-        "description": "Only a logged-in AP Executive or Finance Manager. The worker sends it, once: read it with GET\nuntil `state` is `sent`, `failed` or `unknown`. A second click on the same email does nothing.\n\n409: `not_confirmed` · `email_changed` · `maybe_sent` (it is `unknown`: settle that first) ·\n`already_sent` (send `send_another`) · `out_of_date` · `address_removed` ·\n`address_not_allowed` · `google_not_connected`.",
+        "description": "Only a logged-in AP Executive or Finance Manager. The worker sends it, once: read it with GET\nuntil `state` is `sent`, `failed` or `unknown`. A second click on the same email does nothing.\n\n409: `not_confirmed` · `email_changed` · `maybe_sent` (it is `unknown`, or another one about\nthis invoice is `queued`, `sending` or `unknown`: settle that first) · `already_sent` (another\none about this invoice: send `send_another`) · `out_of_date` · `decided_and_changed` ·\n`address_removed` · `address_not_allowed` · `google_not_connected`.",
         "operationId": "send_email_api_v1_documents__document_id__emails__email_id__send_post",
         "parameters": [
           {
@@ -5128,6 +5128,7 @@
         "type": "string",
         "enum": [
           "out_of_date",
+          "decided_and_changed",
           "address_removed",
           "address_not_allowed",
           "google_not_connected",
@@ -5315,7 +5316,12 @@
           "sent_before": {
             "type": "boolean",
             "title": "Sent Before",
-            "description": "Another email about this result has been sent. Sending needs `send_another`."
+            "description": "Another email about this invoice has been sent. Sending needs `send_another`."
+          },
+          "settle_first": {
+            "type": "boolean",
+            "title": "Settle First",
+            "description": "Another email about this invoice is on its way or `unknown`, so it may have been sent. Until that is settled, this one can't be sent."
           },
           "created_by": {
             "type": "string",
@@ -5393,6 +5399,7 @@
           "error",
           "cannot_send",
           "sent_before",
+          "settle_first",
           "created_by",
           "created_at",
           "confirmed_by",
@@ -5442,6 +5449,17 @@
             ],
             "description": "What an email about this result says, collected by code. Null: write none now."
           },
+          "cannot_write": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailError"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`decided_and_changed`: the invoice was decided, and something has changed since. No email can be drafted or sent. Null: nothing stops it."
+          },
           "proposed_request": {
             "anyOf": [
               {
@@ -5489,6 +5507,7 @@
         "required": [
           "run_id",
           "about",
+          "cannot_write",
           "proposed_request",
           "ask_first",
           "before",

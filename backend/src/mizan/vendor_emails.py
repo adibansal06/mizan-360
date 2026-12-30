@@ -1,6 +1,7 @@
 """An email to the vendor about an invoice's result: draft it, change it, confirm it and send it.
 Nothing here changes the result or a decision, and nothing here calls Google: the worker sends."""
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -86,7 +87,11 @@ class EmailOut(BaseModel):
         description="What would stop it now. Null: nothing, or it has gone out already."
     )
     sent_before: bool = Field(
-        description="Another email about this result has been sent. Sending needs `send_another`."
+        description="Another email about this invoice has been sent. Sending needs `send_another`."
+    )
+    settle_first: bool = Field(
+        description="Another email about this invoice is on its way or `unknown`, so it may have"
+        " been sent. Until that is settled, this one can't be sent."
     )
     created_by: str
     created_at: datetime
@@ -100,6 +105,10 @@ class EmailsOut(BaseModel):
     run_id: UUID | None = Field(description="The newest result. Null: not checked yet.")
     about: About | None = Field(
         description="What an email about this result says, collected by code. Null: write none now."
+    )
+    cannot_write: EmailError | None = Field(
+        description="`decided_and_changed`: the invoice was decided, and something has changed"
+        " since. No email can be drafted or sent. Null: nothing stops it."
     )
     proposed_request: Request | None
     ask_first: list[AskFirst] = Field(
@@ -167,7 +176,8 @@ def _show(db: Session, http: HttpRequest, row: EmailMessage, user: User) -> Emai
         preview=_preview(db, row, user),
         error=EmailError(row.error) if row.error else None,
         cannot_send=_refusal(db, http, row) if can_go else None,
-        sent_before=_sent_before(db, row),
+        sent_before=_is_another(db, row, [EmailState.SENT]),
+        settle_first=_is_another(db, row, _MAYBE_SENT),
         created_by=names[row.created_by], created_at=row.created_at,
         confirmed_by=names[row.confirmed_by] if row.confirmed_by else None,
         confirmed_at=row.confirmed_at,
@@ -180,13 +190,17 @@ def _refusal(db: Session, http: HttpRequest, row: EmailMessage) -> EmailError | 
     return sending.refusal(db, row, state.google, state.allowed_recipients)
 
 
-def _sent_before(db: Session, row: EmailMessage) -> bool:
-    sent = exists().where(
-        EmailMessage.run_id == row.run_id,
+_MAYBE_SENT = (EmailState.QUEUED, EmailState.SENDING, EmailState.UNKNOWN)
+
+
+def _is_another(db: Session, row: EmailMessage, states: Sequence[EmailState]) -> bool:
+    """Of this invoice, whichever result it is about."""
+    other = exists().where(
+        EmailMessage.invoice_id == row.invoice_id,
         EmailMessage.id != row.id,
-        EmailMessage.state == EmailState.SENT,
+        EmailMessage.state.in_(states),
     )
-    return bool(db.scalar(select(sent)))
+    return bool(db.scalar(select(other)))
 
 
 def _unknown_numbers(row: EmailMessage) -> list[str]:
@@ -215,7 +229,9 @@ def list_emails(
         .order_by(EmailMessage.created_at.desc(), EmailMessage.id)
     ).all()
     return EmailsOut(
-        run_id=run.id if run else None, about=advice.about, proposed_request=advice.proposed,
+        run_id=run.id if run else None, about=advice.about,
+        cannot_write=sending.cannot_write(db, invoice, run) if invoice and run else None,
+        proposed_request=advice.proposed,
         ask_first=advice.ask_first, before=advice.before,
         recipients=[RecipientOut(id=contact.id, email=contact.email) for contact, _ in contacts],
         emails=[_show(db, http, row, user) for row in emails],
@@ -232,6 +248,8 @@ def _newest_result(
     run = runs.current(db, invoice.id)
     if run is None or run.id != run_id:
         raise ApiError(409, "newer_result", "This invoice was checked again. Look at the result")
+    if stopped := sending.cannot_write(db, invoice, run):
+        raise ApiError(409, stopped.value, _REFUSED[stopped])
     check = runs.last_check(db, document)
     waits = check is not None and check.status in ("queued", "running")
     if waits or not runs.is_up_to_date(db, invoice, run):
@@ -287,8 +305,8 @@ def draft_email(
     GET until `state` isn't `writing`. There is always a draft, also if the AI is down. If there is
     an email about this result that wasn't sent, you get that one.
 
-    409: `newer_result` · `check_waiting` · `not_checked_yet` · `ask_first` (the vendor can't solve
-    this) · `not_an_address_of_the_vendor`.
+    409: `newer_result` · `check_waiting` · `decided_and_changed` · `not_checked_yet` ·
+    `ask_first` (the vendor can't solve this) · `not_an_address_of_the_vendor`.
     """
     document, invoice = _invoice(db, document_id)
     if invoice is None:
@@ -395,8 +413,8 @@ def change_email(
     a confirmation away. The answer names numbers that aren't in the case.
 
     409: `email_changed` (look at it again) · `not_editable` (it is being written or sent, was sent,
-    or may have been) · `not_an_address_of_the_vendor` · with `request`: `newer_result` and
-    `check_waiting`.
+    or may have been) · `not_an_address_of_the_vendor` · with `request`: `newer_result`,
+    `check_waiting` and `decided_and_changed`.
     """
     document, invoice, row = _find(db, document_id, email_id)
     if row.state not in EDITABLE:
@@ -502,6 +520,8 @@ class SendIn(BaseModel):
 
 _REFUSED: dict[EmailError, str] = {
     EmailError.OUT_OF_DATE: "This result is out of date. Look at the new one first",
+    EmailError.DECIDED_AND_CHANGED: "This invoice was already decided, and something has changed"
+    " since. Mizan can't write this email: contact the supplier yourself.",
     EmailError.ADDRESS_REMOVED: "This address was removed from the vendor",
     EmailError.ADDRESS_NOT_ALLOWED: "This installation isn't allowed to send to this address",
     EmailError.GOOGLE_NOT_CONNECTED: "Google isn't connected. An administrator can connect it",
@@ -521,10 +541,15 @@ def send_email(
     """Only a logged-in AP Executive or Finance Manager. The worker sends it, once: read it with GET
     until `state` is `sent`, `failed` or `unknown`. A second click on the same email does nothing.
 
-    409: `not_confirmed` · `email_changed` · `maybe_sent` (it is `unknown`: settle that first) ·
-    `already_sent` (send `send_another`) · `out_of_date` · `address_removed` ·
-    `address_not_allowed` · `google_not_connected`.
+    409: `not_confirmed` · `email_changed` · `maybe_sent` (it is `unknown`, or another one about
+    this invoice is `queued`, `sending` or `unknown`: settle that first) · `already_sent` (another
+    one about this invoice: send `send_another`) · `out_of_date` · `decided_and_changed` ·
+    `address_removed` · `address_not_allowed` · `google_not_connected`.
     """
+    # Two emails of one invoice, also about two results, wait for each other here.
+    db.scalar(
+        select(Invoice.id).where(Invoice.document_id == document_id).with_for_update(key_share=True)
+    )
     _, _, row = _find(db, document_id, email_id)
     if row.state in (EmailState.WRITING, EmailState.DRAFT):
         raise ApiError(409, "not_confirmed", "Confirm this email first")
@@ -539,9 +564,15 @@ def send_email(
     if row.state in EDITABLE:  # else it is on its way, or was sent: another click
         if stopped := _refusal(db, http, row):
             raise ApiError(409, stopped.value, _REFUSED[stopped])
-        if _sent_before(db, row) and not body.send_another:
+        if _is_another(db, row, _MAYBE_SENT):
             raise ApiError(
-                409, "already_sent", "An email about this result was sent already. Send another?"
+                409,
+                "maybe_sent",
+                "An earlier email about this invoice may have been sent. Settle that one first",
+            )
+        if _is_another(db, row, [EmailState.SENT]) and not body.send_another:
+            raise ApiError(
+                409, "already_sent", "An email about this invoice was sent already. Send another?"
             )
         row.state, row.error, row.sent_by = EmailState.QUEUED, None, user.id
         row.settled_by = row.settled_at = None

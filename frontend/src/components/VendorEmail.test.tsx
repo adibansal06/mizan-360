@@ -101,12 +101,46 @@ test("numbers that aren't in the case are named, and must be ticked", async () =
   expect(button("Send now").disabled).toBe(false);
 });
 
-test("a second email about the same result is asked for", async () => {
+test("a second email about the same invoice is asked for", async () => {
   show(withEmail({ sent_before: true }));
   await press("Check the email");
   expect(button("Send now").disabled).toBe(true);
   await userEvent.click(screen.getByLabelText("Send another one"));
   expect(button("Send now").disabled).toBe(false);
+});
+
+test("an email about an older result counts too: it is said before the draft", async () => {
+  const old = { run_id: "run-0", state: "sent", sent_at: "2026-12-29T10:05:00Z" } as const;
+  show(withEmail(old));
+  expect(await screen.findByRole("button", { name: "Draft another email" })).toBeTruthy();
+});
+
+test("an earlier unknown email is settled before another one can go", async () => {
+  const old = email({ id: "e-0", run_id: "run-0", state: "unknown", error: "no_answer" });
+  show(emails({ emails: [old] }));
+  expect(await screen.findByText(/no other one can go out/)).toBeTruthy(); // before the draft
+  expect(button("It was sent")).toBeTruthy();
+  reply("POST emails", 202, email({ settle_first: true }));
+  reply("GET emails", 200, emails({ emails: [email({ settle_first: true }), old] }));
+  await press("Draft an email");
+  await press("Check the email");
+  expect(screen.getByText(/First say whether the earlier email/)).toBeTruthy();
+  expect(button("Send now").disabled).toBe(true);
+});
+
+test("a decided invoice that has changed since: no draft, and no sending", async () => {
+  const cannot_write = "decided_and_changed" as const;
+  show(emails({ cannot_write }));
+  expect(await screen.findByText(EMAIL_ERROR[cannot_write])).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Draft an email" })).toBeNull();
+});
+
+test("the same with a draft that was there already", async () => {
+  const cannot = "decided_and_changed" as const;
+  show(emails({ cannot_write: cannot, emails: [email({ cannot_send: cannot })] }));
+  expect(await screen.findByText(EMAIL_ERROR[cannot])).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Check the email" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Send now" })).toBeNull();
 });
 
 test("what stops it is said before the click, and a refusal after it", async () => {

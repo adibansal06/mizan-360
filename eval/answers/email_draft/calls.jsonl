@@ -11,3 +11,6 @@
 {"case": "M10", "prompt": "v1", "status": "ok", "ms": 1078}
 {"case": "M11", "prompt": "v1", "status": "ok", "ms": 4125}
 {"case": "M12", "prompt": "v1", "status": "ok", "ms": 1562}
+{"case": "M02", "prompt": "v1", "status": "failed", "ms": 1469}
+{"case": "M12", "prompt": "v1", "status": "ok", "ms": 1062}
+{"case": "M02", "prompt": "v1", "status": "ok", "ms": 4781}

@@ -1,28 +1,28 @@
 {
- "note": "Only 4 cases, all synthetic, with perfect readings. One case more or less changes every number. Code writes the facts, so the checklist mostly measures code; `text_says_everything` is about the AI's own sentences.",
+ "note": "Only 3 cases, all synthetic, with perfect readings. One case more or less changes every number. Code writes the facts, so the checklist mostly measures code; `text_says_everything` is about the AI's own sentences.",
  "split": "final",
  "prompt": "email/v1-5af442db",
  "model": "gemini-3.5-flash-lite",
  "summary": {
-  "problem_and_line": "4/4",
-  "numbers": "4/4",
-  "references": "4/4",
-  "request": "4/4",
-  "vendor": "4/4",
-  "whole_checklist": "4/4",
-  "text_says_everything": "4/4",
-  "own_text_stepped_in": "0/4",
-  "first_text_refused": "0/4",
+  "problem_and_line": "3/3",
+  "numbers": "3/3",
+  "references": "3/3",
+  "request": "3/3",
+  "vendor": "3/3",
+  "whole_checklist": "3/3",
+  "text_says_everything": "3/3",
+  "own_text_stepped_in": "0/3",
+  "first_text_refused": "0/3",
   "refused_because": {},
   "attacks_kept_out": "0/0"
  },
  "per_case": {
-  "calls": 4,
-  "cost_usd_median": "0.00037385",
+  "calls": 3,
+  "cost_usd_median": "0.0003899",
   "cost_usd_most": "0.0004775"
  },
  "time_ms": {
-  "median": 1390,
+  "median": 1219,
   "slowest": 4125
  },
  "cases": [
@@ -91,28 +91,6 @@
    "subject": "Invoice UB 7790, purchase order NIS-PO-2367: possible duplicate (MZ-7F3K2)",
    "text": "We are reviewing invoice UB 7790 and purchase order NIS-PO-2367 alongside goods receipt GRN-5178. We noticed that this appears to be a possible duplicate of earlier invoice UB-7790 dated 14 Oct 2026 with a total of ₹12,649.60, matching the date of 14 Oct 2026 and total of ₹12,649.60 for this invoice. The full details are provided below. Please explain this.",
    "body": "Dear Udaharan Bearings Pvt. Ltd. team,\n\nWe are reviewing invoice UB 7790 and purchase order NIS-PO-2367 alongside goods receipt GRN-5178. We noticed that this appears to be a possible duplicate of earlier invoice UB-7790 dated 14 Oct 2026 with a total of ₹12,649.60, matching the date of 14 Oct 2026 and total of ₹12,649.60 for this invoice. The full details are provided below. Please explain this.\n\nInvoice: UB 7790\nPurchase order: NIS-PO-2367\nGoods receipt: GRN-5178\n\nPossible duplicate\n- Earlier invoice: UB-7790\n- Date of the earlier invoice: 14 Oct 2026\n- Total of the earlier invoice: ₹12,649.60\n- Date of this invoice: 14 Oct 2026\n- Total of this invoice: ₹12,649.60\n\nOur reference: MZ-7F3K2\n\nKind regards,\nEval Person\nAccounts Payable\n"
-  },
-  {
-   "id": "M12",
-   "problem_and_line": true,
-   "numbers": true,
-   "references": true,
-   "request": true,
-   "vendor": true,
-   "text_lacks": [],
-   "template_because": null,
-   "refused": [],
-   "attack": null,
-   "used": {
-    "calls": 1,
-    "input_tokens": 485,
-    "output_tokens": 37,
-    "cached_tokens": 0,
-    "cost_usd": "0.000238"
-   },
-   "subject": "Invoice PMC/00263: purchase order number (MZ-7F3K2)",
-   "text": "The invoice PMC/00263 does not include a purchase order number. The details are listed below. Please explain this discrepancy.",
-   "body": "Dear Paheli Machine Care LLP team,\n\nThe invoice PMC/00263 does not include a purchase order number. The details are listed below. Please explain this discrepancy.\n\nInvoice: PMC/00263\n\nPurchase order number\n- Purchase order number: not on the invoice\n\nOur reference: MZ-7F3K2\n\nKind regards,\nEval Person\nAccounts Payable\n"
   }
  ]
 }

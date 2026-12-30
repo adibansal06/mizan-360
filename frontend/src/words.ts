@@ -278,6 +278,8 @@ export const TEMPLATE_BECAUSE: Record<Schemas["TemplateBecause"], string> = {
 /** Why an email can't go, wasn't sent, or may have been sent. */
 export const EMAIL_ERROR: Record<Schemas["EmailError"], string> = {
   out_of_date: "This result is out of date. Look at the newest one first.",
+  decided_and_changed:
+    "This invoice was already decided, and something has changed since. Mizan can't write this email: contact the supplier yourself.",
   address_removed: "The address was removed from the vendor. Choose another one.",
   address_not_allowed:
     "This installation isn't allowed to send to this address. An admin can add it to the list of allowed addresses on the server.",

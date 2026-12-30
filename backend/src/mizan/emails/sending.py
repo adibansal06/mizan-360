@@ -25,7 +25,7 @@ from mizan.external import CallFailed
 from mizan.google import GMAIL_SEND, Google
 from mizan.google_connection import Calls, NeedsReconnect
 from mizan.jobs import ClaimedJob, TransientError
-from mizan.models import Document, EmailMessage, Invoice, VendorContact
+from mizan.models import Document, EmailMessage, Invoice, ReconciliationRun, VendorContact
 from mizan.reconciliation import runs
 
 log = structlog.get_logger(__name__)
@@ -39,6 +39,7 @@ class EmailError(StrEnum):
 
     # Nothing was sent.
     OUT_OF_DATE = "out_of_date"
+    DECIDED_AND_CHANGED = "decided_and_changed"  # it is never checked again
     ADDRESS_REMOVED = "address_removed"
     ADDRESS_NOT_ALLOWED = "address_not_allowed"
     GOOGLE_NOT_CONNECTED = "google_not_connected"
@@ -57,6 +58,14 @@ class EmailError(StrEnum):
 # ---- What stops it. Asked when a person presses Send, and again just before Gmail is called ----
 
 
+def cannot_write(db: Session, invoice: Invoice, run: ReconciliationRun) -> EmailError | None:
+    """A decided invoice is never checked again. If something has changed since, its newest result
+    is no longer true, and no new one will come."""
+    if runs.is_decided(db, invoice) and not runs.is_up_to_date(db, invoice, run):
+        return EmailError.DECIDED_AND_CHANGED
+    return None
+
+
 def refusal(
     db: Session, row: EmailMessage, google: Google, allowed: Collection[str]
 ) -> EmailError | None:
@@ -69,11 +78,12 @@ def refusal(
     ).one()
     run = runs.current(db, invoice.id)
     check = runs.last_check(db, document)
-    if (
-        run is None
-        or run.id != row.run_id
-        or (check is not None and check.status in ("queued", "running"))
-        or not runs.is_up_to_date(db, invoice, run)
+    if run is None or run.id != row.run_id:
+        return EmailError.OUT_OF_DATE
+    if stopped := cannot_write(db, invoice, run):
+        return stopped
+    if (check is not None and check.status in ("queued", "running")) or not runs.is_up_to_date(
+        db, invoice, run
     ):
         return EmailError.OUT_OF_DATE
     if row.contact_id is not None:  # a draft may have none yet
