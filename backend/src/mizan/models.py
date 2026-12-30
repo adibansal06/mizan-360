@@ -1118,6 +1118,116 @@ class SheetSyncRecord(Base):
     updated_at: Mapped[datetime] = _now()
 
 
+# ---- Emails to vendors (mizan.emails) ----
+
+
+class VendorContact(Base):
+    """An email address of a vendor. Only a Finance Manager adds one, never Mizan. A removed one
+    stays here, because an email may have gone to it."""
+
+    __tablename__ = "vendor_contacts"
+    __table_args__ = (
+        _link("vendor_id", "vendors"),
+        _link("added_by", "users"),
+        _link("removed_by", "users"),
+        CheckConstraint(
+            r"email ~ '^[^\s@,;<>]+@[^\s@,;<>]+$' AND email = lower(email)", name="email"
+        ),
+        CheckConstraint("(removed_by IS NULL) = (removed_at IS NULL)", name="removed"),
+        UniqueConstraint("org_id", "id"),
+        Index(
+            "uq_vendor_contacts_in_use", "org_id", "vendor_id", "email", unique=True,
+            postgresql_where=text("removed_at IS NULL"),
+        ),
+    )  # fmt: skip
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    vendor_id: Mapped[UUID]
+    email: Mapped[str] = mapped_column(Text)
+    added_by: Mapped[UUID]
+    added_at: Mapped[datetime] = _now()
+    removed_by: Mapped[UUID | None]
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class EmailMessage(Base):
+    """One email about one result. `recipient`, `body` and `sha256` are what a person has confirmed,
+    and exactly that is sent. Any change makes it a draft again, without them."""
+
+    __tablename__ = "email_messages"
+    __table_args__ = (
+        _link("invoice_id", "invoices"),
+        _link("run_id", "reconciliation_runs"),
+        _link("contact_id", "vendor_contacts"),
+        _link("created_by", "users"),
+        _link("confirmed_by", "users"),
+        _link("sent_by", "users"),
+        _link("settled_by", "users"),
+        CheckConstraint(
+            "state IN ('writing', 'draft', 'confirmed', 'queued', 'sending', 'sent', 'failed',"
+            " 'unknown')",
+            name="state",
+        ),
+        CheckConstraint(
+            "request IN ('explain', 'corrected_invoice', 'credit_note')", name="request"
+        ),
+        CheckConstraint(
+            "CASE WHEN state IN ('writing', 'draft') THEN num_nonnulls(recipient, body, sha256,"
+            " confirmed_by, confirmed_at) = 0 ELSE num_nonnulls(contact_id, recipient, body,"
+            " sha256, confirmed_by, confirmed_at) = 6 END",
+            name="confirmed",
+        ),
+        CheckConstraint(
+            "state NOT IN ('sending', 'sent', 'unknown') OR num_nonnulls(sent_by, sending_at) = 2",
+            name="sending",
+        ),
+        CheckConstraint("(state = 'sent') = (sent_at IS NOT NULL)", name="sent"),
+        CheckConstraint("(state = 'writing') = (text IS NULL)", name="text"),
+        CheckConstraint(
+            r"subject !~ '[\r\n]' AND recipient !~ '[\s,;<>]'", name="one_line"
+        ),
+        UniqueConstraint("org_id", "id"),
+        UniqueConstraint("org_id", "reference"),
+        Index(None, "org_id", "invoice_id"),
+        Index(
+            "uq_email_messages_one_open", "org_id", "run_id", unique=True,
+            postgresql_where=text("state <> 'sent'"),
+        ),
+    )  # fmt: skip
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    invoice_id: Mapped[UUID]
+    run_id: Mapped[UUID]
+    contact_id: Mapped[UUID | None]  # null: a person still has to choose
+    reference: Mapped[str] = mapped_column(Text)  # MZ-7F3K2, to find it in the Sent folder
+    request: Mapped[str] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(Text)  # mizan.emails.states.EmailState
+    error: Mapped[str | None] = _text()  # for failed and unknown: a fixed code of ours
+    version: Mapped[int] = mapped_column(server_default=text("1"))  # goes up with every change
+    about: Mapped[dict[str, Any]] = _json()  # mizan.emails.facts.About, as it was then
+    subject: Mapped[str] = mapped_column(Text)
+    text: Mapped[str | None] = _text()  # between the greeting and the facts
+    written_by: Mapped[str | None] = _text()  # ai or template, also after a person's changes
+    template_because: Mapped[str | None] = _text()
+    model: Mapped[str | None] = _text()
+    prompt_version: Mapped[str | None] = _text()
+    recipient: Mapped[str | None] = _text()
+    body: Mapped[str | None] = _text()  # all of it
+    sha256: Mapped[str | None] = _text()  # over recipient, subject and body
+    provider_message_id: Mapped[str | None] = _text()
+    created_by: Mapped[UUID]
+    created_at: Mapped[datetime] = _now()
+    confirmed_by: Mapped[UUID | None]
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_by: Mapped[UUID | None]
+    sending_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    settled_by: Mapped[UUID | None]  # who said whether an unknown one was sent
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 # ---- Policy search (mizan.search) ----
 
 

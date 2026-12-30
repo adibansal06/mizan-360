@@ -20,6 +20,7 @@ from mizan.ai import Ai, ai_from
 from mizan.config import AiSettings, EmbeddingSettings, GoogleSettings, get_settings
 from mizan.db import UnsafeDatabaseRole, check_database_role, make_engine, scope_to_org
 from mizan.documents import fail_document
+from mizan.emails import draft
 from mizan.embeddings import Embedder, embedder_from
 from mizan.google import Google
 from mizan.ingest import LEASE, ingest
@@ -64,6 +65,7 @@ def job_types(
             investigation.LEASE,
             investigation.give_up,
         ),
+        draft.JOB: JobType(partial(draft.draft, ai=ai), draft.LEASE, draft.give_up),
     }
 
 

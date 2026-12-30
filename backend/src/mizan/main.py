@@ -16,6 +16,8 @@ from mizan import (
     policy_pages,
     results,
     users,
+    vendor_contacts,
+    vendor_emails,
     vendor_links,
 )
 from mizan.config import EmbeddingSettings, GoogleSettings, Settings, get_settings
@@ -81,6 +83,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(results.router)
     app.include_router(investigations.router)
     app.include_router(vendor_links.router)
+    app.include_router(vendor_contacts.router)
+    app.include_router(vendor_emails.router)
     app.include_router(integrations.router)
     app.include_router(policy_pages.router)
     if settings.frontend_dir:
