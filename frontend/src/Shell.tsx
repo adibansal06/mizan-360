@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { NavLink, useLocation } from "react-router";
-import { useLogout, type Me } from "./auth";
+import { canSeeHealth, useLogout, type Me } from "./auth";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Icon, Logo, type IconName } from "./components/icons";
 import { ErrorText } from "./components/states";
@@ -53,6 +53,11 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
           {canConnect(me) && (
             <MenuLink to="/integrations" icon="integrations" isFolded={isFolded}>
               Integrations
+            </MenuLink>
+          )}
+          {canSeeHealth(me) && (
+            <MenuLink to="/health" icon="health" isFolded={isFolded}>
+              Health
             </MenuLink>
           )}
           <MenuLink to="/settings" icon="settings" isFolded={isFolded}>

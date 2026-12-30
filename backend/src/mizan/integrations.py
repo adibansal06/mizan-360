@@ -105,15 +105,17 @@ class GoogleOut(BaseModel):
     connected_at: datetime | None
     connected_by: str | None
     ends_at: datetime | None = Field(
-        description="In Google's Testing mode a permission ends after 7 days."
+        description="7 days after connecting, in Google's Testing mode. Else null."
     )
-    ends_soon: bool = Field(description="From day 5 on.")
+    ends_soon: bool = Field(description="It ends within 2 days.")
 
 
 @router.get("/google", summary="See the Google connection", responses=error_responses(401, 403))
-def get_google(db: Db, calls: Caller) -> GoogleOut:
+def get_google(request: Request, db: Db, calls: Caller) -> GoogleOut:
     missing = calls.google.settings.missing
     found = google_connection.current(db)
+    is_test_mode = request.app.state.settings.google_test_mode
+    end = google_connection.ends_at(found, is_test_mode=is_test_mode) if found else None
     now = db.scalar(func.now().select())
     return GoogleOut(
         set_up=not missing,
@@ -122,8 +124,8 @@ def get_google(db: Db, calls: Caller) -> GoogleOut:
         account=found.account_email if found else None,
         connected_at=found.connected_at if found else None,
         connected_by=db.get_one(User, found.connected_by).display_name if found else None,
-        ends_at=google_connection.ends_at(found) if found else None,
-        ends_soon=bool(found and now and now >= found.connected_at + google_connection.WARN_AFTER),
+        ends_at=end,
+        ends_soon=bool(end and now and now >= end - google_connection.WARN_BEFORE),
     )
 
 

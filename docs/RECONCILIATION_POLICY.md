@@ -143,6 +143,7 @@ For a wrong upload: an invoice, PO, GRN or credit note that should not be in Miz
 | Approve an invoice that doesn't match, **regardless of amount** (no threshold, Q5) | — | ✓ (see "Who may not decide") | — |
 | Hold or reject **any** invoice, also one that matches | — | ✓ | — |
 | Change policy settings | — | ✓ | ✓ |
+| See the system's health *(Day 8)* | — | — | ✓ |
 | Confirm and send a vendor email | ✓ | ✓ | — |
 | Add or remove a vendor's email address | — | ✓ | — |
 

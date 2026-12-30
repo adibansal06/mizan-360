@@ -16,6 +16,7 @@ from mizan import (
     integrations,
     investigations,
     limits,
+    ops,
     policy_pages,
     results,
     users,
@@ -96,6 +97,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(history.router)
     app.include_router(investigations.router)
     app.include_router(limits.router)
+    app.include_router(ops.router)
     app.include_router(vendor_links.router)
     app.include_router(vendor_contacts.router)
     app.include_router(vendor_emails.router)

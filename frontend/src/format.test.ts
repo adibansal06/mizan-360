@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { day, money, quantity } from "./format";
+import { day, dollars, money, quantity, seconds } from "./format";
 
 test.each([
   ["56817.00", "₹56,817.00"],
@@ -33,3 +33,12 @@ test("a text that isn't a plain number is shown as it is", () => {
 test("a date is written out, whatever the computer's time zone", () => {
   expect(day("2026-09-05")).toBe("5 Sep 2026");
 });
+
+test.each([
+  ["0", "$0.00"], ["0.0000", "$0.00"], ["0.0004", "Under $0.01"], ["0.0100", "$0.01"],
+  ["0.1350", "$0.14"], ["0.1349", "$0.13"], ["1.999", "$2.00"], ["2.00", "$2.00"], ["12", "$12.00"],
+])("%s is %s", (text, shown) => expect(dollars(text)).toBe(shown));
+
+test.each([
+  [0, "0 seconds"], [1, "1 second"], [59.9, "59 seconds"], [60, "1 minute"], [7300, "2 hours"], [172800, "2 days"],
+])("%s seconds are %s", (all, shown) => expect(seconds(all)).toBe(shown));

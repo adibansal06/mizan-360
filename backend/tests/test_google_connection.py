@@ -267,8 +267,14 @@ def test_only_an_admin_connects(
 
 @pytest.mark.parametrize(("days", "soon"), [(4, False), (5, True), (8, True)])
 def test_a_warning_from_day_five(
-    admin: TestClient, fake: FakeGoogle, owner_engine: Engine, days: int, soon: bool
+    app: FastAPI,
+    admin: TestClient,
+    fake: FakeGoogle,
+    owner_engine: Engine,
+    days: int,
+    soon: bool,
 ) -> None:
+    app.state.settings.google_test_mode = True
     connect(admin)
     with owner_engine.begin() as conn:
         conn.execute(
@@ -276,6 +282,9 @@ def test_a_warning_from_day_five(
             {"d": days},
         )
     assert shown(admin)["ends_soon"] is soon
+    app.state.settings.google_test_mode = False  # then it doesn't end by itself
+    assert (shown(admin)["ends_soon"], shown(admin)["ends_at"]) == (False, None)
+    app.state.settings.google_test_mode = True
     connect(admin)
     assert shown(admin)["ends_soon"] is False
 

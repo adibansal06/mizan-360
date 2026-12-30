@@ -20,8 +20,9 @@ from mizan.jobs import TransientError
 from mizan.models import IntegrationCall, OauthCredential, User
 
 # In Google's Testing mode a permission ends after 7 days, and nothing tells us that beforehand.
+# GOOGLE_TEST_MODE says whether Mizan's Google Cloud project is in that mode.
 LASTS = timedelta(days=7)
-WARN_AFTER = timedelta(days=5)
+WARN_BEFORE = timedelta(days=2)
 
 
 class NeedsReconnect(Exception):
@@ -68,8 +69,9 @@ def current(db: Session) -> OauthCredential | None:
     )
 
 
-def ends_at(credential: OauthCredential) -> datetime:
-    return credential.connected_at + LASTS
+def ends_at(credential: OauthCredential, *, is_test_mode: bool) -> datetime | None:
+    """Seven days after the last connection. Null: it doesn't end by itself."""
+    return credential.connected_at + LASTS if is_test_mode else None
 
 
 def save(db: Session, calls: Calls, grant: Grant, user: User) -> None:

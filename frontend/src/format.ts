@@ -76,6 +76,42 @@ export function age(text: string) {
   return days < 1 ? "Today" : days === 1 ? "1 day" : `${days} days`;
 }
 
+const CLOCK = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" });
+/** 7:40 pm */
+export const clock = (text: string) => CLOCK.format(new Date(text));
+
+/** Today, 4:12 pm, or 24 Dec, 4:12 pm. */
+export const recently = (text: string) => {
+  const day = age(text) === "Today" ? "Today" : shortDay(text);
+  return `${day}, ${clock(text)}`;
+};
+
+/** In the largest whole unit: 4 seconds, 2 minutes, 3 hours, 5 days. */
+export function seconds(all: number) {
+  const units = [
+    [86_400, "day"],
+    [3600, "hour"],
+    [60, "minute"],
+  ] as const;
+  const [size, unit] = units.find(([size]) => all >= size) ?? [1, "second"];
+  const n = Math.max(0, Math.floor(all / size));
+  return `${n} ${unit}${n === 1 ? "" : "s"}`;
+}
+export const duration = (from: string, to: string) =>
+  seconds((Date.parse(to) - Date.parse(from)) / 1000);
+
+/** To the cent, and never "$0.00" for something that did cost: $0.17, Under $0.01. */
+export function dollars(text: string) {
+  const parts = /^(\d+)(?:\.(\d*))?$/.exec(text);
+  if (!parts) return `$${text}`;
+  const part = (parts[2] ?? "").padEnd(3, "0");
+  const isAnything = /[1-9]/.test(text);
+  if (isAnything && BigInt(parts[1]! + part.slice(0, 2)) === 0n) return "Under $0.01";
+  const cents = BigInt(parts[1]! + part.slice(0, 2)) + (part[2]! >= "5" ? 1n : 0n);
+  const shown = String(cents).padStart(3, "0");
+  return `$${shown.slice(0, -2)}.${shown.slice(-2)}`;
+}
+
 type Shown = Pick<components["schemas"]["ValueOut"], "value" | "raw_text"> &
   Partial<Pick<components["schemas"]["ValueOut"], "correction">>;
 

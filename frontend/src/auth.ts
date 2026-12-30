@@ -39,6 +39,9 @@ export function useLogin() {
   });
 }
 
+/** What the server allows too. Here it only decides what to show. */
+export const canSeeHealth = (me: Me) => me.role === "admin";
+
 export function useChangePassword() {
   const queryClient = useQueryClient();
   return useMutation({

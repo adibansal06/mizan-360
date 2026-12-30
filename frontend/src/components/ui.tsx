@@ -219,8 +219,9 @@ export function WideRow({ children }: { children: ReactNode }) {
  * column's name before it. */
 const ON_PHONE = {
   start: "max-md:order-1", // the first line, at the left
+  top: "max-md:order-1 max-md:col-span-2", // the whole first line
   end: "max-md:order-2 max-md:text-right max-md:font-semibold", // and at the right
-  below: "max-md:order-3 max-md:col-span-2 max-md:text-note max-md:text-mut",
+  below: "max-md:order-3 max-md:col-span-2 max-md:text-left max-md:text-note max-md:text-mut",
   last: "max-md:order-5 max-md:text-note",
   lastEnd: "max-md:order-6 max-md:text-right max-md:text-note max-md:text-mut",
   whole: "max-md:order-5 max-md:col-span-2 max-md:text-note",

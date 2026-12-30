@@ -565,6 +565,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ops/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See the system's health
+         * @description Only for an Admin, and only about this client. Never a document's text, an address or a
+         *     person's data.
+         */
+        get: operations["get_summary_api_v1_ops_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/vendor": {
         parameters: {
             query?: never;
@@ -1191,6 +1212,21 @@ export interface components {
             /** @description What the document is. `credit_note` is refused for now. */
             doc_type: components["schemas"]["DocumentType"];
         };
+        /** BudgetOut */
+        BudgetOut: {
+            /**
+             * Spent Usd
+             * @description The same sum that stops AI calls at the limit.
+             */
+            spent_usd: string;
+            /** Limit Usd */
+            limit_usd: string;
+            /**
+             * Used Percent
+             * @description At most 100.
+             */
+            used_percent: number;
+        };
         /**
          * ByPersonOut
          * @description A value that this result uses and that rests on a person's word. It blocks nothing, but look
@@ -1240,6 +1276,39 @@ export interface components {
             by: string;
             /** Reason */
             reason: string | null;
+        };
+        /** CallsOut */
+        CallsOut: {
+            /** Purpose */
+            purpose: string;
+            /** Calls */
+            calls: number;
+            /** Failed */
+            failed: number;
+            /** Median Ms */
+            median_ms: number | null;
+            /**
+             * P95 Ms
+             * @description Null if there were fewer than 20 calls.
+             */
+            p95_ms: number | null;
+            /** Input Tokens */
+            input_tokens: number | null;
+            /**
+             * Output Tokens
+             * @description Null: the provider reported none.
+             */
+            output_tokens: number | null;
+            /**
+             * Cached Tokens
+             * @description Of the input. Null: the provider didn't say.
+             */
+            cached_tokens: number | null;
+            /**
+             * Cost Usd
+             * @description At the provider's list price. A call without an answer counts at its highest.
+             */
+            cost_usd: string;
         };
         /** CaseOut */
         CaseOut: {
@@ -1937,6 +2006,23 @@ export interface components {
             /** Details */
             details: components["schemas"]["FieldProblem"][] | null;
         };
+        /** ErrorOut */
+        ErrorOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            where: components["schemas"]["Where"];
+            /**
+             * Place
+             * @description The route or the type of job, never a real address.
+             */
+            place: string | null;
+            what: components["schemas"]["Kind"];
+            /** Request Id */
+            request_id: string | null;
+        };
         /**
          * ErrorResponse
          * @description The body of every error the API returns.
@@ -2051,12 +2137,12 @@ export interface components {
             connected_by: string | null;
             /**
              * Ends At
-             * @description In Google's Testing mode a permission ends after 7 days.
+             * @description 7 days after connecting, in Google's Testing mode. Else null.
              */
             ends_at: string | null;
             /**
              * Ends Soon
-             * @description From day 5 on.
+             * @description It ends within 2 days.
              */
             ends_soon: boolean;
         };
@@ -2165,6 +2251,26 @@ export interface components {
             /** Finished At */
             finished_at: string | null;
         };
+        /** JobsOut */
+        JobsOut: {
+            /** Waiting */
+            waiting: number;
+            /** Running */
+            running: number;
+            /** Failed Today */
+            failed_today: number;
+            /**
+             * Oldest Due S
+             * @description How long the oldest job that could start has waited, in seconds.
+             */
+            oldest_due_s: number | null;
+        };
+        /**
+         * Kind
+         * @description What went wrong. Never a service's own words: they can quote us.
+         * @enum {string}
+         */
+        Kind: "timeout" | "connection" | "rate_limited" | "server_error" | "not_authorised" | "bad_request" | "bad_answer" | "daily_limit" | "expired" | "no_access" | "api_disabled" | "bad_client" | "no_answer" | "job_failed" | "nothing_done" | "unhandled" | "database" | "error";
         /** LeftOut */
         LeftOut: {
             /**
@@ -3093,6 +3199,36 @@ export interface components {
              */
             queued: number;
         };
+        /**
+         * ServiceName
+         * @enum {string}
+         */
+        ServiceName: "ai" | "policy_search" | "google" | "jobs";
+        /** ServiceOut */
+        ServiceOut: {
+            name: components["schemas"]["ServiceName"];
+            /** @description `working` only if the last call succeeded. */
+            state: components["schemas"]["ServiceState"];
+            /** Last Ok At */
+            last_ok_at?: string | null;
+            /** @description Of the last call. */
+            problem?: components["schemas"]["Kind"] | null;
+            /**
+             * Since
+             * @description The first failure after the last call that succeeded.
+             */
+            since?: string | null;
+            /**
+             * Ends At
+             * @description Google, in its Testing mode: 7 days after it was last connected.
+             */
+            ends_at?: string | null;
+        };
+        /**
+         * ServiceState
+         * @enum {string}
+         */
+        ServiceState: "working" | "failing" | "no_calls" | "not_connected";
         /** SettleIn */
         SettleIn: {
             /**
@@ -3175,6 +3311,33 @@ export interface components {
             vendor: components["schemas"]["VendorOut"];
             /** @description `same_pan`: the same company with a new GST registration. `similar_name`: only a hint. */
             because: components["schemas"]["Because"];
+        };
+        /** SummaryOut */
+        SummaryOut: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Services */
+            services: components["schemas"]["ServiceOut"][];
+            /**
+             * Today
+             * @description Since midnight in India.
+             */
+            today: components["schemas"]["CallsOut"][];
+            /**
+             * Week
+             * @description Today and the six days before it.
+             */
+            week: components["schemas"]["CallsOut"][];
+            budget: components["schemas"]["BudgetOut"];
+            jobs: components["schemas"]["JobsOut"];
+            /**
+             * Errors
+             * @description The last 20, the newest first.
+             */
+            errors: components["schemas"]["ErrorOut"][];
         };
         /** SyncConflictOut */
         SyncConflictOut: {
@@ -3428,6 +3591,11 @@ export interface components {
          * @enum {string}
          */
         Way: "words" | "meaning" | "both";
+        /**
+         * Where
+         * @enum {string}
+         */
+        Where: "extraction" | "investigation" | "email_draft" | "question" | "document" | "google_sheet" | "google_email" | "google_connection" | "api" | "background";
         /**
          * Who
          * @enum {string}
@@ -5000,6 +5168,44 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_summary_api_v1_ops_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

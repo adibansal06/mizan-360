@@ -68,6 +68,7 @@ EXPECTED = {
     Permission.EDIT_POLICY: {MANAGER, ADMIN},
     Permission.MANAGE_USERS: {ADMIN},
     Permission.CONNECT_GOOGLE: {ADMIN},
+    Permission.SEE_HEALTH: {ADMIN},
 }
 
 
@@ -120,6 +121,7 @@ ROUTES = {
     ("get", "/api/v1/documents/counts"): Access(frozenset(Role), apps=True),
     ("get", "/api/v1/documents/vendors"): Access(frozenset(Role), apps=True),
     ("get", "/api/v1/home"): Access(frozenset(Role), apps=True),
+    ("get", "/api/v1/ops/summary"): Access(frozenset({ADMIN}), apps=False),
     ("get", "/api/v1/limits"): Access(frozenset(Role), apps=False),
     ("post", "/api/v1/limits"): Access(
         frozenset({MANAGER, ADMIN}),
