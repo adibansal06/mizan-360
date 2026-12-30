@@ -34,7 +34,6 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "test_policy.py",
         "test_practice.py",
         "test_search.py",
-        "test_sync.py",
         "test_worker.py",
     ),
     "2": (
@@ -61,6 +60,8 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "test_retrieval_eval.py",
         "test_runs.py",
         "test_seed.py",
+        "test_sync.py",
+        "test_tracker.py",
     ),
     "3": (
         "test_api_base.py",
@@ -79,7 +80,6 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "test_scans.py",
         "test_sums.py",
         "test_timing_sets.py",
-        "test_tracker.py",
         "test_vendor_corrections.py",
         "test_vendors.py",
         "test_words.py",

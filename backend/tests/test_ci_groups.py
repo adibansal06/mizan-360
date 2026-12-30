@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.ci_groups import GROUPS, main, problems, files_here
+from tests.ci_groups import GROUPS, files_here, main, problems
 
 CI = Path(__file__).parents[2] / ".github" / "workflows" / "ci.yml"
 

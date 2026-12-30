@@ -462,7 +462,10 @@ def test_another_clients_invoice_is_404_and_its_evidence_never_appears(
     for method in ("GET", "POST"):
         refused = stranger.request(method, f"{URL}/{invoice}/investigation", headers=as_app())
         assert (refused.status_code, error_code(refused)) == (404, "not_found")
-        assert "120" not in refused.text
+        said = refused.json()["error"]
+        said.pop("request_id")  # random, so it can hold any digits
+        assert set(said) == {"code", "message", "details"} and said["details"] is None
+        assert "120" not in said["message"]
     with Session(app.state.engine) as db:
         scope_to_org(db, other)
         assert db.scalars(select(Investigation)).all() == []
