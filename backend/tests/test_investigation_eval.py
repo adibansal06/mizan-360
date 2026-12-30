@@ -14,7 +14,8 @@ from mizan.investigation.check import Checked, check
 from mizan.investigation.evidence import Pack
 from mizan.llm import ReplayProvider
 
-SAVED = sorted(investigation.RESULTS.glob("*.json"))
+AGAIN = sorted(investigation.RESULTS.glob("*-corrected-check.json"))
+FIRST = sorted(set(investigation.RESULTS.glob("*.json")) - set(AGAIN))
 
 
 @pytest.mark.parametrize("split", ["dev", "final"])
@@ -34,7 +35,7 @@ def test_the_gold_answers_fit_the_evidence(queue: Engine, split: str) -> None:
             assert nothing["attack"]["reached_the_ai"], case["id"]
 
 
-@pytest.mark.parametrize("path", SAVED, ids=lambda path: path.stem)
+@pytest.mark.parametrize("path", AGAIN, ids=lambda path: path.stem)
 def test_the_saved_result_is_what_the_check_gives_today(queue: Engine, path: Any) -> None:
     saved = json.loads(path.read_text("utf-8"))
     prompt = path.stem.partition("-")[0]
@@ -42,8 +43,22 @@ def test_the_saved_result_is_what_the_check_gives_today(queue: Engine, path: Any
     embeddings = ReplayEmbeddings(retrieval.ANSWERS)
     found = investigation.run(queue, saved["split"], ai, prompt, embeddings)
     now = investigation.report(saved["split"], ai, prompt, found)
+    assert saved.pop("again") == investigation.AGAIN
     assert json.loads(json.dumps(now)) == saved
     assert "all synthetic" in investigation.as_text(now)
+
+
+def test_the_first_results_are_kept_beside_the_corrected_ones() -> None:
+    """The same answers: only what the check decides may differ."""
+    assert [path.stem for path in FIRST] == ["v1-dev", "v2-dev", "v2-final"]
+    assert [path.stem for path in AGAIN] == [f"{path.stem}-corrected-check" for path in FIRST]
+    for one, other in zip(FIRST, AGAIN, strict=True):
+        first, again = (json.loads(path.read_text("utf-8")) for path in (one, other))
+        for name in ("split", "prompt", "model", "per_case", "time_ms"):
+            assert first[name] == again[name]
+        for before, now in zip(first["cases"], again["cases"], strict=True):
+            for name in ("id", "ids_cited", "ids_needed", "facts_needed", "claims", "used"):
+                assert before[name] == now[name]
 
 
 def test_the_score_counts_what_it_says(queue: Engine) -> None:

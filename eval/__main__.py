@@ -55,7 +55,9 @@ def main() -> int:
         if args.embed_questions:
             return investigation.embed_questions()
         most = args.max_calls or investigation.MAX_CALLS
-        return investigation.command(args.split, args.prompt, args.replay, most, args.pause)
+        return investigation.command(
+            args.split, args.prompt, args.replay, most, args.pause, args.save_as
+        )
     if args.tag is None:
         sys.exit("The extraction suite needs --tag")
     if args.split == "eval" and args.cases:

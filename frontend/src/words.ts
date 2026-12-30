@@ -240,7 +240,8 @@ export const LEFT_OUT: Record<Schemas["LeftOutBecause"]["code"], string> = {
   number_not_found: "This doesn't stand in the evidence it names",
   number_in_words: "A number written as a word can't be checked",
   quote_not_found: "These quoted words don't stand in the evidence it names",
-  says_approved: "It speaks of approving or paying. Only a person decides that",
+  says_approved: "It speaks of approving, rejecting or paying. Only a person decides that",
+  other_digits: "It has digits or number signs other than 0 to 9",
   not_english: "It isn't in English, so it can't be checked",
 };
 

@@ -4560,7 +4560,8 @@
               "number_in_words",
               "quote_not_found",
               "says_approved",
-              "not_english"
+              "not_english",
+              "other_digits"
             ],
             "title": "Code"
           },

@@ -1536,7 +1536,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "no_source" | "no_such_source" | "number_not_found" | "number_in_words" | "quote_not_found" | "says_approved" | "not_english";
+            code: "no_source" | "no_such_source" | "number_not_found" | "number_in_words" | "quote_not_found" | "says_approved" | "not_english" | "other_digits";
             /** Detail */
             detail?: string | null;
         };

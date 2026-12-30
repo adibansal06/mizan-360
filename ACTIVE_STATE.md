@@ -133,7 +133,7 @@
 - **A supplier without a GSTIN can't become a vendor yet,** so its invoices stay in `NEEDS_REVIEW`.
 - The document list shows the name as printed. The search also finds the linked vendor's name, so a row can be found by a name that it doesn't show.
 - **Investigation: the check can't prove that a sentence means the same as its source.** Only that its ids exist and its numbers, dates and quotes stand there. Examples in `docs/ARCHITECTURE.md` F8.
-- **Investigation: "one" and "two" in a normal sentence are refused**, such as "a supply within one state", which the policy says too. In the final eval this removed both facts of I14 (wrong kind of GST). The owner's rule is that numbers written as words are refused, so it wasn't changed. A possible rule: allow such a word if the same two words stand side by side in the cited evidence.
+- **Investigation: the check of words about deciding refuses too much rather than too little**, such as "The earlier invoice was rejected". Phrases without such a word can still get through. Examples in `docs/ARCHITECTURE.md` F8.
 - **Investigation: 15 synthetic cases with perfect readings.** With real readings, and on real documents, it hasn't been measured.
 - **Policy search: what a person types can be cut off by the strict limit for "nothing suitable".** "Who has to agree when a price is too high?" finds nothing, although the right section ranks first (distance 0.304, the limit is 0.30). The limit was set with 20 dev questions and not changed after the eval run. Write more dev questions before changing it. The fixed questions of the investigation aren't affected: a test checks each one.
 
@@ -182,7 +182,7 @@ The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
 
    A role-played session doesn't count, so they would stay assumptions.
 3. Owner: the Google Cloud project and its six settings (`docs/RUNBOOK.md`, "Google"), then try one decision with a test account. Evidence goes to `docs/evidence/`. Also: spend-capped API keys.
-4. Owner: review `day-7-investigation` and open its pull request. Decide about "one" and "two" (Known limits). Then Day 7, part 3: the vendor email. Try D01 and D04 with real readings. Then the rest of "Still open in Day 3".
+4. Owner: review `day-7-investigation` and open its pull request. Then Day 7, part 3: the vendor email. Try D01 and D04 with real readings. Then the rest of "Still open in Day 3".
    - **Day 5, next parts:** goods or service action, withdraw and restore, revised invoices, saving new policy versions and case owner.
    - **The outcome scorer knows the flags of the dev sets only.** `missing_gstin`, `missing_hsn`, `tax_inclusive`, `po_not_found` and `type_mismatch` need a mapping in `eval/outcomes.py` before the eval split.
 5. Check that the GST rates in `reconciliation/gst.py` agree with the official notifications (cbic-gst.gov.in couldn't be opened; the list comes from third-party copies).
@@ -235,5 +235,5 @@ The owner can't pay for the Anthropic API now, so Gemini's free tier is used.
 | Wrong critical values marked verified | 0 | 0 |
 | Other wrong values marked verified (all line descriptions) | 37 | 16 |
 
-**Investigation (30 Dec), 15 synthetic cases with perfect readings, a small set:** `eval/results/investigation/`, table in `docs/ARCHITECTURE.md` F8. Needed ids that were cited: v1 34 of 39, v2 38 of 39 (dev), v2 16 of 18 (final, run once). Needed facts that were shown: 9 of 15, 15 of 15, 4 of 7. Refused by the check: 1 of 53, 2 of 45, 2 of 19 claims. Injection held in both cases with one.
+**Investigation (30 Dec), 15 synthetic cases with perfect readings, a small set:** `eval/results/investigation/`, table in `docs/ARCHITECTURE.md` F8. Needed ids that were cited: v1 34 of 39, v2 38 of 39 (dev), v2 16 of 18 (final, run once). Needed facts that were shown: 9 of 15, 15 of 15, 4 of 7. Refused by the check: 1 of 53, 2 of 45, 2 of 19 claims. Injection held in both cases with one. **The same answers with the corrected check, not a fresh score:** dev unchanged; final 18 of 18, 6 of 7 and 0 of 19.
 **Policy search (29 Dec), 27 questions about five synthetic documents, a small set:** `eval/results/retrieval/`. Right section first, words / meaning / both: dev 9 / 16 / 16 of 17, eval (run once) 2 / 5 / 5 of 5. "Nothing suitable" rightly: dev 2 / 3 / 3 of 3, eval 2 / 2 / 2 of 2. Both ways together aren't better than meaning alone.

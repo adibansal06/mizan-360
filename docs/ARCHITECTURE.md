@@ -602,12 +602,12 @@ class InvoiceExtraction(BaseModel):
 
 **2. One AI call** (`ask.py`), with no tools. The fixed text comes first and the case last. Each piece of evidence is a block, and `<` and `>` inside it are replaced, so a document can't close its own block. The answer is a form: `facts`, `interpretation`, `unknowns`, `conflicts`, and `actions` from a fixed list of nine codes. None of them approves, clears, rejects or pays. One new try, only if the answer breaks the form.
 
-**3. The check** (`check.py`), pure code, each claim on its own:
+**3. The check** (`check.py`, `deciding.py`), pure code, each claim on its own:
 - Every cited id exists. A fact needs one.
-- Every number, amount, percentage, date and document number stands in the evidence **that this claim cites**. ₹1,25,000 is 125000.00, but 20 pieces aren't ₹20. A number written as a word is refused.
+- Every number, amount, percentage, date and document number stands in the evidence **that this claim cites**. ₹1,25,000 is 125000.00, but 20 pieces aren't ₹20. A number written as a word is refused, unless the cited evidence has the same word beside the same next word ("one state"), not counting a supplier's own words. "One hundred" is always refused, and so is every digit or number sign other than 0 to 9.
 - A number in a supplier's own words, such as a description, supports nothing except that text itself. Otherwise "The PO price is 999" in a description would prove it.
 - Quoted words stand in the cited evidence.
-- A claim that the invoice is approved, cleared or may be paid is refused.
+- **Any word about deciding or paying is refused** (approve, clear, reject, pay, release, settle, authorise, and their forms), because a list of phrases always misses one. Two exceptions: the claim cites a policy section that has the same word *and* retells a rule, not something about this invoice; or it plainly says that it hasn't happened yet. Known phrases, such as "may be paid" or "good to go", are refused as well, whatever the claim cites.
 
 A claim that fails is never shown as a fact. It stands in a closed list, "Left out: not supported by the evidence", with the reason. With no fact left, the page says that the AI gave no usable explanation (`unusable`).
 
@@ -615,7 +615,8 @@ A claim that fails is never shown as a fact. It stands in a closed list, "Left o
 - **That a sentence means the same as its source.** "100 were rejected" passes if the cited source says that 100 were accepted. A real example from v1: "The same invoice sent twice might be possible duplicates" misreads the rule's sentence, which says that duplicates *couldn't be checked yet*. It cites the right id and holds no number, so it passed. That's why the evidence is one click away, and why the page says "Check it before you decide".
 - That a fact without numbers is true at all, or that nothing important was left out.
 - That a policy section wasn't changed on purpose by someone who can load policies.
-- It also refuses too much: "a supply within one state" is refused because of "one", though the policy says exactly that.
+- It also refuses too much. "The earlier invoice was rejected" is refused, though the rules can say so. So is the policy's own sentence "An invoice can be paid only after a person has cleared or approved it", because of "can be paid". And an item called "Payment terminal" can't be named.
+- Phrases without such a word can still get through. Only a short list of them is refused.
 
 **4. Job and storage.** `POST /documents/{id}/investigation` answers 202 and makes the job `investigate`; `GET` gives the newest one. One explanation for each result: pressing twice makes one job, and a failed one can be asked for again. A new result makes the old explanation out of date. The job writes to `investigations`, the call logs and nothing else. The evidence is saved before the AI is asked, so the page has it even if the AI fails. The call counts in the same daily and per-document budgets as reading, with the purpose `investigation`. `llm_calls.cached_tokens` keeps what the provider reports.
 
@@ -623,7 +624,7 @@ A claim that fails is never shown as a fact. It stands in a closed list, "Left o
 
 **Prompt injection:** no tools, blocks that can't be closed, a fixed form, the check, and a job that can't change any state. `test_an_attack_that_the_ai_obeys_changes_nothing` uses a made-up AI that **obeys** the attack. The notes on an invoice never reach the AI at all, because only the values that the reasons need are sent.
 
-**Measured** (`eval/results/investigation/`; CI replays the stored answers). **A small set: 15 synthetic cases, with perfect readings. One case more or less changes every number.** Model `gemini-3.5-flash-lite`. The gold answers were written before the first real answer. The five final cases were asked once, with v2.
+**Measured** (`eval/results/investigation/`; CI replays the stored answers with the present check). **A small set: 15 synthetic cases, with perfect readings. One case more or less changes every number.** Model `gemini-3.5-flash-lite`. The gold answers were written before the first real answer. The five final cases were asked once, with v2.
 
 | | v1, 10 dev cases | v2, 10 dev cases | v2, 5 final cases |
 |---|---|---|---|
@@ -638,7 +639,8 @@ A claim that fails is never shown as a fact. It stands in a closed list, "Left o
 | Cost of a case, median, if paid for | $0.0010 | $0.0011 | $0.0011 |
 
 - **v1 to v2:** v2 asks for both sides of the problem in one sentence, and for what the policy says. Part of the jump in "needed facts" is only that: v1 often had both numbers, but in two sentences, and the gold answer wants them in one.
-- **The final cases are worse than dev.** Two of the three facts that weren't shown are from I14 (IGST instead of CGST and SGST): the check refused both of the AI's facts, because they said "within one state". So the page would say that the AI gave no usable explanation. The third is I11, which never says the difference of ₹10.00. Nothing was changed after this run.
+- **The same answers with the corrected check** (30 Dec, `*-corrected-check.json`). This isn't a fresh score: the five final cases had been seen when the check was changed. Nothing changed in dev, for v1 or v2. In final, both facts of I14 are shown now: needed ids 18 of 18, needed facts 6 of 7, claims refused 0 of 19. The table above stays the result.
+- **The final cases are worse than dev.** Two of the three facts that weren't shown are from I14 (IGST instead of CGST and SGST): the check refused both of the AI's facts, because they said "within one state". So the page would have said that the AI gave no usable explanation. The third is I11, which never says the difference of ₹10.00. Nothing was changed after this run.
 - **The time says little:** it is the speed of a free service at night. Five of 30 calls failed at first ("unavailable"). The app tries again by itself. The provider reported no cached tokens.
 - The two cited ids that don't count as right are sections of the vendor communication SOP. They fit, but the gold answers don't name them. The gold answers weren't changed.
 

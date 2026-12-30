@@ -380,12 +380,21 @@ def embed_questions() -> int:
     return 0
 
 
-def command(split: str, prompt: str, replay: bool, max_calls: int, pause: float) -> int:
+# Written into a result that was made again from stored answers.
+AGAIN = "The same answers with the corrected check. Not a fresh score: these cases had been seen."
+
+
+def command(
+    split: str, prompt: str, replay: bool, max_calls: int, pause: float, save_as: str | None = None
+) -> int:
     if split not in ("dev", "final"):
         sys.exit("The investigation suite has two splits: dev and final")
     result_file = RESULTS / f"{prompt}-{split}.json"
     if split == "final" and not replay and list(RESULTS.glob("*-final.json")):
         sys.exit("The final cases are asked once. Use --replay to see the result again")
+    save_to = RESULTS / f"{prompt}-{split}-{save_as}.json" if save_as else result_file
+    if save_as and (not replay or save_to.exists()):
+        sys.exit("--save-as needs --replay and a name that isn't used yet")
     settings = AiSettings()
     ai = ai_from(settings)
     counted = None
@@ -405,11 +414,14 @@ def command(split: str, prompt: str, replay: bool, max_calls: int, pause: float)
     finally:
         engine.dispose()
     result = report(split, ai, prompt, found)
+    if save_as:
+        result = {"again": AGAIN, **result}
+        print(AGAIN)
     print(as_text(result))
     print(f"Real calls so far: {len(calls())}")
-    if not replay:
+    if save_as or not replay:
         RESULTS.mkdir(parents=True, exist_ok=True)
         saved = json.dumps(result, indent=1, ensure_ascii=False) + "\n"
-        result_file.write_text(saved, "utf-8", newline="\n")
-        print(f"Saved {result_file.relative_to(ROOT)}")
+        save_to.write_text(saved, "utf-8", newline="\n")
+        print(f"Saved {save_to.relative_to(ROOT)}")
     return 0

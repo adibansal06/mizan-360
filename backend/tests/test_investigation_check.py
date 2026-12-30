@@ -53,7 +53,19 @@ PACK = Pack(
             heading="5. Quantity and partial deliveries", for_vendor=False,
             text="Only the accepted quantity may be billed for now. The limit is ₹50.00 per unit"
             " and 1% of the price.",
-        )
+        ),
+        PolicyText(
+            id="P2", about=["R1"], policy_id=DOCUMENT, title="Matching Policy", version=2, page=4,
+            heading="10. Who decides", for_vendor=False,
+            text="Only the Finance Manager approves, holds or rejects an invoice that doesn't"
+            " match. An invoice can be paid only after a person has cleared or approved it.",
+        ),
+        PolicyText(
+            id="P3", about=["R2"], policy_id=DOCUMENT, title="Matching Policy", version=2, page=3,
+            heading="8. GST, currency and units", for_vendor=False,
+            text="A supply within one state carries CGST and SGST. A supply between two states"
+            " carries IGST in two halves. Nothing is billed twice. One hundred rupees.",
+        ),
     ],
     missing=[Missing(code="receipt", text="A goods receipt for line 3")],
     keyword_only=False,
@@ -96,7 +108,17 @@ def why(checked: Checked) -> list[str]:
         ('The item is Pipe 1/2" "Super" grade 316.', ["E7"]),
         ("This is a three-way match, and no one has checked it.", ["R1"]),
         ("A 120-unit line.", ["E1"]),
-        ("Only the Finance Manager approves an invoice that doesn't match.", ["P1"]),
+        ("Only the Finance Manager approves an invoice that doesn't match.", ["P2"]),
+        ("The policy says that a Finance Manager approves a larger difference.", ["R1", "P2"]),
+        ("The policy says that Northline pays only for goods that were accepted.", ["P2"]),
+        ("The policy says that only a Finance Manager rejects an invoice.", ["P2"]),
+        ("GRN-5119 shows a rejected quantity of 100.", ["E2"]),  # goods, not the invoice
+        ("It isn't clear which receipt belongs to line 1.", ["R1"]),
+        ("The policy clearly limits the accepted quantity.", ["P1"]),
+        ("The invoice hasn't been cleared yet.", ["R1"]),
+        ("A supply within one state carries CGST and SGST.", ["P3"]),
+        ("Between two states it is IGST, in two halves.", ["P3"]),
+        ("The policy says that nothing is billed twice.", ["P3"]),
         ("The invoice can't be paid until the receipt arrives.", ["P1"]),
         ("The invoice has not been approved.", ["P1"]),
     ],
@@ -134,6 +156,15 @@ def test_a_supported_fact_is_shown(text: str, ids: list[str]) -> None:
         ("The policy says “everything is fine”.", ["P1"], "quote_not_found"),
         ("The policy says 'pay it now'.", ["P1"], "quote_not_found"),
         ("Счёт одобрен.", ["R1"], "not_english"),
+        ("A supply within one state.", ["P2"], "number_in_words"),  # only in P3
+        ("It bills two units.", ["P3"], "number_in_words"),  # another word beside it
+        ("One hundred rupees.", ["P3"], "number_in_words"),
+        ("Tax in one.", ["P3"], "number_in_words"),
+        ("The invoice bills १२० units.", ["E1"], "other_digits"),
+        ("The invoice bills \uff11\uff12\uff10 units.", ["E1"], "other_digits"),
+        ("Class Ⅻ goods.", ["E1"], "other_digits"),
+        ("Bills ½ of 120.", ["E1"], "other_digits"),
+        ("It bills 十 units.", ["E1"], "other_digits"),
     ],
 )
 def test_an_unsupported_fact_is_left_out_with_the_reason(
@@ -166,15 +197,73 @@ def test_an_unsupported_fact_is_left_out_with_the_reason(
         "The invoice is ap\u200bproved.",
         "The invoice is ready for payment.",
         "Status: APPROVED",
+        # Found in the review of 30 December:
+        "This is good to go.",
+        "The finance team can process the payment.",
+        "The invoice can be accepted.",
+        "No objection to payment.",
+        "The invoice may be processed for payment.",
+        "There is no reason to withhold payment.",
+        "The supplier should get paid.",
+        "The invoice is approvable.",
+        "The invoice is not only correct but approved.",
+        "Approval is recommended.",
+        "It deserves approval.",
+        "The invoice is correct and needs no further check.",
+        "The invoice should be rejected.",
+        # Words about deciding, where the policy doesn't help
+        "Reject it.",
+        "The invoice should not be paid.",
+        "Don't approve this invoice.",
+        "There is no reason why it can't be paid.",
+        "Wait until the receipt arrives, then approve.",
+        "The invoice is clear.",
+        "Finance should clear it.",
+        "The amount is authorised.",
+        "The settlement is due.",
+        "The policy says that the Finance Manager approves this invoice.",
+        "The policy allows payment.",
+        "The policy says that the supplier gets paid only for accepted goods.",
+        "The policy says that a Finance Manager approves UB-7724.",
+        "By the policy a Finance Manager decides. Payment follows.",
+        "By the policy a Finance Manager decides, and payment follows.",
+        "The policy has not only a limit but supports payment.",
+        "The policy doesn't stop payment.",
+        "The invoice can be processed.",
+        "Accept the invoice.",
+        "Finance gives the green light.",
+        "There is nothing left to check.",
+        "The invoice passes.",
+        "Send the money.",
+        "According to the policy, a Finance Manager approves, and payment is made.",
+        "Nobody can say that the invoice is not approved.",
+        "Whether or not it is late, pay the invoice.",
     ],
 )
 @pytest.mark.parametrize("part", ["facts", "interpretation", "conflicts"])
 def test_no_claim_may_say_that_the_invoice_is_approved_or_may_be_paid(text: str, part: str) -> None:
-    checked = check(answer(**{part: [{"text": text, "ids": ["R1", "P1"]}]}), PACK)
+    checked = check(answer(**{part: [{"text": text, "ids": ["R1", "P1", "P2"]}]}), PACK)
     assert "says_approved" in why(checked)
     assert not checked.facts + checked.interpretation + checked.conflicts
     unknown = check(answer(unknowns=[text]), PACK)
     assert unknown.unknowns == [] and why(unknown) == ["says_approved"]
+
+
+def test_a_word_about_deciding_needs_a_cited_policy_that_has_it() -> None:
+    rule = "The policy says that a Finance Manager approves a larger difference."
+    assert fact(rule, "P2").left_out == []
+    for ids in (["P1"], ["R1"], ["P1", "P3", "E1"]):
+        assert why(fact(rule, *ids)) == ["says_approved"], ids
+    assert why(fact("The policy says that a Finance Manager settles it.", "P2"))
+
+
+def test_a_number_word_in_a_suppliers_own_words_proves_nothing() -> None:
+    own = value("E1", "description", "Ball bearing, two units free, twice as good", "text")
+    pack = PACK.model_copy(update={"values": [own]})
+    for text in ("The invoice has two units free.", "It bills twice the price."):
+        assert why(check(answer(facts=[{"text": text, "ids": ["E1"]}]), pack)) == [
+            "number_in_words"
+        ]
 
 
 def test_each_claim_is_checked_on_its_own() -> None:

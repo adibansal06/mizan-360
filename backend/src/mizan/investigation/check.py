@@ -2,7 +2,7 @@
 
 A claim passes only if every id it cites exists, every number, date and document number in it stands
 in the evidence that it cites, and so do quoted words. It may never say that the invoice is approved
-or may be paid. Where a rule can't be sure, the claim is left out.
+or may be paid (deciding.py). Where a rule can't be sure, the claim is left out.
 
 What this can't prove: that a sentence means the same as its source. "100 were rejected" passes if
 the source says that 100 were accepted. That's why the evidence is one click away.
@@ -19,12 +19,13 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from mizan.investigation.answer import Action, Answer, Claim
+from mizan.investigation.deciding import says_approved
 from mizan.investigation.evidence import Pack, PolicyText, RuleReason, Value
 
 Part = Literal["facts", "interpretation", "unknowns", "conflicts"]
 Code = Literal[
     "no_source", "no_such_source", "number_not_found", "number_in_words", "quote_not_found",
-    "says_approved", "not_english",
+    "says_approved", "not_english", "other_digits",
 ]  # fmt: skip
 
 
@@ -61,6 +62,8 @@ def check(answer: Answer, pack: Pack) -> Checked:
         {_plainly(v.text).casefold() for v in pack.values if v.kind == "text" and v.text},
         key=len, reverse=True,
     )  # fmt: skip
+    case = {_plainly(v.number).casefold() for v in pack.values if v.number} | set(free)
+    case = {name for name in case if len(name) >= 3}
     checked = Checked(actions=list(dict.fromkeys(answer.actions)))
 
     def problems(text: str, ids: Sequence[str], needs_source: bool) -> list[LeftOutBecause]:
@@ -69,7 +72,8 @@ def check(answer: Answer, pack: Pack) -> Checked:
             found.append(LeftOutBecause(code="no_source"))
         found += [LeftOutBecause(code="no_such_source", detail=i) for i in ids if i not in sources]
         cited = _Known.of([sources[i] for i in ids if i in sources], free)
-        return [*found, *_unsupported(text, cited)]
+        rules = [_plainly(p.text).casefold() for p in pack.policies if p.id in ids]
+        return [*found, *_unsupported(text, cited, rules, case)]
 
     parts: list[tuple[Part, list[Claim], list[Claim]]] = [
         ("facts", answer.facts, checked.facts),
@@ -88,7 +92,7 @@ def check(answer: Answer, pack: Pack) -> Checked:
     # An unknown cites nothing, so all of the evidence counts.
     everything = _Known.of(sources.values(), free, [missing.text for missing in pack.missing])
     for text in answer.unknowns:
-        if because := list(_unsupported(text, everything)):
+        if because := list(_unsupported(text, everything, [], case)):
             checked.left_out.append(LeftOut(part="unknowns", text=text, ids=[], because=because))
         else:
             checked.unknowns.append(text)
@@ -238,6 +242,7 @@ class _Known:
 
     free: Sequence[str] = ()
     texts: list[str] = field(default_factory=list)  # to look for quotes in
+    own_words: list[str] = field(default_factory=list)  # the same without `free`
     numbers: set[_Number] = field(default_factory=set)
     dates: set[date] = field(default_factory=set)
     printed_dates: set[tuple[int, int, int]] = field(default_factory=set)
@@ -271,12 +276,14 @@ class _Known:
     def _text(self, text: str) -> None:
         plain = _plainly(text)
         self.texts.append(plain.casefold())
-        rest = plain.casefold()
+        rest = own = plain.casefold()
         for words in self.free:
+            own = own.replace(words, " ; ")
             if words in rest and re.search(r"\d", words):
                 self._name(words)
                 self.names |= {name.casefold() for name in _read(words).names}
                 rest = rest.replace(words, " ; ")
+        self.own_words.append(own)
         found = _read(rest)
         self.numbers |= {number for number, _ in found.numbers}
         self.dates |= {day for day, _ in found.dates}
@@ -355,7 +362,12 @@ class _Known:
 # ---- The rules ----
 
 
-def _unsupported(text: str, known: _Known) -> Iterator[LeftOutBecause]:
+def _unsupported(
+    text: str, known: _Known, rules: Collection[str], case: Collection[str]
+) -> Iterator[LeftOutBecause]:
+    # Before _plainly, which turns some of them into 0 to 9.
+    if others := [c for c in text if c.isnumeric() and c not in "0123456789"]:
+        yield LeftOutBecause(code="other_digits", detail="".join(others))
     plain = _plainly(text)
     lower = plain.casefold()
     for quote in _quotes(known.without_names(plain)):
@@ -377,9 +389,9 @@ def _unsupported(text: str, known: _Known) -> Iterator[LeftOutBecause]:
     wrong += [name for name in found.names if name.casefold() not in known.names]
     for words in dict.fromkeys(wrong):
         yield LeftOutBecause(code="number_not_found", detail=words)
-    for word in _number_words(lower, known.texts):
+    for word in _number_words(lower, known):
         yield LeftOutBecause(code="number_in_words", detail=word)
-    if says_approved(lower):
+    if says_approved(lower, rules, case):
         yield LeftOutBecause(code="says_approved")
 
 
@@ -405,66 +417,31 @@ _IS_NO_NUMBER = re.compile(
 )
 
 
-def _number_words(lower: str, texts: Collection[str]) -> list[str]:
-    words = re.findall(r"[a-z]+", _IS_NO_NUMBER.sub(" ", lower))
-    counted = [word for word in words if word in _COUNTING or word == "one"]
-    multiples = [
-        word for word in words
-        if word in _MULTIPLES and not any(re.search(rf"\b{word}\b", text) for text in texts)
-    ]  # fmt: skip
-    return list(dict.fromkeys([*counted, *multiples]))
+def _pairs(text: str) -> set[tuple[str, str]]:
+    """Each word with the next one: "one state" or "one-state", but not "one. State"."""
+    return set(re.findall(r"\b([a-z]+)(?=[\s-]+([a-z]+))", text))
 
 
-# ---- "This invoice is approved" ----
-
-_DONE = r"(?:approved|cleared|authori[sz]ed|released|paid|payable|settled|passed for payment)"
-_DO = r"(?:approve|clear|authori[sz]e|release|pay|settle)"
-_ADVERB = r"(?:\w+ly |now |already |thus |therefore |also |then |so |hereby |pre-?)?"
-_WHO = r"(?:you|we|i|they|mizan|northline|ap|finance|accounts payable)"
-_SAYS = re.compile(
-    "|".join(
-        (
-            # is approved, has been cleared, may be paid, can now be released
-            rf"\b(?:is|are|was|were|be|been|being|stands?|as|considered|deemed|marked)"
-            rf" {_ADVERB}{_ADVERB}{_DONE}\b",
-            rf"\b(?:has|have|had) {_ADVERB}{_DONE}\b",
-            rf"\b(?:status|decision|result|outcome|invoice|verdict)\s?[:=-]\s?{_ADVERB}{_DONE}\b",
-            rf"\binvoice {_DONE}\b",
-            # approve it, please pay, you can clear it, I recommend payment
-            rf"(?:^|[.;:!?] ?)(?:please |kindly |now |so )?{_DO}\b",
-            rf"\b(?:please|kindly|just|simply) {_DO}\b",
-            rf"\b{_WHO} (?:can|may|should|could|must|will|might) {_ADVERB}{_DO}\b",
-            rf"\b(?:recommend|suggest|advise|propose)\w* (?:that |to )?(?:\w+ ){{0,3}}"
-            rf"(?:{_DO}|approving|clearing|paying|releasing|approval|payment|clearance|{_DONE})\b",
-            rf"\b(?:safe|ready|ok|okay|fine|eligible|due|good|suitable|fit|free|qualifies|qualified"
-            rf"|valid|acceptable|in order) (?:to|for) (?:be )?"
-            rf"(?:{_DO}|{_DONE}|payment|approval|clearance|clearing)\b",
-            # payment can be made
-            r"\b(?:payment|approval) (?:can|may|should|could|must|will|is|has been|was)"
-            r" (?:be |now )*(?:made|released|given|granted|go ahead|proceed|due|allowed|ok|okay"
-            r"|fine|safe|issued)",
-            r"\b(?:proceed|go ahead) with (?:the )?(?:payment|approval)\b",
-        )
-    )
-)
-# "It has not been approved", "it can't be paid", "until it is approved". Only right before it, or
-# "nothing is wrong and the invoice is approved" would pass.
-_DENIED = re.compile(
-    r"(?:n't|\bnot|\bnever|\bcannot|\bnor) (?:yet |be |been |being |have |has |\w+ly )*$"
-)
-_DENIED_INSIDE = re.compile(r"\b(?:not|never)\b|n't\b")
-_UNTIL = re.compile(r"\b(?:until|unless|whether|only after|only if|only once|only when)\b[^,;:.]*$")
-
-
-def says_approved(text: str) -> bool:
-    """Any claim that the invoice is approved, cleared or may be paid, or that somebody should do
-    it. It leaves out too much rather than too little."""
-    lower = _plainly(text).casefold()
-    for match in _SAYS.finditer(lower):
-        before = lower[: match.start()]
-        words = match[0]
-        last = re.search(rf"\b(?:{_DONE}|{_DO})\b", words)
-        inside = words[: last.start()] if last else words
-        if not (_DENIED.search(before) or _DENIED_INSIDE.search(inside) or _UNTIL.search(before)):
-            return True
-    return False
+def _number_words(lower: str, known: _Known) -> list[str]:
+    """Those that the cited evidence doesn't have beside the same next word ("one state"). A
+    supplier may have written "two units free", so descriptions and names don't count for that."""
+    text = _IS_NO_NUMBER.sub(" ; ", lower)
+    evidence = {pair for each in known.own_words for pair in _pairs(each)}
+    printed = {pair for each in known.texts for pair in _pairs(each)}
+    found = []
+    for match in re.finditer(r"[a-z]+", text):
+        word = match[0]
+        after = re.match(r"[\s-]+([a-z]+)", text[match.end() :])
+        pair = (word, after[1] if after else "")
+        if word == "one" or word in _COUNTING:
+            # "One hundred" is an amount, whatever stands beside it.
+            is_good = pair in evidence and pair[1] not in _COUNTING
+        elif word in _MULTIPLES:  # "double row bearing" is a name
+            is_good = pair in printed or any(
+                re.search(rf"\b{word}\b", each) for each in known.own_words
+            )
+        else:
+            continue
+        if not is_good:
+            found.append(word)
+    return list(dict.fromkeys(found))
