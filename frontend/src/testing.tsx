@@ -6,7 +6,7 @@ import { useLayoutEffect } from "react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { afterEach, beforeEach, vi } from "vitest";
 import { App } from "./App";
-import { linked } from "./fixtures";
+import { emails, linked } from "./fixtures";
 import { makeQueryClient } from "./queryClient";
 
 export const CLERK = { id: "1", username: "clerk", display_name: "Asha Clerk", role: "clerk" };
@@ -27,8 +27,8 @@ function json(status: number, body?: unknown) {
 }
 
 /** Queue the server's next reply to a call such as "GET me". With none queued, the network fails.
- * Only what every read document or result asks for then has an answer: a confirmed vendor, and no
- * explanation yet. */
+ * Only what every read document or result asks for then has an answer: a confirmed vendor
+ * without an address, and neither an explanation nor an email yet. */
 export function respond(call: string, response: Reply) {
   (replies[call] ??= []).push(response);
 }
@@ -59,8 +59,13 @@ export function requests(call: string) {
   return sent.filter((entry) => entry.call === call).map((entry) => entry.request);
 }
 
-const usual = (call: string) =>
-  call === "GET vendor" ? json(200, linked()) : call === "GET investigation" ? json(200, null) : undefined;
+const USUAL: Record<string, () => unknown> = {
+  "GET vendor": linked,
+  "GET investigation": () => null,
+  "GET emails": () => emails({ recipients: [] }),
+  "GET contacts": () => ({ items: [] }),
+};
+const usual = (call: string) => (USUAL[call] ? json(200, USUAL[call]()) : undefined);
 
 /** Like the real fetch, an aborted request fails at once and its reply is never seen. */
 function pretendFetch(request: Request, init?: RequestInit) {

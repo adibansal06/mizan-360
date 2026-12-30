@@ -244,6 +244,57 @@ export const LEFT_OUT: Record<Schemas["LeftOutBecause"]["code"], string> = {
   not_english: "It isn't in English, so it can't be checked",
 };
 
+// ---- The email to the vendor ----
+
+export const REQUEST: Record<Schemas["Request"], string> = {
+  explain: "Ask for an explanation",
+  corrected_invoice: "Ask for a corrected invoice",
+  credit_note: "Ask for a credit note",
+};
+
+/** What the supplier can't solve, and who can. */
+export const ASK_FIRST: Record<Schemas["AskFirst"], string> = {
+  confirm_vendor: "The Finance Manager: is this vendor real? Nobody has confirmed it yet.",
+  find_order: "Procurement: which purchase order is this invoice for?",
+  find_receipt: "The warehouse: did the goods arrive, and where is the goods receipt?",
+  check_vendor_of_order:
+    "Procurement: why does the order name another vendor? Don't write to either of them yet.",
+  check_document: "Yourself: check the uncertain values on the documents, and correct them.",
+  check_lines: "Procurement: which line of the order does each line of the invoice belong to?",
+};
+
+export const BEFORE: Record<Schemas["Before"], string> = {
+  count_confirmed: "Has the warehouse confirmed its count?",
+  agreed_later: "Has procurement agreed to this price or charge after the order?",
+};
+
+export const TEMPLATE_BECAUSE: Record<Schemas["TemplateBecause"], string> = {
+  ai_unavailable: "the AI service didn't answer",
+  ai_not_configured: "the AI isn't set up",
+  budget_exceeded: "the AI budget is used up",
+  check_failed: "the AI's text didn't pass the check",
+};
+
+/** Why an email can't go, wasn't sent, or may have been sent. */
+export const EMAIL_ERROR: Record<Schemas["EmailError"], string> = {
+  out_of_date: "This result is out of date. Look at the newest one first.",
+  address_removed: "The address was removed from the vendor. Choose another one.",
+  address_not_allowed:
+    "This installation isn't allowed to send to this address. An admin can add it to the list of allowed addresses on the server.",
+  google_not_connected: "Google isn't connected. An admin can connect it on the Integrations page.",
+  no_gmail_permission:
+    "Google gave no permission to send emails. An admin has to connect Google again and leave every box ticked.",
+  google_unavailable: "Google didn't answer. Try again soon.",
+  email_changed: "The saved email isn't the one that was confirmed. Look at it again.",
+  no_connection: "Gmail couldn't be reached. Try again soon.",
+  not_sent: "Somebody looked in the Sent folder, and it wasn't there.",
+  no_answer: "Gmail's answer never arrived.",
+  refused_by_google: "Google refused it, so it most likely wasn't sent.",
+  gmail_api_disabled:
+    "The Gmail API is switched off in Mizan's Google project, so it most likely wasn't sent.",
+  worker_stopped: "Mizan stopped while it was sending.",
+};
+
 /** "5. Quantity" becomes "section-5", the place on the policy's page. */
 export const sectionId = (heading: string) => `section-${/^\d+/.exec(heading)?.[0] ?? "other"}`;
 

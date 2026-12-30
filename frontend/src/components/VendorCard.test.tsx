@@ -52,8 +52,9 @@ test("a confirmed vendor is shown, with nothing to do", async () => {
   expect(vendorCard.getByText(/Linked by its GSTIN/)).toBeTruthy();
   const titles = screen.getAllByRole("heading", { level: 2 }).map((title) => title.textContent);
   expect(titles.indexOf("Vendor")).toBeLessThan(titles.indexOf("Decision")); // settle it first
-  expect(vendorCard.queryByRole("button")).toBeNull();
-  expect(vendorCard.queryByRole("textbox")).toBeNull();
+  // Only its addresses can still be changed.
+  expect(vendorCard.getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["Add"]);
+  expect(vendorCard.getAllByRole("textbox")).toEqual([vendorCard.getByLabelText("Add an address")]);
 });
 
 test("a Finance Manager sees exactly what is accepted, and sends exactly that", async () => {

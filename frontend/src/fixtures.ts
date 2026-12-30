@@ -230,6 +230,44 @@ const value = (
   ...changes,
 });
 
+export const contact = { id: "c-1", email: "accounts@udaharan.example" };
+
+const about: Schemas["About"] = {
+  vendor: "Udaharan Bearings Pvt. Ltd.", invoice: "UB-7724", order: "NIS-PO-2318",
+  receipts: ["GRN-778"],
+  problems: [
+    {
+      rule: "QTY_VS_RECEIVED", line: 1, topic: "quantity", item: "Ball bearing 6204",
+      rows: [
+        { label: "Quantity on this invoice", value: "120" },
+        { label: "Quantity accepted on goods receipt GRN-778", value: "100" },
+      ],
+    },
+  ],
+};
+
+export const email = (changes: Partial<Schemas["EmailOut"]> = {}): Schemas["EmailOut"] => ({
+  id: "e-1", run_id: "run-1", out_of_date: false, reference: "MZ-7F3K2", state: "draft", version: 2,
+  request: "corrected_invoice", recipient: contact, subject: "Invoice UB-7724: quantity (MZ-7F3K2)",
+  text: "Could you please send us a corrected invoice?", written_by: "ai", template_because: null,
+  numbers_not_in_case: [],
+  preview: {
+    recipient: contact.email, subject: "Invoice UB-7724: quantity (MZ-7F3K2)",
+    body: "Dear Udaharan team,\n\nCould you please send us a corrected invoice?\n\nKind regards,\nRavi Manager\n",
+    sha256: "a".repeat(64),
+  },
+  error: null, cannot_send: null, sent_before: false, created_by: "Ravi Manager",
+  created_at: "2026-12-29T10:00:00Z", confirmed_by: null, confirmed_at: null, sent_by: null,
+  sent_at: null,
+  ...changes,
+});
+
+export const emails = (changes: Partial<Schemas["EmailsOut"]> = {}): Schemas["EmailsOut"] => ({
+  run_id: "run-1", about, proposed_request: "corrected_invoice", ask_first: [],
+  before: ["count_confirmed"], recipients: [contact], emails: [],
+  ...changes,
+});
+
 /** An explanation that came back whole. */
 export const investigation = (
   changes: Partial<Schemas["InvestigationOut"]> = {},

@@ -5,6 +5,7 @@ import type { components } from "../api/schema";
 import type { Me } from "../auth";
 import { DocumentNotices } from "../components/DocumentNotices";
 import { Explanation } from "../components/Explanation";
+import { VendorEmail } from "../components/VendorEmail";
 import { SyncCard } from "../components/SyncCard";
 import { VendorCard } from "../components/VendorCard";
 import { Empty, ErrorText, Loaded } from "../components/states";
@@ -66,10 +67,12 @@ function Compared({ document, me }: { document: Document; me: Me }) {
               run={result.run}
               closed={result.case?.closed_because ?? null}
               decision={result.decisions.find(({ decision }) => isFinal(decision))}
+              waitingSince={result.case?.waiting_for_supplier_since ?? null}
             />
             {result.run.reasons.length > 0 && (
               <Explanation document={document} run_id={result.run.id} me={me} />
             )}
+            <VendorEmail document={document} run_id={result.run.id} me={me} />
             {result.sync && <SyncCard sync={result.sync} id={document.id} me={me} />}
             {vendor}
             <Lines run={result.run} />
@@ -103,10 +106,12 @@ function Outcome({
   run,
   closed,
   decision,
+  waitingSince,
 }: {
   run: Run;
   closed: string[] | null;
   decision: Decided | undefined;
+  waitingSince: string | null;
 }) {
   // Not a problem of this invoice, so it never stands in front of one.
   const unbuilt = run.reasons.find((reason) => reason.code === "checks_not_built");
@@ -120,6 +125,13 @@ function Outcome({
       {decision && (
         <div className="mt-3">
           <DecisionLine decision={decision} currency={run.currency} />
+        </div>
+      )}
+      {waitingSince && (
+        <div className="mt-3">
+          <Notice tone="blue">
+            <p className="font-medium">Waiting for the supplier since {moment(waitingSince)}</p>
+          </Notice>
         </div>
       )}
       {waiting && (
