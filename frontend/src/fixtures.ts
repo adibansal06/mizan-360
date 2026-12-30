@@ -19,7 +19,56 @@ const LISTED: Schemas["DocumentOut"] = {
 
 export const listed = (
   changes: Partial<Schemas["ListedDocument"]> = {},
-): Schemas["ListedDocument"] => ({ ...LISTED, outcome: "NEEDS_REVIEW", decision: null, ...changes });
+): Schemas["ListedDocument"] => ({
+  ...LISTED,
+  vendor: LISTED.vendor_name,
+  order_number: null,
+  total: null,
+  currency: null,
+  outcome: "NEEDS_REVIEW",
+  decision: null,
+  step: "decide",
+  acts: "finance_manager",
+  problem: null,
+  ...changes,
+});
+
+const STEPS: [Schemas["Step"], Schemas["Acts"]][] = [
+  ["check_values", "ap_executive"],
+  ["clear", "ap_executive"],
+  ["missing_document", "ap_executive"],
+  ["unread", "ap_executive"],
+  ["decide", "finance_manager"],
+  ["confirm_vendor", "finance_manager"],
+  ["on_hold", "finance_manager"],
+  ["supplier", "supplier"],
+  ["reading", "nobody"],
+  ["decided", "nobody"],
+];
+export const steps = (counts: Partial<Record<Schemas["Step"], number>> = {}) =>
+  STEPS.map(([step, acts]) => ({ step, acts, count: counts[step] ?? 0 }));
+
+export const counts = (changes: Partial<Schemas["CountsOut"]> = {}): Schemas["CountsOut"] => ({
+  all: 9,
+  types: [
+    { doc_type: "invoice", count: 4 },
+    { doc_type: "purchase_order", count: 3 },
+    { doc_type: "goods_receipt", count: 2 },
+  ],
+  steps: steps(),
+  ...changes,
+});
+
+export const home = (changes: Partial<Schemas["HomeOut"]> = {}): Schemas["HomeOut"] => ({
+  total: 0,
+  steps: steps(),
+  problems: [],
+  oldest: [],
+  stopped: { count: 0, totals: [], without_total: 0 },
+  sheet: null,
+  failed: [],
+  ...changes,
+});
 
 export function field(
   name: string,

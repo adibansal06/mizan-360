@@ -11,6 +11,7 @@ from mizan import (
     auth,
     corrections,
     documents,
+    home,
     integrations,
     investigations,
     policy_pages,
@@ -86,6 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router(engine))
     app.include_router(auth.router)
     app.include_router(users.router)
+    app.include_router(home.router)
     app.include_router(documents.router)
     app.include_router(corrections.router)
     app.include_router(results.router)

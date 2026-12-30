@@ -223,6 +223,7 @@ const ON_PHONE = {
   below: "max-md:order-3 max-md:col-span-2 max-md:text-note max-md:text-mut",
   last: "max-md:order-5 max-md:text-note",
   lastEnd: "max-md:order-6 max-md:text-right max-md:text-note max-md:text-mut",
+  whole: "max-md:order-5 max-md:col-span-2 max-md:text-note",
   hidden: "max-md:hidden",
   named:
     "max-md:order-4 max-md:col-span-2 max-md:flex max-md:justify-between max-md:gap-3 max-md:text-right max-md:before:text-left max-md:before:text-note max-md:before:text-mut max-md:before:content-[attr(data-label)]",

@@ -926,6 +926,7 @@ class Approval(Base):
         *(CheckConstraint(rule, name=name) for name, rule in APPROVAL_RULES.items()),
         UniqueConstraint("org_id", "id"),
         UniqueConstraint("org_id", "case_id", "id"),
+        Index(None, "org_id", "invoice_id", "created_at"),
         Index(
             "uq_approvals_one_final", "org_id", "invoice_id", unique=True,
             postgresql_where=text("decision <> 'hold'"),

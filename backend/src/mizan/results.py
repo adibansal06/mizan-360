@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from mizan import audit, records, sync, tracker, vendors
+from mizan import audit, metrics, records, sync, tracker, vendors
 from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
 from mizan.decisions import PAYS, Decision, last_of, problems_of, proposed_difference, refusals
@@ -27,11 +27,11 @@ from mizan.documents import (
 )
 from mizan.errors import ApiError, FieldProblem, error_responses
 from mizan.extraction.fields import SPECS, critical_cells
+from mizan.metrics import NextStep
 from mizan.models import (
     Approval,
     Case,
     Document,
-    EmailMessage,
     Invoice,
     InvoiceLine,
     ReconciliationRun,
@@ -134,7 +134,7 @@ class CaseOut(BaseModel):
     waiting_for_supplier_since: datetime | None = Field(
         default=None,
         description="An email about this invoice went to the supplier then, the last one, and the"
-        " case is still open.",
+        " case is still open and the newest result doesn't match.",
     )
 
 
@@ -287,10 +287,11 @@ def get_result(db: Db, principal: Reader, document_id: UUID) -> ResultOut:
         .order_by(Approval.created_at, Approval.id)
     ).all()
     record = sync.of(db, decisions[-1][0].id) if decisions else None
+    next_step = metrics.of(db, document_id)
     caller = principal.caller
     return ResultOut(
         run=_run(db, run) if run else None,
-        case=_case(db, case) if case else None,
+        case=_case(case, next_step) if case and next_step else None,
         decisions=[_decision(row, name) for row, name in decisions],
         by_people=_by_people(db, invoice),
         options=[
@@ -306,12 +307,10 @@ def get_result(db: Db, principal: Reader, document_id: UUID) -> ResultOut:
     )
 
 
-def _case(db: Session, case: Case) -> CaseOut:
+def _case(case: Case, next_step: NextStep) -> CaseOut:
     shown = CaseOut.model_validate(case)
     if shown.status is CaseStatus.OPEN:
-        shown.waiting_for_supplier_since = db.scalar(
-            select(func.max(EmailMessage.sent_at)).where(EmailMessage.invoice_id == case.invoice_id)
-        )
+        shown.waiting_for_supplier_since = next_step.waiting_since
     return shown
 
 

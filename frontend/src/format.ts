@@ -47,6 +47,35 @@ const INDIA = new Intl.DateTimeFormat("en-IN", {
 /** When something happened in Mizan. */
 export const moment = (text: string) => INDIA.format(new Date(text));
 
+const DAY_IN_INDIA = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }); // 2026-12-30
+const TODAY = new Intl.DateTimeFormat("en-GB", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "Asia/Kolkata",
+});
+
+/** Wednesday, 30 December */
+export const today = () =>
+  TODAY.formatToParts(new Date())
+    .map(({ type, value }) => (type === "literal" ? " " : value))
+    .join("")
+    .replace(" ", ", ");
+
+/** The day in India: 24 Dec, and with its year if that isn't this one. */
+export function shortDay(text: string) {
+  const [year] = DAY_IN_INDIA.format(new Date()).split("-");
+  const shown = day(DAY_IN_INDIA.format(new Date(text)));
+  return shown.endsWith(` ${year}`) ? shown.slice(0, -5) : shown;
+}
+
+/** How many midnights in India ago. */
+export function age(text: string) {
+  const midnight = (date: Date) => Date.parse(DAY_IN_INDIA.format(date));
+  const days = Math.round((midnight(new Date()) - midnight(new Date(text))) / 86_400_000);
+  return days < 1 ? "Today" : days === 1 ? "1 day" : `${days} days`;
+}
+
 type Shown = Pick<components["schemas"]["ValueOut"], "value" | "raw_text"> &
   Partial<Pick<components["schemas"]["ValueOut"], "correction">>;
 

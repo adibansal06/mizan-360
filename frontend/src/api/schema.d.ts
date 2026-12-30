@@ -106,6 +106,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get what waits for whom
+         * @description Every invoice has one next step, and each count is the length of the list that
+         *     `GET /documents` gives with the same `step`, `acts`, `problem` or `sheet`.
+         *
+         *     Everything counts for a role, not for one person: an invoice that waits for a Finance Manager
+         *     can still refuse you, for example because you corrected a value on it. `GET
+         *     /documents/{id}/result` says so. A client app has no role, so its `oldest` is empty.
+         */
+        get: operations["get_home_api_v1_home_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents": {
         parameters: {
             query?: never;
@@ -115,7 +140,8 @@ export interface paths {
         };
         /**
          * List and search
-         * @description Newest first. Search and filters cover every document, not only the current page.
+         * @description Search and filters work in any combination, and cover every document, not only the current
+         *     page. 422 `invalid_cursor`: also for a cursor that belongs to another `sort`.
          */
         get: operations["list_documents_api_v1_documents_get"];
         put?: never;
@@ -129,6 +155,47 @@ export interface paths {
          *     `password_protected`, `damaged_file`, `credit_note_not_supported`, `policy_document`.
          */
         post: operations["upload_document_api_v1_documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count what the list would show
+         * @description For the numbers beside the types and the steps. Each is the length of its list.
+         */
+        get: operations["count_documents_api_v1_documents_counts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/vendors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the vendors that have documents
+         * @description For the `vendor_id` filter: also vendors that nobody has confirmed, by name. To link a
+         *     document, use `GET /vendors`.
+         */
+        get: operations["list_document_vendors_api_v1_documents_vendors_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -997,6 +1064,11 @@ export interface components {
          */
         Action: "ask_supplier_corrected_invoice" | "ask_supplier_credit_note" | "ask_supplier_to_explain" | "wait_for_receipt" | "ask_warehouse" | "ask_procurement" | "ask_finance_manager" | "check_value_on_document" | "confirm_vendor";
         /**
+         * Acts
+         * @enum {string}
+         */
+        Acts: "ap_executive" | "finance_manager" | "supplier" | "nobody";
+        /**
          * AskFirst
          * @description What our own team must do, and not the vendor (the vendor communication SOP, section 3).
          * @enum {string}
@@ -1115,7 +1187,7 @@ export interface components {
             updated_at: string;
             /**
              * Waiting For Supplier Since
-             * @description An email about this invoice went to the supplier then, the last one, and the case is still open.
+             * @description An email about this invoice went to the supplier then, the last one, and the case is still open and the newest result doesn't match.
              */
             waiting_for_supplier_since?: string | null;
         };
@@ -1311,6 +1383,21 @@ export interface components {
              */
             at: string;
         };
+        /** CountsOut */
+        CountsOut: {
+            /** All */
+            all: number;
+            /**
+             * Types
+             * @description With the same `q` and `vendor_id`. Credit notes are only listed if there are any.
+             */
+            types: components["schemas"]["TypeCount"][];
+            /**
+             * Steps
+             * @description Of the invoices, after every filter except `acts` and `step`.
+             */
+            steps: components["schemas"]["StepCount"][];
+        };
         /** Credentials */
         Credentials: {
             /** Username */
@@ -1486,9 +1573,14 @@ export interface components {
             items: components["schemas"]["ListedDocument"][];
             /**
              * Next Cursor
-             * @description Send it back as `cursor`. Null on the last page.
+             * @description Send it back as `cursor`, with the same `sort`. Null on the last page.
              */
             next_cursor: string | null;
+            /**
+             * Total
+             * @description How many documents there are on all pages together.
+             */
+            total: number;
         };
         /** DocumentOut */
         DocumentOut: {
@@ -1893,6 +1985,38 @@ export interface components {
              */
             ends_soon: boolean;
         };
+        /** HomeOut */
+        HomeOut: {
+            /**
+             * Total
+             * @description All invoices. The steps add up to it.
+             */
+            total: number | null;
+            /**
+             * Steps
+             * @description All ten, also with 0.
+             */
+            steps: components["schemas"]["StepCount"][] | null;
+            /**
+             * Problems
+             * @description What stops invoices, the most frequent first. One invoice can have several.
+             */
+            problems: components["schemas"]["ProblemCount"][] | null;
+            /**
+             * Oldest
+             * @description Up to five invoices that wait for your role, the oldest upload first.
+             */
+            oldest: components["schemas"]["ListedDocument"][] | null;
+            /** @description Every invoice that is not being read, not unreadable, not ready to clear and not decided. */
+            stopped: components["schemas"]["StoppedOut"] | null;
+            /** @description Null if no Google Sheet is connected. */
+            sheet: components["schemas"]["SheetOut"] | null;
+            /**
+             * Failed
+             * @description Parts that couldn't be loaded. They are null.
+             */
+            failed: components["schemas"]["Part"][];
+        };
         /** InvestigationOut */
         InvestigationOut: {
             /**
@@ -2126,10 +2250,33 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Vendor
+             * @description The linked vendor's name, or else the printed one. The list is sorted by it.
+             */
+            vendor: string | null;
+            /**
+             * Order Number
+             * @description The order that an invoice or a goods receipt names. Null for others.
+             */
+            order_number: string | null;
+            /**
+             * Total
+             * @description The grand total of an invoice or an order. Null if it couldn't be read.
+             */
+            total: string | null;
+            /** Currency */
+            currency: string | null;
             /** @description The newest result of an invoice. Null for other documents, and until the invoice has been checked. `MATCHED` means ready to clear, not approved. */
             outcome: components["schemas"]["Outcome"] | null;
             /** @description The last decision about an invoice. Null: nobody has decided yet. */
             decision: components["schemas"]["Decision"] | null;
+            /** @description An invoice's next step. Null for other documents. */
+            step: components["schemas"]["Step"] | null;
+            /** @description Whose turn it is. It speaks of roles, not of a person. */
+            acts: components["schemas"]["Acts"] | null;
+            /** @description The main reason why an invoice is stopped. */
+            problem: components["schemas"]["StoppedBy"] | null;
         };
         /** LookIn */
         LookIn: {
@@ -2261,6 +2408,11 @@ export interface components {
             /** Keyword Only */
             keyword_only: boolean;
         };
+        /**
+         * Part
+         * @enum {string}
+         */
+        Part: "invoices" | "oldest" | "stopped" | "sheet";
         /** PickerOut */
         PickerOut: {
             /**
@@ -2432,6 +2584,19 @@ export interface components {
             item: string | null;
             /** Rows */
             rows: components["schemas"]["Row"][];
+        };
+        /** ProblemCount */
+        ProblemCount: {
+            /**
+             * Problems
+             * @description One kind. The last entry can have several: all that are left.
+             */
+            problems: components["schemas"]["StoppedBy"][];
+            /**
+             * Count
+             * @description Stopped invoices with any of them. Each counts once.
+             */
+            count: number;
         };
         /**
          * ReasonCode
@@ -2701,6 +2866,27 @@ export interface components {
              */
             was_sent: boolean;
         };
+        /**
+         * Sheet
+         * @description How far an invoice's last decision is on its way into the Google Sheet in use.
+         * @enum {string}
+         */
+        Sheet: "needs_choice" | "not_written";
+        /** SheetOut */
+        SheetOut: {
+            /**
+             * Needs Choice
+             * @description A person has changed or deleted something in the sheet.
+             */
+            needs_choice: number;
+            /** Not Written */
+            not_written: number;
+        };
+        /**
+         * Sort
+         * @enum {string}
+         */
+        Sort: "newest" | "oldest" | "vendor";
         /** SourceOut */
         SourceOut: {
             /**
@@ -2710,6 +2896,39 @@ export interface components {
             document_id: string;
             /** Number */
             number: string | null;
+        };
+        /**
+         * Step
+         * @enum {string}
+         */
+        Step: "check_values" | "clear" | "missing_document" | "unread" | "decide" | "confirm_vendor" | "on_hold" | "supplier" | "reading" | "decided";
+        /** StepCount */
+        StepCount: {
+            step: components["schemas"]["Step"];
+            acts: components["schemas"]["Acts"];
+            /** Count */
+            count: number;
+        };
+        /**
+         * StoppedBy
+         * @description What stops an invoice. One invoice can have several.
+         * @enum {string}
+         */
+        StoppedBy: "value" | "billed_above_accepted" | "billed_above_ordered" | "price" | "no_receipt" | "no_order" | "new_vendor" | "gst_rate" | "gst" | "duplicate" | "sums" | "extra_charge" | "line" | "document_type" | "other";
+        /** StoppedOut */
+        StoppedOut: {
+            /** Count */
+            count: number;
+            /**
+             * Totals
+             * @description What these invoices ask for, as printed on them. Not money saved.
+             */
+            totals: components["schemas"]["TotalOut"][];
+            /**
+             * Without Total
+             * @description How many of them have no certain total or currency.
+             */
+            without_total: number;
         };
         /** SuggestionOut */
         SuggestionOut: {
@@ -2765,6 +2984,13 @@ export interface components {
          * @enum {string}
          */
         TemplateBecause: "ai_unavailable" | "ai_not_configured" | "budget_exceeded" | "check_failed";
+        /** TotalOut */
+        TotalOut: {
+            /** Currency */
+            currency: string;
+            /** Amount */
+            amount: string;
+        };
         /** TrackerOut */
         TrackerOut: {
             /** Spreadsheet Id */
@@ -2807,6 +3033,12 @@ export interface components {
         /** TypeChoice */
         TypeChoice: {
             doc_type: components["schemas"]["DocumentType"];
+        };
+        /** TypeCount */
+        TypeCount: {
+            doc_type: components["schemas"]["DocumentType"];
+            /** Count */
+            count: number;
         };
         /** UploadOut */
         UploadOut: {
@@ -2905,6 +3137,24 @@ export interface components {
         VendorList: {
             /** Items */
             items: components["schemas"]["VendorOut"][];
+        };
+        /** VendorOption */
+        VendorOption: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Name
+             * @description Null if no document printed a readable name.
+             */
+            name: string | null;
+        };
+        /** VendorOptions */
+        VendorOptions: {
+            /** Items */
+            items: components["schemas"]["VendorOption"][];
         };
         /** VendorOut */
         VendorOut: {
@@ -3161,17 +3411,67 @@ export interface operations {
             };
         };
     };
+    get_home_api_v1_home_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_documents_api_v1_documents_get: {
         parameters: {
             query?: {
+                /** @description `vendor`: by name, A to Z, then the newest. No name comes last */
+                sort?: components["schemas"]["Sort"];
+                cursor?: string | null;
+                limit?: number;
                 /** @description Part of the document number, of the vendor name as printed, or of the linked vendor's name, in any case */
                 q?: string;
+                /** @description Documents linked to this vendor, however its name is printed. `none`: documents without a link */
+                vendor_id?: string | "none" | null;
                 doc_type?: components["schemas"]["DocumentType"] | null;
                 status?: components["schemas"]["DocumentStatus"] | null;
                 /** @description Only invoices whose newest result is this one */
                 outcome?: components["schemas"]["Outcome"] | null;
-                cursor?: string | null;
-                limit?: number;
+                /** @description Only invoices whose turn it is */
+                acts?: components["schemas"]["Acts"] | null;
+                /** @description Only invoices with this next step */
+                step?: components["schemas"]["Step"] | null;
+                /** @description Only invoices that this stops. Several: any of them */
+                problem?: components["schemas"]["StoppedBy"][] | null;
+                /** @description Only invoices whose last decision isn't in the Google Sheet: `needs_choice` until a person chooses, `not_written` until it can be written */
+                sheet?: components["schemas"]["Sheet"] | null;
             };
             header?: never;
             path?: never;
@@ -3286,6 +3586,108 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    count_documents_api_v1_documents_counts_get: {
+        parameters: {
+            query?: {
+                /** @description Part of the document number, of the vendor name as printed, or of the linked vendor's name, in any case */
+                q?: string;
+                /** @description Documents linked to this vendor, however its name is printed. `none`: documents without a link */
+                vendor_id?: string | "none" | null;
+                doc_type?: components["schemas"]["DocumentType"] | null;
+                status?: components["schemas"]["DocumentStatus"] | null;
+                /** @description Only invoices whose newest result is this one */
+                outcome?: components["schemas"]["Outcome"] | null;
+                /** @description Only invoices whose turn it is */
+                acts?: components["schemas"]["Acts"] | null;
+                /** @description Only invoices with this next step */
+                step?: components["schemas"]["Step"] | null;
+                /** @description Only invoices that this stops. Several: any of them */
+                problem?: components["schemas"]["StoppedBy"][] | null;
+                /** @description Only invoices whose last decision isn't in the Google Sheet: `needs_choice` until a person chooses, `not_written` until it can be written */
+                sheet?: components["schemas"]["Sheet"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountsOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_document_vendors_api_v1_documents_vendors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorOptions"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

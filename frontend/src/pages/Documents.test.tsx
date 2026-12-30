@@ -2,10 +2,14 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
-import { listed, unread } from "../fixtures";
-import { ADMIN, browser, CLERK, open, refuse, reply, requests } from "../testing";
+import { counts, listed, steps, unread } from "../fixtures";
+import { ADMIN, browser, CLERK, MANAGER, open, refuse, reply, requests } from "../testing";
 
-const list = (items: unknown[], next_cursor: string | null = null) => ({ items, next_cursor });
+const list = (items: unknown[], next_cursor: string | null = null) => ({
+  items,
+  next_cursor,
+  total: items.length,
+});
 const asked = (n = -1) => new URL(requests("GET documents").at(n)!.url).searchParams;
 const click = async (role: string, name: string | RegExp) =>
   userEvent.click(await screen.findByRole(role, { name }));
@@ -14,46 +18,116 @@ const click = async (role: string, name: string | RegExp) =>
 
 test("the list shows each document, and a row opens it", async () => {
   reply("GET me", 200, CLERK);
-  reply("GET documents", 200, list([listed()]));
+  reply("GET documents", 200, list([listed({ outcome: null, vendor: "Linked Ltd.", step: "reading" })]));
   open("/documents");
   const row = within((await screen.findByText("UB-7724")).closest("tr")!);
-  expect(row.getByText("Udaharan Bearings")).toBeTruthy();
+  expect(row.getByText("Linked Ltd.")).toBeTruthy();
   expect(row.getByText("Invoice")).toBeTruthy();
   expect(row.getByText("Read")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /edit/i })).toBeNull();
+  expect(row.getByText("LL").getAttribute("aria-hidden")).toBe("true");
 
   await click("link", "UB-7724");
   expect(browser.url).toBe("/documents/inv-1");
 });
 
-test("search and filters are sent to the server, and start again on the first page", async () => {
-  reply("GET me", 200, CLERK);
-  for (let n = 0; n < 4; n++) reply("GET documents", 200, list([listed()]));
-  open("/documents?cursor=page-2");
-  await userEvent.type(await screen.findByLabelText("Search"), " bearings {Enter}");
-  await waitFor(() => expect(asked().get("q")).toBe("bearings"));
-  expect(asked().get("cursor")).toBeNull();
-  await userEvent.selectOptions(screen.getByLabelText("Type"), "Goods receipt");
-  await waitFor(() => expect(asked().get("doc_type")).toBe("goods_receipt"));
-  await userEvent.selectOptions(screen.getByLabelText("Status"), "Needs review");
-  await waitFor(() => expect(asked().get("status")).toBe("needs_review"));
-  expect([asked().get("q"), asked().get("doc_type")]).toEqual(["bearings", "goods_receipt"]);
+test("an invoice with a result opens its result, and says what stops it", async () => {
+  reply("GET me", 200, MANAGER);
+  const row = { outcome: "MISMATCH", problem: "price", order_number: "PO-7", total: "56817", currency: "INR" } as const;
+  reply("GET documents", 200, list([listed(row)]));
+  open("/documents?type=invoice");
+  const link = await screen.findByRole("link", { name: "UB-7724" });
+  expect(link.getAttribute("href")).toBe("/documents/inv-1/result");
+  const shown = link.closest("tr")!.textContent;
+  for (const text of ["₹56,817.00", "PO-7", "Mismatch", "Price differs from the order", "27 Dec"]) {
+    expect(shown).toContain(text);
+  }
 });
 
-test("the newest result is a badge, and it can be filtered", async () => {
+test("the filters are sent to the server, and start again on the first page", async () => {
   reply("GET me", 200, CLERK);
-  const order = listed({ id: "po-1", doc_type: "purchase_order", document_number: "PO-1", outcome: null });
-  reply("GET documents", 200, list([listed({ outcome: "MATCHED" }), order]));
-  open("/documents");
-  const row = (number: string) => within(screen.getByText(number).closest("tr")!);
+  reply("GET vendors", 200, { items: [{ id: "v-1", name: "Beta" }, { id: "v-2", name: null }] });
+  for (let n = 0; n < 9; n++) reply("GET documents", 200, list([listed()]));
+  open("/documents?cursor=page-2&type=goods_receipt");
+  await userEvent.type(await screen.findByLabelText("Search", { selector: "input" }), " bearings {Enter}");
+  await waitFor(() => expect(asked().get("q")).toBe("bearings"));
+  expect(asked().get("cursor")).toBeNull();
+  await screen.findByRole("option", { name: "Beta" });
+  const vendors = screen.getByLabelText("Vendor");
+  expect(within(vendors).getAllByRole("option").map((each) => each.textContent)).toEqual([
+    "All vendors", "Beta", "Name not read", "Vendor not known",
+  ]);
+  await userEvent.selectOptions(vendors, "Vendor not known");
+  await waitFor(() => expect(asked().get("vendor_id")).toBe("none"));
+  await userEvent.selectOptions(screen.getByLabelText("State"), "Values to check");
+  await waitFor(() => expect(asked().get("status")).toBe("needs_review"));
+  await userEvent.selectOptions(screen.getByLabelText("Sort by"), "Vendor, A to Z");
+  await waitFor(() => expect(asked().get("sort")).toBe("vendor"));
+  expect(browser.url).toBe(
+    "/documents?type=goods_receipt&q=bearings&vendor=none&status=needs_review&sort=vendor",
+  );
+  await click("button", "Clear filters");
+  expect(browser.url).toBe("/documents?type=goods_receipt&sort=vendor");
+  expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+});
+
+test("the tabs count, keep what they share and drop the rest", async () => {
+  reply("GET me", 200, MANAGER);
+  for (let n = 0; n < 5; n++) reply("GET documents", 200, list([listed()]));
+  open("/documents?type=invoice&q=x&vendor=v-1&sort=oldest&acts=finance_manager&step=decide&problem=price");
+  const tab = async (name: RegExp) => screen.findByRole("link", { name });
+  await screen.findByRole("link", { name: /^Purchase orders.*3$/ });
+  expect((await tab(/^Invoices/)).getAttribute("aria-current")).toBe("page");
+  expect(screen.queryByRole("link", { name: /Credit/ })).toBeNull();
+  await click("link", /^Purchase orders/);
+  const to = new URL(browser.url, "http://x").searchParams;
+  expect(Object.fromEntries(to)).toEqual({ type: "purchase_order", q: "x", vendor: "v-1", sort: "oldest" });
+  expect(screen.queryByLabelText("Who acts next")).toBeNull();
+  await userEvent.selectOptions(screen.getByLabelText("State"), "Couldn't be read");
+  await click("link", /^Goods receipts/);
+  expect(browser.url).toContain("status=failed"); // this tab has it too
+  await click("link", /^Invoices/);
+  expect(browser.url).not.toContain("status");
+});
+
+test("who acts next, and the steps of that person", async () => {
+  reply("GET me", 200, MANAGER);
+  for (let n = 0; n < 5; n++) reply("GET documents", 200, list([listed(), listed({ id: "b" })]));
+  const steps_ = steps({ decide: 9, confirm_vendor: 2, on_hold: 2, clear: 5 });
+  for (let n = 0; n < 5; n++) reply("GET counts", 200, counts({ steps: steps_ }));
+  open("/documents?type=invoice");
+  await userEvent.selectOptions(await screen.findByLabelText("Who acts next"), "Finance Manager");
+  const group = within(await screen.findByRole("group", { name: "Next step" }));
+  expect(group.getAllByRole("button").map((each) => each.textContent)).toEqual([
+    "All 13", "Needs a decision 9", "Vendor to confirm 2", "On hold 2",
+  ]);
+  await click("button", "Needs a decision 9");
+  await waitFor(() => expect([asked().get("acts"), asked().get("step")]).toEqual(["finance_manager", "decide"]));
+  expect(screen.getByRole("button", { name: "Needs a decision 9" }).getAttribute("aria-pressed")).toBe("true");
+  await screen.findByText("2 invoices need a decision");
+  await userEvent.selectOptions(screen.getByLabelText("Problem"), "Price differs from the order");
+  await waitFor(() => expect(asked().getAll("problem")).toEqual(["price"]));
+  await screen.findByText("2 of 4 invoices");
+});
+
+test("the last bar on Home stands for several problems", async () => {
+  reply("GET me", 200, MANAGER);
+  reply("GET documents", 200, list([listed()]));
+  open("/documents?type=invoice&problem=sums&problem=other");
   await screen.findByText("UB-7724");
-  expect(row("UB-7724").getByText("Matched, ready to clear")).toBeTruthy();
-  expect(row("PO-1").getAllByText("—")).toBeTruthy();
-  expect(document.body.textContent).not.toMatch(/approved/i);
-  reply("GET documents", 200, list([]));
-  await userEvent.selectOptions(screen.getByLabelText("Result"), "Mismatch");
-  await waitFor(() => expect(asked().get("outcome")).toBe("MISMATCH"));
-  expect(browser.url).toBe("/documents?outcome=MISMATCH");
+  expect(asked().getAll("problem")).toEqual(["sums", "other"]);
+  expect(screen.getByLabelText<HTMLSelectElement>("Problem").selectedOptions[0]!.textContent).toMatch(/Several/);
+});
+
+test("an old link still works, and its filter can be removed", async () => {
+  reply("GET me", 200, CLERK);
+  for (let n = 0; n < 3; n++) reply("GET documents", 200, list([listed()]));
+  open("/documents?type=invoice&status=failed&outcome=MISMATCH");
+  await screen.findByText("UB-7724");
+  expect([asked().get("status"), asked().get("outcome")]).toEqual(["failed", "MISMATCH"]);
+  await click("button", /^State: Couldn't be read/);
+  expect(browser.url).toBe("/documents?type=invoice&outcome=MISMATCH");
+  await click("button", /^Result: Mismatch/);
+  expect(browser.url).toBe("/documents?type=invoice");
 });
 
 test("the list asks again until a new invoice has its result", async () => {
@@ -63,7 +137,7 @@ test("the list asks again until a new invoice has its result", async () => {
   reply("GET documents", 200, list([listed({ created_at, outcome: "MATCHED" })]));
   open("/documents");
   await waitFor(
-    () => expect(screen.getAllByText("Matched, ready to clear")).toHaveLength(2), // and the filter
+    () => expect(screen.getByText("Matched, ready to clear")).toBeTruthy(),
     { timeout: 4000 },
   );
 });
@@ -96,13 +170,13 @@ test("an empty list says whether there are no documents, or none that match", as
   browser.go("/documents?q=nothing");
   await screen.findByText(/No document matches/);
   reply("GET documents", 200, list([listed()]));
-  await click("button", "Clear search and filters");
+  await click("button", "Clear filters");
   await screen.findByText("UB-7724");
 });
 
 test("the list updates while a document is being read, then stops asking", async () => {
   reply("GET me", 200, CLERK);
-  reply("GET documents", 200, list([listed({ status: "processing", document_number: null })]));
+  reply("GET documents", 200, list([listed({ status: "processing", document_number: null, outcome: null })]));
   reply("GET documents", 200, list([listed()]));
   open("/documents");
   await screen.findByText("Being read");
@@ -226,6 +300,7 @@ test("ready to clear and cleared look clearly different", async () => {
       listed({ id: "c", outcome: "MISMATCH", decision: "hold" }),
     ],
     next_cursor: null,
+    total: 3,
   });
   open("/documents");
   const ready = await screen.findByText("Matched, ready to clear", { selector: "span" });

@@ -6,7 +6,7 @@ import { useLayoutEffect } from "react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { afterEach, beforeEach, vi } from "vitest";
 import { App } from "./App";
-import { emails, linked } from "./fixtures";
+import { counts, emails, home, linked } from "./fixtures";
 import { makeQueryClient } from "./queryClient";
 
 export const CLERK = { id: "1", username: "clerk", display_name: "Asha Clerk", role: "clerk" };
@@ -27,8 +27,8 @@ function json(status: number, body?: unknown) {
 }
 
 /** Queue the server's next reply to a call such as "GET me". With none queued, the network fails.
- * Only what every read document or result asks for then has an answer: a confirmed vendor
- * without an address, and neither an explanation nor an email yet. */
+ * Only what every page of a kind asks for then has an answer: no invoices on Home, a confirmed
+ * vendor without an address, and neither an explanation nor an email yet. */
 export function respond(call: string, response: Reply) {
   (replies[call] ??= []).push(response);
 }
@@ -60,6 +60,9 @@ export function requests(call: string) {
 }
 
 const USUAL: Record<string, () => unknown> = {
+  "GET home": home,
+  "GET counts": counts,
+  "GET vendors": () => ({ items: [] }),
   "GET vendor": linked,
   "GET investigation": () => null,
   "GET emails": () => emails({ recipients: [] }),

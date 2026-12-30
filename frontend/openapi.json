@@ -240,6 +240,48 @@
         }
       }
     },
+    "/api/v1/home": {
+      "get": {
+        "tags": [
+          "home"
+        ],
+        "summary": "Get what waits for whom",
+        "description": "Every invoice has one next step, and each count is the length of the list that\n`GET /documents` gives with the same `step`, `acts`, `problem` or `sheet`.\n\nEverything counts for a role, not for one person: an invoice that waits for a Finance Manager\ncan still refuse you, for example because you corrected a value on it. `GET\n/documents/{id}/result` says so. A client app has no role, so its `oldest` is empty.",
+        "operationId": "get_home_api_v1_home_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/documents": {
       "post": {
         "tags": [
@@ -336,9 +378,49 @@
           "documents"
         ],
         "summary": "List and search",
-        "description": "Newest first. Search and filters cover every document, not only the current page.",
+        "description": "Search and filters work in any combination, and cover every document, not only the current\npage. 422 `invalid_cursor`: also for a cursor that belongs to another `sort`.",
         "operationId": "list_documents_api_v1_documents_get",
         "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Sort",
+              "description": "`vendor`: by name, A to Z, then the newest. No name comes last",
+              "default": "newest"
+            },
+            "description": "`vendor`: by name, A to Z, then the newest. No name comes last"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          },
           {
             "name": "q",
             "in": "query",
@@ -352,6 +434,29 @@
               "title": "Q"
             },
             "description": "Part of the document number, of the vendor name as printed, or of the linked vendor's name, in any case"
+          },
+          {
+            "name": "vendor_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "const": "none",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Documents linked to this vendor, however its name is printed. `none`: documents without a link",
+              "title": "Vendor Id"
+            },
+            "description": "Documents linked to this vendor, however its name is printed. `none`: documents without a link"
           },
           {
             "name": "doc_type",
@@ -404,33 +509,80 @@
             "description": "Only invoices whose newest result is this one"
           },
           {
-            "name": "cursor",
+            "name": "acts",
             "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "maxLength": 200
+                  "$ref": "#/components/schemas/Acts"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Cursor"
-            }
+              "description": "Only invoices whose turn it is",
+              "title": "Acts"
+            },
+            "description": "Only invoices whose turn it is"
           },
           {
-            "name": "limit",
+            "name": "step",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer",
-              "maximum": 100,
-              "minimum": 1,
-              "default": 25,
-              "title": "Limit"
-            }
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Step"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only invoices with this next step",
+              "title": "Step"
+            },
+            "description": "Only invoices with this next step"
+          },
+          {
+            "name": "problem",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoppedBy"
+                  },
+                  "maxItems": 20
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only invoices that this stops. Several: any of them",
+              "title": "Problem"
+            },
+            "description": "Only invoices that this stops. Several: any of them"
+          },
+          {
+            "name": "sheet",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Sheet"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only invoices whose last decision isn't in the Google Sheet: `needs_choice` until a person chooses, `not_written` until it can be written",
+              "title": "Sheet"
+            },
+            "description": "Only invoices whose last decision isn't in the Google Sheet: `needs_choice` until a person chooses, `not_written` until it can be written"
           }
         ],
         "responses": {
@@ -473,6 +625,265 @@
               }
             },
             "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/documents/counts": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Count what the list would show",
+        "description": "For the numbers beside the types and the steps. Each is the length of its list.",
+        "operationId": "count_documents_api_v1_documents_counts_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[^\\x00]*$",
+              "description": "Part of the document number, of the vendor name as printed, or of the linked vendor's name, in any case",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Part of the document number, of the vendor name as printed, or of the linked vendor's name, in any case"
+          },
+          {
+            "name": "vendor_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "const": "none",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Documents linked to this vendor, however its name is printed. `none`: documents without a link",
+              "title": "Vendor Id"
+            },
+            "description": "Documents linked to this vendor, however its name is printed. `none`: documents without a link"
+          },
+          {
+            "name": "doc_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DocumentType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Doc Type"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DocumentStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Outcome"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only invoices whose newest result is this one",
+              "title": "Outcome"
+            },
+            "description": "Only invoices whose newest result is this one"
+          },
+          {
+            "name": "acts",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Acts"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only invoices whose turn it is",
+              "title": "Acts"
+            },
+            "description": "Only invoices whose turn it is"
+          },
+          {
+            "name": "step",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Step"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only invoices with this next step",
+              "title": "Step"
+            },
+            "description": "Only invoices with this next step"
+          },
+          {
+            "name": "problem",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoppedBy"
+                  },
+                  "maxItems": 20
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only invoices that this stops. Several: any of them",
+              "title": "Problem"
+            },
+            "description": "Only invoices that this stops. Several: any of them"
+          },
+          {
+            "name": "sheet",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Sheet"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only invoices whose last decision isn't in the Google Sheet: `needs_choice` until a person chooses, `not_written` until it can be written",
+              "title": "Sheet"
+            },
+            "description": "Only invoices whose last decision isn't in the Google Sheet: `needs_choice` until a person chooses, `not_written` until it can be written"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/documents/vendors": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "List the vendors that have documents",
+        "description": "For the `vendor_id` filter: also vendors that nobody has confirmed, by name. To link a\ndocument, use `GET /vendors`.",
+        "operationId": "list_document_vendors_api_v1_documents_vendors_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorOptions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -3674,6 +4085,16 @@
         "title": "Action",
         "description": "What a person could do next. No code decides about the invoice, and there must never be one:\nnot approve, clear, reject, hold or pay. The words for each are ours (frontend/src/words.ts)."
       },
+      "Acts": {
+        "type": "string",
+        "enum": [
+          "ap_executive",
+          "finance_manager",
+          "supplier",
+          "nobody"
+        ],
+        "title": "Acts"
+      },
       "AskFirst": {
         "type": "string",
         "enum": [
@@ -3932,7 +4353,7 @@
               }
             ],
             "title": "Waiting For Supplier Since",
-            "description": "An email about this invoice went to the supplier then, the last one, and the case is still open."
+            "description": "An email about this invoice went to the supplier then, the last one, and the case is still open and the newest result doesn't match."
           }
         },
         "type": "object",
@@ -4360,6 +4781,37 @@
         ],
         "title": "CorrectionOut"
       },
+      "CountsOut": {
+        "properties": {
+          "all": {
+            "type": "integer",
+            "title": "All"
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/TypeCount"
+            },
+            "type": "array",
+            "title": "Types",
+            "description": "With the same `q` and `vendor_id`. Credit notes are only listed if there are any."
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepCount"
+            },
+            "type": "array",
+            "title": "Steps",
+            "description": "Of the invoices, after every filter except `acts` and `step`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "all",
+          "types",
+          "steps"
+        ],
+        "title": "CountsOut"
+      },
       "Credentials": {
         "properties": {
           "username": {
@@ -4775,13 +5227,19 @@
               }
             ],
             "title": "Next Cursor",
-            "description": "Send it back as `cursor`. Null on the last page."
+            "description": "Send it back as `cursor`, with the same `sort`. Null on the last page."
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many documents there are on all pages together."
           }
         },
         "type": "object",
         "required": [
           "items",
-          "next_cursor"
+          "next_cursor",
+          "total"
         ],
         "title": "DocumentList"
       },
@@ -5867,6 +6325,108 @@
         ],
         "title": "GoogleOut"
       },
+      "HomeOut": {
+        "properties": {
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total",
+            "description": "All invoices. The steps add up to it."
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StepCount"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps",
+            "description": "All ten, also with 0."
+          },
+          "problems": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProblemCount"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problems",
+            "description": "What stops invoices, the most frequent first. One invoice can have several."
+          },
+          "oldest": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ListedDocument"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest",
+            "description": "Up to five invoices that wait for your role, the oldest upload first."
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoppedOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Every invoice that is not being read, not unreadable, not ready to clear and not decided."
+          },
+          "sheet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SheetOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null if no Google Sheet is connected."
+          },
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            },
+            "type": "array",
+            "title": "Failed",
+            "description": "Parts that couldn't be loaded. They are null."
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "steps",
+          "problems",
+          "oldest",
+          "stopped",
+          "sheet",
+          "failed"
+        ],
+        "title": "HomeOut"
+      },
       "InvestigationOut": {
         "properties": {
           "id": {
@@ -6475,6 +7035,53 @@
             "format": "date-time",
             "title": "Created At"
           },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor",
+            "description": "The linked vendor's name, or else the printed one. The list is sorted by it."
+          },
+          "order_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Number",
+            "description": "The order that an invoice or a goods receipt names. Null for others."
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total",
+            "description": "The grand total of an invoice or an order. Null if it couldn't be read."
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
           "outcome": {
             "anyOf": [
               {
@@ -6496,6 +7103,39 @@
               }
             ],
             "description": "The last decision about an invoice. Null: nobody has decided yet."
+          },
+          "step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Step"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An invoice's next step. Null for other documents."
+          },
+          "acts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Acts"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose turn it is. It speaks of roles, not of a person."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoppedBy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The main reason why an invoice is stopped."
           }
         },
         "type": "object",
@@ -6511,8 +7151,15 @@
           "detected_type",
           "type_mismatch",
           "created_at",
+          "vendor",
+          "order_number",
+          "total",
+          "currency",
           "outcome",
-          "decision"
+          "decision",
+          "step",
+          "acts",
+          "problem"
         ],
         "title": "ListedDocument"
       },
@@ -6858,6 +7505,16 @@
           "keyword_only"
         ],
         "title": "Pack"
+      },
+      "Part": {
+        "type": "string",
+        "enum": [
+          "invoices",
+          "oldest",
+          "stopped",
+          "sheet"
+        ],
+        "title": "Part"
       },
       "PickerOut": {
         "properties": {
@@ -7265,6 +7922,29 @@
           "rows"
         ],
         "title": "Problem"
+      },
+      "ProblemCount": {
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/StoppedBy"
+            },
+            "type": "array",
+            "title": "Problems",
+            "description": "One kind. The last entry can have several: all that are left."
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "Stopped invoices with any of them. Each counts once."
+          }
+        },
+        "type": "object",
+        "required": [
+          "problems",
+          "count"
+        ],
+        "title": "ProblemCount"
       },
       "ReasonCode": {
         "type": "string",
@@ -7893,6 +8573,43 @@
         ],
         "title": "SettleIn"
       },
+      "Sheet": {
+        "type": "string",
+        "enum": [
+          "needs_choice",
+          "not_written"
+        ],
+        "title": "Sheet",
+        "description": "How far an invoice's last decision is on its way into the Google Sheet in use."
+      },
+      "SheetOut": {
+        "properties": {
+          "needs_choice": {
+            "type": "integer",
+            "title": "Needs Choice",
+            "description": "A person has changed or deleted something in the sheet."
+          },
+          "not_written": {
+            "type": "integer",
+            "title": "Not Written"
+          }
+        },
+        "type": "object",
+        "required": [
+          "needs_choice",
+          "not_written"
+        ],
+        "title": "SheetOut"
+      },
+      "Sort": {
+        "type": "string",
+        "enum": [
+          "newest",
+          "oldest",
+          "vendor"
+        ],
+        "title": "Sort"
+      },
       "SourceOut": {
         "properties": {
           "document_id": {
@@ -7918,6 +8635,93 @@
           "number"
         ],
         "title": "SourceOut"
+      },
+      "Step": {
+        "type": "string",
+        "enum": [
+          "check_values",
+          "clear",
+          "missing_document",
+          "unread",
+          "decide",
+          "confirm_vendor",
+          "on_hold",
+          "supplier",
+          "reading",
+          "decided"
+        ],
+        "title": "Step"
+      },
+      "StepCount": {
+        "properties": {
+          "step": {
+            "$ref": "#/components/schemas/Step"
+          },
+          "acts": {
+            "$ref": "#/components/schemas/Acts"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "acts",
+          "count"
+        ],
+        "title": "StepCount"
+      },
+      "StoppedBy": {
+        "type": "string",
+        "enum": [
+          "value",
+          "billed_above_accepted",
+          "billed_above_ordered",
+          "price",
+          "no_receipt",
+          "no_order",
+          "new_vendor",
+          "gst_rate",
+          "gst",
+          "duplicate",
+          "sums",
+          "extra_charge",
+          "line",
+          "document_type",
+          "other"
+        ],
+        "title": "StoppedBy",
+        "description": "What stops an invoice. One invoice can have several."
+      },
+      "StoppedOut": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/TotalOut"
+            },
+            "type": "array",
+            "title": "Totals",
+            "description": "What these invoices ask for, as printed on them. Not money saved."
+          },
+          "without_total": {
+            "type": "integer",
+            "title": "Without Total",
+            "description": "How many of them have no certain total or currency."
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "totals",
+          "without_total"
+        ],
+        "title": "StoppedOut"
       },
       "SuggestionOut": {
         "properties": {
@@ -8056,6 +8860,24 @@
         ],
         "title": "TemplateBecause"
       },
+      "TotalOut": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "amount"
+        ],
+        "title": "TotalOut"
+      },
       "TrackerOut": {
         "properties": {
           "spreadsheet_id": {
@@ -8144,6 +8966,23 @@
           "doc_type"
         ],
         "title": "TypeChoice"
+      },
+      "TypeCount": {
+        "properties": {
+          "doc_type": {
+            "$ref": "#/components/schemas/DocumentType"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "doc_type",
+          "count"
+        ],
+        "title": "TypeCount"
       },
       "UploadOut": {
         "properties": {
@@ -8431,6 +9270,49 @@
           "items"
         ],
         "title": "VendorList"
+      },
+      "VendorOption": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Null if no document printed a readable name."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "VendorOption"
+      },
+      "VendorOptions": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VendorOption"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "VendorOptions"
       },
       "VendorOut": {
         "properties": {

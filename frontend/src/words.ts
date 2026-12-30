@@ -32,9 +32,56 @@ export const A_TYPE: Record<Schemas["DetectedType"], string> = {
 export const STATUS: Record<Schemas["DocumentStatus"], Words> = {
   uploaded: { label: "Waiting to be read", tone: "blue" },
   processing: { label: "Being read", tone: "blue" },
-  extracted: { label: "Read", tone: "grey" },
-  needs_review: { label: "Needs review", tone: "amber" },
-  failed: { label: "Not read", tone: "red" },
+  extracted: { label: "Read", tone: "green" },
+  needs_review: { label: "Values to check", tone: "amber" },
+  failed: { label: "Couldn't be read", tone: "red" },
+};
+
+// ---- Who acts next (mizan.metrics) ----
+
+export const ACTS: Record<Schemas["Acts"], string> = {
+  ap_executive: ROLE.clerk,
+  finance_manager: ROLE.manager,
+  supplier: "Supplier",
+  nobody: "No action needed",
+};
+
+/** `one` and `many` go after "1 invoice" and "9 invoices". */
+export const STEP: Record<Schemas["Step"], Words & { one: string; many: string }> = {
+  check_values: { label: "Values to check", tone: "amber", one: "has a value to check", many: "have a value to check" },
+  clear: { label: "Ready to clear", tone: "green", one: "is ready to clear", many: "are ready to clear" },
+  missing_document: { label: "Order or receipt missing", tone: "grey", one: "has no order or receipt yet", many: "have no order or receipt yet" },
+  unread: { label: "Couldn't be read", tone: "red", one: "couldn't be read", many: "couldn't be read" },
+  decide: { label: "Needs a decision", tone: "red", one: "needs a decision", many: "need a decision" },
+  confirm_vendor: { label: "Vendor to confirm", tone: "amber", one: "is from a vendor to confirm", many: "are from a vendor to confirm" },
+  on_hold: { label: "On hold", tone: "grey", one: "is on hold", many: "are on hold" },
+  supplier: { label: "Waiting for an answer", tone: "blue", one: "waits for the supplier", many: "wait for the supplier" },
+  reading: { label: "Being read", tone: "blue", one: "is being read", many: "are being read" },
+  decided: { label: "Decided", tone: "grey", one: "is decided", many: "are decided" },
+};
+
+/** What stops an invoice. */
+export const STOPS: Record<Schemas["StoppedBy"], string> = {
+  value: "A value must be checked",
+  billed_above_accepted: "Billed more than accepted",
+  billed_above_ordered: "Billed more than ordered",
+  price: "Price differs from the order",
+  no_receipt: "No goods receipt yet",
+  no_order: "No order found",
+  new_vendor: "New vendor, not confirmed",
+  gst_rate: "GST rate differs from the order",
+  gst: "GST must be checked",
+  duplicate: "Possible duplicate",
+  sums: "The sums don't add up",
+  extra_charge: "A charge that isn't on the order",
+  line: "A line doesn't fit the order",
+  document_type: "Which type of document is it?",
+  other: "Other",
+};
+
+export const SHEET: Record<Schemas["Sheet"], string> = {
+  needs_choice: "Conflicts in the Google Sheet",
+  not_written: "Decisions not written to the Google Sheet yet",
 };
 
 export const VENDOR_STATUS: Record<Schemas["LinkStatus"], Words> = {
