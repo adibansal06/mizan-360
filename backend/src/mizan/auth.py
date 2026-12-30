@@ -23,10 +23,10 @@ from sqlalchemy.orm import Session
 from mizan import audit
 from mizan.config import Settings
 from mizan.db import Db, scope_to_org
-from mizan.errors import ApiError, error_responses
+from mizan.errors import ApiError, FieldProblem, error_responses
 from mizan.models import LoginAttempt, User, UserSession
 from mizan.policy import CLIENT_APP_PERMISSIONS, Permission, Role, is_allowed
-from mizan.security import keyed_hash, verify_password
+from mizan.security import hash_password, keyed_hash, verify_password
 
 SESSION_COOKIE = "mizan_session"
 CSRF_COOKIE = "mizan_csrf"
@@ -180,6 +180,14 @@ class Me(BaseModel):
     username: str
     display_name: str
     role: Role
+    can_change_password: bool = Field(description="False where the accounts are shared.")
+
+
+def _me(request: Request, user: User) -> Me:
+    return Me(
+        id=user.id, username=user.username, display_name=user.display_name, role=Role(user.role),
+        can_change_password=_settings(request).allow_password_change,
+    )  # fmt: skip
 
 
 def _recent_failures(db: Session, *conditions: ColumnElement[bool]) -> int:
@@ -191,55 +199,94 @@ def _recent_failures(db: Session, *conditions: ColumnElement[bool]) -> int:
     return count or 0
 
 
+@dataclass(frozen=True)
+class _Attempts:
+    """The wrong passwords for one username, from one address."""
+
+    user_key: str
+    address_key: str
+
+    def are_too_many(self, db: Session) -> bool:
+        same_user = LoginAttempt.username_key == self.user_key
+        same_address = LoginAttempt.address_key == self.address_key
+        return (
+            _recent_failures(db, same_user, same_address) >= MAX_FAILURES_PER_USER_AND_ADDRESS
+            or _recent_failures(db, same_address) >= MAX_FAILURES_PER_ADDRESS
+            or _recent_failures(db, same_user) >= MAX_FAILURES_PER_USER
+        )
+
+    def add_failure(self, db: Session) -> None:
+        db.add(LoginAttempt(username_key=self.user_key, address_key=self.address_key))
+
+    def forget(self, db: Session) -> None:
+        db.execute(
+            delete(LoginAttempt).where(
+                LoginAttempt.username_key == self.user_key,
+                LoginAttempt.address_key == self.address_key,
+            )
+        )
+
+
+def _lock_attempts(request: Request, db: Session, username: str) -> _Attempts:
+    """One attempt at a time per username and per address, so parallel guesses can't slip under a
+    limit. Always locking in this order means two of them can't wait for each other forever."""
+    user_key = _hash(request, "username", username)
+    address_key = _hash(request, "address", request.client.host if request.client else "")
+    for key in (user_key, address_key):
+        db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0))))
+    return _Attempts(user_key, address_key)
+
+
+def _too_many() -> ApiError:
+    return ApiError(
+        429,
+        "too_many_attempts",
+        "Too many failed logins. Try again in 15 minutes",
+        headers={"Retry-After": str(int(ATTEMPT_WINDOW.total_seconds()))},
+    )
+
+
 @router.post("/login", responses=error_responses(401, 403, 422, 429))
 def login(body: Credentials, request: Request, response: Response, db: Db) -> Me:
     if request.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site"):
         raise ApiError(403, "csrf_failed", "Log in from the Mizan page")
 
-    user_key = _hash(request, "username", body.username)
-    address_key = _hash(request, "address", request.client.host if request.client else "")
-
-    # One attempt at a time per username and per address, so parallel guesses can't slip under a
-    # limit. Always locking in this order means two logins can't wait for each other forever.
-    for key in (user_key, address_key):
-        db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0))))
+    attempts = _lock_attempts(request, db, body.username)
     db.execute(
         delete(LoginAttempt).where(LoginAttempt.attempted_at < func.now() - timedelta(days=1))
     )
     db.execute(delete(UserSession).where(UserSession.expires_at < func.now()))
 
     user = db.scalar(select(User).where(User.username == body.username))
-    same_user = LoginAttempt.username_key == user_key
-    same_address = LoginAttempt.address_key == address_key
     entity_id, org_id = (user.id, user.org_id) if user else (None, None)
 
-    if (
-        _recent_failures(db, same_user, same_address) >= MAX_FAILURES_PER_USER_AND_ADDRESS
-        or _recent_failures(db, same_address) >= MAX_FAILURES_PER_ADDRESS
-        or _recent_failures(db, same_user) >= MAX_FAILURES_PER_USER
-    ):
+    if attempts.are_too_many(db):
         audit.record(
             db, "auth.login_blocked", entity_type="user", entity_id=entity_id, org_id=org_id
         )
         db.commit()
-        raise ApiError(
-            429,
-            "too_many_attempts",
-            "Too many failed logins. Try again in 15 minutes",
-            headers={"Retry-After": str(int(ATTEMPT_WINDOW.total_seconds()))},
-        )
+        raise _too_many()
 
     password_ok = verify_password(body.password, user.password_hash if user else None)
     if user is None or not password_ok or not user.is_active:
-        db.add(LoginAttempt(username_key=user_key, address_key=address_key))
+        attempts.add_failure(db)
         audit.record(
             db, "auth.login_failed", entity_type="user", entity_id=entity_id, org_id=org_id
         )
         db.commit()
         raise ApiError(401, "invalid_credentials", "Wrong username or password")
 
-    db.execute(delete(LoginAttempt).where(same_user, same_address))
+    attempts.forget(db)
     _delete_session(request, db)  # a new login never reuses an old session
+    token = _start_session(request, db, user)
+    audit.record(db, "auth.login", entity_type="user", entity_id=user.id, org_id=org_id, actor=user)
+    me = _me(request, user)
+    db.commit()
+    _set_cookies(request, response, token)
+    return me
+
+
+def _start_session(request: Request, db: Session, user: User) -> str:
     token = secrets.token_urlsafe(32)
     db.add(
         UserSession(
@@ -248,10 +295,10 @@ def login(body: Credentials, request: Request, response: Response, db: Db) -> Me
             expires_at=func.now() + SESSION_LIFETIME,
         )
     )
-    audit.record(db, "auth.login", entity_type="user", entity_id=user.id, org_id=org_id, actor=user)
-    me = Me.model_validate(user)
-    db.commit()
+    return token
 
+
+def _set_cookies(request: Request, response: Response, token: str) -> None:
     for name, value, http_only in (
         (SESSION_COOKIE, token, True),
         (CSRF_COOKIE, _hash(request, "csrf", token), False),  # the frontend reads this one
@@ -264,7 +311,6 @@ def login(body: Credentials, request: Request, response: Response, db: Db) -> Me
             secure=_settings(request).app_env == "demo",  # local development is plain http
             samesite="lax",
         )
-    return me
 
 
 @router.post("/logout", status_code=204, responses=error_responses(401, 403))
@@ -279,8 +325,76 @@ def logout(request: Request, response: Response, db: Db, user: CurrentUser) -> N
 
 
 @router.get("/me", responses=error_responses(401, 403))
-def me(user: CurrentUser) -> Me:
-    return Me.model_validate(user)
+def me(request: Request, user: CurrentUser) -> Me:
+    return _me(request, user)
+
+
+class PasswordIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(
+        min_length=12,
+        max_length=200,
+        description="Saved exactly as sent. Neither the present one nor the username.",
+    )
+
+
+@router.post(
+    "/password",
+    summary="Change your own password",
+    responses=error_responses(401, 403, 422, 429),
+)
+def change_password(
+    body: PasswordIn, request: Request, response: Response, db: Db, user: CurrentUser
+) -> Me:
+    """Only a logged-in person. This session goes on with new cookies, and every other session of
+    this person ends. Wrong present passwords count towards the limits of the login.
+
+    403: `wrong_password` · `shared_account` (a public demo, where it can't be changed). 422
+    `invalid_password`: `same_as_now` or `is_the_username`.
+    """
+    if not _settings(request).allow_password_change:
+        raise ApiError(
+            403, "shared_account",
+            "These demo accounts are shared, so their password can't be changed here.",
+        )  # fmt: skip
+    attempts = _lock_attempts(request, db, user.username)
+    _user_from_cookie(request, db)  # another change may have ended this session while we waited
+    db.refresh(user)
+
+    def note(action: str) -> None:  # never what was typed, and not how long it is either
+        audit.record(
+            db, action, entity_type="user", entity_id=user.id, org_id=user.org_id, actor=user
+        )
+
+    if attempts.are_too_many(db):
+        note("auth.password_change_blocked")
+        db.commit()
+        raise _too_many()
+    if not verify_password(body.current_password, user.password_hash):
+        attempts.add_failure(db)
+        note("auth.password_change_failed")
+        db.commit()
+        raise ApiError(403, "wrong_password", "The present password isn't right")
+    problem = (
+        "same_as_now" if body.new_password == body.current_password
+        else "is_the_username" if body.new_password.casefold() == user.username.casefold()
+        else None
+    )  # fmt: skip
+    if problem:
+        details = [FieldProblem(field="new_password", problem=problem)]
+        raise ApiError(422, "invalid_password", "Choose another new password", None, details)
+
+    attempts.forget(db)
+    user.password_hash = hash_password(body.new_password)
+    db.execute(delete(UserSession).where(UserSession.user_id == user.id))  # this one too
+    token = _start_session(request, db, user)
+    note("auth.password_changed")
+    shown = _me(request, user)
+    db.commit()
+    _set_cookies(request, response, token)
+    return shown
 
 
 def _delete_session(request: Request, db: Session) -> None:

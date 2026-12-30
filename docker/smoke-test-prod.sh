@@ -75,7 +75,8 @@ remove_stack # left over from a run that was killed
 step "The production defaults are still in the file"
 defaults=$(unset HTTP_PORT HTTPS_PORT EDGE_PREFIX && compose config)
 for expected in 'published: "80"' 'published: "443"' 'subnet: 172.30.0.0/24' \
-  'ipv4_address: 172.30.0.10' 'FORWARDED_ALLOW_IPS: 172.30.0.10'; do
+  'ipv4_address: 172.30.0.10' 'FORWARDED_ALLOW_IPS: 172.30.0.10' \
+  'ALLOW_PASSWORD_CHANGE: "false"'; do
   [[ $defaults == *"$expected"* ]] || fail "missing: $expected"
 done
 [[ $defaults != *host_ip* ]] || fail "a port is bound to one address only"

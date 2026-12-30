@@ -39,6 +39,16 @@ export function useLogin() {
   });
 }
 
+export function useChangePassword() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: components["schemas"]["PasswordIn"]) =>
+      unwrap(api.POST("/api/v1/auth/password", { body })),
+    onSuccess: (me) => queryClient.setQueryData<Session>(ME, me), // the same person goes on
+    gcTime: 0,
+  });
+}
+
 export function useLogout() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();

@@ -43,7 +43,7 @@ from mizan.policy import CLIENT_APP_PERMISSIONS, Permission, Role, is_allowed
 from mizan.policy_config import DEFAULT_POLICY
 from mizan.reconciliation import runs
 from mizan.tracker import layout_of
-from tests.conftest import as_app, csrf, log_in
+from tests.conftest import PASSWORD, as_app, csrf, log_in
 from tests.google import ACCOUNT, REFRESH_TOKEN, FakeGoogle
 from tests.pdfs import make_pdf
 from tests.sheet import ADDED, FILE, HEADERS
@@ -109,6 +109,11 @@ HEALTH = {("get", "/healthz"), ("get", "/readyz")}
 ROUTES = {
     ("get", "/api/v1/auth/me"): Access(frozenset(Role), apps=False),
     ("post", "/api/v1/auth/logout"): Access(frozenset(Role), apps=False),
+    ("post", "/api/v1/auth/password"): Access(
+        frozenset(Role),
+        apps=False,
+        body={"current_password": PASSWORD, "new_password": "another long password"},
+    ),
     ("get", "/api/v1/users"): Access(frozenset({ADMIN}), apps=False),
     ("post", "/api/v1/documents"): Access(UPLOADERS, apps=True, form=True),
     ("get", "/api/v1/documents"): Access(frozenset(Role), apps=True),

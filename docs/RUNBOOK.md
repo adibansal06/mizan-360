@@ -274,6 +274,8 @@ For the owner, use `\password mizan` and `OWNER_DB_PASSWORD`. Changing `SECRET_K
 
 `DEMO_PASSWORD` is used only when the seed creates the users. Changing it later doesn't change existing users.
 
+**A person's own password** is changed under Settings, "Your account". On the public site this is off (`ALLOW_PASSWORD_CHANGE` is false in `docker-compose.prod.yml`), because its accounts are shared. A forgotten password and new users aren't built: there is no reset by email and no page to add a user.
+
 ## Logs
 ```
 docker compose ps

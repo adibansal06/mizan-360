@@ -89,6 +89,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change your own password
+         * @description Only a logged-in person. This session goes on with new cookies, and every other session of
+         *     this person ends. Wrong present passwords count towards the limits of the login.
+         *
+         *     403: `wrong_password` · `shared_account` (a public demo, where it can't be changed). 422
+         *     `invalid_password`: `same_as_now` or `is_the_username`.
+         */
+        post: operations["change_password_api_v1_auth_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -2405,6 +2429,11 @@ export interface components {
             /** Display Name */
             display_name: string;
             role: components["schemas"]["Role"];
+            /**
+             * Can Change Password
+             * @description False where the accounts are shared.
+             */
+            can_change_password: boolean;
         };
         /** Missing */
         Missing: {
@@ -2470,6 +2499,16 @@ export interface components {
          * @enum {string}
          */
         Part: "invoices" | "oldest" | "stopped" | "sheet";
+        /** PasswordIn */
+        PasswordIn: {
+            /** Current Password */
+            current_password: string;
+            /**
+             * New Password
+             * @description Saved exactly as sent. Neither the present one nor the username.
+             */
+            new_password: string;
+        };
         /** PickerOut */
         PickerOut: {
             /**
@@ -3428,6 +3467,66 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    change_password_api_v1_auth_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

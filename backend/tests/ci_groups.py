@@ -30,6 +30,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "test_logging.py",
         "test_history.py",
         "test_metrics.py",
+        "test_password.py",
         "test_migrations.py",
         "test_openapi.py",
         "test_outcomes.py",

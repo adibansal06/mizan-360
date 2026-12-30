@@ -43,6 +43,7 @@ def test_every_declared_error_uses_our_format(spec: dict[str, Any]) -> None:
     [
         ("/api/v1/auth/login", "post", {"401", "403", "422", "429"}),
         ("/api/v1/auth/logout", "post", {"401", "403"}),
+        ("/api/v1/auth/password", "post", {"401", "403", "422", "429"}),
         ("/api/v1/auth/me", "get", {"401", "403"}),
         ("/api/v1/users", "get", {"401", "403"}),
         ("/api/v1/documents", "post", {"401", "403", "413", "415", "422"}),

@@ -55,6 +55,9 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
               Integrations
             </MenuLink>
           )}
+          <MenuLink to="/settings" icon="settings" isFolded={isFolded}>
+            Settings
+          </MenuLink>
         </nav>
         <div className="ml-auto flex items-center gap-2.5 md:mt-auto md:ml-0 md:flex-col md:items-stretch md:gap-1.5 md:pt-4">
           <div className="hidden items-center gap-2.75 border-t border-line px-1.5 pt-4 pb-2 md:flex folded:justify-center folded:px-0">

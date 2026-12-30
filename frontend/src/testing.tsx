@@ -9,9 +9,9 @@ import { App } from "./App";
 import { counts, emails, home, linked } from "./fixtures";
 import { makeQueryClient } from "./queryClient";
 
-export const CLERK = { id: "1", username: "clerk", display_name: "Asha Clerk", role: "clerk" };
-export const MANAGER = { id: "2", username: "manager", display_name: "Ravi Manager", role: "manager" };
-export const ADMIN = { id: "3", username: "admin", display_name: "Nila Admin", role: "admin" };
+export const CLERK = { id: "1", username: "clerk", display_name: "Asha Clerk", role: "clerk", can_change_password: true };
+export const MANAGER = { id: "2", username: "manager", display_name: "Ravi Manager", role: "manager", can_change_password: true };
+export const ADMIN = { id: "3", username: "admin", display_name: "Nila Admin", role: "admin", can_change_password: true };
 
 configure({ asyncUtilTimeout: 3000 }); // a failed query waits a second before its retry
 

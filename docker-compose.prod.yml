@@ -28,6 +28,7 @@ services:
   api:
     environment:
       <<: *prod-app
+      ALLOW_PASSWORD_CHANGE: "false" # the demo accounts are shared
       FORWARDED_ALLOW_IPS: ${EDGE_PREFIX:-172.30.0}.10 # Caddy only; uvicorn reads this variable
     ports: !reset []
     networks: [default, edge]
