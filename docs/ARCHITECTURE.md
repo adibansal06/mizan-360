@@ -195,7 +195,7 @@ flowchart TD
 | Reconciliation run | `pending → completed` (immutable after) ; newest run per invoice = current | Runs are never edited; re-reconcile creates a new run |
 | Exception (case) | `open → investigating → awaiting_vendor → decided` / `superseded` / `withdrawn` (Restore opens it again, ADR-031) | `decided` only via an approval record |
 | Approval decision | `approve_as_invoiced` / `approve_with_adjustment` / `hold` / `reject` | Anyone who corrected a critical field can't approve (separation of duties); an adjustment needs a human-entered amount, reason code and basis (F6) |
-| Email | `draft → confirmed → sending → sent` / `failed` / `unknown` | `sending` only from `confirmed`, with matching body hash |
+| Email | `writing → draft → confirmed → queued → sending → sent` / `failed` / `unknown` | Everything after `draft` needs the confirmed recipient, text and hash. `unknown` ends only by a person. `queued`: a person has pressed Send, and Gmail wasn't called yet |
 | Sheet sync record | `queued → writing → written` / `failed` | Only from a `decided` approval |
 
 *Why it matters in interview:* most financial-software bugs are illegal state jumps (paying a held invoice, sending an unconfirmed email). Making the states explicit makes them testable.
@@ -302,7 +302,7 @@ The permission table is in `docs/RECONCILIATION_POLICY.md` §6.
 | LLM | 60s extraction / 30s interactive | timeout, 429, 5xx |
 | Embeddings | 20s | timeout, 429, 5xx |
 | Sheets | 15s | timeout, 429, 5xx |
-| Gmail send | 15s | only connection errors before sending (see F10) |
+| Gmail send | 20s | never by itself (see F10) |
 | OAuth token refresh | 10s | timeout, 5xx |
 | Webhook (Day 9) | 10s | timeout, 429, 5xx |
 
@@ -678,15 +678,18 @@ A claim that fails is never shown as a fact. It stands in a closed list, "Left o
 - **Provider [D/M]:** Gmail API `users.messages.send` with OAuth scope `gmail.send` (verified **sensitive**, send-only, no mailbox read access), sharing the Google connection with Sheets. Testing-mode limits from F11 apply (test users only, 7-day refresh tokens).
   - *Alternatives:* SMTP with an app password (weaker auth story, credentials-like secret); Resend/Postmark/SendGrid (API key, needs a verified sender domain **[V]**).
   - Gmail gives a real OAuth integration with a system the user already uses.
-- **Draft generation:** the LLM receives the structured discrepancy payload (vendor name, document numbers, compared values, rule explanation), plus the active vendor communication SOP, for wording and content rules only. It never receives raw text from a supplier's document; the SOP is text we wrote. This contains prompt injection. Output schema `{subject, body}`. Then a numeric check: every number in the body must exist in the payload (the case data); a number that is only in the SOP doesn't count.
-- **Review → confirm → send:**
-  - The user edits recipient (default = vendor's verified contact), subject and body.
-  - `POST /emails/{id}/confirm` stores `body_sha256`.
-  - `POST /emails/{id}/send` requires the same hash, plus Idempotency-Key.
-  - Header injection guard: recipient validated as one address, CR/LF rejected in subject.
-- **Misdirection guards:** non-production **recipient allow-list** (only test inboxes can receive); a warning when the recipient domain ≠ the vendor's known email domain.
-- **Retry semantics [D]:** if the request fails before reaching Google (DNS/connect error) → retry. If it times out *after* sending → status `unknown`, no automatic retry (Gmail has no idempotency key; a retry could double-send). The user checks Sent mail and resolves it. Store `provider_message_id`, thread id, recipient, hash, case/investigation id, status in `email_messages` + audit.
-- Sending never changes approval state.
+- **As built on Day 7 (30 Dec 2026; it replaces the first design where they differ).** Code: `mizan/emails/`, `vendor_emails.py`, `vendor_contacts.py`; tables: migration 0021.
+- **The address:** only a Finance Manager adds or removes one, for a confirmed vendor (`vendor_contacts`). An address on a document is never taken over. A person chooses the recipient from this list and can't type another. `EMAIL_ALLOWED_RECIPIENTS` names the exact addresses that an installation may send to, everywhere, also in production; empty means none.
+- **What it is about is decided by code** (`emails/facts.py`), from the newest result and the tables of the vendor communication SOP: the reasons that the vendor can solve, with both sides and their numbers, a proposed request (explain or corrected invoice; a person may also choose a credit note), and whom to ask here first. No draft is offered while the vendor isn't confirmed, the order isn't found, or only our own team can solve it. An invoice that prints no order number at all, or a value that can be read in two ways, is a question for the vendor.
+- **Nothing that a supplier wrote freely gets in:** the item's description comes from our order, a charge gets a word from a fixed list, and an invoice number or a unit is used only if it looks like one.
+- **The draft** (`emails/write.py`): code writes the subject, the greeting, the facts, a reference such as `MZ-7F3K2` and the closing. The AI writes only the text between, and gets neither the vendor's name nor an address. The program refuses a text with a number, date or document number that isn't in the case, bank details, a link, blame, any word about approving, rejecting or paying, or another request than the chosen one. After a second refusal, or if the AI is down or its budget is used up, code's own text is used: "Standard template used" (G15). The worker writes the draft (job `email_draft`), because only the worker has the AI key.
+- **What the check can't prove:** that a sentence means the same as the facts. That's why the facts stand below it, and a person reads the whole email.
+- **A person's changes** are checked too. A number that isn't in the case is only a warning, but it must be ticked.
+- **Confirm, then send:** confirming stores a SHA-256 over recipient, subject and the whole body, which the person has just seen. Any change makes it a draft again. Sending needs the same hash, and is refused if the result is out of date, the address was removed or isn't allowed, or Google isn't connected. The worker asks all of this again just before it sends. A withdrawn invoice must be refused there too, once withdrawing is built (ADR-031).
+- **At most once** (job `email_send`): `sending` is saved before Gmail is called. If the connection never opened: `failed`, and a person may send again. Anything else, also a refusal by Google, a crash or a job found at `sending`: `unknown`. Mizan never sends that one again by itself. A person looks for the reference in the Sent folder and says whether it was sent; both answers are in the audit. A second email about the same result must be asked for.
+- **The message** is plain text to exactly one address, without copies or attachments. A line break in the subject is refused by the API, the database and the mail library. Address, subject and text are never logged or put into the audit.
+- Sending changes neither the result nor a decision. The case then says "Waiting for the supplier since …", which is read from the last sent email.
+- **Measured** (`eval/email_draft.py`, prompt v1, Gemini Flash-Lite; 12 synthetic cases with perfect readings, so a small and easy set): the whole checklist of PRODUCT_REQUIREMENTS §4 is right in 8 of 8 dev cases and 4 of 4 kept apart. Most of that is code's work, because code writes the facts. In all 12, the AI's own sentences also named the problem and both sides. Our own text never had to step in; one first text was refused, because the AI took the `060` of an item code for a quantity. Weak: for an invoice without an order number the AI asked to "explain this discrepancy" and not for the number.
 - **[C]** No reply tracking, single provider, plain text only.
 - **Tests:** send without confirm → 409; stale hash → 409; allow-list enforced; header injection rejected; timeout → `unknown` and no retry; fake Gmail client; one live send to a test inbox recorded as evidence.
 - **Explain:** why email is not idempotent and what that does to retry design; why the drafter never sees raw documents.

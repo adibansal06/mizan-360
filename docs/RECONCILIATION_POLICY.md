@@ -142,6 +142,7 @@ For a wrong upload: an invoice, PO, GRN or credit note that should not be in Miz
 | Hold or reject **any** invoice, also one that matches | — | ✓ | — |
 | Change policy settings | — | ✓ | ✓ |
 | Confirm and send a vendor email | ✓ | ✓ | — |
+| Add or remove a vendor's email address | — | ✓ | — |
 
 **Client apps (API keys)** can do none of the actions above except request an investigation. They can also upload documents and read results. Corrections, withdrawals, decisions, emails and settings always need a logged-in person (ADR-025).
 

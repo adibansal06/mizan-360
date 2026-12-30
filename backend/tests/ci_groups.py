@@ -44,6 +44,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "test_damage_header.py",
         "test_dataset.py",
         "test_email_text.py",
+        "test_email_eval.py",
         "test_embeddings.py",
         "test_every_rule.py",
         "test_external.py",

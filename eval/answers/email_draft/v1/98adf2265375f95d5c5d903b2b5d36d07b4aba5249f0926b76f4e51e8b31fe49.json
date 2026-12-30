@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"text\": \"We are writing regarding invoice NCT-20891 and purchase order NIS-PO-2365. The tax on the invoice is listed as IGST for a supply within one state, whereas the expected tax for this kind of supply is CGST and SGST. All the comparison details are listed below. Please provide a corrected invoice.\"\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 526,
+ "output_tokens": 80,
+ "stored": false,
+ "cached_tokens": null
+}

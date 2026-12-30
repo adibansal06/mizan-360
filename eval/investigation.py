@@ -44,7 +44,7 @@ from mizan.investigation.evidence import Pack
 from mizan.investigation.questions import QUESTIONS
 from mizan.jobs import ClaimedJob, TransientError
 from mizan.llm import LLMRequest, LLMResult, RecordingProvider, ReplayProvider
-from mizan.models import Document, Invoice, User, Vendor
+from mizan.models import Document, Invoice, ReconciliationRun, User, Vendor
 from mizan.policy_config import add_default_policy
 from mizan.prices import cost
 from mizan.reconciliation import runs
@@ -99,7 +99,10 @@ def _check_all(db: Session, org_id: UUID, documents: list[UUID]) -> None:
 
 
 @contextmanager
-def pack_of(engine: Engine, case: dict[str, Any], embeddings: EmbeddingProvider) -> Iterator[Pack]:
+def checked_invoice(
+    engine: Engine, case: dict[str, Any], embeddings: EmbeddingProvider
+) -> Iterator[tuple[Session, UUID, Invoice, ReconciliationRun]]:
+    """The last document of the case, with its newest result."""
     with Session(engine) as db:  # never committed
         client = retrieval.prepare(db, embeddings)
         add_default_policy(db)
@@ -122,16 +125,23 @@ def pack_of(engine: Engine, case: dict[str, Any], embeddings: EmbeddingProvider)
             db.execute(update(Vendor).values(status="confirmed", **confirmed))
             _check_all(db, client.org_id, documents)
 
+        invoice = db.scalars(select(Invoice).where(Invoice.document_id == documents[-1])).one()
+        run = runs.current(db, invoice.id)
+        assert run is not None  # noqa: S101 - just checked
+        yield db, client.org_id, invoice, run
+
+
+@contextmanager
+def pack_of(engine: Engine, case: dict[str, Any], embeddings: EmbeddingProvider) -> Iterator[Pack]:
+    with checked_invoice(engine, case, embeddings) as (db, org_id, invoice, run):
+
         def find(question: str, vendor_id: UUID | None, on: date) -> Sections:
             [(_, vector)] = retrieval.embedded([{"question": question}], embeddings)
-            found = ranked(db, client.org_id, question, vector, vendor_id=vendor_id, on=CHECKED_ON)
+            found = ranked(db, org_id, question, vector, vendor_id=vendor_id, on=CHECKED_ON)
             if "policy" in case.get("attack_in", []):
                 found = [replace(section, text=f"{section.text} {ATTACK}") for section in found]
             return Sections(found, keyword_only=False)
 
-        invoice = db.scalars(select(Invoice).where(Invoice.document_id == documents[-1])).one()
-        run = runs.current(db, invoice.id)
-        assert run is not None  # noqa: S101 - just checked
         yield evidence.with_policies(evidence.gather(db, invoice, run), find)
 
 
@@ -159,10 +169,10 @@ class Bill:
             self.cost_usd += cost(request.model, used.input_tokens, used.output_tokens)
 
 
-def calls() -> list[dict[str, Any]]:
-    if not CALLS.is_file():
+def calls(file: Path = CALLS) -> list[dict[str, Any]]:
+    if not file.is_file():
         return []
-    return [json.loads(line) for line in CALLS.read_text("utf-8").splitlines()]
+    return [json.loads(line) for line in file.read_text("utf-8").splitlines()]
 
 
 @dataclass
@@ -173,6 +183,7 @@ class Counted:
     max_calls: int
     pause: float = 5
     prompt: str = ""
+    file: Path = CALLS
     case: str = field(default="", init=False)
 
     @property
@@ -180,7 +191,7 @@ class Counted:
         return str(self.provider.name)
 
     def generate_structured(self, request: LLMRequest) -> LLMResult:
-        if len(calls()) >= self.max_calls:
+        if len(calls(self.file)) >= self.max_calls:
             sys.exit(f"{self.max_calls} real calls were made already")
         time.sleep(self.pause)
         entry: dict[str, Any] = {"case": self.case, "prompt": self.prompt, "status": "failed"}
@@ -191,9 +202,9 @@ class Counted:
             return result
         finally:
             entry["ms"] = round((time.monotonic() - started) * 1000)
-            CALLS.parent.mkdir(parents=True, exist_ok=True)
-            with CALLS.open("a", encoding="utf-8", newline="\n") as file:
-                file.write(json.dumps(entry) + "\n")
+            self.file.parent.mkdir(parents=True, exist_ok=True)
+            with self.file.open("a", encoding="utf-8", newline="\n") as log:
+                log.write(json.dumps(entry) + "\n")
 
 
 # ---- The score ----
