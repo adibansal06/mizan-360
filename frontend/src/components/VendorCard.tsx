@@ -14,6 +14,7 @@ import {
 } from "../documents";
 import { moment } from "../format";
 import { BECAUSE, VENDOR_STATUS } from "../words";
+import { Contacts } from "./Contacts";
 import { ErrorText, Loaded } from "./states";
 import { Badge, Button, Card, INPUT, Notice } from "./ui";
 
@@ -77,6 +78,9 @@ function Details({ document, link, me }: { document: Document; link: Link; me: M
         <Badge {...VENDOR_STATUS[link.status]} />
       </p>
       {vendor && <Origin link={link} />}
+      {vendor?.status === "confirmed" && (
+        <Contacts vendor_id={vendor.id} document_id={document.id} me={me} />
+      )}
 
       {suggestions.map(({ vendor: suggested, because }, n) => (
         <div key={suggested.id} className="space-y-3">

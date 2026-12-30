@@ -281,6 +281,11 @@ def undecided_invoices(db: Session, numbers: Collection[str | None]) -> Sequence
     ).all()
 
 
+def is_decided(db: Session, invoice: Invoice) -> bool:
+    """Then it is never checked again. A hold isn't a final decision."""
+    return bool(db.scalar(select(exists().where(Invoice.id == invoice.id, _decided()))))
+
+
 def _decided() -> Any:
     return exists().where(Approval.invoice_id == Invoice.id, Approval.decision != "hold")
 

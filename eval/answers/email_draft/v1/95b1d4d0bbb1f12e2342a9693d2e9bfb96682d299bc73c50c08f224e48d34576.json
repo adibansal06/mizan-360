@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"text\": \"On invoice PMC/00217 and purchase order NIS-PO-2341, line 1 for quarterly maintenance of air compressor with item code SV-AMC-CMP shows a unit price of ₹8,925.00 on the invoice while purchase order NIS-PO-2341 states ₹8,500.00, resulting in a difference for each unit of ₹425.00. The full details are provided below. Please provide a corrected invoice.\"\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 554,
+ "output_tokens": 115,
+ "stored": false,
+ "cached_tokens": null
+}

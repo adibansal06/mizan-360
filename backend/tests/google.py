@@ -98,10 +98,17 @@ class FakeGoogle:
                 return "token.revoke", form
             is_code = form["grant_type"] == "authorization_code"
             return ("token.exchange" if is_code else "token.refresh"), form
+        if url.netloc == "gmail.googleapis.com":
+            assert (request.method, url.path) == ("POST", "/gmail/v1/users/me/messages/send")
+            return "gmail.send", json.loads(request.content)
         assert url.netloc == "sheets.googleapis.com", url.netloc
         return self.sheets.what(request)
 
     def _do(self, operation: str, sent: dict[str, Any], request: httpx2.Request) -> httpx2.Response:
+        if operation == "gmail.send":
+            if request.headers["Authorization"] != f"Bearer {ACCESS_TOKEN}" or self.is_withdrawn:
+                return httpx2.Response(401, json={"error": {"status": "UNAUTHENTICATED"}})
+            return httpx2.Response(200, json={"id": "gmail-1", "threadId": "gmail-1"})
         if operation.startswith("sheets."):
             if request.headers["Authorization"] != f"Bearer {ACCESS_TOKEN}" or self.is_withdrawn:
                 return httpx2.Response(401, json={"error": {"status": "UNAUTHENTICATED"}})

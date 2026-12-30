@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"text\": \"We are writing regarding invoice DE/P/2290 and purchase order NIS-PO-2356. On line 1 for item EL-MCB-32, the quantity on this invoice is 48, while the quantity accepted on goods receipt GRN-5163 is 40. Further details are provided below. Please send a corrected invoice.\"\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 558,
+ "output_tokens": 89,
+ "stored": false,
+ "cached_tokens": null
+}

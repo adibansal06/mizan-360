@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"text\": \"We are writing regarding invoice MCS-0452 and purchase order NIS-PO-2364. The invoice includes a delivery charge of ₹350.00, whereas purchase order NIS-PO-2364 does not list a delivery charge on any line. All details are provided below. Please explain this difference.\"\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 520,
+ "output_tokens": 79,
+ "stored": false,
+ "cached_tokens": null
+}

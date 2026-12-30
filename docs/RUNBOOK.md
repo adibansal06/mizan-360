@@ -137,6 +137,8 @@ Old images fill the disk: check with `df -h`, and clean up with `docker image pr
 
 **For the version with the policy search (Day 7, migration 0018), start the new worker first**, because it adds a job type (`embed_policy`): use the two lines above. The api now gets `GEMINI_API_KEY` too. This update hasn't been tried on the server yet. Then load the policies, see below.
 
+**The version with the vendor email (Day 7, migration 0021) adds the job types `email_draft` and `email_send`, so the new worker first here too.** This update hasn't been tried on the server yet.
+
 ## Policies
 The search finds nothing until the documents are loaded. On a computer, from `backend/`, with the migrations done, the demo users created and the worker running:
 ```
@@ -156,7 +158,7 @@ To show the fallback on a computer, start the api with `MIZAN_FAULT=embedding:50
 Mizan works without this. The Integrations page then says that Google isn't set up, and names the missing settings.
 
 **Once, in the Google Cloud project** (console.cloud.google.com):
-1. **APIs & Services → Library:** enable the **Google Sheets API** and the **Google Picker API**.
+1. **APIs & Services → Library:** enable the **Google Sheets API**, the **Google Picker API** and the **Gmail API** (for the vendor email).
 2. **Google Auth Platform → Audience:** external, publishing status **Testing**, and add the Google account that you will connect as a **test user**.
 3. **Google Auth Platform → Data access:** add `openid`, `.../auth/userinfo.email`, `.../auth/drive.file` and `.../auth/gmail.send`, nothing more.
 4. **Google Auth Platform → Clients:** a client of type **Web application**. The authorised redirect URI must be exactly `GOOGLE_OAUTH_REDIRECT_URI`.
@@ -181,6 +183,26 @@ Then start the api **and** the worker again: `docker compose up -d --wait api wo
 **If `TOKEN_ENCRYPTION_KEY` changes or is lost,** the stored permission can't be read any more: connect again. Keep the key in the password manager. A database backup without it gives nobody access to Google.
 
 **Many decisions at once:** Google allows 60 reads and 60 writes a minute for one account, and Mizan needs two reads and one write for each decision. If some end as failed, wait a minute and press the button again.
+
+## Vendor email
+Mizan sends from the Google account that is connected on the Integrations page, and only after a person has confirmed the email. It can send, but can't read that mailbox.
+
+| Setting in `.env` | Value |
+|---|---|
+| `EMAIL_ALLOWED_RECIPIENTS` | The only addresses that an email may go to: exact ones, separated by commas. Empty: nothing can be sent |
+
+It replaces `EMAIL_RECIPIENT_ALLOWLIST`, which was never used. After a change, start the api **and** the worker again: `docker compose up -d --wait api worker`.
+
+**Try it once, with your own second inbox:**
+1. Google Cloud, **APIs & Services → Library:** enable the **Gmail API**.
+2. In `.env`: `EMAIL_ALLOWED_RECIPIENTS=` and an inbox of your own. Not a supplier's address. Start the api and the worker again.
+3. As the admin, **Integrations:** Google must be "Connected". If not, connect it and leave every box ticked.
+4. As the Finance Manager, open the result of an invoice with a difference, such as D04. On the card **Vendor**, confirm the vendor, then add the same inbox under **Email addresses**. Wait for the new result.
+5. On the card **Vendor email**: **Draft an email**, read it, **Check the email**, read the exact email and the address, and press **Send now**.
+6. It must say "Sent to …". Look into the inbox, and for the reference (`MZ-…`) in the Sent folder of the connected account.
+7. Afterwards, empty the setting again if nothing more may go out.
+
+**"We don't know whether this email was sent":** look for the reference in the Sent folder of the connected account, then press **It was sent** or **It wasn't sent**. Mizan never sends it again by itself. With "The Gmail API is switched off", do step 1, wait a few minutes, press **It wasn't sent**, and then **Send again**.
 
 ## Backup
 `docker/backup/backup.sh` writes `/var/backups/mizan/mizan-<UTC time>.dump` and deletes dumps older than 7 days. `BACKUP_DIR` changes the folder. If a dump fails, the script exits with an error, and nothing is saved or deleted.

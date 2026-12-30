@@ -39,6 +39,8 @@ x-google-environment: &google-environment
   GOOGLE_PICKER_API_KEY: ${GOOGLE_PICKER_API_KEY:-}
   GOOGLE_PROJECT_NUMBER: ${GOOGLE_PROJECT_NUMBER:-}
   TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:-}
+  # The only addresses that an email may go to. Empty: nothing can be sent.
+  EMAIL_ALLOWED_RECIPIENTS: ${EMAIL_ALLOWED_RECIPIENTS:-}
 
 services:
   db:

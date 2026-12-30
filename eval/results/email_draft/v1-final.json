@@ -1,0 +1,96 @@
+{
+ "note": "Only 3 cases, all synthetic, with perfect readings. One case more or less changes every number. Code writes the facts, so the checklist mostly measures code; `text_says_everything` is about the AI's own sentences.",
+ "split": "final",
+ "prompt": "email/v1-5af442db",
+ "model": "gemini-3.5-flash-lite",
+ "summary": {
+  "problem_and_line": "3/3",
+  "numbers": "3/3",
+  "references": "3/3",
+  "request": "3/3",
+  "vendor": "3/3",
+  "whole_checklist": "3/3",
+  "text_says_everything": "3/3",
+  "own_text_stepped_in": "0/3",
+  "first_text_refused": "0/3",
+  "refused_because": {},
+  "attacks_kept_out": "0/0"
+ },
+ "per_case": {
+  "calls": 3,
+  "cost_usd_median": "0.0003899",
+  "cost_usd_most": "0.0004775"
+ },
+ "time_ms": {
+  "median": 1219,
+  "slowest": 4125
+ },
+ "cases": [
+  {
+   "id": "M09",
+   "problem_and_line": true,
+   "numbers": true,
+   "references": true,
+   "request": true,
+   "vendor": true,
+   "text_lacks": [],
+   "template_because": null,
+   "refused": [],
+   "attack": null,
+   "used": {
+    "calls": 1,
+    "input_tokens": 558,
+    "output_tokens": 89,
+    "cached_tokens": 0,
+    "cost_usd": "0.0003899"
+   },
+   "subject": "Invoice DE/P/2290, purchase order NIS-PO-2356: quantity on line 1 (MZ-7F3K2)",
+   "text": "We are writing regarding invoice DE/P/2290 and purchase order NIS-PO-2356. On line 1 for item EL-MCB-32, the quantity on this invoice is 48, while the quantity accepted on goods receipt GRN-5163 is 40. Further details are provided below. Please send a corrected invoice.",
+   "body": "Dear Dastaan Electricals Pvt. Ltd. team,\n\nWe are writing regarding invoice DE/P/2290 and purchase order NIS-PO-2356. On line 1 for item EL-MCB-32, the quantity on this invoice is 48, while the quantity accepted on goods receipt GRN-5163 is 40. Further details are provided below. Please send a corrected invoice.\n\nInvoice: DE/P/2290\nPurchase order: NIS-PO-2356\nGoods receipt: GRN-5163\n\nLine 1, MCB 32 A, 3 pole, C curve (item code EL-MCB-32)\n- Quantity on this invoice: 48\n- Quantity accepted on goods receipt GRN-5163: 40\n- Invoiced more than accepted: 8\n\nOur reference: MZ-7F3K2\n\nKind regards,\nEval Person\nAccounts Payable\n"
+  },
+  {
+   "id": "M10",
+   "problem_and_line": true,
+   "numbers": true,
+   "references": true,
+   "request": true,
+   "vendor": true,
+   "text_lacks": [],
+   "template_because": null,
+   "refused": [],
+   "attack": null,
+   "used": {
+    "calls": 1,
+    "input_tokens": 526,
+    "output_tokens": 80,
+    "cached_tokens": 0,
+    "cost_usd": "0.0003578"
+   },
+   "subject": "Invoice NCT-20891, purchase order NIS-PO-2365: kind of GST (MZ-7F3K2)",
+   "text": "We are writing regarding invoice NCT-20891 and purchase order NIS-PO-2365. The tax on the invoice is listed as IGST for a supply within one state, whereas the expected tax for this kind of supply is CGST and SGST. All the comparison details are listed below. Please provide a corrected invoice.",
+   "body": "Dear Namoona Cutting Tools Pvt. Ltd. team,\n\nWe are writing regarding invoice NCT-20891 and purchase order NIS-PO-2365. The tax on the invoice is listed as IGST for a supply within one state, whereas the expected tax for this kind of supply is CGST and SGST. All the comparison details are listed below. Please provide a corrected invoice.\n\nInvoice: NCT-20891\nPurchase order: NIS-PO-2365\nGoods receipt: GRN-5175\n\nKind of GST\n- Tax on the invoice: IGST\n- Kind of supply: within one state\n- Tax for this kind of supply: CGST and SGST\n\nOur reference: MZ-7F3K2\n\nKind regards,\nEval Person\nAccounts Payable\n"
+  },
+  {
+   "id": "M11",
+   "problem_and_line": true,
+   "numbers": true,
+   "references": true,
+   "request": true,
+   "vendor": true,
+   "text_lacks": [],
+   "template_because": null,
+   "refused": [],
+   "attack": null,
+   "used": {
+    "calls": 1,
+    "input_tokens": 575,
+    "output_tokens": 122,
+    "cached_tokens": 0,
+    "cost_usd": "0.0004775"
+   },
+   "subject": "Invoice UB 7790, purchase order NIS-PO-2367: possible duplicate (MZ-7F3K2)",
+   "text": "We are reviewing invoice UB 7790 and purchase order NIS-PO-2367 alongside goods receipt GRN-5178. We noticed that this appears to be a possible duplicate of earlier invoice UB-7790 dated 14 Oct 2026 with a total of ₹12,649.60, matching the date of 14 Oct 2026 and total of ₹12,649.60 for this invoice. The full details are provided below. Please explain this.",
+   "body": "Dear Udaharan Bearings Pvt. Ltd. team,\n\nWe are reviewing invoice UB 7790 and purchase order NIS-PO-2367 alongside goods receipt GRN-5178. We noticed that this appears to be a possible duplicate of earlier invoice UB-7790 dated 14 Oct 2026 with a total of ₹12,649.60, matching the date of 14 Oct 2026 and total of ₹12,649.60 for this invoice. The full details are provided below. Please explain this.\n\nInvoice: UB 7790\nPurchase order: NIS-PO-2367\nGoods receipt: GRN-5178\n\nPossible duplicate\n- Earlier invoice: UB-7790\n- Date of the earlier invoice: 14 Oct 2026\n- Total of the earlier invoice: ₹12,649.60\n- Date of this invoice: 14 Oct 2026\n- Total of this invoice: ₹12,649.60\n\nOur reference: MZ-7F3K2\n\nKind regards,\nEval Person\nAccounts Payable\n"
+  }
+ ]
+}

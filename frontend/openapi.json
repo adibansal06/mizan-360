@@ -1959,6 +1959,838 @@
         }
       }
     },
+    "/api/v1/vendors/{vendor_id}/contacts": {
+      "get": {
+        "tags": [
+          "vendors"
+        ],
+        "summary": "List a vendor's email addresses",
+        "description": "Only a logged-in person.",
+        "operationId": "list_contacts_api_v1_vendors__vendor_id__contacts_get",
+        "parameters": [
+          {
+            "name": "vendor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Vendor Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactList"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "vendors"
+        ],
+        "summary": "Add an email address to a vendor",
+        "description": "Only a logged-in Finance Manager. 409 `vendor_not_confirmed`: confirm the vendor first.\nAn address that the vendor has already is no error.",
+        "operationId": "add_contact_api_v1_vendors__vendor_id__contacts_post",
+        "parameters": [
+          {
+            "name": "vendor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Vendor Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactList"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/vendors/{vendor_id}/contacts/{contact_id}": {
+      "delete": {
+        "tags": [
+          "vendors"
+        ],
+        "summary": "Remove an email address from a vendor",
+        "description": "Only a logged-in Finance Manager. No email can go there any more, not even one that a person\nhas confirmed already.",
+        "operationId": "remove_contact_api_v1_vendors__vendor_id__contacts__contact_id__delete",
+        "parameters": [
+          {
+            "name": "vendor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Vendor Id"
+            }
+          },
+          {
+            "name": "contact_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Contact Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactList"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/emails": {
+      "get": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "See the emails about an invoice, and what a new one would be about",
+        "description": "Only a logged-in person. 404 `not_an_invoice` for other documents.",
+        "operationId": "list_emails_api_v1_documents__document_id__emails_get",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Draft an email to the vendor",
+        "description": "Only a logged-in AP Executive or Finance Manager. The worker writes the text: read it with\nGET until `state` isn't `writing`. There is always a draft, also if the AI is down. If there is\nan email about this result that wasn't sent, you get that one.\n\n409: `newer_result` · `check_waiting` · `decided_and_changed` · `not_checked_yet` ·\n`ask_first` (the vendor can't solve this) · `not_an_address_of_the_vendor`.",
+        "operationId": "draft_email_api_v1_documents__document_id__emails_post",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/emails/{email_id}": {
+      "patch": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Change a draft",
+        "description": "Only a logged-in AP Executive or Finance Manager. What you leave out stays. Any change takes\na confirmation away. The answer names numbers that aren't in the case.\n\n409: `email_changed` (look at it again) · `not_editable` (it is being written or sent, was sent,\nor may have been) · `not_an_address_of_the_vendor` · with `request`: `newer_result`,\n`check_waiting` and `decided_and_changed`.",
+        "operationId": "change_email_api_v1_documents__document_id__emails__email_id__patch",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "email_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Email Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/emails/{email_id}/confirm": {
+      "post": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Confirm an email exactly as the preview shows it",
+        "description": "Only a logged-in AP Executive or Finance Manager, who signs it. This sends nothing.\n\n409: `email_changed` (look at it again) · `not_editable` · `no_recipient` · `numbers_not_seen`.",
+        "operationId": "confirm_email_api_v1_documents__document_id__emails__email_id__confirm_post",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "email_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Email Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmEmailIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/emails/{email_id}/send": {
+      "post": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Send a confirmed email",
+        "description": "Only a logged-in AP Executive or Finance Manager. The worker sends it, once: read it with GET\nuntil `state` is `sent`, `failed` or `unknown`. A second click on the same email does nothing.\n\n409: `not_confirmed` · `email_changed` · `maybe_sent` (it is `unknown`, or another one about\nthis invoice is `queued`, `sending` or `unknown`: settle that first) · `already_sent` (another\none about this invoice: send `send_another`) · `out_of_date` · `decided_and_changed` ·\n`address_removed` · `address_not_allowed` · `google_not_connected`.",
+        "operationId": "send_email_api_v1_documents__document_id__emails__email_id__send_post",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "email_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Email Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/emails/{email_id}/settle": {
+      "post": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Say whether an unknown email was sent",
+        "description": "Only a logged-in AP Executive or Finance Manager. If it wasn't sent it becomes `failed`, and\na person may send it again. 409 `not_unknown`: somebody has said so already.",
+        "operationId": "settle_email_api_v1_documents__document_id__emails__email_id__settle_post",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "email_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Email Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
     "/api/v1/integrations/google": {
       "get": {
         "tags": [
@@ -2723,6 +3555,59 @@
   },
   "components": {
     "schemas": {
+      "About": {
+        "properties": {
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          },
+          "invoice": {
+            "type": "string",
+            "title": "Invoice"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order"
+          },
+          "receipts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Receipts"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array",
+            "title": "Problems"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vendor",
+          "invoice",
+          "order",
+          "receipts",
+          "problems"
+        ],
+        "title": "About"
+      },
       "Accepted": {
         "properties": {
           "vendor_id": {
@@ -2789,6 +3674,19 @@
         "title": "Action",
         "description": "What a person could do next. No code decides about the invoice, and there must never be one:\nnot approve, clear, reject, hold or pay. The words for each are ours (frontend/src/words.ts)."
       },
+      "AskFirst": {
+        "type": "string",
+        "enum": [
+          "confirm_vendor",
+          "find_order",
+          "find_receipt",
+          "check_vendor_of_order",
+          "check_document",
+          "check_lines"
+        ],
+        "title": "AskFirst",
+        "description": "What our own team must do, and not the vendor (the vendor communication SOP, section 3)."
+      },
       "Because": {
         "type": "string",
         "enum": [
@@ -2796,6 +3694,15 @@
           "similar_name"
         ],
         "title": "Because"
+      },
+      "Before": {
+        "type": "string",
+        "enum": [
+          "count_confirmed",
+          "agreed_later"
+        ],
+        "title": "Before",
+        "description": "Worth a question to a colleague before writing. It stops nothing."
       },
       "BlankIn": {
         "properties": {
@@ -3013,6 +3920,19 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "waiting_for_supplier_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting For Supplier Since",
+            "description": "An email about this invoice went to the supplier then, the last one, and the case is still open."
           }
         },
         "type": "object",
@@ -3202,6 +4122,35 @@
         ],
         "title": "Confidence"
       },
+      "ConfirmEmailIn": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "description": "The email's `version`."
+          },
+          "sha256": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Sha256",
+            "description": "Of the `preview` that you have read."
+          },
+          "numbers_seen": {
+            "type": "boolean",
+            "title": "Numbers Seen",
+            "description": "You have seen `numbers_not_in_case`. Needed if there are any.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "sha256"
+        ],
+        "title": "ConfirmEmailIn"
+      },
       "ConfirmIn": {
         "properties": {
           "accepted": {
@@ -3251,6 +4200,70 @@
           "needs_reconnect"
         ],
         "title": "ConnectionState"
+      },
+      "ContactIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "pattern": "^[A-Za-z0-9_%+'-]+(?:\\.[A-Za-z0-9_%+'-]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\\.)+[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$",
+            "title": "Email",
+            "description": "One plain address. It is saved in small letters."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "ContactIn"
+      },
+      "ContactList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ContactOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "The oldest first. Removed ones aren't listed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ContactList"
+      },
+      "ContactOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "added_by": {
+            "type": "string",
+            "title": "Added By"
+          },
+          "added_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Added At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "added_by",
+          "added_at"
+        ],
+        "title": "ContactOut"
       },
       "CorrectionAction": {
         "type": "string",
@@ -4042,6 +5055,466 @@
           "can_link"
         ],
         "title": "DocumentVendorOut"
+      },
+      "EmailChange": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "description": "The email's `version` that you have changed."
+          },
+          "contact_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Id",
+            "description": "One of `recipients`."
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f\\x85\\u2028\\u2029]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000,
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Request"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Another request: the text is written again, and yours is lost."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "EmailChange"
+      },
+      "EmailError": {
+        "type": "string",
+        "enum": [
+          "out_of_date",
+          "decided_and_changed",
+          "address_removed",
+          "address_not_allowed",
+          "google_not_connected",
+          "no_gmail_permission",
+          "google_unavailable",
+          "email_changed",
+          "no_connection",
+          "not_sent",
+          "no_answer",
+          "refused_by_google",
+          "gmail_api_disabled",
+          "worker_stopped"
+        ],
+        "title": "EmailError",
+        "description": "Why an email is `failed` or `unknown`, or can't be sent."
+      },
+      "EmailIn": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id",
+            "description": "The result you are looking at: `run_id`."
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Request"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: the one that Mizan proposes."
+          },
+          "contact_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Id",
+            "description": "One of `recipients`."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id"
+        ],
+        "title": "EmailIn"
+      },
+      "EmailOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id",
+            "description": "The result that it is about."
+          },
+          "out_of_date": {
+            "type": "boolean",
+            "title": "Out Of Date",
+            "description": "There is a newer result, so it can't be sent."
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference",
+            "description": "It stands in the subject and in the text."
+          },
+          "state": {
+            "$ref": "#/components/schemas/EmailState",
+            "description": "`writing`: ask again soon · `queued`: Gmail hasn't been called yet · `failed`: it wasn't sent · `unknown`: it may have been sent, and Mizan never sends it again by itself."
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "Send it with a change."
+          },
+          "request": {
+            "$ref": "#/components/schemas/Request"
+          },
+          "recipient": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecipientOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text",
+            "description": "Between the greeting and the list of facts. Null while it is written."
+          },
+          "written_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ai",
+                  "template"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written By",
+            "description": "Who wrote the first version of the text. `template`: Mizan's own fixed text."
+          },
+          "template_because": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemplateBecause"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "numbers_not_in_case": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Numbers Not In Case",
+            "description": "In the subject or the text, but not in the case. A warning: a person may know more."
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviewOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while it is written."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailError"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only when `failed` or `unknown`: why."
+          },
+          "cannot_send": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailError"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What would stop it now. Null: nothing, or it has gone out already."
+          },
+          "sent_before": {
+            "type": "boolean",
+            "title": "Sent Before",
+            "description": "Another email about this invoice has been sent. Sending needs `send_another`."
+          },
+          "settle_first": {
+            "type": "boolean",
+            "title": "Settle First",
+            "description": "Another email about this invoice is on its way or `unknown`, so it may have been sent. Until that is settled, this one can't be sent."
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "sent_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent By",
+            "description": "Who pressed Send."
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "out_of_date",
+          "reference",
+          "state",
+          "version",
+          "request",
+          "recipient",
+          "subject",
+          "text",
+          "written_by",
+          "template_because",
+          "numbers_not_in_case",
+          "preview",
+          "error",
+          "cannot_send",
+          "sent_before",
+          "settle_first",
+          "created_by",
+          "created_at",
+          "confirmed_by",
+          "confirmed_at",
+          "sent_by",
+          "sent_at"
+        ],
+        "title": "EmailOut"
+      },
+      "EmailState": {
+        "type": "string",
+        "enum": [
+          "writing",
+          "draft",
+          "confirmed",
+          "queued",
+          "sending",
+          "sent",
+          "failed",
+          "unknown"
+        ],
+        "title": "EmailState"
+      },
+      "EmailsOut": {
+        "properties": {
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id",
+            "description": "The newest result. Null: not checked yet."
+          },
+          "about": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/About"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What an email about this result says, collected by code. Null: write none now."
+          },
+          "cannot_write": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailError"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`decided_and_changed`: the invoice was decided, and something has changed since. No email can be drafted or sent. Null: nothing stops it."
+          },
+          "proposed_request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Request"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ask_first": {
+            "items": {
+              "$ref": "#/components/schemas/AskFirst"
+            },
+            "type": "array",
+            "title": "Ask First",
+            "description": "What your own team must look at. With `about`: as well as writing."
+          },
+          "before": {
+            "items": {
+              "$ref": "#/components/schemas/Before"
+            },
+            "type": "array",
+            "title": "Before",
+            "description": "Worth asking a colleague before you write."
+          },
+          "recipients": {
+            "items": {
+              "$ref": "#/components/schemas/RecipientOut"
+            },
+            "type": "array",
+            "title": "Recipients",
+            "description": "The vendor's addresses. No other works."
+          },
+          "emails": {
+            "items": {
+              "$ref": "#/components/schemas/EmailOut"
+            },
+            "type": "array",
+            "title": "Emails",
+            "description": "The newest first, for every result."
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "about",
+          "cannot_write",
+          "proposed_request",
+          "ask_first",
+          "before",
+          "recipients",
+          "emails"
+        ],
+        "title": "EmailsOut"
       },
       "ErrorDetail": {
         "properties": {
@@ -5698,6 +7171,101 @@
         ],
         "title": "PrepareIn"
       },
+      "PreviewOut": {
+        "properties": {
+          "recipient": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient",
+            "description": "Null: nobody has chosen one."
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256",
+            "description": "Over these three. Send it back to confirm, and to send. Null without a recipient."
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipient",
+          "subject",
+          "body",
+          "sha256"
+        ],
+        "title": "PreviewOut",
+        "description": "The email exactly as it goes out."
+      },
+      "Problem": {
+        "properties": {
+          "rule": {
+            "type": "string",
+            "title": "Rule"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule",
+          "line",
+          "topic",
+          "item",
+          "rows"
+        ],
+        "title": "Problem"
+      },
       "ReasonCode": {
         "type": "string",
         "enum": [
@@ -5799,6 +7367,25 @@
         ],
         "title": "ReasonOut"
       },
+      "RecipientOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email"
+        ],
+        "title": "RecipientOut"
+      },
       "RefusalOut": {
         "properties": {
           "code": {
@@ -5817,6 +7404,16 @@
           "why"
         ],
         "title": "RefusalOut"
+      },
+      "Request": {
+        "type": "string",
+        "enum": [
+          "explain",
+          "corrected_invoice",
+          "credit_note"
+        ],
+        "title": "Request",
+        "description": "The one thing that the vendor is asked for."
       },
       "ResolveIn": {
         "properties": {
@@ -5931,6 +7528,24 @@
           "admin"
         ],
         "title": "Role"
+      },
+      "Row": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "Row"
       },
       "RowRef": {
         "properties": {
@@ -6220,6 +7835,28 @@
         ],
         "title": "SectionOut"
       },
+      "SendIn": {
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Sha256",
+            "description": "Of the email that was confirmed."
+          },
+          "send_another": {
+            "type": "boolean",
+            "title": "Send Another",
+            "description": "Needed if `sent_before`: yes, send a second one.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sha256"
+        ],
+        "title": "SendIn"
+      },
       "SentOut": {
         "properties": {
           "queued": {
@@ -6233,6 +7870,28 @@
           "queued"
         ],
         "title": "SentOut"
+      },
+      "SettleIn": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "description": "The email's `version`."
+          },
+          "was_sent": {
+            "type": "boolean",
+            "title": "Was Sent",
+            "description": "Did you find it in the Sent folder, by its reference?"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "was_sent"
+        ],
+        "title": "SettleIn"
       },
       "SourceOut": {
         "properties": {
@@ -6386,6 +8045,16 @@
           "title"
         ],
         "title": "TabOut"
+      },
+      "TemplateBecause": {
+        "type": "string",
+        "enum": [
+          "ai_unavailable",
+          "ai_not_configured",
+          "budget_exceeded",
+          "check_failed"
+        ],
+        "title": "TemplateBecause"
       },
       "TrackerOut": {
         "properties": {

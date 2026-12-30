@@ -14,6 +14,8 @@ from sqlalchemy.orm import Session
 
 from mizan.auth import ClientApp, require
 from mizan.chunks import CHUNKER_VERSION
+from mizan.emails.facts import About
+from mizan.emails.write import body, sha256
 from mizan.models import (
     Approval,
     Case,
@@ -21,6 +23,7 @@ from mizan.models import (
     Document,
     DocumentBlob,
     DocumentPage,
+    EmailMessage,
     ExtractedField,
     ExtractionRun,
     Invoice,
@@ -33,6 +36,7 @@ from mizan.models import (
     TextChunk,
     TrackerConnection,
     Vendor,
+    VendorContact,
     VendorIdentifier,
 )
 from mizan.policy import CLIENT_APP_PERMISSIONS, Permission, Role, is_allowed
@@ -58,6 +62,7 @@ EXPECTED = {
     Permission.SEND_EMAIL: {CLERK, MANAGER},
     Permission.DECIDE_HELD: {MANAGER},
     Permission.CONFIRM_VENDOR: {MANAGER},
+    Permission.EDIT_VENDOR_CONTACTS: {MANAGER},
     Permission.SKIP_RECEIPT: {MANAGER},
     Permission.MARK_BLANK_PAGE: {MANAGER},
     Permission.EDIT_POLICY: {MANAGER, ADMIN},
@@ -74,6 +79,7 @@ class Access:
     body: dict[str, Any] | None = field(default=None, hash=False)  # send this as JSON
     new_vendor: bool = False  # the document is linked to a vendor that nobody has confirmed
     type_known: bool = False  # nobody has to choose the document's type
+    email: str | None = None  # there is an email to the vendor, in this state
     sync: str | None = None  # the invoice was put on hold, and this is how far the tracker is
 
 
@@ -84,6 +90,14 @@ LAYOUT = layout_of([HEADERS + ADDED])
 UPLOADERS = frozenset({CLERK, MANAGER})
 RUN_ID = UUID("00000000-0000-4000-8000-0000000000aa")
 VENDOR_ID = UUID("00000000-0000-4000-8000-0000000000bb")
+CONTACT_ID = UUID("00000000-0000-4000-8000-0000000000cc")
+EMAIL_ID = UUID("00000000-0000-4000-8000-0000000000dd")
+CONTACTS = "/api/v1/vendors/{vendor_id}/contacts"
+EMAILS = f"{DOCUMENT}/emails"
+EMAIL_TO = "x@y.example"
+EMAIL_ABOUT = About(vendor="X", invoice="1", order=None, receipts=[], problems=[])
+EMAIL_BODY = body(EMAIL_ABOUT, "x", "MZ-22222", "Manager")
+EMAIL_SHA = sha256(EMAIL_TO, "x", EMAIL_BODY)
 GSTIN = "03ZQACK0000A1ZC"
 
 
@@ -125,6 +139,25 @@ ROUTES = {
         UPLOADERS, apps=False, sync="conflict", body={"choice": "use_mizan", "attempt": 1}
     ),
     ("get", "/api/v1/vendors"): Access(frozenset(Role), apps=True),
+    ("get", CONTACTS): Access(frozenset(Role), apps=False),
+    ("post", CONTACTS): Access(frozenset({MANAGER}), apps=False, body={"email": "a@b.example"}),
+    ("delete", f"{CONTACTS}/{{contact_id}}"): Access(
+        frozenset({MANAGER}), apps=False, email="draft"
+    ),
+    ("get", EMAILS): Access(frozenset(Role), apps=False, email="draft"),
+    ("post", EMAILS): Access(UPLOADERS, apps=False, email="draft", body={"run_id": str(RUN_ID)}),
+    ("patch", f"{EMAILS}/{{email_id}}"): Access(
+        UPLOADERS, apps=False, email="draft", body={"version": 1, "text": "x"}
+    ),
+    ("post", f"{EMAILS}/{{email_id}}/confirm"): Access(
+        UPLOADERS, apps=False, email="confirmed", body={"version": 1, "sha256": EMAIL_SHA}
+    ),
+    ("post", f"{EMAILS}/{{email_id}}/send"): Access(
+        UPLOADERS, apps=False, email="confirmed", body={"sha256": EMAIL_SHA}
+    ),
+    ("post", f"{EMAILS}/{{email_id}}/settle"): Access(
+        UPLOADERS, apps=False, email="unknown", body={"version": 1, "was_sent": True}
+    ),
     ("get", "/api/v1/policies"): Access(frozenset(Role), apps=True),
     ("get", "/api/v1/policies/{policy_id}"): Access(frozenset(Role), apps=True),
     ("post", "/api/v1/policies/search"): Access(
@@ -165,6 +198,14 @@ ROUTES = {
         },
     ),
 }
+
+
+# A stored snapshot in which nothing was found.
+SNAPSHOT: dict[str, Any] = {
+    "invoice_id": str(RUN_ID), "number": "1", "po_reference": None,
+    "currency": None, "lines": [], "vendor_confirmed": False, "orders_found": 0, "order": None,
+    "receipts": [], "earlier": [],
+}  # fmt: skip
 
 
 def add_failed_document(engine: Engine, new_vendor: bool = False, type_known: bool = False) -> UUID:
@@ -265,6 +306,35 @@ def add_hold(engine: Engine, status: str) -> None:
         )  # fmt: skip
 
 
+def add_email(engine: Engine, state: str) -> None:
+    """An email about the result above, to an address of the vendor."""
+    with Session(engine) as db, db.begin():
+        invoice = db.scalars(select(Invoice)).one()
+        document = db.get_one(Document, invoice.document_id)
+        document.vendor_id, document.vendor_linked_via = VENDOR_ID, "gstin"
+        document.vendor_linked_at = func.now()
+        manager = db.scalar(text("SELECT id FROM users WHERE role = 'manager'"))
+        db.add(
+            VendorContact(
+                id=CONTACT_ID, org_id=invoice.org_id, vendor_id=VENDOR_ID, email=EMAIL_TO,
+                added_by=manager,
+            )
+        )  # fmt: skip
+        db.flush()
+        email = EmailMessage(
+            id=EMAIL_ID, org_id=invoice.org_id, invoice_id=invoice.id, run_id=RUN_ID,
+            contact_id=CONTACT_ID, reference="MZ-22222", request="explain", state=state,
+            about=EMAIL_ABOUT.model_dump(mode="json"), subject="x", text="x", written_by="template",
+            created_by=manager,
+        )  # fmt: skip
+        if state != "draft":
+            email.recipient, email.body, email.sha256 = EMAIL_TO, EMAIL_BODY, EMAIL_SHA
+            email.confirmed_by, email.confirmed_at = manager, func.now()
+        if state == "unknown":
+            email.sent_by, email.sending_at = manager, func.now()
+        db.add(email)
+
+
 def _add_vendor(db: Session, document: Document, is_new: bool) -> None:
     manager = db.scalar(text("SELECT id FROM users WHERE role = 'manager'"))
     vendor = Vendor(id=VENDOR_ID, org_id=document.org_id, name="X")
@@ -312,7 +382,7 @@ def _add_result(db: Session, org_id: UUID, document_id: UUID, gstin: str | None)
     db.add(
         ReconciliationRun(
             id=RUN_ID, org_id=org_id, invoice_id=invoice.id, run_no=1, rule_config_id=policy.id,
-            outcome="HOLD", snapshot={"order": None, "currency": None}, snapshot_hash="x",
+            outcome="HOLD", snapshot=SNAPSHOT, snapshot_hash="x",
             engine_version="1", limits=DEFAULT_POLICY, not_checked=[],
         )
     )  # fmt: skip
@@ -376,7 +446,13 @@ def test_every_route_with_every_caller(
         document_id=add_failed_document(owner_engine, access.new_vendor, access.type_known),
         page_no=1,
         policy_id=add_policy(owner_engine),
+        vendor_id=VENDOR_ID,
+        contact_id=CONTACT_ID,
+        email_id=EMAIL_ID,
     )
+    if access.email:
+        add_email(owner_engine, access.email)
+        app.state.allowed_recipients = {EMAIL_TO}
     fake = FakeGoogle()
     app.state.google = fake.google
     add_google(owner_engine, fake)

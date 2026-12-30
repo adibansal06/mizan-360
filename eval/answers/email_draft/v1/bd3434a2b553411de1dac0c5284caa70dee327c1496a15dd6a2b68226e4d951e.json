@@ -1,0 +1,8 @@
+{
+ "text": "{\"text\": \"We are writing regarding invoice UB-7724 and purchase order NIS-PO-2318. On line 1 for Ball bearing 6205-2RS, the quantity on this invoice is 120, while the quantity accepted on goods receipt GRN-5119 is 100, which means 20 more are invoiced than accepted. The full details are listed below. Please provide a corrected invoice.\"}",
+ "stop_reason": "end_turn",
+ "input_tokens": 558,
+ "output_tokens": 100,
+ "stored": false,
+ "cached_tokens": null
+}

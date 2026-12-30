@@ -194,6 +194,7 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 
 ### ADR-022 · Vendor email: AI draft, human confirmation, no auto-send — Accepted (Q1)
 - **Decision:** drafts are generated only from verified case data; a numeric check compares the body with the case; the AP Executive edits and explicitly confirms (body hash); sent via Gmail `gmail.send`; no automatic sending; no retry after an uncertain send (`unknown`). **Changed (24 Dec, ADR-026):** if the AI is down, a fixed template filled from case data is offered instead, with the same confirmation. **Owner confirmed (23 Dec):** confirmed drafts are sent through Gmail, only after explicit confirmation; not "draft only".
+- **As built (30 Dec, owner):** the AI writes only the short text between the greeting and the facts; code writes the rest. The recipient is one of the addresses that a Finance Manager saved, and must be in `EMAIL_ALLOWED_RECIPIENTS`. Even a clear refusal by Google counts as `unknown`: only a connection that never opened proves that nothing was sent.
 
 ### ADR-023 · Clients isolated by Postgres row-level security — Accepted (24 Dec 2026)
 - **Context:** several clients' data will share one database. One forgotten filter would show one client another's invoices, and the hybrid search uses hand-written SQL that an ORM filter wouldn't cover.

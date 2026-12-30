@@ -395,6 +395,19 @@ def _unsupported(
         yield LeftOutBecause(code="says_approved")
 
 
+def unsupported(
+    text: str, facts: Iterable[str], names: Collection[str] = (), free: Collection[str] = ()
+) -> list[LeftOutBecause]:
+    """The same rules for another text than an explanation, such as an email. `facts`: what it may
+    say. `names`: document numbers. `free`: descriptions, in which a number proves nothing."""
+    known = _Known(sorted((_plainly(each).casefold() for each in free), key=len, reverse=True))
+    for fact in facts:
+        known._text(fact)
+    for name in names:
+        known._name(name)
+    return list(_unsupported(text, known, [], {_plainly(name).casefold() for name in names}))
+
+
 def _quotes(text: str) -> list[str]:
     double = re.findall(r'"([^"]*)"', text)
     if text.count('"') % 2:  # one that never ends: everything after it is quoted

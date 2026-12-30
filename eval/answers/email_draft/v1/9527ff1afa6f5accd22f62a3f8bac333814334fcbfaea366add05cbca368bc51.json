@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"text\": \"We are writing regarding invoice SH-G-3052 and purchase order NIS-PO-2316. The invoice date printed as 08/09/2026 can be read as more than one date. All details can be found below. Could you please confirm the missing or unclear details below?\"\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 541,
+ "output_tokens": 77,
+ "stored": false,
+ "cached_tokens": null
+}

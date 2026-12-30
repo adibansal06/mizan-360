@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"text\": \"We are writing regarding invoice JP-1183 and purchase order NIS-PO-2348. The grand total on the invoice states ₹45,204.00, whereas the calculated total is ₹45,194.00, resulting in a difference of ₹10.00. The full details are provided below. Please provide a corrected invoice.\"\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 570,
+ "output_tokens": 91,
+ "stored": false,
+ "cached_tokens": null
+}

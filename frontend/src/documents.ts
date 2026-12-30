@@ -24,6 +24,7 @@ const SYNC_POLL_MS = 5000;
 export const canWork = (me: Me) => me.role !== "admin"; // upload, retry, choose the type
 export const canSkipReceipt = (me: Me) => me.role === "manager"; // say that a line is a service
 export const canMarkBlank = (me: Me) => me.role === "manager"; // say that nothing is on a page
+export const canEditContacts = (me: Me) => me.role === "manager"; // where an email can go
 export const canConfirmVendor = (me: Me) => me.role === "manager"; // or add a GSTIN to one
 
 const isBeingRead = (document: Schemas["DocumentOut"]) =>
@@ -40,9 +41,9 @@ const isBeingChecked = (item: Schemas["ListedDocument"]) =>
 export const isBusy = (document: Document) =>
   isBeingRead(document) || document.check_status === "waiting";
 
-const one = (id: string) => ["document", id];
+export const one = (id: string) => ["document", id];
 const explanationOf = (id: string) => [...one(id), "investigation"];
-const path = (document_id: string) => ({ params: { path: { document_id } } });
+export const path = (document_id: string) => ({ params: { path: { document_id } } });
 
 export function useDocuments(filters: Filters) {
   return useQuery({
@@ -138,7 +139,7 @@ export function usePageImage(document: Document, page_no: number) {
 // ---- Changes. Each is sent once, by a click, and never again by itself. ----
 
 /** The button stays off until the page shows the new state. */
-function reload(client: QueryClient, id: string) {
+export function reload(client: QueryClient, id: string) {
   void client.invalidateQueries({ queryKey: ["documents"] });
   return client.invalidateQueries({ queryKey: one(id) });
 }

@@ -16,9 +16,17 @@ from mizan import (
     policy_pages,
     results,
     users,
+    vendor_contacts,
+    vendor_emails,
     vendor_links,
 )
-from mizan.config import EmbeddingSettings, GoogleSettings, Settings, get_settings
+from mizan.config import (
+    EmailSettings,
+    EmbeddingSettings,
+    GoogleSettings,
+    Settings,
+    get_settings,
+)
 from mizan.db import check_database_role, make_engine
 from mizan.embeddings import Embedder, embedder_from
 from mizan.errors import add_error_handlers
@@ -33,8 +41,9 @@ log = structlog.get_logger(__name__)
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Given settings, as in the tests, nothing is read from the environment, so neither Google nor
-    the embeddings are set up. Only the deployed app loads their settings."""
+    the embeddings are set up, and no address is allowed. Only the deployed app loads those."""
     google_settings = GoogleSettings.model_construct() if settings else GoogleSettings()
+    allowed_recipients = frozenset[str]() if settings else EmailSettings().allowed
     embedding_settings = None if settings else EmbeddingSettings()
     settings = settings or get_settings()
     configure_logging(settings.log_level)
@@ -59,6 +68,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = engine
     app.state.google = Google(google_settings, settings.mizan_fault)
+    app.state.allowed_recipients = allowed_recipients
     app.state.embedder = (
         embedder_from(embedding_settings, settings.mizan_fault)
         if embedding_settings
@@ -81,6 +91,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(results.router)
     app.include_router(investigations.router)
     app.include_router(vendor_links.router)
+    app.include_router(vendor_contacts.router)
+    app.include_router(vendor_emails.router)
     app.include_router(integrations.router)
     app.include_router(policy_pages.router)
     if settings.frontend_dir:

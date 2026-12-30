@@ -31,6 +31,7 @@ from mizan.models import (
     Approval,
     Case,
     Document,
+    EmailMessage,
     Invoice,
     InvoiceLine,
     ReconciliationRun,
@@ -130,6 +131,11 @@ class CaseOut(BaseModel):
     )
     created_at: datetime
     updated_at: datetime
+    waiting_for_supplier_since: datetime | None = Field(
+        default=None,
+        description="An email about this invoice went to the supplier then, the last one, and the"
+        " case is still open.",
+    )
 
 
 class ReasonCode(StrEnum):
@@ -284,7 +290,7 @@ def get_result(db: Db, principal: Reader, document_id: UUID) -> ResultOut:
     caller = principal.caller
     return ResultOut(
         run=_run(db, run) if run else None,
-        case=CaseOut.model_validate(case) if case else None,
+        case=_case(db, case) if case else None,
         decisions=[_decision(row, name) for row, name in decisions],
         by_people=_by_people(db, invoice),
         options=[
@@ -298,6 +304,15 @@ def get_result(db: Db, principal: Reader, document_id: UUID) -> ResultOut:
         proposed_difference=proposed_difference(db, run) if run else None,
         sync=_sync(record) if record else None,
     )
+
+
+def _case(db: Session, case: Case) -> CaseOut:
+    shown = CaseOut.model_validate(case)
+    if shown.status is CaseStatus.OPEN:
+        shown.waiting_for_supplier_since = db.scalar(
+            select(func.max(EmailMessage.sent_at)).where(EmailMessage.invoice_id == case.invoice_id)
+        )
+    return shown
 
 
 def _marks(kind: str, name: str, value: records.Current, is_critical: bool) -> list[Mark]:

@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"text\": \"The invoice PMC/00263 does not include a purchase order number. The details are listed below. Please explain this discrepancy.\"\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 485,
+ "output_tokens": 37,
+ "stored": false,
+ "cached_tokens": null
+}

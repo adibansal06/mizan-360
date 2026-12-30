@@ -112,6 +112,21 @@ class AiSettings(BaseSettings):
         return self.gemini_api_key if self.llm_provider == "gemini" else self.anthropic_api_key
 
 
+class EmailSettings(BaseSettings):
+    """The addresses that an email may go to, whatever is saved for a vendor. For the api and the
+    worker. Empty: nothing can be sent."""
+
+    model_config = _CONFIG
+
+    email_allowed_recipients: str = ""  # separated by commas
+
+    @property
+    def allowed(self) -> frozenset[str]:
+        """Exact addresses. There are no patterns, so "*@example.com" allows nobody."""
+        each = (address.strip().lower() for address in self.email_allowed_recipients.split(","))
+        return frozenset(address for address in each if address)
+
+
 GOOGLE_CALLBACK_PATH = "/api/v1/integrations/google/callback"
 
 

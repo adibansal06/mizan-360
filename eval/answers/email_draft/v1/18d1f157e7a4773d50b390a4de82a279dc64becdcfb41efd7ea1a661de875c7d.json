@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"text\": \"We are writing regarding invoice PMC/00217 and purchase order NIS-PO-2341. On line 1 for the quarterly maintenance of air compressor with item code SV-AMC-CMP, the unit price on the invoice is ₹8,925.00 while the purchase order states ₹8,500.00, resulting in a difference of ₹425.00 for each unit. The details are provided below. Please provide a credit note for the difference.\"\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 557,
+ "output_tokens": 115,
+ "stored": false,
+ "cached_tokens": null
+}

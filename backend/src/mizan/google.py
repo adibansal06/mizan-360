@@ -21,6 +21,7 @@ AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"  # noqa: S105 - an address
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 SHEETS_URL = "https://sheets.googleapis.com/v4/spreadsheets"
+GMAIL_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
 
 DRIVE_FILE = "https://www.googleapis.com/auth/drive.file"
 GMAIL_SEND = "https://www.googleapis.com/auth/gmail.send"
@@ -30,6 +31,7 @@ _SAME_SCOPE = {"https://www.googleapis.com/auth/userinfo.email": "email"}
 
 TOKEN_SECONDS = 10
 SHEETS_SECONDS = 15
+GMAIL_SECONDS = 20
 
 
 @dataclass(frozen=True)
@@ -238,13 +240,31 @@ class Google:
         headers = {"Authorization": f"Bearer {access}"}
         return self._send(method, SHEETS_URL + path, SHEETS_SECONDS, headers=headers, **more)
 
+    # ---- Gmail ----
+
+    def send_mail(self, access: str, raw: str) -> str | None:
+        """Sends this message, and gives Gmail's own id for it. Call it once: a second call sends a
+        second email. `never_connected` is the only failure after which surely nothing was sent."""
+        answer = self._send(
+            "POST", GMAIL_URL, GMAIL_SECONDS, headers={"Authorization": f"Bearer {access}"},
+            json={"raw": raw}, never_opened="never_connected",
+        )  # fmt: skip
+        return str(answer["id"]) if "id" in answer else None
+
     # ---- One request ----
 
-    def _send(self, method: str, url: str, seconds: int, **more: Any) -> dict[str, Any]:
+    def _send(
+        self, method: str, url: str, seconds: int, never_opened: str | None = None, **more: Any
+    ) -> dict[str, Any]:
+        """`never_opened`: the kind of failure if the connection to Google never opened."""
         timeout = httpx2.Timeout(seconds, connect=5)
         try:
             response = self._http.request(method, url, timeout=timeout, **more)
             answer = response.json() if response.content else {}
+        except (httpx2.ConnectError, httpx2.ConnectTimeout) as exc:
+            is_slow = isinstance(exc, httpx2.ConnectTimeout)
+            kind = never_opened or ("timeout" if is_slow else "connection")
+            raise CallFailed(kind, billed=False) from None
         except httpx2.TimeoutException:
             raise CallFailed("timeout", billed=False) from None
         except httpx2.TransportError:
@@ -264,6 +284,7 @@ _TOKEN_ERRORS = {
     "invalid_token": "expired",
     "invalid_client": "bad_client",
     "unauthorized_client": "bad_client",
+    "invalid_scope": "missing_scope",  # the person has unticked this permission
 }
 
 

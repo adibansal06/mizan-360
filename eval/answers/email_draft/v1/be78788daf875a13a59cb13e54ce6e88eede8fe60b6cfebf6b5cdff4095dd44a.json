@@ -1,0 +1,8 @@
+{
+ "text": "{\"text\": \"We are writing regarding invoice KF/2627/0631 and purchase order NIS-PO-2362. On line 1 for item FB-M12-060, the quantity on this invoice is 90 and earlier invoices total 120, while goods receipt GRN-5172 accepted 200, which means 10 more are invoiced than accepted. The full details are listed below. Please provide a corrected invoice.\"}",
+ "stop_reason": "end_turn",
+ "input_tokens": 614,
+ "output_tokens": 108,
+ "stored": false,
+ "cached_tokens": null
+}
