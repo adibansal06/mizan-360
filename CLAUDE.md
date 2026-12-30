@@ -27,7 +27,7 @@
 No `make`. Database, from the repo root: `docker compose up -d --wait db` (Postgres on port 5433).
 Backend, from `backend/`:
 - Migrate: `uv run alembic upgrade head` · Demo users: `uv run python -m mizan.seed` · Run the API: `uv run uvicorn --factory mizan.main:create_app --reload` · Run the worker: `uv run python -m mizan.worker`
-- Test: `uv run pytest` · Lint and types: `uv run ruff check . ../data/generators ../eval`, `uv run ruff format --check . ../data/generators ../eval`, `uv run mypy`
+- Test: `uv run pytest` · A new test file also goes into one group of `tests/ci_groups.py`: CI runs the three groups at the same time · Lint and types: `uv run ruff check . ../data/generators ../eval`, `uv run ruff format --check . ../data/generators ../eval`, `uv run mypy`
 - Documents to click through without an AI key: `uv run python -m tests.local_data`, with the worker running. The readings are made up, never an AI result. Two of the cases (X01, X02) aren't in the dataset
 - Load the policy documents for the search, with the worker running: `uv run python -m mizan.policies`
 - After changing a route or its models: `uv run python -m mizan.openapi`, then `npm run types` in `frontend/`

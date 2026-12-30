@@ -832,7 +832,7 @@ Served by one endpoint, `GET /api/v1/ops/summary`, built from SQL aggregates. **
 - **Database access:** the api and worker connect as `mizan_app`. Only the migration step gets the owner's URL.
 - **Migrations:** Alembic, run as a pre-deploy step; expand/contract style for any column change after go-live.
 - **Backups [D]:** nightly `pg_dump` (host-managed or cron to object storage) + **one restore test**, recorded in the runbook.
-- **CI (every push/PR):** ruff, mypy, pytest (pgvector service container), alembic upgrade-from-scratch check, frontend tsc/eslint/vitest/build, docker build, gitleaks, eval replay smoke. On `main`: push image to GHCR → deploy hook → post-deploy `/readyz` check. Branch protection requires green CI.
+- **CI (every push/PR):** ruff, mypy, pytest in three jobs at the same time, each with its own pgvector container (`backend/tests/ci_groups.py`; a test fails if a test file is in none or in two), alembic upgrade-from-scratch check, frontend tsc/eslint/vitest/build, docker build, gitleaks, eval replay smoke. On `main`: push image to GHCR → deploy hook → post-deploy `/readyz` check. Branch protection requires green CI.
 - **Demo data:** `make seed` (users, vendors, corpus) and `make reset-demo`, so a demo can be restored in minutes.
 
 ---
