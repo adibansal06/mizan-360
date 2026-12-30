@@ -1,5 +1,5 @@
 /** The menu, the theme and the title in the browser's tab. */
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import html from "../index.html?raw";
@@ -7,7 +7,7 @@ import { ADMIN, browser, CLERK, MANAGER, open, reply, sessionEnded } from "./tes
 
 const root = document.documentElement;
 let isDark: boolean;
-let tellDevice: () => void;
+let tellDevice: (() => void) | undefined;
 
 /** What index.html does before anything is drawn. */
 function startPage() {
@@ -18,6 +18,7 @@ function startPage() {
 
 beforeEach(() => {
   isDark = false;
+  tellDevice = undefined;
   localStorage.clear();
   vi.stubGlobal("matchMedia", () => ({
     get matches() {
@@ -43,7 +44,7 @@ test("until somebody chooses, the theme is the device's, also when that changes"
   open();
   await screen.findByRole("button", { name: "Light theme" });
   isDark = false;
-  tellDevice();
+  await waitFor(() => tellDevice!()); // the page listens a moment after it is drawn
   expect(root.dataset.theme).toBe("light");
 });
 

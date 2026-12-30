@@ -241,7 +241,7 @@ function Picture({ image, label }: { image: Blob; label: string }) {
 function Where({ page, evidence, onPage }: { page: number; evidence: string | null; onPage: ShowPage }) {
   return (
     <p className="text-note break-words text-mut">
-      <button type="button" onClick={() => onPage(page)} className={`-my-2.5 inline-block py-2.5 ${LINK}`}>
+      <button type="button" onClick={() => onPage(page)} className={`-my-2.75 inline-block py-2.75 ${LINK}`}>
         Page {page}
       </button>
       {evidence && <> “{evidence}”</>}

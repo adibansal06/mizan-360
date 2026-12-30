@@ -129,8 +129,10 @@ def test_exactly_the_confirmed_email_goes_out(
     assert (email["state"], email["error"], email["sent_by"]) == ("sent", None, "Manager")
     after = result(manager, ready)
     assert after["case"]["waiting_for_supplier_since"] == email["sent_at"]
+    assert after["next_step"] == {"step": "supplier", "acts": "supplier"}
     for each in (before, after):
         each["case"].pop("waiting_for_supplier_since")
+        each.pop("next_step")
     assert after == before  # neither the result nor a decision has changed
     with owner_engine.connect() as conn:
         rows = conn.execute(

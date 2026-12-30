@@ -21,6 +21,13 @@ SUMMARY = "/api/v1/ops/summary"
 NOW = datetime.now(UTC)
 
 
+@pytest.fixture(autouse=True)
+def now() -> None:
+    """The start of each test. In a long run, this file is loaded minutes before."""
+    global NOW
+    NOW = datetime.now(UTC)
+
+
 @pytest.fixture
 def org(users: dict[Role, UUID], owner_engine: Engine) -> UUID:
     with owner_engine.connect() as conn:
