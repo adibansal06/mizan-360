@@ -1,15 +1,19 @@
-/** Settings: the person's own account. */
+/** Settings: the person's own account, and a tab with the matching limits. */
 import { useState, type FormEvent } from "react";
+import { NavLink } from "react-router";
 import { ApiError } from "../api/client";
 import { useChangePassword, useLogout, type Me } from "../auth";
 import { ErrorText } from "../components/states";
 import { Badge, Button, Card, HINT, INPUT, Notice, NOTE, Page, Problem } from "../components/ui";
+import { canEditLimits } from "../limits";
 import { chooseTheme, useTheme, type Theme } from "../look";
 import { ROLE } from "../words";
+import { MatchingLimits } from "./Limits";
 
 export function Settings({ me }: { me: Me }) {
   return (
     <Page title="Settings">
+      {canEditLimits(me) && <Tabs />}
       <div className="grid items-start gap-5.5 md:grid-cols-2">
         <ChangePassword me={me} />
         <div className="space-y-5.5">
@@ -18,6 +22,31 @@ export function Settings({ me }: { me: Me }) {
         </div>
       </div>
     </Page>
+  );
+}
+
+export function SettingsLimits() {
+  return (
+    <Page title="Settings" tab="Matching limits">
+      <Tabs />
+      <MatchingLimits />
+    </Page>
+  );
+}
+
+const TAB =
+  "inline-flex min-h-11 items-center rounded-control border border-line bg-card px-4 font-semibold text-mut hover:bg-hov aria-[current=page]:border-navon aria-[current=page]:bg-navon aria-[current=page]:text-navink";
+
+function Tabs() {
+  return (
+    <nav aria-label="Settings" className="flex flex-wrap gap-2">
+      <NavLink to="/settings" end className={TAB}>
+        Your account
+      </NavLink>
+      <NavLink to="/settings/limits" className={TAB}>
+        Matching limits
+      </NavLink>
+    </nav>
   );
 }
 

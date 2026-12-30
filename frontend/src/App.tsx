@@ -11,7 +11,8 @@ import { Integrations } from "./pages/Integrations";
 import { Login } from "./pages/Login";
 import { Policies, PolicyPage } from "./pages/Policies";
 import { ResultPage } from "./pages/Result";
-import { Settings } from "./pages/Settings";
+import { canEditLimits } from "./limits";
+import { Settings, SettingsLimits } from "./pages/Settings";
 import { Upload } from "./pages/Upload";
 import { DemoNote, Shell } from "./Shell";
 
@@ -63,6 +64,9 @@ function Pages() {
         <Route path="/upload" element={<Upload me={session} />} />
         <Route path="/integrations" element={<Integrations me={session} />} />
         <Route path="/settings" element={<Settings me={session} />} />
+        {canEditLimits(session) && (
+          <Route path="/settings/limits" element={<SettingsLimits />} />
+        )}
         <Route path="*" element={<Page title="Page not found" />} />
       </Routes>
     </Shell>

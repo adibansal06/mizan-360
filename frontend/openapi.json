@@ -2174,6 +2174,118 @@
         }
       }
     },
+    "/api/v1/limits": {
+      "get": {
+        "tags": [
+          "limits"
+        ],
+        "summary": "Get the matching limits in force",
+        "description": "Only for a logged-in person.",
+        "operationId": "get_limits_api_v1_limits_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "limits"
+        ],
+        "summary": "Save a new version of the matching limits",
+        "description": "Only a Finance Manager or an Admin. Old versions never change, and decided invoices keep\ntheir result. Every open invoice is checked again with the new limits: until then nobody can\ndecide about it. So show `open_invoices` before you save.\n\n409 `limits_changed`: somebody else has saved a newer version, and nothing was overwritten. 422\n`invalid_limits` names each field and its problem: `not_a_number`, `too_many_decimals`,\n`too_high`, `required`, or `nothing_changed`.",
+        "operationId": "save_limits_api_v1_limits_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LimitsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedLimitsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/documents/{document_id}/vendor": {
       "get": {
         "tags": [
@@ -6858,6 +6970,153 @@
         ],
         "title": "LeftOutBecause"
       },
+      "Limits": {
+        "properties": {
+          "price_pct": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Price Pct",
+            "description": "Per cent of the order's price, 0 to 10."
+          },
+          "price_abs": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Price Abs",
+            "description": "Rupees for each unit. Both price limits must hold."
+          },
+          "line_abs": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Line Abs",
+            "description": "Rounding on one line, in rupees, 0 to 10."
+          },
+          "total_abs": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Total Abs",
+            "description": "Rounding on the total, in rupees, 0 to 10."
+          },
+          "qty_tol": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Qty Tol",
+            "description": "Units billed above those accepted, or ordered."
+          },
+          "dup_amount_pct": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Dup Amount Pct",
+            "description": "Possible duplicates: per cent, 0 to 10."
+          },
+          "dup_days": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Dup Days",
+            "description": "Possible duplicates: whole days, 0 to 365."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "price_pct",
+          "price_abs",
+          "line_abs",
+          "total_abs",
+          "qty_tol",
+          "dup_amount_pct",
+          "dup_days"
+        ],
+        "title": "Limits",
+        "description": "Text, never JSON numbers."
+      },
+      "LimitsIn": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "description": "The version that you looked at."
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^[^\\x00]*$",
+            "title": "Reason",
+            "description": "Always required."
+          },
+          "quantity_confirmed": {
+            "type": "boolean",
+            "title": "Quantity Confirmed",
+            "description": "Required if `qty_tol` is above 0: yes, more may be billed.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "limits",
+          "reason"
+        ],
+        "title": "LimitsIn"
+      },
+      "LimitsOut": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "changed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed By",
+            "description": "Null for version 1, the standard limits."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "open_invoices": {
+            "type": "integer",
+            "title": "Open Invoices",
+            "description": "Every invoice without a final decision. A new version checks them again."
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "limits",
+          "changed_by",
+          "since",
+          "reason",
+          "open_invoices"
+        ],
+        "title": "LimitsOut"
+      },
       "LineKind": {
         "type": "string",
         "enum": [
@@ -8702,6 +8961,66 @@
           "created_at"
         ],
         "title": "RunOut"
+      },
+      "SavedLimitsOut": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "changed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed By",
+            "description": "Null for version 1, the standard limits."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "open_invoices": {
+            "type": "integer",
+            "title": "Open Invoices",
+            "description": "Every invoice without a final decision. A new version checks them again."
+          },
+          "checked_again": {
+            "type": "integer",
+            "title": "Checked Again",
+            "description": "How many invoices are being checked again now."
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "limits",
+          "changed_by",
+          "since",
+          "reason",
+          "open_invoices",
+          "checked_again"
+        ],
+        "title": "SavedLimitsOut"
       },
       "SearchIn": {
         "properties": {

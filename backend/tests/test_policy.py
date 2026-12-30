@@ -120,6 +120,12 @@ ROUTES = {
     ("get", "/api/v1/documents/counts"): Access(frozenset(Role), apps=True),
     ("get", "/api/v1/documents/vendors"): Access(frozenset(Role), apps=True),
     ("get", "/api/v1/home"): Access(frozenset(Role), apps=True),
+    ("get", "/api/v1/limits"): Access(frozenset(Role), apps=False),
+    ("post", "/api/v1/limits"): Access(
+        frozenset({MANAGER, ADMIN}),
+        apps=False,
+        body={"version": 1, "reason": "x", "limits": {**DEFAULT_POLICY, "price_pct": "2"}},
+    ),
     ("get", DOCUMENT): Access(frozenset(Role), apps=True),
     ("get", f"{DOCUMENT}/file"): Access(frozenset(Role), apps=True),
     ("get", f"{DOCUMENT}/pages/{{page_no}}/image"): Access(frozenset(Role), apps=True),

@@ -535,6 +535,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the matching limits in force
+         * @description Only for a logged-in person.
+         */
+        get: operations["get_limits_api_v1_limits_get"];
+        put?: never;
+        /**
+         * Save a new version of the matching limits
+         * @description Only a Finance Manager or an Admin. Old versions never change, and decided invoices keep
+         *     their result. Every open invoice is checked again with the new limits: until then nobody can
+         *     decide about it. So show `open_invoices` before you save.
+         *
+         *     409 `limits_changed`: somebody else has saved a newer version, and nothing was overwritten. 422
+         *     `invalid_limits` names each field and its problem: `not_a_number`, `too_many_decimals`,
+         *     `too_high`, `required`, or `nothing_changed`.
+         */
+        post: operations["save_limits_api_v1_limits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/vendor": {
         parameters: {
             query?: never;
@@ -2160,6 +2190,90 @@ export interface components {
             detail?: string | null;
         };
         /**
+         * Limits
+         * @description Text, never JSON numbers.
+         */
+        Limits: {
+            /**
+             * Price Pct
+             * @description Per cent of the order's price, 0 to 10.
+             */
+            price_pct: string;
+            /**
+             * Price Abs
+             * @description Rupees for each unit. Both price limits must hold.
+             */
+            price_abs: string;
+            /**
+             * Line Abs
+             * @description Rounding on one line, in rupees, 0 to 10.
+             */
+            line_abs: string;
+            /**
+             * Total Abs
+             * @description Rounding on the total, in rupees, 0 to 10.
+             */
+            total_abs: string;
+            /**
+             * Qty Tol
+             * @description Units billed above those accepted, or ordered.
+             */
+            qty_tol: string;
+            /**
+             * Dup Amount Pct
+             * @description Possible duplicates: per cent, 0 to 10.
+             */
+            dup_amount_pct: string;
+            /**
+             * Dup Days
+             * @description Possible duplicates: whole days, 0 to 365.
+             */
+            dup_days: string;
+        };
+        /** LimitsIn */
+        LimitsIn: {
+            /**
+             * Version
+             * @description The version that you looked at.
+             */
+            version: number;
+            limits: components["schemas"]["Limits"];
+            /**
+             * Reason
+             * @description Always required.
+             */
+            reason: string;
+            /**
+             * Quantity Confirmed
+             * @description Required if `qty_tol` is above 0: yes, more may be billed.
+             * @default false
+             */
+            quantity_confirmed: boolean;
+        };
+        /** LimitsOut */
+        LimitsOut: {
+            /** Version */
+            version: number;
+            limits: components["schemas"]["Limits"];
+            /**
+             * Changed By
+             * @description Null for version 1, the standard limits.
+             */
+            changed_by: string | null;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Open Invoices
+             * @description Every invoice without a final decision. A new version checks them again.
+             */
+            open_invoices: number;
+        };
+        /**
          * LineKind
          * @enum {string}
          */
@@ -2882,6 +2996,34 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** SavedLimitsOut */
+        SavedLimitsOut: {
+            /** Version */
+            version: number;
+            limits: components["schemas"]["Limits"];
+            /**
+             * Changed By
+             * @description Null for version 1, the standard limits.
+             */
+            changed_by: string | null;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Open Invoices
+             * @description Every invoice without a final decision. A new version checks them again.
+             */
+            open_invoices: number;
+            /**
+             * Checked Again
+             * @description How many invoices are being checked again now.
+             */
+            checked_again: number;
         };
         /** SearchIn */
         SearchIn: {
@@ -4742,6 +4884,104 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_limits_api_v1_limits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitsOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    save_limits_api_v1_limits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LimitsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedLimitsOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
