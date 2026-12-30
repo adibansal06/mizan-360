@@ -209,7 +209,7 @@ test("the missing checks come last and in a quieter style than the real problem"
   open("/documents/inv-1/result");
   const quiet = await screen.findByText(/can't check everything yet/);
   expect(quiet.closest("li")).toBeNull();
-  expect(quiet.className).toContain("text-sm");
+  expect(quiet.className).toContain("text-note");
   const order = screen.getByText("Line 1: 120 invoiced.").compareDocumentPosition(quiet);
   expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });

@@ -105,7 +105,7 @@ function GoogleState({ google }: { google: Google }) {
         </p>
       )}
       {(connect.error ?? disconnect.error) && (
-        <p role="alert" className="text-red-800">
+        <p role="alert" className="text-redink">
           <ErrorText error={connect.error ?? disconnect.error} />
         </p>
       )}

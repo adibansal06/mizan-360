@@ -45,7 +45,7 @@ export function Explanation({ document, run_id, me }: { document: Document; run_
         </p>
         {query.isPending && <p>Loading…</p>}
         {query.error && !query.data && (
-          <p className="text-red-800">
+          <p className="text-redink">
             <ErrorText error={query.error} />
           </p>
         )}
@@ -84,7 +84,7 @@ export function Explanation({ document, run_id, me }: { document: Document; run_
           </>
         )}
         {explain.error && (
-          <p role="alert" className="text-red-800">
+          <p role="alert" className="text-redink">
             <ErrorText error={explain.error} />
           </p>
         )}
@@ -132,7 +132,7 @@ function Explained({ found, evidence }: { found: Investigation; evidence: Pack }
   return (
     <div className="space-y-4">
       {answer && (
-        <p className="text-sm text-slate-600">
+        <p className="text-note text-mut">
           Written by AI from the evidence below. Check it before you decide.
         </p>
       )}
@@ -184,7 +184,7 @@ function Explained({ found, evidence }: { found: Investigation; evidence: Pack }
       <Evidence evidence={evidence} />
       {answer && answer.left_out.length > 0 && <LeftOut claims={answer.left_out} />}
       {found.finished_at && (
-        <p className="text-sm text-slate-600">
+        <p className="text-note text-mut">
           Asked by {found.asked_by ?? "another program"}. {moment(found.finished_at)}
         </p>
       )}
@@ -242,7 +242,7 @@ function Sources({ ids, evidence }: { ids: string[]; evidence: Pack }) {
     }
   }
   return (
-    <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+    <p className="flex flex-wrap gap-x-4 gap-y-1 text-note">
       {[...links].map(([name, to]) =>
         to.startsWith(`${pathname}#`) ? (
           // On this page: the browser itself goes there.
@@ -267,7 +267,7 @@ function Evidence({ evidence }: { evidence: Pack }) {
       <summary className="cursor-pointer font-medium">
         The evidence ({evidence.values.length + evidence.policies.length})
       </summary>
-      <ul className="mt-2 space-y-1 text-sm">
+      <ul className="mt-2 space-y-1 text-note">
         {evidence.values.map((value) => (
           <li key={value.id} className="break-words">
             <Link to={linkTo(value)} className={LINK}>
@@ -300,10 +300,10 @@ function LeftOut({ claims }: { claims: Schemas["LeftOut"][] }) {
       <summary className="cursor-pointer font-medium">
         Left out: not supported by the evidence ({claims.length})
       </summary>
-      <ul className="mt-2 space-y-2 text-sm">
+      <ul className="mt-2 space-y-2 text-note">
         {claims.map(({ text, because }, n) => (
           <li key={n} className="break-words">
-            <p className="text-slate-600">{text}</p>
+            <p className="text-mut">{text}</p>
             {because.map(({ code, detail }) => (
               <p key={`${code} ${detail}`}>
                 {LEFT_OUT[code]}

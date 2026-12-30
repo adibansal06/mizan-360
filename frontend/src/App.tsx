@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation, useParams, type Location } from "
 import { useSession, type Me } from "./auth";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ErrorState, Loading } from "./components/states";
+import { Page } from "./components/ui";
 import { DocumentPage } from "./pages/Document";
 import { Documents } from "./pages/Documents";
 import { Home } from "./pages/Home";
@@ -11,19 +12,14 @@ import { Login } from "./pages/Login";
 import { Policies, PolicyPage } from "./pages/Policies";
 import { ResultPage } from "./pages/Result";
 import { Upload } from "./pages/Upload";
-import { Shell } from "./Shell";
+import { DemoNote, Shell } from "./Shell";
 
 export function App() {
   const location = useLocation();
   return (
-    <>
-      <p className="bg-amber-100 px-4 py-1 text-center text-sm text-amber-950">
-        Synthetic demo data
-      </p>
-      <ErrorBoundary resetKey={location.key}>
-        <Pages />
-      </ErrorBoundary>
-    </>
+    <ErrorBoundary resetKey={location.key}>
+      <Pages />
+    </ErrorBoundary>
   );
 }
 
@@ -35,6 +31,7 @@ function Pages() {
   if (session === undefined) {
     return (
       <main>
+        <DemoNote />
         <ErrorState error={error} onRetry={() => void refetch()} />
       </main>
     );
@@ -64,7 +61,7 @@ function Pages() {
         <Route path="/policies/:id" element={<ForOne page={PolicyPage} me={session} />} />
         <Route path="/upload" element={<Upload me={session} />} />
         <Route path="/integrations" element={<Integrations me={session} />} />
-        <Route path="*" element={<h1 className="text-2xl font-semibold">Page not found</h1>} />
+        <Route path="*" element={<Page title="Page not found" />} />
       </Routes>
     </Shell>
   );

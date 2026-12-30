@@ -12,7 +12,7 @@ export function Loading() {
 }
 
 export function Empty({ message }: { message: string }) {
-  return <p className="p-8 text-center text-slate-600">{message}</p>;
+  return <p className="p-8 text-center text-mut">{message}</p>;
 }
 
 /** Loading, then the error or the data. If only an update fails, the older data stays. */
@@ -49,7 +49,7 @@ export function ErrorText({ error }: { error?: unknown }) {
     <>
       {error.message}
       {error.status >= 500 && error.requestId && (
-        <span className="mt-1 block text-sm">Request ID: {error.requestId}</span>
+        <span className="mt-1 block text-note">Request ID: {error.requestId}</span>
       )}
     </>
   );

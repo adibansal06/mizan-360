@@ -45,7 +45,7 @@ export function VendorEmail({ document, run_id, me }: Props) {
         </p>
         {query.isPending && <p>Loading…</p>}
         {query.error && (
-          <p className="text-red-800">
+          <p className="text-redink">
             <ErrorText error={query.error} />
           </p>
         )}
@@ -72,7 +72,7 @@ export function VendorEmail({ document, run_id, me }: Props) {
 function Problem({ error }: { error: Error | null }) {
   return (
     error && (
-      <p role="alert" className="text-red-800">
+      <p role="alert" className="text-redink">
         <ErrorText error={error} />
       </p>
     )
@@ -253,12 +253,12 @@ function Edit(props: Omit<OpenProps, "me"> & { focus: boolean; onDone: () => voi
       <h3 ref={heading} tabIndex={-1} className="font-semibold">
         Draft
       </h3>
-      <p className="text-sm text-slate-600">
+      <p className="text-note text-mut">
         {email.written_by === "ai"
           ? "Drafted with AI. Check it before you send it."
           : `Standard template used${email.template_because ? `, because ${TEMPLATE_BECAUSE[email.template_because]}` : ""}.`}
       </p>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         <div className="min-w-0 space-y-4">
           {recipients.length === 0 ? (
             <Notice tone="amber">
@@ -314,7 +314,7 @@ function Edit(props: Omit<OpenProps, "me"> & { focus: boolean; onDone: () => voi
               className={INPUT}
             />
           </label>
-          <p className="text-sm text-slate-600">
+          <p className="text-note text-mut">
             Mizan adds the greeting, the facts, the reference {email.reference} and your name.
           </p>
         </div>
@@ -334,14 +334,14 @@ function Edit(props: Omit<OpenProps, "me"> & { focus: boolean; onDone: () => voi
 function Facts({ about }: { about: Schemas["About"] }) {
   const row = (label: string, value: string) => (
     <div key={label}>
-      <dt className="text-sm text-slate-600">{label}</dt>
+      <dt className="text-note text-mut">{label}</dt>
       <dd className="break-words">{value}</dd>
     </div>
   );
   return (
     <section
       aria-label="The facts of the case"
-      className="min-w-0 space-y-3 self-start rounded-md border border-slate-200 p-3"
+      className="min-w-0 space-y-3 self-start rounded-control border border-line p-3"
     >
       <h4 className="font-medium">The facts of the case</h4>
       <dl className="space-y-2">
@@ -366,16 +366,16 @@ function Preview({ email }: { email: Email }) {
   const { preview } = email;
   if (!preview) return null;
   return (
-    <div className="space-y-2 rounded-md border border-slate-300 p-4">
+    <div className="space-y-2 rounded-control border border-line p-4">
       <p className="break-all">
-        <span className="text-slate-600">To: </span>
+        <span className="text-mut">To: </span>
         {preview.recipient ?? "nobody yet"}
       </p>
       <p className="break-words">
-        <span className="text-slate-600">Subject: </span>
+        <span className="text-mut">Subject: </span>
         {preview.subject}
       </p>
-      <p className="border-t border-slate-200 pt-3 break-words whitespace-pre-wrap">{preview.body}</p>
+      <p className="border-t border-line pt-3 break-words whitespace-pre-wrap">{preview.body}</p>
     </div>
   );
 }
@@ -396,12 +396,11 @@ function LastLook(props: { id: string; email: Email; focus: boolean; onBack: () 
     (numbers.length === 0 || seen === sha256) &&
     (!email.sent_before || another === sha256);
   const tick = (label: string, value: string, set: (value: string) => void) => (
-    <label className="flex items-start gap-2">
+    <label>
       <input
         type="checkbox"
         checked={value === sha256}
         onChange={(event) => set(event.target.checked ? sha256 : "")}
-        className="mt-1 size-4 shrink-0"
       />
       {label}
     </label>

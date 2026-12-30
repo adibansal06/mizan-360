@@ -2,7 +2,7 @@ import { useId, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import type { Me } from "../auth";
 import { Empty, Loaded } from "../components/states";
-import { Badge, Button, ButtonLink, Card, INPUT, LINK, Page, Table, Td, Th } from "../components/ui";
+import { Badge, Button, ButtonLink, Card, INPUT, LINK, Page, Row, Table, Td } from "../components/ui";
 import { canWork, useDocuments, type Filters } from "../documents";
 import { moment } from "../format";
 import { DECISION, OUTCOME, outcomeWords, READABLE, STATUS, TYPE } from "../words";
@@ -155,21 +155,11 @@ function Select(props: {
 type Item = NonNullable<ReturnType<typeof useDocuments>["data"]>["items"][number];
 
 function Rows({ items }: { items: Item[] }) {
-  const head = (
-    <>
-      <Th>Number</Th>
-      <Th>Status</Th>
-      <Th>Result</Th>
-      <Th>Decision</Th>
-      <Th>Type</Th>
-      <Th>Vendor, as printed</Th>
-      <Th>Uploaded</Th>
-    </>
-  );
+  const columns = ["Number", "Status", "Result", "Decision", "Type", "Vendor, as printed", "Uploaded"];
   return (
-    <Table label="Documents" head={head}>
+    <Table label="Documents" columns={columns}>
       {items.map((item) => (
-        <tr key={item.id} className="relative hover:bg-slate-50">
+        <Row key={item.id} isLink>
           <Td>
             {/* The link covers the whole row. */}
             <Link to={`/documents/${item.id}`} className={`${LINK} after:absolute after:inset-0`}>
@@ -185,7 +175,7 @@ function Rows({ items }: { items: Item[] }) {
           <Td>{TYPE[item.doc_type]}</Td>
           <Td>{item.vendor_name ?? "—"}</Td>
           <Td>{moment(item.created_at)}</Td>
-        </tr>
+        </Row>
       ))}
     </Table>
   );

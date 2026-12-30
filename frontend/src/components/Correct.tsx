@@ -13,7 +13,7 @@ import {
 import { moment, shownAs } from "../format";
 import { CORRECTED, fieldWords, inOrder, problemWords } from "../words";
 import { ErrorText } from "./states";
-import { Badge, Button, INPUT, LINK, Notice } from "./ui";
+import { Badge, Button, INPUT, LINK, Notice, Points } from "./ui";
 
 type Schemas = components["schemas"];
 type Value = Schemas["ValueOut"];
@@ -131,7 +131,7 @@ export function ToCheck() {
 }
 
 const ALWAYS_PRINTED = ["document_number", "document_date", "grand_total"];
-const FOCUS = "scroll-mt-4 rounded outline-offset-4 focus:outline-2 focus:outline-blue-700";
+const FOCUS = "scroll-mt-4 rounded outline-offset-4 focus:outline-2 focus:outline-pri";
 
 export function Checked({
   place,
@@ -180,12 +180,12 @@ export function Checked({
     <div data-field={key} tabIndex={-1} className={FOCUS}>
       {children}
       {needs_check ? (
-        <p className="mt-1 rounded bg-amber-100 px-2 py-1 text-sm text-amber-950">
+        <p className="mt-1 rounded bg-ambbg px-2 py-1 text-note text-ambink">
           {row ? `Check ${label}` : "Check this"}: {problemWords(value.problem)}
         </p>
       ) : (
         ["plausible", "low", "missing"].includes(confidence) && (
-          <p className="text-sm text-slate-600">{problemWords(value.problem)}</p>
+          <p className="text-note text-mut">{problemWords(value.problem)}</p>
         )
       )}
       {correction && <History name={name} correction={correction} value={value} currency={currency} />}
@@ -251,7 +251,7 @@ export function Checked({
       )}
       {sentKey === key && <Problem error={correct.error} />}
       {isLast && !correct.error && next && (
-        <button type="button" className={`mt-2 text-sm ${LINK}`} onClick={() => focusOn(next)}>
+        <button type="button" className={`min-h-11 text-note ${LINK}`} onClick={() => focusOn(next)}>
           Next value to check
         </button>
       )}
@@ -273,7 +273,7 @@ function History({
   const { action, read_value, found_on_page, reason, by, at } = correction;
   const before = shownAs(name, { value: read_value, raw_text: value.raw_text }, currency);
   return (
-    <div className="mt-1 space-y-1 text-sm text-slate-600">
+    <div className="mt-1 space-y-1 text-note text-mut">
       <p className="flex flex-wrap gap-2">
         <Badge {...CORRECTED[action]} />
         {found_on_page === false && (
@@ -336,13 +336,13 @@ function Editor(props: {
         )}
       </label>
       {props.needsManager && (
-        <p className="text-sm">
+        <p className="text-note">
           Only a Finance Manager can say that this is a service, because then no goods receipt is
           needed.
         </p>
       )}
       {props.canBeAbsent && (
-        <label className="flex items-center gap-2">
+        <label>
           <input
             type="checkbox"
             checked={draft.isAbsent}
@@ -361,7 +361,7 @@ function Editor(props: {
         />
       </label>
       {draft.missing && (
-        <p role="alert" className="text-red-800">
+        <p role="alert" className="text-redink">
           {draft.missing}
         </p>
       )}
@@ -384,15 +384,15 @@ function Problem({ error }: { error: Error | null }) {
   return (
     <div className="mt-2">
       <Notice tone={isNewer ? "amber" : "red"}>
-        <p role="alert">
+        <div role="alert">
           {isNewer ? (
             "This changed while you were editing. Nothing was saved. This is how it is now, so look at it before you save again."
           ) : problems.length > 0 ? (
-            problems.map(({ problem }) => problemWords(problem)).join(" ")
+            <Points items={problems.map(({ problem }) => problemWords(problem))} />
           ) : (
             <ErrorText error={error} />
           )}
-        </p>
+        </div>
       </Notice>
     </div>
   );

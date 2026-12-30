@@ -11,7 +11,7 @@ import {
 import type { components } from "../api/schema";
 import { A_TYPE, CANT_BE_READ, FAILURE, READABLE } from "../words";
 import { ErrorText } from "./states";
-import { Button, Notice } from "./ui";
+import { Button, Notice, Points } from "./ui";
 
 export function DocumentNotices({ document, me }: { document: Document; me: Me }) {
   const { status, failure_reason, check_status, unreadable_pages, scanned_pages, turned_pages } = document;
@@ -50,23 +50,19 @@ export function DocumentNotices({ document, me }: { document: Document; me: Me }
             {scanned_pages.length > 1 ? "are scans, so they were" : "is a scan, so it was"} read in two separate ways. Where
             the two don't agree, a person must check the value.
           </p>
-          {turned_pages.map(({ page_no, degrees }) => (
-            <p key={page_no}>
-              Page {page_no} was scanned {degrees === 180 ? "upside down" : "sideways"}, so Mizan
-              turned it.
-            </p>
-          ))}
+          {turned_pages.length > 0 && (
+            <Points
+              items={turned_pages.map(
+                ({ page_no, degrees }) =>
+                  `Page ${page_no} was scanned ${degrees === 180 ? "upside down" : "sideways"}, so Mizan turned it.`,
+              )}
+            />
+          )}
         </Notice>
       )}
       {readFailedPages && (
         <Notice tone="amber">
-          <p>
-            {unreadable_pages.map((page) => (
-              <span key={page} className="block">
-                Page {page} {CANT_BE_READ}
-              </span>
-            ))}
-          </p>
+          <Points items={unreadable_pages.map((page) => `Page ${page} ${CANT_BE_READ}`)} />
           <p>
             A row on that page could be missing, so this stays in review even when every value is
             checked. If nothing is on it, a Finance Manager can mark it as blank, under its picture.

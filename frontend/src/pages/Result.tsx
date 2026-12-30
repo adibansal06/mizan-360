@@ -9,9 +9,10 @@ import { VendorEmail } from "../components/VendorEmail";
 import { SyncCard } from "../components/SyncCard";
 import { VendorCard } from "../components/VendorCard";
 import { Empty, ErrorText, Loaded } from "../components/states";
-import { Badge, Button, ButtonLink, Card, INPUT, LINK, Notice, Page, Table, Td, Th } from "../components/ui";
+import { Badge, Button, ButtonLink, Card, INPUT, LINK, Notice, Page, Row, Table, Td } from "../components/ui";
 import { isBusy, useDecide, useDocument, useResult, type Document } from "../documents";
 import { moment, money, quantity, shownAs } from "../format";
+import { useTitle } from "../look";
 import {
   DECISION,
   fieldWords,
@@ -33,12 +34,16 @@ type ByPerson = Schemas["ByPersonOut"];
 type Decided = Schemas["DecisionOut"];
 type Decision = Schemas["Decision"];
 
+const titleOf = (document: Document) => `Invoice ${document.document_number ?? document.file_name}`;
+
 export function ResultPage({ id, me }: { id: string; me: Me }) {
+  const query = useDocument(id);
+  useTitle(query.data ? titleOf(query.data) : "Invoice");
   return (
-    <Loaded query={useDocument(id)}>
+    <Loaded query={query}>
       {(document) => (
         <Page
-          title={`Invoice ${document.document_number ?? document.file_name}`}
+          title={titleOf(document)}
           actions={<ButtonLink to={`/documents/${id}`}>See the document</ButtonLink>}
         >
           {document.doc_type === "invoice" ? (
@@ -119,7 +124,7 @@ function Outcome({
   const waiting = reasons.some((reason) => reason.code === "awaiting_receipt");
   return (
     <Card title="Result">
-      <p className="text-lg font-medium">
+      <p className="font-medium">
         This invoice: <Badge {...outcomeWords(run.outcome, decision?.decision)} />
       </p>
       {decision && (
@@ -142,7 +147,7 @@ function Outcome({
           </Notice>
         </div>
       )}
-      <ul className="mt-3 divide-y divide-slate-200">
+      <ul className="mt-3 divide-y divide-line2">
         {reasons.map((reason, n) => (
           <li key={n} className="flex flex-col items-start gap-1 py-2 sm:flex-row sm:gap-3">
             <span className="shrink-0">
@@ -170,7 +175,7 @@ function Outcome({
           cleared it yet.
         </p>
       )}
-      {unbuilt && <p className="mt-3 text-sm text-slate-600">{unbuilt.sentence}</p>}
+      {unbuilt && <p className="mt-3 text-note text-mut">{unbuilt.sentence}</p>}
     </Card>
   );
 }
@@ -180,7 +185,7 @@ function ByPeople({ items, currency }: { items: ByPerson[]; currency: string | n
   if (items.length === 0) return null;
   return (
     <Card title="Look at these before you decide">
-      <ul className="divide-y divide-slate-200">
+      <ul className="divide-y divide-line2">
         {items.map((item) => (
           <li
             key={[item.document_id, item.kind, item.line, item.name].join()}
@@ -234,17 +239,12 @@ function acceptedWords({ mode, accepted, ordered, receipts }: Line) {
 
 function Lines({ run }: { run: Run }) {
   const price = (text: string) => money(text, run.currency);
-  const head = (
-    <>
-      <Th>Item</Th>
-      <Th number>Ordered</Th>
-      <Th number>Accepted</Th>
-      <Th number>Invoiced</Th>
-      <Th number>Order price</Th>
-      <Th number>Invoice price</Th>
-      <Th>Result</Th>
-    </>
-  );
+  const number = (label: string) => ({ label, number: true });
+  const columns = [
+    "Item",
+    ...["Ordered", "Accepted", "Invoiced", "Order price", "Invoice price"].map(number),
+    "Result",
+  ];
   return (
     <Card title="Line by line">
       {run.order && (
@@ -255,34 +255,34 @@ function Lines({ run }: { run: Run }) {
           </Link>
         </p>
       )}
-      <Table label="Line by line" head={head}>
+      <Table label="Line by line" columns={columns}>
         {run.lines.map((line) => (
-          <tr key={line.line}>
+          <Row key={line.line}>
             <Td>
               <p className="min-w-40">{line.description ?? line.item_code ?? `Line ${line.line}`}</p>
-              <p className="text-sm text-slate-600">
+              <p className="text-note text-mut">
                 {[line.item_code, line.unit].filter(Boolean).join(" · ")}
               </p>
               {line.receipts.map((receipt) => (
-                <p key={receipt.document_id} className="text-sm">
+                <p key={receipt.document_id} className="text-note">
                   <Link to={`/documents/${receipt.document_id}`} className={LINK}>
                     Receipt {receipt.number ?? "without a number"}
                   </Link>
                 </p>
               ))}
             </Td>
-            <Td number>{orDash(line.ordered, quantity)}</Td>
-            <Td number>{acceptedWords(line)}</Td>
-            <Td number>
+            <Td>{orDash(line.ordered, quantity)}</Td>
+            <Td>{acceptedWords(line)}</Td>
+            <Td>
               <p>{orDash(line.invoiced, quantity)}</p>
               {line.invoiced_before !== null && /[1-9]/.test(line.invoiced_before) && (
-                <p className="text-sm text-slate-600">
+                <p className="text-note text-mut">
                   and {quantity(line.invoiced_before)} on earlier invoices
                 </p>
               )}
             </Td>
-            <Td number>{orDash(line.order_price, price)}</Td>
-            <Td number>{orDash(line.invoice_price, price)}</Td>
+            <Td>{orDash(line.order_price, price)}</Td>
+            <Td>{orDash(line.invoice_price, price)}</Td>
             <Td>
               {line.outcome ? (
                 <Badge {...LINE_OUTCOME[line.outcome]} />
@@ -290,7 +290,7 @@ function Lines({ run }: { run: Run }) {
                 "Nothing to compare with"
               )}
             </Td>
-          </tr>
+          </Row>
         ))}
       </Table>
     </Card>
@@ -539,7 +539,7 @@ function Decide(props: {
         </label>
       )}
       {isAdjusting && may("approve_with_adjustment") && (
-        <fieldset className="space-y-3 rounded-lg border border-slate-300 p-3">
+        <fieldset className="space-y-3 rounded-box border border-line p-3">
           <legend className="px-1 font-medium">Approve another amount</legend>
           <label className="block">
             Amount to pay{run.currency && `, in ${run.currency}`}
@@ -582,7 +582,7 @@ function Decide(props: {
         </fieldset>
       )}
       {problem && (
-        <p role="alert" className="text-red-800">
+        <p role="alert" className="text-redink">
           {problem}
         </p>
       )}
@@ -638,7 +638,7 @@ function Decide(props: {
               </Button>
             )}
           </div>
-          <p className="text-sm text-slate-600">
+          <p className="text-note text-mut">
             {may("hold") || may("reject")
               ? "A hold can be followed by another decision. Everything else is final."
               : "This is final."}

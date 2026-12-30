@@ -185,7 +185,7 @@ function Details({ document, link, me }: { document: Document; link: Link; me: M
 function Origin({ link }: { link: Link }) {
   const { vendor } = link;
   return (
-    <div className="text-sm text-slate-600">
+    <div className="text-note text-mut">
       <p className="break-words">GSTIN {vendor?.gstins.join(", ")}</p>
       <p>
         {link.linked_via === "gstin" ? "Linked by its GSTIN" : `Linked by ${link.linked_by}`}
@@ -208,12 +208,12 @@ function Facts(props: {
 }) {
   const row = (label: string, value: ReactNode) => (
     <div>
-      <dt className="text-sm text-slate-600">{label}</dt>
+      <dt className="text-note text-mut">{label}</dt>
       <dd className="break-words">{value}</dd>
     </div>
   );
   return (
-    <div role="group" aria-label={props.title} className="rounded-md border border-slate-200 p-3">
+    <div role="group" aria-label={props.title} className="rounded-control border border-line p-3">
       <p className="mb-2 font-medium">{props.title}</p>
       <dl className="space-y-2">
         {row("Name", props.names ?? "Not readable")}
@@ -253,12 +253,12 @@ function Finder(props: { current?: string; disabled: boolean; onPick: (vendor: V
         <Loaded query={found}>
           {() =>
             others?.length ? (
-              <ul className="divide-y divide-slate-200">
+              <ul className="divide-y divide-line2">
                 {others.map((vendor) => (
                   <li key={vendor.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <span className="min-w-0 break-words">
                       <span className="block">{vendor.name ?? "Name not readable"}</span>
-                      <span className="text-sm text-slate-600">GSTIN {vendor.gstins.join(", ")}</span>
+                      <span className="text-note text-mut">GSTIN {vendor.gstins.join(", ")}</span>
                     </span>
                     <Button disabled={props.disabled} onClick={() => props.onPick(vendor)}>
                       Link to this vendor

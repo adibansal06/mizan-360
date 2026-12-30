@@ -6,7 +6,7 @@ import { Checked, Corrections, ToCheck, useIsEditing } from "../components/Corre
 import { DocumentNotices } from "../components/DocumentNotices";
 import { VendorCard } from "../components/VendorCard";
 import { Empty, ErrorText, Loaded } from "../components/states";
-import { Badge, Button, ButtonLink, Card, LINK, Notice, Page, Table, Td, Th } from "../components/ui";
+import { Badge, Button, ButtonLink, Card, LINK, Notice, Page, Row, Table, Td, WideRow } from "../components/ui";
 import {
   canMarkBlank,
   canWork,
@@ -17,15 +17,20 @@ import {
   type Document,
 } from "../documents";
 import { moment, shownAs } from "../format";
+import { useTitle } from "../look";
 import { fieldWords, inOrder, STATUS, TYPE } from "../words";
 
 type Schemas = components["schemas"];
 type Value = Schemas["ValueOut"];
 type ShowPage = (page: number) => void;
 
+const nameOf = (document: Document) => document.document_number ?? document.file_name;
+
 export function DocumentPage({ id, me }: { id: string; me: Me }) {
+  const query = useDocument(id);
+  useTitle(query.data ? nameOf(query.data) : "Document");
   return (
-    <Loaded query={useDocument(id)}>
+    <Loaded query={query}>
       {(document) => (
         <Corrections document={document} me={me}>
           <Opened document={document} me={me} />
@@ -61,10 +66,10 @@ function Opened({ document, me }: { document: Document; me: Me }) {
     </>
   );
   return (
-    <Page title={document.document_number ?? document.file_name} actions={actions}>
+    <Page title={nameOf(document)} actions={actions}>
       <p className="flex flex-wrap items-center gap-3">
         {TYPE[document.doc_type]} <Badge {...STATUS[document.status]} />
-        <span className="text-sm break-words text-slate-600">File: {document.file_name}</span>
+        <span className="text-note break-words text-mut">File: {document.file_name}</span>
       </p>
       {download.error && (
         <Notice tone="red">
@@ -75,8 +80,8 @@ function Opened({ document, me }: { document: Document; me: Me }) {
       )}
       <DocumentNotices document={document} me={me} />
       <ToCheck />
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <div className="min-w-0 lg:sticky lg:top-4">
+      <div className="grid items-start gap-5.5 md:grid-cols-2">
+        <div className="min-w-0 md:sticky md:top-4">
           <Card title="Page">
             <PageImage document={document} me={me} page={page} onTurn={setPage} />
           </Card>
@@ -120,13 +125,13 @@ function Fields({
   const shown = showsAll ? fields : fields.filter((field) => !isAbsent(field));
   return (
     <>
-      <dl className="divide-y divide-slate-200">
+      <dl className="divide-y divide-line2">
         {shown.map((field) => (
           <Field key={field.name} field={field} currency={currency} onPage={onPage} />
         ))}
       </dl>
       {absent.length > 0 && !showsAll && (
-        <div className="mt-3 space-y-2 text-sm text-slate-600">
+        <div className="mt-3 space-y-2 text-note text-mut">
           <p>Not on the document: {absent.map(({ name }) => fieldWords(name).label).join(", ")}</p>
           {canCorrect && (
             <Button look="small" onClick={() => setAdding(true)}>
@@ -190,23 +195,22 @@ function BlankPage({ document, me, page }: { document: Document; me: Me; page: n
   const marked = document.blank_pages.find(({ page_no }) => page_no === page);
   if (marked) {
     return (
-      <p className="mt-2 text-sm text-slate-600">
+      <p className="mt-2 text-note text-mut">
         Marked as blank by {marked.by} · {moment(marked.at)}
       </p>
     );
   }
   if (!document.unreadable_pages.includes(page)) return null;
   if (!canMarkBlank(me)) {
-    return <p className="mt-2 text-sm">Nothing on it? A Finance Manager can mark this page as blank.</p>;
+    return <p className="mt-2 text-note">Nothing on it? A Finance Manager can mark this page as blank.</p>;
   }
   return (
     <div className="mt-3 space-y-2">
-      <label className="flex items-start gap-2">
+      <label>
         <input
           type="checkbox"
           checked={isSure}
           onChange={(event) => setSure(event.target.checked)}
-          className="mt-1"
         />
         I have looked at page {page}, and nothing is on it. This can't be undone.
       </label>
@@ -231,13 +235,13 @@ function Picture({ image, label }: { image: Blob; label: string }) {
     },
     [image],
   );
-  return <img ref={show} alt={label} className="w-full border border-slate-200" />;
+  return <img ref={show} alt={label} className="w-full border border-line" />;
 }
 
 function Where({ page, evidence, onPage }: { page: number; evidence: string | null; onPage: ShowPage }) {
   return (
-    <p className="text-sm break-words text-slate-600">
-      <button type="button" onClick={() => onPage(page)} className={LINK}>
+    <p className="text-note break-words text-mut">
+      <button type="button" onClick={() => onPage(page)} className={`-my-2.5 inline-block py-2.5 ${LINK}`}>
         Page {page}
       </button>
       {evidence && <> “{evidence}”</>}
@@ -257,7 +261,7 @@ function Field({
   return (
     <div className="py-2">
       <Checked place={{ name: field.name }} value={field} currency={currency}>
-        <dt className="text-sm text-slate-600">{fieldWords(field.name).label}</dt>
+        <dt className="text-note text-mut">{fieldWords(field.name).label}</dt>
         <dd>
           <p className="font-medium break-words">{shownAs(field.name, field, currency)}</p>
           {field.page !== null && (
@@ -299,34 +303,26 @@ function Lines({
     Object.keys(rows[0]!.cells).filter((name) => rows.some((row) => matters(row.cells[name]!))),
   );
   const isNumber = (name: string) => ["money", "quantity", "rate"].includes(fieldWords(name).kind);
-  const head = names.map((name) => (
-    <Th key={name} number={isNumber(name)}>
-      {fieldWords(name).label}
-    </Th>
-  ));
+  const columns = names.map((name) => ({ label: fieldWords(name).label, number: isNumber(name) }));
   return (
     <Card title={title}>
-      <Table label={title} head={head}>
+      <Table label={title} columns={columns}>
         {rows.flatMap((row) => [
-          <tr key={row.position} className="border-b-0!">
+          <Row key={row.position}>
             {names.map((name) => (
-              <Td key={name} number={isNumber(name)}>
-                {shownAs(name, row.cells[name]!, currency)}
-              </Td>
+              <Td key={name}>{shownAs(name, row.cells[name]!, currency)}</Td>
             ))}
-          </tr>,
-          <tr key={`${row.position}-evidence`}>
-            <td colSpan={names.length} className="px-4 pb-3">
-              <RowDetails {...{ row, currency, canCorrect, onPage }} />
-            </td>
-          </tr>,
+          </Row>,
+          <WideRow key={`${row.position}-evidence`}>
+            <RowDetails {...{ row, currency, canCorrect, onPage }} />
+          </WideRow>,
         ])}
       </Table>
     </Card>
   );
 }
 
-/** Under the row's figures. On a phone it stays in view while the table scrolls sideways. */
+/** Under the row's figures. It stays in view while a wide table scrolls sideways. */
 function RowDetails({
   row,
   currency,
@@ -345,12 +341,12 @@ function RowDetails({
   const isOpen = useIsEditing(quiet.map((name) => `${row.kind}.${row.position}.${name}`)) || showsAll;
   const shown = isOpen ? names : names.filter((name) => !quiet.includes(name));
   return (
-    <div className="sticky left-4 w-[min(36rem,calc(100vw-5rem))] space-y-3">
+    <div className="md:sticky md:left-5 md:max-w-xl space-y-3">
       <Where page={row.page} evidence={row.evidence} onPage={onPage} />
       {shown.map((name) => (
         <Checked key={name} place={{ name, row }} value={row.cells[name]!} currency={currency}>
-          <p className="text-sm">
-            <span className="text-slate-600">{fieldWords(name).label}</span>{" "}
+          <p className="text-note">
+            <span className="text-mut">{fieldWords(name).label}</span>{" "}
             <span className="font-medium break-words">
               {shownAs(name, row.cells[name]!, currency)}
             </span>

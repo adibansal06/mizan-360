@@ -27,12 +27,12 @@ export function Contacts(props: { vendor_id: string; document_id: string; me: Me
               {!isManager && " A Finance Manager can add one."}
             </p>
           ) : (
-            <ul className="divide-y divide-slate-200">
+            <ul className="divide-y divide-line2">
               {items.map(({ id, email, added_by, added_at }) => (
                 <li key={id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                   <span className="min-w-0 break-words">
                     <span className="block break-all">{email}</span>
-                    <span className="text-sm text-slate-600">
+                    <span className="text-note text-mut">
                       Added by {added_by}, {moment(added_at)}
                     </span>
                   </span>
@@ -64,7 +64,7 @@ export function Contacts(props: { vendor_id: string; document_id: string; me: Me
             add.send(address.trim(), () => setAddress(""));
           }}
         >
-          <p className="text-sm text-slate-600">
+          <p className="text-note text-mut">
             Take it from a source you already trust, never from this invoice: whoever forges an
             invoice prints their own address.
           </p>
@@ -88,7 +88,7 @@ export function Contacts(props: { vendor_id: string; document_id: string; me: Me
         </form>
       )}
       {error && (
-        <p role="alert" className="text-red-800">
+        <p role="alert" className="text-redink">
           <ErrorText error={error} />
         </p>
       )}
