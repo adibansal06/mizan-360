@@ -84,7 +84,7 @@ export function Upload({ me }: { me: Me }) {
                 className={INPUT}
               />
             </label>
-            <p id="file-limits" className="mt-1 text-sm text-slate-600">
+            <p id="file-limits" className="mt-1 text-note text-mut">
               All of the same type. Up to 15 MB each. A PDF can have 20 pages. For a
               photo, lay the page flat and take it upright, one page per photo.
             </p>
@@ -101,18 +101,18 @@ export function Upload({ me }: { me: Me }) {
       </Card>
       {entries.length > 0 && (
         <Card title="Your files">
-          <ul className="divide-y divide-slate-200">
+          <ul className="divide-y divide-line2">
             {entries.map((entry, n) => (
               <li key={n} className="space-y-2 py-3">
                 <p className="font-medium break-words">{entry.name}</p>
                 {entry.uploaded ? (
                   <Saved uploaded={entry.uploaded} me={me} />
                 ) : entry.error !== undefined ? (
-                  <p role="alert" className="text-red-800">
+                  <p role="alert" className="text-redink">
                     <ErrorText error={entry.error} />
                   </p>
                 ) : (
-                  <p className="text-slate-600">Not uploaded yet</p>
+                  <p className="text-mut">Not uploaded yet</p>
                 )}
               </li>
             ))}
@@ -145,7 +145,7 @@ function Saved({ uploaded, me }: { uploaded: Uploaded; me: Me }) {
       </p>
       {document.failure_reason && <p>{FAILURE[document.failure_reason].words}</p>}
       {query.error && (
-        <p className="text-slate-600">
+        <p className="text-mut">
           This may be out of date. <ErrorText error={query.error} />
         </p>
       )}

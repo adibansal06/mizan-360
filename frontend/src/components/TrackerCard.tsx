@@ -12,7 +12,7 @@ import {
 import { PickerFailed } from "../picker";
 import type { components } from "../api/schema";
 import { ErrorText, Loaded } from "./states";
-import { Badge, Button, Card, INPUT, Notice } from "./ui";
+import { Badge, Button, Card, INPUT, Notice, Points } from "./ui";
 
 type Tracker = components["schemas"]["TrackerOut"];
 
@@ -80,7 +80,7 @@ function TrackerState({
       )}
       {!canUseGoogle && <p>Connect Google first.</p>}
       {error && (
-        <p role="alert" className="text-red-800">
+        <p role="alert" className="text-redink">
           {error instanceof PickerFailed ? (
             "Google's file picker didn't open. Check your connection or ad blocker, then try again"
           ) : (
@@ -157,7 +157,7 @@ function Confirm(props: {
   if (sheet_id === null || fingerprint === null) {
     const chosen = look.tabs.find((each) => String(each.sheet_id) === tab);
     return (
-      <div className="max-w-xl space-y-3 rounded-lg border border-slate-300 p-3">
+      <div className="max-w-xl space-y-3 rounded-box border border-line p-3">
         <label className="block">
           Which tab of {look.name} is the tracker?
           <select value={tab} onChange={(event) => setTab(event.target.value)} className={INPUT}>
@@ -185,15 +185,13 @@ function Confirm(props: {
     look.unnamed.length > 0 && `These columns have no header: ${look.unnamed.join(", ")}.`,
   ].filter((each) => each !== false);
   return (
-    <div className="max-w-xl space-y-3 rounded-lg border border-slate-300 p-3">
+    <div className="max-w-xl space-y-3 rounded-box border border-line p-3">
       <p className="font-medium break-words">
         {look.name}, tab {look.tab}
       </p>
       {problems.length > 0 ? (
         <>
-          {problems.map((each) => (
-            <p key={each}>{each}</p>
-          ))}
+          <Points items={problems} />
           <p>Nothing was written. Change the first row of the sheet, then look again.</p>
         </>
       ) : (

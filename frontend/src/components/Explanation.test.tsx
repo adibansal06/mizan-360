@@ -64,8 +64,8 @@ test("one button asks, and a decision can be made while it works", async () => {
   expect((await screen.findByText(/Mizan is writing the explanation/)).getAttribute("role")).toBe("status");
   expect(requests("POST investigation")).toHaveLength(1);
   expect(requests("GET result")).toHaveLength(1); // the rest of the page isn't loaded again
-  const holdButton = screen.getByRole<HTMLButtonElement>("button", { name: "Hold" });
-  expect(holdButton.disabled).toBe(false);
+  const review = screen.getByRole<HTMLButtonElement>("button", { name: "Review and confirm" });
+  expect(review.disabled).toBe(false);
   reply("GET investigation", 200, investigation());
   await screen.findByRole("heading", { name: "Facts" });
   expect(screen.queryByText(/is writing the explanation/)).toBeNull();
@@ -170,6 +170,6 @@ test("if the explanation can't be loaded, the rest of the page still works", asy
   refuse("GET investigation", 500, "internal_error", "Something went wrong");
   refuse("GET investigation", 500, "internal_error", "Something went wrong");
   open("/documents/inv-1/result");
-  expect(await screen.findByRole("button", { name: "Hold" })).toBeTruthy();
+  expect(await screen.findByRole("radio", { name: "Hold" })).toBeTruthy();
   expect(await (await card()).findByText(/Something went wrong/)).toBeTruthy();
 });

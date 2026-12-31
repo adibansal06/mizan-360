@@ -93,7 +93,7 @@ Traps, each reproduced on 24 Dec in a scratch copy of commit `9f8de2a` on Postgr
 | F7, F12 | Several embedding models compared in a spike | One embedding model; lexical, vector and hybrid are still compared |
 | F9 | Ask Mizan | Not planned before 2 Jan |
 | F11 | Mizan-created sheet as the default | Existing tracker through Picker (ADR-015, unchanged) |
-| F14 | Separate Ops page | A "System health" section on the dashboard with the same data |
+| F14 | Separate Ops page | The page Health, for the Admin (Day 8) |
 | F15, §8 | Playwright browser tests | One test of the full journey through the public API, plus frontend component tests |
 | §7 | Tenancy and embedding rows | Sections above |
 | §8 | Day-by-day plan and cut order | `MILESTONES.md` |
@@ -288,7 +288,7 @@ Every result row stores the versions that produced it:
 
 ### 2.5 Authentication and authorisation
 
-- **[D]** Username/password, argon2id hashes, server-side session table, httpOnly + Secure + SameSite=Lax cookie, CSRF double-submit token on mutating requests, login rate limit counted in Postgres over 15 minutes (5 failures per username + IP, 20 per IP, 50 per username), session expiry and rotation on login.
+- **[D]** Username/password, argon2id hashes, server-side session table, httpOnly + Secure + SameSite=Lax cookie, CSRF double-submit token on mutating requests, login rate limit counted in Postgres over 15 minutes (5 failures per username + IP, 20 per IP, 50 per username), session expiry and rotation on login. **Your own password (Day 8):** `POST /api/v1/auth/password`. Wrong present passwords count towards the login limits, every other session ends and this one is replaced. `ALLOW_PASSWORD_CHANGE=false` refuses it (the public demo, whose accounts are shared). A forgotten password and new users aren't built.
 - **Roles [D]:** `clerk`, `manager`, `admin`. A **permission matrix** in code (`policy.py`) is checked by a FastAPI dependency on every route. A table-driven test asserts that each endpoint × role returns the expected allow or deny.
 
 The permission table is in `docs/RECONCILIATION_POLICY.md` §6.
@@ -312,7 +312,7 @@ One `call_external()` wrapper makes a single attempt and handles the timeout, er
 
 - structlog JSON to stdout. A `request_id` middleware creates a correlation ID, which travels into jobs and outbound-call logs.
 - Tables: `llm_calls`, `embedding_calls`, `integration_calls` (provider, op, status, latency, tokens, cost, error_type), and `error_events` (written by the global exception handler and by jobs that fail unexpectedly, categorised).
-- `/api/v1/ops/summary` aggregates these tables for the Ops page (F14). This is what the rubric means by "an error count you can show".
+- `/api/v1/ops/summary` aggregates these tables for the Health page (F14). This is what the rubric means by "an error count you can show".
 - `/healthz` (process up) and `/readyz` (DB reachable, migrations current).
 - **PII masking:** a structlog processor masks GSTIN/PAN/email/phone patterns and drops document text fields. A unit test feeds it sample PII and asserts the output is masked.
 
@@ -800,20 +800,34 @@ class EmbeddingProvider(Protocol):
 - **CI:** a replay smoke run on 5 cases must pass and must reproduce the scores in the stored cassette results.
 - **Explain:** dev/eval split and leakage; why per-field metrics instead of one blended number; why "incorrectly accepted" is the safety metric.
 
+### F13a. Home, the list and "who acts next" (Day 8)
+
+- **One rule:** every invoice has exactly one next step (`metrics.next_steps()`, one SQL expression; twelve rules, the first that fits wins). Home counts it, the list filters by it (`acts`, `step`, `problem`), and the invoice page shows it. Nothing else may define it again.
+- **Without a route:** other Python code calls `metrics.of()`, `metrics.count_by_step_and_problems()` and `listing.py` directly. Ask Mizan is meant to.
+- **For the role, not the person.** Who corrected what is checked on the invoice (`decisions.py`).
+- **Waiting for the supplier** ends when the invoice's newest result matches, for example because the missing goods arrived after the email.
+- **Measured** with 2,000 invoices and 1,500 other documents (medians): Home 121 ms, the list 26 to 100 ms, and the number of queries doesn't grow.
+- **History** of an invoice (`GET /documents/{id}/history`, `history.py`): who did what and when, from `audit_events`. An action that isn't in its table is left out and logged. `before` and `after` are never returned.
+
 ### F14. Ops page (simplified in v0.4)
 
 **Backend logging is unchanged** (§2.7): every LLM and embedding call logs latency, input/output tokens, estimated cost, model, prompt version and error type; every integration call logs status and latency; errors go to `error_events`.
 
-**UI: one page, four plain tables, no charts [D]:**
+**Built on Day 8** as the page **Health**, only for the Admin (`Permission.SEE_HEALTH`) and only with this client's data. One request, `GET /api/v1/ops/summary` (`mizan/ops.py`):
 
-| Panel | Shows |
+| Part | What it shows |
 |---|---|
-| AI usage | For LLM and embeddings separately: calls, p50/p95 latency, tokens, estimated cost (today / all time), failures |
-| Errors | Count by category, last 24 h and all time, with the latest 20 entries |
-| Integrations | Google connection (connected / expired / not connected, token age vs the 7-day Testing limit), last successful sync, failed sync items, emails in `failed`/`unknown` |
-| Jobs | Queued, running, failed (with a retry button) |
+| Services | AI, policy search, Google, background jobs. **Working** only if the last call that ended succeeded; "No calls yet" if there was none; else the kind of failure, and since when: the first failure after the last success. The page's title follows from these four, and adds the number of unexpected errors (`error_events`) in the shown period |
+| AI calls | By purpose, today and the last seven days (Indian time): calls, failed, median, 95th percentile (from 20 calls on), tokens in, out and cached, cost |
+| Budget today | `llm_calls.spent_today()`, the same sum that `check_budget` uses, against the real limit |
+| Jobs | Waiting, running, failed today, the age of the oldest one that is due. `jobs` has no row-level security, so every query names the client |
+| Recent errors | The last 20 from failed AI, embedding and Google calls and `error_events`: when, where, what (one of our own codes), request id. Never a message, a text, an address or a person's data |
 
-Served by one endpoint, `GET /api/v1/ops/summary`, built from SQL aggregates. **[C]** No time-series charts, alerting or per-request drill-down; those stay in the logs. Costs are labelled "estimated" because they come from our price table, which we check against the provider's billing page once and record the comparison.
+- **A call that started and never ended** counts as failed after 10 minutes *(assumption)*: its process died.
+- **Work that is due for 5 minutes while nothing runs or ends** is a failure of the jobs, whatever the last job did *(assumption)*. So a stopped worker shows. A long queue that moves is all right.
+- **Google's Testing mode:** `GOOGLE_TEST_MODE=true` turns on the end date, 7 days after the last connection, here and on Integrations. Google doesn't tell us the mode. Without the setting no date is shown.
+- **Not built:** a time series, alerts, a retry button here (each document and invoice has its own), and the totals of all clients.
+- Costs come from our price table, so they are estimates. Measured with 10,000 AI calls and 9,600 jobs of the client: 77 ms (median), 17 queries, without a new index.
 
 ### F15. Frontend architecture
 

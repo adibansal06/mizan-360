@@ -120,9 +120,11 @@ For a wrong upload: an invoice, PO, GRN or credit note that should not be in Miz
 ## 5. Policy configuration (settings screen)
 - **Who:** Finance Manager or Admin only (server-side permission check).
 - **What:** only rules marked *Configurable* above. **Protected** rules can't be disabled or relaxed in the UI.
-- **Validation:** % in [0, 10]; ₹ amounts ≥ 0 with ≤ 2 decimals; rounding tolerance ≤ ₹10; quantity tolerance > 0 requires a written reason **and** a second confirmation; contradictory or empty values rejected *(limits are assumptions, adjustable)*.
+- **Validation:** % in [0, 10]; ₹ amounts ≥ 0 with ≤ 2 decimals; rounding tolerance ≤ ₹10; quantity tolerance > 0 requires a written reason **and** a second confirmation; contradictory or empty values rejected *(limits are assumptions, adjustable)*. Days: a whole number, 0 to 365 *(assumption)*. A reason is always required, not only for a quantity tolerance. The API and the screen check the same.
 - **Versioning:** each save creates a new immutable `rule_configs` version (editor, timestamp, reason, diff from previous). Old versions are never edited.
 - **Prospective only:** a new version applies to reconciliation runs started after activation. Existing runs, decisions and synced rows are unchanged. Re-reconciling an *open* case under the new version is an explicit, audited user action.
+- **Saving is that action (Day 8).** Nobody may decide on a result with older limits, so saving also queues a check of every open invoice, each order once, in the same transaction. The screen gives the number of open invoices before the person saves, and the audit event `limits.changed` holds that number with the old and new values. An invoice on hold is open. A decided invoice keeps its result.
+- **Two people at once:** the second one is told, and nothing is overwritten (`409 limits_changed`).
 - **Explainability:** every result shows the applicable threshold and policy version.
 - **No limit in the code:** the matching code receives the client's active policy as an input. Each client has one default version, with the defaults in §3, from the start. It is marked as a system default and has no human author; every later version needs a person. Every result stores the policy version and the limit used, from the first result on.
 - **Safe extension:** a new setting is a new key with a default that keeps today's behaviour, so old results still replay the same. Protected rules stay protected.
@@ -141,6 +143,7 @@ For a wrong upload: an invoice, PO, GRN or credit note that should not be in Miz
 | Approve an invoice that doesn't match, **regardless of amount** (no threshold, Q5) | — | ✓ (see "Who may not decide") | — |
 | Hold or reject **any** invoice, also one that matches | — | ✓ | — |
 | Change policy settings | — | ✓ | ✓ |
+| See the system's health *(Day 8)* | — | — | ✓ |
 | Confirm and send a vendor email | ✓ | ✓ | — |
 | Add or remove a vendor's email address | — | ✓ | — |
 

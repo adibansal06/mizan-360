@@ -293,7 +293,7 @@ test("the result says what was read, what counts now, who changed it and why", a
     "Invoice UB-7724, row 1, quantity: read as 120, changed to 60 by Demo AP Executive. Reason: Told by phone",
   );
   expect(item!.querySelector("a")!.getAttribute("href")).toBe("/documents/inv-1");
-  expect((button("Reject") as HTMLButtonElement).disabled).toBe(false); // it blocks nothing
+  expect((button("Review and confirm") as HTMLButtonElement).disabled).toBe(false); // it blocks nothing
 });
 
 test("every kind of change has its own words, and one entry with its marks", async () => {
@@ -330,6 +330,6 @@ test("while a check waits or has failed, the invoice can't be decided", async ()
   reply("GET result", 200, result());
   open("/documents/inv-1/result");
   await screen.findByText(/last check failed, so try it again before you decide/);
-  expect((button("Reject") as HTMLButtonElement).disabled).toBe(true);
+  expect((button("Review and confirm") as HTMLButtonElement).disabled).toBe(true);
   expect(button("Try again")).toBeTruthy();
 });

@@ -1,11 +1,10 @@
 """Upload, find, open and retry documents (PRODUCT_REQUIREMENTS §3 nos. 1 and 11)."""
 
-import base64
-import binascii
 import hashlib
 import re
 from collections.abc import Iterable, Mapping
 from datetime import datetime
+from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
@@ -14,17 +13,19 @@ from uuid import UUID
 from anyio import CapacityLimiter, to_thread
 from fastapi import APIRouter, Depends, File, Form, Path, Query, Response, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from sqlalchemy import func, or_, select, tuple_, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from mizan import audit, jobs, pdf, pictures, records
+from mizan import audit, jobs, listing, pdf, pictures, records
 from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
 from mizan.decisions import Decision
 from mizan.errors import ApiError, error_responses
 from mizan.jobs import ClaimedJob
-from mizan.models import Approval, Document, DocumentPage, Invoice, ReconciliationRun, User, Vendor
+from mizan.listing import Filters, Found, InvalidCursor, Sheet, Sort
+from mizan.metrics import STEPS_OF, Acts, Step, StoppedBy
+from mizan.models import Document, DocumentPage, User
 from mizan.pdf import UnreadablePdf
 from mizan.policy import Permission
 from mizan.reconciliation import runs
@@ -234,6 +235,16 @@ class UploadOut(BaseModel):
 
 
 class ListedDocument(DocumentOut):
+    vendor: str | None = Field(
+        description="The linked vendor's name, or else the printed one. The list is sorted by it."
+    )
+    order_number: str | None = Field(
+        description="The order that an invoice or a goods receipt names. Null for others."
+    )
+    total: Decimal | None = Field(
+        description="The grand total of an invoice or an order. Null if it couldn't be read."
+    )
+    currency: str | None
     outcome: Outcome | None = Field(
         description="The newest result of an invoice. Null for other documents, and until the"
         " invoice has been checked. `MATCHED` means ready to clear, not approved."
@@ -241,11 +252,48 @@ class ListedDocument(DocumentOut):
     decision: Decision | None = Field(
         description="The last decision about an invoice. Null: nobody has decided yet."
     )
+    step: Step | None = Field(description="An invoice's next step. Null for other documents.")
+    acts: Acts | None = Field(description="Whose turn it is. It speaks of roles, not of a person.")
+    problem: StoppedBy | None = Field(description="The main reason why an invoice is stopped.")
 
 
 class DocumentList(BaseModel):
     items: list[ListedDocument]
-    next_cursor: str | None = Field(description="Send it back as `cursor`. Null on the last page.")
+    next_cursor: str | None = Field(
+        description="Send it back as `cursor`, with the same `sort`. Null on the last page."
+    )
+    total: int = Field(description="How many documents there are on all pages together.")
+
+
+class TypeCount(BaseModel):
+    doc_type: DocumentType
+    count: int
+
+
+class StepCount(BaseModel):
+    step: Step
+    acts: Acts
+    count: int
+
+
+class CountsOut(BaseModel):
+    all: int
+    types: list[TypeCount] = Field(
+        description="With the same `q` and `vendor_id`. Credit notes are only listed if there are"
+        " any."
+    )
+    steps: list[StepCount] = Field(
+        description="Of the invoices, after every filter except `acts` and `step`."
+    )
+
+
+class VendorOption(BaseModel):
+    id: UUID
+    name: str | None = Field(description="Null if no document printed a readable name.")
+
+
+class VendorOptions(BaseModel):
+    items: list[VendorOption]
 
 
 Uploader = Annotated[Principal, Depends(require(Permission.UPLOAD_DOCUMENTS))]
@@ -432,27 +480,7 @@ async def upload_document(
 # ---- Find ----
 
 
-def _encode_cursor(document: Document) -> str:
-    position = f"{document.created_at.isoformat()}|{document.id}"
-    return base64.urlsafe_b64encode(position.encode()).decode()
-
-
-def _decode_cursor(cursor: str) -> tuple[datetime, UUID]:
-    try:
-        created_at, _, document_id = base64.urlsafe_b64decode(cursor).decode().partition("|")
-        position = datetime.fromisoformat(created_at), UUID(document_id)
-        if position[0].tzinfo is None:
-            raise ValueError
-    except (ValueError, binascii.Error):
-        raise ApiError(422, "invalid_cursor", "The cursor isn't valid") from None
-    return position
-
-
-@router.get(
-    "", summary="List and search", dependencies=[can_read], responses=error_responses(401, 403, 422)
-)
-def list_documents(
-    db: Db,
+def _filters(
     q: Annotated[
         str,
         StringConstraints(strip_whitespace=True, max_length=100, pattern=r"^[^\x00]*$"),
@@ -461,66 +489,116 @@ def list_documents(
             " linked vendor's name, in any case"
         ),
     ] = "",
+    vendor_id: Annotated[
+        UUID | Literal["none"] | None,
+        Query(
+            description="Documents linked to this vendor, however its name is printed. `none`:"
+            " documents without a link"
+        ),
+    ] = None,
     doc_type: DocumentType | None = None,
     status: DocumentStatus | None = None,
     outcome: Annotated[
         Outcome | None, Query(description="Only invoices whose newest result is this one")
     ] = None,
-    cursor: Annotated[str | None, Query(max_length=200)] = None,
+    acts: Annotated[Acts | None, Query(description="Only invoices whose turn it is")] = None,
+    step: Annotated[Step | None, Query(description="Only invoices with this next step")] = None,
+    problem: Annotated[
+        list[StoppedBy] | None,
+        Query(description="Only invoices that this stops. Several: any of them", max_length=20),
+    ] = None,
+    sheet: Annotated[
+        Sheet | None,
+        Query(
+            description="Only invoices whose last decision isn't in the Google Sheet:"
+            " `needs_choice` until a person chooses, `not_written` until it can be written"
+        ),
+    ] = None,
+) -> Filters:
+    return Filters(
+        q=q, vendor_id=vendor_id, doc_type=doc_type, status=status, outcome=outcome, acts=acts,
+        step=step, problems=tuple(problem or ()), sheet=sheet,
+    )  # fmt: skip
+
+
+Wanted = Annotated[Filters, Depends(_filters)]
+
+
+def listed(found: Found) -> ListedDocument:
+    more = ("vendor", "order_number", "total", "currency", "outcome", "decision", "step", "acts",
+            "problem")  # fmt: skip
+    return ListedDocument(
+        **DocumentOut.model_validate(found.document).model_dump(),
+        **{name: getattr(found, name) for name in more},
+    )
+
+
+def step_counts(by_step: Mapping[Step, int]) -> list[StepCount]:
+    return [
+        StepCount(step=step, acts=acts, count=by_step.get(step, 0))
+        for acts, steps in STEPS_OF.items()
+        for step in steps
+    ]
+
+
+@router.get(
+    "", summary="List and search", dependencies=[can_read], responses=error_responses(401, 403, 422)
+)
+def list_documents(
+    db: Db,
+    filters: Wanted,
+    sort: Annotated[
+        Sort, Query(description="`vendor`: by name, A to Z, then the newest. No name comes last")
+    ] = Sort.NEWEST,
+    cursor: Annotated[str | None, Query(max_length=1000)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
 ) -> DocumentList:
-    """Newest first. Search and filters cover every document, not only the current page."""
-    newest = (
-        select(ReconciliationRun.outcome)
-        .join(Invoice, Invoice.id == ReconciliationRun.invoice_id)
-        .where(Invoice.document_id == Document.id)
-        .order_by(ReconciliationRun.run_no.desc())
-        .limit(1)
-        .correlate(Document)
-        .scalar_subquery()
-    )
-    decided = (
-        select(Approval.decision)
-        .join(Invoice, Invoice.id == Approval.invoice_id)
-        .where(Invoice.document_id == Document.id)
-        .order_by(Approval.created_at.desc(), Approval.id.desc())
-        .limit(1)
-        .correlate(Document)
-        .scalar_subquery()
-    )
-    found = (
-        select(Document, newest, decided)
-        .where(Document.doc_type != "policy")  # they have their own page (mizan.policy_pages)
-        .order_by(Document.created_at.desc(), Document.id.desc())
-    )
-    if q:  # autoescape: % and _ are ordinary characters
-        found = found.where(
-            or_(
-                Document.document_number.icontains(q, autoescape=True),
-                Document.vendor_name.icontains(q, autoescape=True),
-                Document.vendor_id.in_(
-                    select(Vendor.id).where(Vendor.name.icontains(q, autoescape=True))
-                ),
-            )
-        )
-    if doc_type:
-        found = found.where(Document.doc_type == doc_type.value)
-    if status:
-        found = found.where(Document.status == status.value)
-    if outcome:
-        found = found.where(newest == outcome.value)
-    if cursor:
-        found = found.where(tuple_(Document.created_at, Document.id) < _decode_cursor(cursor))
-    rows = db.execute(found.limit(limit + 1)).all()  # one extra shows whether there is more
-    page = rows[:limit]
+    """Search and filters work in any combination, and cover every document, not only the current
+    page. 422 `invalid_cursor`: also for a cursor that belongs to another `sort`."""
+    try:
+        found, following = listing.page(db, filters, sort=sort, cursor=cursor, limit=limit)
+    except InvalidCursor:
+        raise ApiError(422, "invalid_cursor", "The cursor isn't valid") from None
     return DocumentList(
-        items=[
-            ListedDocument(
-                **DocumentOut.model_validate(row).model_dump(), outcome=result, decision=last
-            )
-            for row, result, last in page
+        items=[listed(each) for each in found], next_cursor=following,
+        total=listing.total(db, filters),
+    )  # fmt: skip
+
+
+@router.get(
+    "/counts",
+    summary="Count what the list would show",
+    dependencies=[can_read],
+    responses=error_responses(401, 403, 422),
+)
+def count_documents(db: Db, filters: Wanted) -> CountsOut:
+    """For the numbers beside the types and the steps. Each is the length of its list."""
+    by_type = listing.by_type(db, filters)
+    has_notes = DocumentType.CREDIT_NOTE in by_type or listing.total(
+        db, Filters(doc_type=DocumentType.CREDIT_NOTE)
+    )
+    return CountsOut(
+        all=sum(by_type.values()),
+        types=[
+            TypeCount(doc_type=kind, count=by_type.get(kind, 0))
+            for kind in DocumentType
+            if kind is not DocumentType.CREDIT_NOTE or has_notes
         ],
-        next_cursor=_encode_cursor(page[-1][0]) if len(rows) > limit else None,
+        steps=step_counts(listing.by_step(db, filters)),
+    )
+
+
+@router.get(
+    "/vendors",
+    summary="List the vendors that have documents",
+    dependencies=[can_read],
+    responses=error_responses(401, 403),
+)
+def list_document_vendors(db: Db) -> VendorOptions:
+    """For the `vendor_id` filter: also vendors that nobody has confirmed, by name. To link a
+    document, use `GET /vendors`."""
+    return VendorOptions(
+        items=[VendorOption(id=each, name=name) for each, name in listing.vendors(db)]
     )
 
 

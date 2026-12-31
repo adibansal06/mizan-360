@@ -267,7 +267,7 @@ def test_another_clients_document_looks_like_one_that_does_not_exist(
         method = "POST" if path == "/retry" else "GET"
         response = caller.request(method, f"{URL}/{wanted}{path}", headers=csrf(caller))
         assert (response.status_code, error_code(response)) == (404, "not_found")
-    assert stranger.get(URL).json() == {"items": [], "next_cursor": None}
+    assert stranger.get(URL).json() == {"items": [], "next_cursor": None, "total": 0}
 
 
 @pytest.mark.parametrize("table", ["document_blobs", "document_pages"])

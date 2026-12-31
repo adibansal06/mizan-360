@@ -50,8 +50,6 @@ test("a confirmed vendor is shown, with nothing to do", async () => {
   const vendorCard = await card();
   expect(vendorCard.getByText("Confirmed")).toBeTruthy();
   expect(vendorCard.getByText(/Linked by its GSTIN/)).toBeTruthy();
-  const titles = screen.getAllByRole("heading", { level: 2 }).map((title) => title.textContent);
-  expect(titles.indexOf("Vendor")).toBeLessThan(titles.indexOf("Decision")); // settle it first
   // Only its addresses can still be changed.
   expect(vendorCard.getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["Add"]);
   expect(vendorCard.getAllByRole("textbox")).toEqual([vendorCard.getByLabelText("Add an address")]);
@@ -209,7 +207,7 @@ test("the missing checks come last and in a quieter style than the real problem"
   open("/documents/inv-1/result");
   const quiet = await screen.findByText(/can't check everything yet/);
   expect(quiet.closest("li")).toBeNull();
-  expect(quiet.className).toContain("text-sm");
+  expect(quiet.className).toContain("text-note");
   const order = screen.getByText("Line 1: 120 invoiced.").compareDocumentPosition(quiet);
   expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });

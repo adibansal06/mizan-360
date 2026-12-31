@@ -129,8 +129,10 @@ def test_exactly_the_confirmed_email_goes_out(
     assert (email["state"], email["error"], email["sent_by"]) == ("sent", None, "Manager")
     after = result(manager, ready)
     assert after["case"]["waiting_for_supplier_since"] == email["sent_at"]
+    assert after["next_step"] == {"step": "supplier", "acts": "supplier"}
     for each in (before, after):
         each["case"].pop("waiting_for_supplier_since")
+        each.pop("next_step")
     assert after == before  # neither the result nor a decision has changed
     with owner_engine.connect() as conn:
         rows = conn.execute(
@@ -479,6 +481,27 @@ def test_a_crash_while_sending_is_unknown(
     email = newest(manager, ready)
     assert (email["state"], email["error"]) == ("unknown", "worker_stopped")
     assert fake.count(SEND) == 1
+
+
+def test_goods_that_arrive_after_the_email_end_the_waiting(
+    app: FastAPI, ready: str, org: UUID, manager: TestClient, confirmed: Any,
+    run: Callable[..., None],
+) -> None:  # fmt: skip
+    """The invoice matches then and can be cleared, so nobody waits for the supplier any more."""
+
+    def seen() -> tuple[str, str, bool]:
+        [row] = manager.get(URL, params={"doc_type": "invoice"}).json()["items"]
+        case = result(manager, ready)["case"]
+        return case["status"], row["step"], case["waiting_for_supplier_since"] is not None
+
+    assert seen() == ("open", "decide", False)
+    send(manager, ready, confirmed)
+    assert seen() == ("open", "decide", False)  # only queued
+    run()
+    assert seen() == ("open", "supplier", True)
+    read(app, org, "D04/grn-1")  # another receipt, for more of the goods
+    assert result(manager, ready)["run"]["outcome"] == "MATCHED"
+    assert seen() == ("open", "clear", False)
 
 
 # ---- A person finds out ----

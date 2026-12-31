@@ -281,6 +281,21 @@ def undecided_invoices(db: Session, numbers: Collection[str | None]) -> Sequence
     ).all()
 
 
+def open_invoices(db: Session) -> list[tuple[UUID, str | None]]:
+    """The document and the order number of every invoice without a final decision."""
+    found = select(Invoice.document_id, Invoice.po_reference).where(~_decided())
+    return [(document_id, number) for document_id, number in db.execute(found)]
+
+
+def check_open_invoices(db: Session, org_id: UUID) -> int:
+    """Queues a check of all of them, each order once, because one check looks at every invoice of
+    its order. Gives the number of invoices."""
+    found = open_invoices(db)
+    one_of_each = {number or str(document_id): document_id for document_id, number in found}
+    vendors.check_documents(db, org_id, set(one_of_each.values()))
+    return len(found)
+
+
 def is_decided(db: Session, invoice: Invoice) -> bool:
     """Then it is never checked again. A hold isn't a final decision."""
     return bool(db.scalar(select(exists().where(Invoice.id == invoice.id, _decided()))))

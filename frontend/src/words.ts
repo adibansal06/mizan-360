@@ -32,9 +32,101 @@ export const A_TYPE: Record<Schemas["DetectedType"], string> = {
 export const STATUS: Record<Schemas["DocumentStatus"], Words> = {
   uploaded: { label: "Waiting to be read", tone: "blue" },
   processing: { label: "Being read", tone: "blue" },
-  extracted: { label: "Read", tone: "grey" },
-  needs_review: { label: "Needs review", tone: "amber" },
-  failed: { label: "Not read", tone: "red" },
+  extracted: { label: "Read", tone: "green" },
+  needs_review: { label: "Values to check", tone: "amber" },
+  failed: { label: "Couldn't be read", tone: "red" },
+};
+
+// ---- Who acts next (mizan.metrics) ----
+
+export const ACTS: Record<Schemas["Acts"], string> = {
+  ap_executive: ROLE.clerk,
+  finance_manager: ROLE.manager,
+  supplier: "Supplier",
+  nobody: "No action needed",
+};
+
+/** `one` and `many` go after "1 invoice" and "9 invoices". */
+export const STEP: Record<Schemas["Step"], Words & { one: string; many: string }> = {
+  check_values: { label: "Values to check", tone: "amber", one: "has a value to check", many: "have a value to check" },
+  clear: { label: "Ready to clear", tone: "green", one: "is ready to clear", many: "are ready to clear" },
+  missing_document: { label: "Order or receipt missing", tone: "grey", one: "has no order or receipt yet", many: "have no order or receipt yet" },
+  unread: { label: "Couldn't be read", tone: "red", one: "couldn't be read", many: "couldn't be read" },
+  decide: { label: "Needs a decision", tone: "red", one: "needs a decision", many: "need a decision" },
+  confirm_vendor: { label: "Vendor to confirm", tone: "amber", one: "is from a vendor to confirm", many: "are from a vendor to confirm" },
+  on_hold: { label: "On hold", tone: "grey", one: "is on hold", many: "are on hold" },
+  supplier: { label: "Waiting for an answer", tone: "blue", one: "waits for the supplier", many: "wait for the supplier" },
+  reading: { label: "Being read", tone: "blue", one: "is being read", many: "are being read" },
+  decided: { label: "Decided", tone: "grey", one: "is decided", many: "are decided" },
+};
+
+/** Who acts next, as a sentence at the top of an invoice. */
+export const NEXT: Record<Schemas["Step"], string> = {
+  check_values: "An AP Executive must check it on the document.",
+  clear: "An AP Executive can clear it.",
+  missing_document: "An AP Executive must find the missing order or receipt.",
+  unread: "An AP Executive must try it again, or upload a better copy.",
+  decide: "Needs a Finance Manager's decision.",
+  confirm_vendor: "A Finance Manager must confirm the vendor.",
+  on_hold: "It is on hold until a Finance Manager decides.",
+  supplier: "Waits for the supplier's answer.",
+  reading: "Nobody has to do anything yet.",
+  decided: "Nobody has to do anything any more.",
+};
+
+/** After the name of a person, "Mizan" or "Another program". */
+export const HISTORY: Record<Schemas["HistoryAction"], string> = {
+  document_uploaded: "uploaded the document",
+  document_retried: "had the document read again",
+  document_check_retried: "had it compared again",
+  document_type_chosen: "chose which type of document it is",
+  document_fields_corrected: "corrected or confirmed values",
+  document_page_marked_blank: "marked a page as blank",
+  document_vendor_unlinked: "removed the link to the vendor",
+  document_vendor_linked: "linked it to a vendor",
+  vendor_confirmed: "confirmed the vendor",
+  case_closed: "closed the case, because the invoice matches now",
+  case_opened_again: "opened the case again, because the invoice no longer matches",
+  investigation_asked: "asked the AI for an explanation",
+  email_drafted: "asked for a draft of an email to the vendor",
+  email_confirmed: "confirmed the email to the vendor",
+  email_send_requested: "asked to send the email",
+  email_sent: "sent the email",
+  email_failed: "couldn't send the email",
+  email_unknown: "isn't sure whether the email was sent",
+  email_settled_as_sent: "said that the email was sent",
+  email_settled_as_not_sent: "said that the email wasn't sent",
+  invoice_cleared: "cleared the invoice",
+  invoice_approve_as_invoiced: "approved the invoice as invoiced",
+  invoice_approve_with_adjustment: "approved another amount",
+  invoice_hold: "put the invoice on hold",
+  invoice_reject: "rejected the invoice",
+  tracker_written: "wrote the decision to the Google Sheet",
+  tracker_conflict_resolved: "chose what stands in the Google Sheet",
+};
+
+/** What stops an invoice. */
+export const STOPS: Record<Schemas["StoppedBy"], string> = {
+  value: "A value must be checked",
+  billed_above_accepted: "Billed more than accepted",
+  billed_above_ordered: "Billed more than ordered",
+  price: "Price differs from the order",
+  no_receipt: "No goods receipt yet",
+  no_order: "No order found",
+  new_vendor: "New vendor, not confirmed",
+  gst_rate: "GST rate differs from the order",
+  gst: "GST must be checked",
+  duplicate: "Possible duplicate",
+  sums: "The sums don't add up",
+  extra_charge: "A charge that isn't on the order",
+  line: "A line doesn't fit the order",
+  document_type: "Which type of document is it?",
+  other: "Other",
+};
+
+export const SHEET: Record<Schemas["Sheet"], string> = {
+  needs_choice: "Conflicts in the Google Sheet",
+  not_written: "Decisions not written to the Google Sheet yet",
 };
 
 export const VENDOR_STATUS: Record<Schemas["LinkStatus"], Words> = {
@@ -120,8 +212,16 @@ export const DECISION: Record<Schemas["Decision"], Words> = {
   cleared: { label: "Cleared", tone: "done" },
   approve_as_invoiced: { label: "Approved as invoiced", tone: "done" },
   approve_with_adjustment: { label: "Approved with an adjustment", tone: "done" },
-  hold: { label: "On hold", tone: "amber" },
+  hold: { label: "On hold", tone: "grey" },
   reject: { label: "Rejected", tone: "red" },
+};
+/** The same as a choice. */
+export const CHOICE: Record<Schemas["Decision"], string> = {
+  cleared: "Clear",
+  approve_as_invoiced: "Approve as invoiced",
+  approve_with_adjustment: "Approve another amount",
+  hold: "Hold",
+  reject: "Reject",
 };
 export const isFinal = (decision: Schemas["Decision"] | null | undefined) =>
   !!decision && decision !== "hold";
@@ -262,6 +362,9 @@ export const ASK_FIRST: Record<Schemas["AskFirst"], string> = {
   check_document: "Yourself: check the uncertain values on the documents, and correct them.",
   check_lines: "Procurement: which line of the order does each line of the invoice belong to?",
 };
+
+/** In place of `confirm_vendor` while the invoice has no vendor. */
+export const ASK_WHICH_VENDOR = "Which vendor is this? The invoice isn't linked to one yet.";
 
 export const BEFORE: Record<Schemas["Before"], string> = {
   count_confirmed: "Has the warehouse confirmed its count?",
@@ -433,4 +536,51 @@ export const SYNC_REASON: Record<string, string | undefined> = {
   changed_in_tracker: "Nothing was written.",
   worker_crashed: "Mizan stopped while writing. Nothing is doubled if you retry.",
   internal_error: "Something went wrong in Mizan.",
+};
+
+// ---- Health ----
+
+/** `who` stands inside a sentence. */
+type Service = { title: string; who: string; broken: string };
+export const SERVICE: Record<Schemas["ServiceName"], Service> = {
+  ai: { title: "AI", who: "the AI", broken: "The AI isn't working" },
+  policy_search: { title: "Policy search", who: "the AI", broken: "The policy search isn't working" },
+  google: { title: "Google", who: "Google", broken: "Google isn't working" },
+  jobs: { title: "Jobs", who: "Mizan", broken: "Background jobs aren't working" },
+};
+
+export const WHERE: Record<Schemas["Where"], string> = {
+  extraction: "Reading documents",
+  investigation: "Explaining",
+  email_draft: "Writing emails",
+  question: "Searching policies",
+  document: "Preparing policies",
+  google_sheet: "Google Sheet",
+  google_email: "Sending emails",
+  google_connection: "Connection to Google",
+  api: "Mizan's pages",
+  background: "Background work",
+};
+
+const first = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+export const WENT_WRONG: Record<Schemas["Kind"], (who: string) => string> = {
+  timeout: (who) => `${first(who)} didn't answer in time`,
+  connection: (who) => `Mizan couldn't reach ${who}`,
+  rate_limited: (who) => `Too many calls to ${who} at once`,
+  server_error: (who) => `${first(who)} had a problem of its own`,
+  not_authorised: (who) => `${first(who)} refused Mizan's key or permission`,
+  bad_request: (who) => `${first(who)} refused the request`,
+  bad_answer: (who) => `The answer from ${who} couldn't be used`,
+  daily_limit: (who) => `The calls that ${who} allows for one day are used up`,
+  expired: () => "The permission from Google has ended",
+  no_access: () => "Google doesn't let Mizan open this",
+  api_disabled: () => "This service isn't turned on in Mizan's Google Cloud project",
+  bad_client: () => "Google refused Mizan's own client ID or secret",
+  no_answer: () => "It started, and never ended",
+  job_failed: () => "The last job failed",
+  nothing_done: () => "Work is waiting, and nothing is being done",
+  unhandled: () => "Something unexpected went wrong in Mizan",
+  database: () => "The database refused or didn't answer",
+  error: () => "Something went wrong",
 };

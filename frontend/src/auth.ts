@@ -39,6 +39,19 @@ export function useLogin() {
   });
 }
 
+/** What the server allows too. Here it only decides what to show. */
+export const canSeeHealth = (me: Me) => me.role === "admin";
+
+export function useChangePassword() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: components["schemas"]["PasswordIn"]) =>
+      unwrap(api.POST("/api/v1/auth/password", { body })),
+    onSuccess: (me) => queryClient.setQueryData<Session>(ME, me), // the same person goes on
+    gcTime: 0,
+  });
+}
+
 export function useLogout() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();

@@ -172,11 +172,12 @@ Mizan works without this. The Integrations page then says that Google isn't set 
 | `GOOGLE_OAUTH_REDIRECT_URI` | `http://localhost:8000/api/v1/integrations/google/callback`, or `https://<hostname>/api/v1/integrations/google/callback` |
 | `GOOGLE_PICKER_API_KEY` | From step 5 |
 | `GOOGLE_PROJECT_NUMBER` | The number on the project's dashboard: digits only, not the project ID |
+| `GOOGLE_TEST_MODE` | `true` while the project is in Testing mode (step 2). Without it, Mizan shows no end date and gives no warning before the permission ends |
 | `TOKEN_ENCRYPTION_KEY` | Make one: `uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` in `backend/` |
 
 Then start the api **and** the worker again: `docker compose up -d --wait api worker`. Open Mizan at the same host as in the redirect URI: with `127.0.0.1` instead of `localhost` the login isn't found when Google sends you back.
 
-**Connect again after 7 days.** In Testing mode Google ends every permission after 7 days. The Integrations page warns from day 5. Decisions are still saved; their state is "Sync pending".
+**Connect again after 7 days.** In Testing mode Google ends every permission after 7 days. With `GOOGLE_TEST_MODE=true` the Integrations page warns from day 5, and the Health page always shows the day. Decisions are still saved; their state is "Sync pending".
 1. Log in as the admin, open **Integrations**, and press **Reconnect**. Leave every box ticked.
 2. The tracker stays chosen. Press **Send the missing decisions**.
 
@@ -273,6 +274,8 @@ docker compose restart api worker
 For the owner, use `\password mizan` and `OWNER_DB_PASSWORD`. Changing `SECRET_KEY` logs everyone out.
 
 `DEMO_PASSWORD` is used only when the seed creates the users. Changing it later doesn't change existing users.
+
+**A person's own password** is changed under Settings, "Your account". On the public site this is off (`ALLOW_PASSWORD_CHANGE` is false in `docker-compose.prod.yml`), because its accounts are shared. A forgotten password and new users aren't built: there is no reset by email and no page to add a user.
 
 ## Logs
 ```

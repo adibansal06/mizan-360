@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from mizan import audit, records, sync, tracker, vendors
+from mizan import audit, metrics, records, sync, tracker, vendors
 from mizan.auth import CurrentUser, Principal, require
 from mizan.db import Db
 from mizan.decisions import PAYS, Decision, last_of, problems_of, proposed_difference, refusals
@@ -27,11 +27,11 @@ from mizan.documents import (
 )
 from mizan.errors import ApiError, FieldProblem, error_responses
 from mizan.extraction.fields import SPECS, critical_cells
+from mizan.metrics import Acts, NextStep, Step
 from mizan.models import (
     Approval,
     Case,
     Document,
-    EmailMessage,
     Invoice,
     InvoiceLine,
     ReconciliationRun,
@@ -134,7 +134,7 @@ class CaseOut(BaseModel):
     waiting_for_supplier_since: datetime | None = Field(
         default=None,
         description="An email about this invoice went to the supplier then, the last one, and the"
-        " case is still open.",
+        " case is still open and the newest result doesn't match.",
     )
 
 
@@ -229,7 +229,15 @@ class SyncOut(BaseModel):
     written_at: datetime | None
 
 
+class NextStepOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    step: Step
+    acts: Acts = Field(description="Who acts next: a role, never one person.")
+
+
 class ResultOut(BaseModel):
+    next_step: NextStepOut = Field(description="The same as in the list and on Home.")
     run: RunOut | None = Field(description="The newest result. Null until the first check.")
     case: CaseOut | None = Field(description="Opened when an invoice doesn't match.")
     decisions: list[DecisionOut] = Field(description="Oldest first.")
@@ -273,10 +281,14 @@ def get_result(db: Db, principal: Reader, document_id: UUID) -> ResultOut:
     strings, never JSON numbers. 404 `not_an_invoice` for other documents.
     """
     invoice = _invoice(db, document_id)
+    found = metrics.of(db, document_id)
+    if found is None:  # it became another type a moment ago
+        raise ApiError(404, "not_an_invoice", "Only an invoice has a result")
+    next_step = NextStepOut.model_validate(found)
     if invoice is None:
         return ResultOut(
-            run=None, case=None, decisions=[], by_people=[], options=[], proposed_difference=None,
-            sync=None,
+            next_step=next_step, run=None, case=None, decisions=[], by_people=[], options=[],
+            proposed_difference=None, sync=None,
         )  # fmt: skip
     run = runs.current(db, invoice.id)
     case = db.scalar(select(Case).where(Case.invoice_id == invoice.id))
@@ -289,8 +301,9 @@ def get_result(db: Db, principal: Reader, document_id: UUID) -> ResultOut:
     record = sync.of(db, decisions[-1][0].id) if decisions else None
     caller = principal.caller
     return ResultOut(
+        next_step=next_step,
         run=_run(db, run) if run else None,
-        case=_case(db, case) if case else None,
+        case=_case(case, found) if case else None,
         decisions=[_decision(row, name) for row, name in decisions],
         by_people=_by_people(db, invoice),
         options=[
@@ -306,12 +319,10 @@ def get_result(db: Db, principal: Reader, document_id: UUID) -> ResultOut:
     )
 
 
-def _case(db: Session, case: Case) -> CaseOut:
+def _case(case: Case, next_step: NextStep) -> CaseOut:
     shown = CaseOut.model_validate(case)
     if shown.status is CaseStatus.OPEN:
-        shown.waiting_for_supplier_since = db.scalar(
-            select(func.max(EmailMessage.sent_at)).where(EmailMessage.invoice_id == case.invoice_id)
-        )
+        shown.waiting_for_supplier_since = next_step.waiting_since
     return shown
 
 

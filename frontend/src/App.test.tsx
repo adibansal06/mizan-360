@@ -29,8 +29,8 @@ test("login sends the credentials and opens the home page", async () => {
   reply("POST login", 200, CLERK);
   open();
   await logIn();
-  await screen.findByRole("heading", { name: "Welcome, Asha Clerk" });
-  expect(screen.getByText("Role: AP Executive")).toBeTruthy();
+  await screen.findByText("Asha Clerk");
+  expect(screen.getByText("AP Executive")).toBeTruthy();
   expect(await requests("POST login")[0]!.json()).toEqual({
     username: "someone",
     password: "a password",
@@ -75,7 +75,7 @@ test("a server that can't be reached is explained, and can be retried", async ()
   expect((await screen.findByRole("alert")).textContent).toContain("Can't reach the server");
   reply("GET me", 200, CLERK);
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-  await screen.findByRole("heading", { name: "Welcome, Asha Clerk" });
+  await screen.findByText("Asha Clerk");
 });
 
 test("a server error is not mistaken for being logged out", async () => {
@@ -91,7 +91,7 @@ test("logout sends the CSRF token and forgets everything the user loaded", async
   reply("GET me", 200, CLERK);
   reply("POST logout", 204);
   const queryClient = open();
-  await screen.findByRole("heading", { name: "Welcome, Asha Clerk" });
+  await screen.findByText("Asha Clerk");
   queryClient.setQueryData(["cases"], ["the clerk's case"]);
 
   await userEvent.click(screen.getByRole("button", { name: "Log out" }));
@@ -103,7 +103,7 @@ test("logout sends the CSRF token and forgets everything the user loaded", async
 
   reply("POST login", 200, MANAGER);
   await logIn();
-  await screen.findByRole("heading", { name: "Welcome, Ravi Manager" });
+  await screen.findByText("Ravi Manager");
 });
 
 test("logout works when the session has already expired", async () => {
@@ -120,7 +120,7 @@ test("a failed logout says the user is still logged in", async () => {
   open();
   await userEvent.click(await screen.findByRole("button", { name: "Log out" }));
   expect((await screen.findByRole("alert")).textContent).toContain("You are still logged in");
-  expect(screen.getByRole("heading", { name: "Welcome, Asha Clerk" })).toBeTruthy();
+  expect(screen.getByText("Asha Clerk")).toBeTruthy();
 });
 
 test("the password is not kept in memory after login", async () => {
@@ -128,6 +128,6 @@ test("the password is not kept in memory after login", async () => {
   reply("POST login", 200, CLERK);
   const queryClient = open();
   await logIn();
-  await screen.findByRole("heading", { name: "Welcome, Asha Clerk" });
+  await screen.findByText("Asha Clerk");
   await waitFor(() => expect(queryClient.getMutationCache().getAll()).toEqual([]));
 });

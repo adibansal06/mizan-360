@@ -43,7 +43,7 @@ from mizan.policy import CLIENT_APP_PERMISSIONS, Permission, Role, is_allowed
 from mizan.policy_config import DEFAULT_POLICY
 from mizan.reconciliation import runs
 from mizan.tracker import layout_of
-from tests.conftest import as_app, csrf, log_in
+from tests.conftest import PASSWORD, as_app, csrf, log_in
 from tests.google import ACCOUNT, REFRESH_TOKEN, FakeGoogle
 from tests.pdfs import make_pdf
 from tests.sheet import ADDED, FILE, HEADERS
@@ -68,6 +68,7 @@ EXPECTED = {
     Permission.EDIT_POLICY: {MANAGER, ADMIN},
     Permission.MANAGE_USERS: {ADMIN},
     Permission.CONNECT_GOOGLE: {ADMIN},
+    Permission.SEE_HEALTH: {ADMIN},
 }
 
 
@@ -109,15 +110,31 @@ HEALTH = {("get", "/healthz"), ("get", "/readyz")}
 ROUTES = {
     ("get", "/api/v1/auth/me"): Access(frozenset(Role), apps=False),
     ("post", "/api/v1/auth/logout"): Access(frozenset(Role), apps=False),
+    ("post", "/api/v1/auth/password"): Access(
+        frozenset(Role),
+        apps=False,
+        body={"current_password": PASSWORD, "new_password": "another long password"},
+    ),
     ("get", "/api/v1/users"): Access(frozenset({ADMIN}), apps=False),
     ("post", "/api/v1/documents"): Access(UPLOADERS, apps=True, form=True),
     ("get", "/api/v1/documents"): Access(frozenset(Role), apps=True),
+    ("get", "/api/v1/documents/counts"): Access(frozenset(Role), apps=True),
+    ("get", "/api/v1/documents/vendors"): Access(frozenset(Role), apps=True),
+    ("get", "/api/v1/home"): Access(frozenset(Role), apps=True),
+    ("get", "/api/v1/ops/summary"): Access(frozenset({ADMIN}), apps=False),
+    ("get", "/api/v1/limits"): Access(frozenset(Role), apps=False),
+    ("post", "/api/v1/limits"): Access(
+        frozenset({MANAGER, ADMIN}),
+        apps=False,
+        body={"version": 1, "reason": "x", "limits": {**DEFAULT_POLICY, "price_pct": "2"}},
+    ),
     ("get", DOCUMENT): Access(frozenset(Role), apps=True),
     ("get", f"{DOCUMENT}/file"): Access(frozenset(Role), apps=True),
     ("get", f"{DOCUMENT}/pages/{{page_no}}/image"): Access(frozenset(Role), apps=True),
     ("post", f"{DOCUMENT}/retry"): Access(UPLOADERS, apps=True),
     ("post", f"{DOCUMENT}/type"): Access(UPLOADERS, apps=False, body={"doc_type": "invoice"}),
     ("get", f"{DOCUMENT}/result"): Access(frozenset(Role), apps=True),
+    ("get", f"{DOCUMENT}/history"): Access(frozenset(Role), apps=True),
     ("get", f"{DOCUMENT}/investigation"): Access(frozenset(Role), apps=True),
     ("post", f"{DOCUMENT}/investigation"): Access(UPLOADERS, apps=True),
     ("post", f"{DOCUMENT}/decisions"): Access(

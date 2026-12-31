@@ -44,6 +44,7 @@ def test_login_then_me(client: TestClient, users: dict[Role, UUID]) -> None:
         "username": "clerk",
         "display_name": "Clerk",
         "role": "clerk",
+        "can_change_password": True,
     }
     assert response.status_code == 200
     assert response.json() == expected

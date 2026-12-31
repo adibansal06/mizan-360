@@ -89,6 +89,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change your own password
+         * @description Only a logged-in person. This session goes on with new cookies, and every other session of
+         *     this person ends. Wrong present passwords count towards the limits of the login.
+         *
+         *     403: `wrong_password` · `shared_account` (a public demo, where it can't be changed). 422
+         *     `invalid_password`: `same_as_now` or `is_the_username`.
+         */
+        post: operations["change_password_api_v1_auth_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -106,6 +130,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get what waits for whom
+         * @description Every invoice has one next step, and each count is the length of the list that
+         *     `GET /documents` gives with the same `step`, `acts`, `problem` or `sheet`.
+         *
+         *     Everything counts for a role, not for one person: an invoice that waits for a Finance Manager
+         *     can still refuse you, for example because you corrected a value on it. `GET
+         *     /documents/{id}/result` says so. A client app has no role, so its `oldest` is empty.
+         */
+        get: operations["get_home_api_v1_home_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents": {
         parameters: {
             query?: never;
@@ -115,7 +164,8 @@ export interface paths {
         };
         /**
          * List and search
-         * @description Newest first. Search and filters cover every document, not only the current page.
+         * @description Search and filters work in any combination, and cover every document, not only the current
+         *     page. 422 `invalid_cursor`: also for a cursor that belongs to another `sort`.
          */
         get: operations["list_documents_api_v1_documents_get"];
         put?: never;
@@ -129,6 +179,47 @@ export interface paths {
          *     `password_protected`, `damaged_file`, `credit_note_not_supported`, `policy_document`.
          */
         post: operations["upload_document_api_v1_documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count what the list would show
+         * @description For the numbers beside the types and the steps. Each is the length of its list.
+         */
+        get: operations["count_documents_api_v1_documents_counts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/vendors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the vendors that have documents
+         * @description For the `vendor_id` filter: also vendors that nobody has confirmed, by name. To link a
+         *     document, use `GET /vendors`.
+         */
+        get: operations["list_document_vendors_api_v1_documents_vendors_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -394,6 +485,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List who did what with a document
+         * @description For an invoice, also what happened to its result, its decisions and its emails. Never a
+         *     value, a reason, an address or a text: only the action, who did it and when.
+         */
+        get: operations["get_history_api_v1_documents__document_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/investigation": {
         parameters: {
             query?: never;
@@ -417,6 +529,57 @@ export interface paths {
          *     is on its way) · `nothing_to_explain` (the result has no reasons).
          */
         post: operations["ask_for_investigation_api_v1_documents__document_id__investigation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the matching limits in force
+         * @description Only for a logged-in person.
+         */
+        get: operations["get_limits_api_v1_limits_get"];
+        put?: never;
+        /**
+         * Save a new version of the matching limits
+         * @description Only a Finance Manager or an Admin. Old versions never change, and decided invoices keep
+         *     their result. Every open invoice is checked again with the new limits: until then nobody can
+         *     decide about it. So show `open_invoices` before you save.
+         *
+         *     409 `limits_changed`: somebody else has saved a newer version, and nothing was overwritten. 422
+         *     `invalid_limits` names each field and its problem: `not_a_number`, `too_many_decimals`,
+         *     `too_high`, `required`, or `nothing_changed`.
+         */
+        post: operations["save_limits_api_v1_limits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See the system's health
+         * @description Only for an Admin, and only about this client. Never a document's text, an address or a
+         *     person's data.
+         */
+        get: operations["get_summary_api_v1_ops_summary_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -997,6 +1160,11 @@ export interface components {
          */
         Action: "ask_supplier_corrected_invoice" | "ask_supplier_credit_note" | "ask_supplier_to_explain" | "wait_for_receipt" | "ask_warehouse" | "ask_procurement" | "ask_finance_manager" | "check_value_on_document" | "confirm_vendor";
         /**
+         * Acts
+         * @enum {string}
+         */
+        Acts: "ap_executive" | "finance_manager" | "supplier" | "nobody";
+        /**
          * AskFirst
          * @description What our own team must do, and not the vendor (the vendor communication SOP, section 3).
          * @enum {string}
@@ -1043,6 +1211,21 @@ export interface components {
             file: string;
             /** @description What the document is. `credit_note` is refused for now. */
             doc_type: components["schemas"]["DocumentType"];
+        };
+        /** BudgetOut */
+        BudgetOut: {
+            /**
+             * Spent Usd
+             * @description The same sum that stops AI calls at the limit.
+             */
+            spent_usd: string;
+            /** Limit Usd */
+            limit_usd: string;
+            /**
+             * Used Percent
+             * @description At most 100.
+             */
+            used_percent: number;
         };
         /**
          * ByPersonOut
@@ -1094,6 +1277,39 @@ export interface components {
             /** Reason */
             reason: string | null;
         };
+        /** CallsOut */
+        CallsOut: {
+            /** Purpose */
+            purpose: string;
+            /** Calls */
+            calls: number;
+            /** Failed */
+            failed: number;
+            /** Median Ms */
+            median_ms: number | null;
+            /**
+             * P95 Ms
+             * @description Null if there were fewer than 20 calls.
+             */
+            p95_ms: number | null;
+            /** Input Tokens */
+            input_tokens: number | null;
+            /**
+             * Output Tokens
+             * @description Null: the provider reported none.
+             */
+            output_tokens: number | null;
+            /**
+             * Cached Tokens
+             * @description Of the input. Null: the provider didn't say.
+             */
+            cached_tokens: number | null;
+            /**
+             * Cost Usd
+             * @description At the provider's list price. A call without an answer counts at its highest.
+             */
+            cost_usd: string;
+        };
         /** CaseOut */
         CaseOut: {
             /** @description `closed`: by itself, because the invoice matches now. Nobody has cleared or approved it. It opens again if a later result doesn't match. */
@@ -1115,7 +1331,7 @@ export interface components {
             updated_at: string;
             /**
              * Waiting For Supplier Since
-             * @description An email about this invoice went to the supplier then, the last one, and the case is still open.
+             * @description An email about this invoice went to the supplier then, the last one, and the case is still open and the newest result doesn't match.
              */
             waiting_for_supplier_since?: string | null;
         };
@@ -1311,6 +1527,21 @@ export interface components {
              */
             at: string;
         };
+        /** CountsOut */
+        CountsOut: {
+            /** All */
+            all: number;
+            /**
+             * Types
+             * @description With the same `q` and `vendor_id`. Credit notes are only listed if there are any.
+             */
+            types: components["schemas"]["TypeCount"][];
+            /**
+             * Steps
+             * @description Of the invoices, after every filter except `acts` and `step`.
+             */
+            steps: components["schemas"]["StepCount"][];
+        };
         /** Credentials */
         Credentials: {
             /** Username */
@@ -1486,9 +1717,14 @@ export interface components {
             items: components["schemas"]["ListedDocument"][];
             /**
              * Next Cursor
-             * @description Send it back as `cursor`. Null on the last page.
+             * @description Send it back as `cursor`, with the same `sort`. Null on the last page.
              */
             next_cursor: string | null;
+            /**
+             * Total
+             * @description How many documents there are on all pages together.
+             */
+            total: number;
         };
         /** DocumentOut */
         DocumentOut: {
@@ -1770,6 +2006,23 @@ export interface components {
             /** Details */
             details: components["schemas"]["FieldProblem"][] | null;
         };
+        /** ErrorOut */
+        ErrorOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            where: components["schemas"]["Where"];
+            /**
+             * Place
+             * @description The route or the type of job, never a real address.
+             */
+            place: string | null;
+            what: components["schemas"]["Kind"];
+            /** Request Id */
+            request_id: string | null;
+        };
         /**
          * ErrorResponse
          * @description The body of every error the API returns.
@@ -1884,14 +2137,76 @@ export interface components {
             connected_by: string | null;
             /**
              * Ends At
-             * @description In Google's Testing mode a permission ends after 7 days.
+             * @description 7 days after connecting, in Google's Testing mode. Else null.
              */
             ends_at: string | null;
             /**
              * Ends Soon
-             * @description From day 5 on.
+             * @description It ends within 2 days.
              */
             ends_soon: boolean;
+        };
+        /**
+         * HistoryAction
+         * @description In the order in which they happen, for those that were saved at the same moment.
+         * @enum {string}
+         */
+        HistoryAction: "document_uploaded" | "document_retried" | "document_check_retried" | "document_type_chosen" | "document_fields_corrected" | "document_page_marked_blank" | "document_vendor_unlinked" | "document_vendor_linked" | "vendor_confirmed" | "case_closed" | "case_opened_again" | "investigation_asked" | "email_drafted" | "email_confirmed" | "email_send_requested" | "email_sent" | "email_failed" | "email_unknown" | "email_settled_as_sent" | "email_settled_as_not_sent" | "invoice_cleared" | "invoice_approve_as_invoiced" | "invoice_approve_with_adjustment" | "invoice_hold" | "invoice_reject" | "tracker_written" | "tracker_conflict_resolved";
+        /** HistoryItem */
+        HistoryItem: {
+            action: components["schemas"]["HistoryAction"];
+            /** @description `program`: a client app. `mizan`: Mizan did it by itself. */
+            who: components["schemas"]["Who"];
+            /**
+             * Name
+             * @description Of the person. Null for the others.
+             */
+            name: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /** HistoryOut */
+        HistoryOut: {
+            /**
+             * Items
+             * @description Oldest first.
+             */
+            items: components["schemas"]["HistoryItem"][];
+        };
+        /** HomeOut */
+        HomeOut: {
+            /**
+             * Total
+             * @description All invoices. The steps add up to it.
+             */
+            total: number | null;
+            /**
+             * Steps
+             * @description All ten, also with 0.
+             */
+            steps: components["schemas"]["StepCount"][] | null;
+            /**
+             * Problems
+             * @description What stops invoices, the most frequent first. One invoice can have several.
+             */
+            problems: components["schemas"]["ProblemCount"][] | null;
+            /**
+             * Oldest
+             * @description Up to five invoices that wait for your role, the oldest upload first.
+             */
+            oldest: components["schemas"]["ListedDocument"][] | null;
+            /** @description Every invoice that is not being read, not unreadable, not ready to clear and not decided. */
+            stopped: components["schemas"]["StoppedOut"] | null;
+            /** @description Null if no Google Sheet is connected. */
+            sheet: components["schemas"]["SheetOut"] | null;
+            /**
+             * Failed
+             * @description Parts that couldn't be loaded. They are null.
+             */
+            failed: components["schemas"]["Part"][];
         };
         /** InvestigationOut */
         InvestigationOut: {
@@ -1936,6 +2251,26 @@ export interface components {
             /** Finished At */
             finished_at: string | null;
         };
+        /** JobsOut */
+        JobsOut: {
+            /** Waiting */
+            waiting: number;
+            /** Running */
+            running: number;
+            /** Failed Today */
+            failed_today: number;
+            /**
+             * Oldest Due S
+             * @description How long the oldest job that could start has waited, in seconds.
+             */
+            oldest_due_s: number | null;
+        };
+        /**
+         * Kind
+         * @description What went wrong. Never a service's own words: they can quote us.
+         * @enum {string}
+         */
+        Kind: "timeout" | "connection" | "rate_limited" | "server_error" | "not_authorised" | "bad_request" | "bad_answer" | "daily_limit" | "expired" | "no_access" | "api_disabled" | "bad_client" | "no_answer" | "job_failed" | "nothing_done" | "unhandled" | "database" | "error";
         /** LeftOut */
         LeftOut: {
             /**
@@ -1959,6 +2294,90 @@ export interface components {
             code: "no_source" | "no_such_source" | "number_not_found" | "number_in_words" | "quote_not_found" | "says_approved" | "not_english" | "other_digits";
             /** Detail */
             detail?: string | null;
+        };
+        /**
+         * Limits
+         * @description Text, never JSON numbers.
+         */
+        Limits: {
+            /**
+             * Price Pct
+             * @description Per cent of the order's price, 0 to 10.
+             */
+            price_pct: string;
+            /**
+             * Price Abs
+             * @description Rupees for each unit. Both price limits must hold.
+             */
+            price_abs: string;
+            /**
+             * Line Abs
+             * @description Rounding on one line, in rupees, 0 to 10.
+             */
+            line_abs: string;
+            /**
+             * Total Abs
+             * @description Rounding on the total, in rupees, 0 to 10.
+             */
+            total_abs: string;
+            /**
+             * Qty Tol
+             * @description Units billed above those accepted, or ordered.
+             */
+            qty_tol: string;
+            /**
+             * Dup Amount Pct
+             * @description Possible duplicates: per cent, 0 to 10.
+             */
+            dup_amount_pct: string;
+            /**
+             * Dup Days
+             * @description Possible duplicates: whole days, 0 to 365.
+             */
+            dup_days: string;
+        };
+        /** LimitsIn */
+        LimitsIn: {
+            /**
+             * Version
+             * @description The version that you looked at.
+             */
+            version: number;
+            limits: components["schemas"]["Limits"];
+            /**
+             * Reason
+             * @description Always required.
+             */
+            reason: string;
+            /**
+             * Quantity Confirmed
+             * @description Required if `qty_tol` is above 0: yes, more may be billed.
+             * @default false
+             */
+            quantity_confirmed: boolean;
+        };
+        /** LimitsOut */
+        LimitsOut: {
+            /** Version */
+            version: number;
+            limits: components["schemas"]["Limits"];
+            /**
+             * Changed By
+             * @description Null for version 1, the standard limits.
+             */
+            changed_by: string | null;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Open Invoices
+             * @description Every invoice without a final decision. A new version checks them again.
+             */
+            open_invoices: number;
         };
         /**
          * LineKind
@@ -2126,10 +2545,33 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Vendor
+             * @description The linked vendor's name, or else the printed one. The list is sorted by it.
+             */
+            vendor: string | null;
+            /**
+             * Order Number
+             * @description The order that an invoice or a goods receipt names. Null for others.
+             */
+            order_number: string | null;
+            /**
+             * Total
+             * @description The grand total of an invoice or an order. Null if it couldn't be read.
+             */
+            total: string | null;
+            /** Currency */
+            currency: string | null;
             /** @description The newest result of an invoice. Null for other documents, and until the invoice has been checked. `MATCHED` means ready to clear, not approved. */
             outcome: components["schemas"]["Outcome"] | null;
             /** @description The last decision about an invoice. Null: nobody has decided yet. */
             decision: components["schemas"]["Decision"] | null;
+            /** @description An invoice's next step. Null for other documents. */
+            step: components["schemas"]["Step"] | null;
+            /** @description Whose turn it is. It speaks of roles, not of a person. */
+            acts: components["schemas"]["Acts"] | null;
+            /** @description The main reason why an invoice is stopped. */
+            problem: components["schemas"]["StoppedBy"] | null;
         };
         /** LookIn */
         LookIn: {
@@ -2207,6 +2649,11 @@ export interface components {
             /** Display Name */
             display_name: string;
             role: components["schemas"]["Role"];
+            /**
+             * Can Change Password
+             * @description False where the accounts are shared.
+             */
+            can_change_password: boolean;
         };
         /** Missing */
         Missing: {
@@ -2223,6 +2670,12 @@ export interface components {
          * @enum {string}
          */
         Mode: "three_way" | "two_way";
+        /** NextStepOut */
+        NextStepOut: {
+            step: components["schemas"]["Step"];
+            /** @description Who acts next: a role, never one person. */
+            acts: components["schemas"]["Acts"];
+        };
         /** OptionOut */
         OptionOut: {
             decision: components["schemas"]["Decision"];
@@ -2260,6 +2713,21 @@ export interface components {
             missing: components["schemas"]["Missing"][];
             /** Keyword Only */
             keyword_only: boolean;
+        };
+        /**
+         * Part
+         * @enum {string}
+         */
+        Part: "invoices" | "oldest" | "stopped" | "sheet";
+        /** PasswordIn */
+        PasswordIn: {
+            /** Current Password */
+            current_password: string;
+            /**
+             * New Password
+             * @description Saved exactly as sent. Neither the present one nor the username.
+             */
+            new_password: string;
         };
         /** PickerOut */
         PickerOut: {
@@ -2433,6 +2901,19 @@ export interface components {
             /** Rows */
             rows: components["schemas"]["Row"][];
         };
+        /** ProblemCount */
+        ProblemCount: {
+            /**
+             * Problems
+             * @description One kind. The last entry can have several: all that are left.
+             */
+            problems: components["schemas"]["StoppedBy"][];
+            /**
+             * Count
+             * @description Stopped invoices with any of them. Each counts once.
+             */
+            count: number;
+        };
         /**
          * ReasonCode
          * @description Why another amount than the invoice's is approved.
@@ -2512,6 +2993,8 @@ export interface components {
         };
         /** ResultOut */
         ResultOut: {
+            /** @description The same as in the list and on Home. */
+            next_step: components["schemas"]["NextStepOut"];
             /** @description The newest result. Null until the first check. */
             run: components["schemas"]["RunOut"] | null;
             /** @description Opened when an invoice doesn't match. */
@@ -2620,6 +3103,34 @@ export interface components {
              */
             created_at: string;
         };
+        /** SavedLimitsOut */
+        SavedLimitsOut: {
+            /** Version */
+            version: number;
+            limits: components["schemas"]["Limits"];
+            /**
+             * Changed By
+             * @description Null for version 1, the standard limits.
+             */
+            changed_by: string | null;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Open Invoices
+             * @description Every invoice without a final decision. A new version checks them again.
+             */
+            open_invoices: number;
+            /**
+             * Checked Again
+             * @description How many invoices are being checked again now.
+             */
+            checked_again: number;
+        };
         /** SearchIn */
         SearchIn: {
             /** Question */
@@ -2688,6 +3199,36 @@ export interface components {
              */
             queued: number;
         };
+        /**
+         * ServiceName
+         * @enum {string}
+         */
+        ServiceName: "ai" | "policy_search" | "google" | "jobs";
+        /** ServiceOut */
+        ServiceOut: {
+            name: components["schemas"]["ServiceName"];
+            /** @description `working` only if the last call succeeded. */
+            state: components["schemas"]["ServiceState"];
+            /** Last Ok At */
+            last_ok_at?: string | null;
+            /** @description Of the last call. */
+            problem?: components["schemas"]["Kind"] | null;
+            /**
+             * Since
+             * @description The first failure after the last call that succeeded.
+             */
+            since?: string | null;
+            /**
+             * Ends At
+             * @description Google, in its Testing mode: 7 days after it was last connected.
+             */
+            ends_at?: string | null;
+        };
+        /**
+         * ServiceState
+         * @enum {string}
+         */
+        ServiceState: "working" | "failing" | "no_calls" | "not_connected";
         /** SettleIn */
         SettleIn: {
             /**
@@ -2701,6 +3242,27 @@ export interface components {
              */
             was_sent: boolean;
         };
+        /**
+         * Sheet
+         * @description How far an invoice's last decision is on its way into the Google Sheet in use.
+         * @enum {string}
+         */
+        Sheet: "needs_choice" | "not_written";
+        /** SheetOut */
+        SheetOut: {
+            /**
+             * Needs Choice
+             * @description A person has changed or deleted something in the sheet.
+             */
+            needs_choice: number;
+            /** Not Written */
+            not_written: number;
+        };
+        /**
+         * Sort
+         * @enum {string}
+         */
+        Sort: "newest" | "oldest" | "vendor";
         /** SourceOut */
         SourceOut: {
             /**
@@ -2711,11 +3273,73 @@ export interface components {
             /** Number */
             number: string | null;
         };
+        /**
+         * Step
+         * @enum {string}
+         */
+        Step: "check_values" | "clear" | "missing_document" | "unread" | "decide" | "confirm_vendor" | "on_hold" | "supplier" | "reading" | "decided";
+        /** StepCount */
+        StepCount: {
+            step: components["schemas"]["Step"];
+            acts: components["schemas"]["Acts"];
+            /** Count */
+            count: number;
+        };
+        /**
+         * StoppedBy
+         * @description What stops an invoice. One invoice can have several.
+         * @enum {string}
+         */
+        StoppedBy: "value" | "billed_above_accepted" | "billed_above_ordered" | "price" | "no_receipt" | "no_order" | "new_vendor" | "gst_rate" | "gst" | "duplicate" | "sums" | "extra_charge" | "line" | "document_type" | "other";
+        /** StoppedOut */
+        StoppedOut: {
+            /** Count */
+            count: number;
+            /**
+             * Totals
+             * @description What these invoices ask for, as printed on them. Not money saved.
+             */
+            totals: components["schemas"]["TotalOut"][];
+            /**
+             * Without Total
+             * @description How many of them have no certain total or currency.
+             */
+            without_total: number;
+        };
         /** SuggestionOut */
         SuggestionOut: {
             vendor: components["schemas"]["VendorOut"];
             /** @description `same_pan`: the same company with a new GST registration. `similar_name`: only a hint. */
             because: components["schemas"]["Because"];
+        };
+        /** SummaryOut */
+        SummaryOut: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Services */
+            services: components["schemas"]["ServiceOut"][];
+            /**
+             * Today
+             * @description Since midnight in India.
+             */
+            today: components["schemas"]["CallsOut"][];
+            /**
+             * Week
+             * @description Today and the six days before it.
+             */
+            week: components["schemas"]["CallsOut"][];
+            budget: components["schemas"]["BudgetOut"];
+            jobs: components["schemas"]["JobsOut"];
+            /** @description For the same two periods as the calls. */
+            unexpected: components["schemas"]["UnexpectedOut"];
+            /**
+             * Errors
+             * @description The last 20, the newest first.
+             */
+            errors: components["schemas"]["ErrorOut"][];
         };
         /** SyncConflictOut */
         SyncConflictOut: {
@@ -2765,6 +3389,13 @@ export interface components {
          * @enum {string}
          */
         TemplateBecause: "ai_unavailable" | "ai_not_configured" | "budget_exceeded" | "check_failed";
+        /** TotalOut */
+        TotalOut: {
+            /** Currency */
+            currency: string;
+            /** Amount */
+            amount: string;
+        };
         /** TrackerOut */
         TrackerOut: {
             /** Spreadsheet Id */
@@ -2807,6 +3438,22 @@ export interface components {
         /** TypeChoice */
         TypeChoice: {
             doc_type: components["schemas"]["DocumentType"];
+        };
+        /** TypeCount */
+        TypeCount: {
+            doc_type: components["schemas"]["DocumentType"];
+            /** Count */
+            count: number;
+        };
+        /**
+         * UnexpectedOut
+         * @description Errors in Mizan itself. A service's own failure, or a scan without text, isn't one.
+         */
+        UnexpectedOut: {
+            /** Today */
+            today: number;
+            /** Week */
+            week: number;
         };
         /** UploadOut */
         UploadOut: {
@@ -2906,6 +3553,24 @@ export interface components {
             /** Items */
             items: components["schemas"]["VendorOut"][];
         };
+        /** VendorOption */
+        VendorOption: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Name
+             * @description Null if no document printed a readable name.
+             */
+            name: string | null;
+        };
+        /** VendorOptions */
+        VendorOptions: {
+            /** Items */
+            items: components["schemas"]["VendorOption"][];
+        };
         /** VendorOut */
         VendorOut: {
             /**
@@ -2938,6 +3603,16 @@ export interface components {
          * @enum {string}
          */
         Way: "words" | "meaning" | "both";
+        /**
+         * Where
+         * @enum {string}
+         */
+        Where: "extraction" | "investigation" | "email_draft" | "question" | "document" | "google_sheet" | "google_email" | "google_connection" | "api" | "background";
+        /**
+         * Who
+         * @enum {string}
+         */
+        Who: "person" | "program" | "mizan";
     };
     responses: never;
     parameters: never;
@@ -3123,6 +3798,66 @@ export interface operations {
             };
         };
     };
+    change_password_api_v1_auth_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_users_api_v1_users_get: {
         parameters: {
             query?: never;
@@ -3161,17 +3896,67 @@ export interface operations {
             };
         };
     };
+    get_home_api_v1_home_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_documents_api_v1_documents_get: {
         parameters: {
             query?: {
+                /** @description `vendor`: by name, A to Z, then the newest. No name comes last */
+                sort?: components["schemas"]["Sort"];
+                cursor?: string | null;
+                limit?: number;
                 /** @description Part of the document number, of the vendor name as printed, or of the linked vendor's name, in any case */
                 q?: string;
+                /** @description Documents linked to this vendor, however its name is printed. `none`: documents without a link */
+                vendor_id?: string | "none" | null;
                 doc_type?: components["schemas"]["DocumentType"] | null;
                 status?: components["schemas"]["DocumentStatus"] | null;
                 /** @description Only invoices whose newest result is this one */
                 outcome?: components["schemas"]["Outcome"] | null;
-                cursor?: string | null;
-                limit?: number;
+                /** @description Only invoices whose turn it is */
+                acts?: components["schemas"]["Acts"] | null;
+                /** @description Only invoices with this next step */
+                step?: components["schemas"]["Step"] | null;
+                /** @description Only invoices that this stops. Several: any of them */
+                problem?: components["schemas"]["StoppedBy"][] | null;
+                /** @description Only invoices whose last decision isn't in the Google Sheet: `needs_choice` until a person chooses, `not_written` until it can be written */
+                sheet?: components["schemas"]["Sheet"] | null;
             };
             header?: never;
             path?: never;
@@ -3286,6 +4071,108 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    count_documents_api_v1_documents_counts_get: {
+        parameters: {
+            query?: {
+                /** @description Part of the document number, of the vendor name as printed, or of the linked vendor's name, in any case */
+                q?: string;
+                /** @description Documents linked to this vendor, however its name is printed. `none`: documents without a link */
+                vendor_id?: string | "none" | null;
+                doc_type?: components["schemas"]["DocumentType"] | null;
+                status?: components["schemas"]["DocumentStatus"] | null;
+                /** @description Only invoices whose newest result is this one */
+                outcome?: components["schemas"]["Outcome"] | null;
+                /** @description Only invoices whose turn it is */
+                acts?: components["schemas"]["Acts"] | null;
+                /** @description Only invoices with this next step */
+                step?: components["schemas"]["Step"] | null;
+                /** @description Only invoices that this stops. Several: any of them */
+                problem?: components["schemas"]["StoppedBy"][] | null;
+                /** @description Only invoices whose last decision isn't in the Google Sheet: `needs_choice` until a person chooses, `not_written` until it can be written */
+                sheet?: components["schemas"]["Sheet"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountsOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_document_vendors_api_v1_documents_vendors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorOptions"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4021,6 +4908,64 @@ export interface operations {
             };
         };
     };
+    get_history_api_v1_documents__document_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_investigation_api_v1_documents__document_id__investigation_get: {
         parameters: {
             query?: never;
@@ -4137,6 +5082,142 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_limits_api_v1_limits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitsOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    save_limits_api_v1_limits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LimitsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedLimitsOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_summary_api_v1_ops_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

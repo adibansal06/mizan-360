@@ -6,12 +6,12 @@ import { useLayoutEffect } from "react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { afterEach, beforeEach, vi } from "vitest";
 import { App } from "./App";
-import { emails, linked } from "./fixtures";
+import { counts, emails, home, linked } from "./fixtures";
 import { makeQueryClient } from "./queryClient";
 
-export const CLERK = { id: "1", username: "clerk", display_name: "Asha Clerk", role: "clerk" };
-export const MANAGER = { id: "2", username: "manager", display_name: "Ravi Manager", role: "manager" };
-export const ADMIN = { id: "3", username: "admin", display_name: "Nila Admin", role: "admin" };
+export const CLERK = { id: "1", username: "clerk", display_name: "Asha Clerk", role: "clerk", can_change_password: true };
+export const MANAGER = { id: "2", username: "manager", display_name: "Ravi Manager", role: "manager", can_change_password: true };
+export const ADMIN = { id: "3", username: "admin", display_name: "Nila Admin", role: "admin", can_change_password: true };
 
 configure({ asyncUtilTimeout: 3000 }); // a failed query waits a second before its retry
 
@@ -27,8 +27,8 @@ function json(status: number, body?: unknown) {
 }
 
 /** Queue the server's next reply to a call such as "GET me". With none queued, the network fails.
- * Only what every read document or result asks for then has an answer: a confirmed vendor
- * without an address, and neither an explanation nor an email yet. */
+ * Only what every page of a kind asks for then has an answer: no invoices on Home, a confirmed
+ * vendor without an address, and neither an explanation nor an email yet. */
 export function respond(call: string, response: Reply) {
   (replies[call] ??= []).push(response);
 }
@@ -60,9 +60,13 @@ export function requests(call: string) {
 }
 
 const USUAL: Record<string, () => unknown> = {
+  "GET home": home,
+  "GET counts": counts,
+  "GET vendors": () => ({ items: [] }),
   "GET vendor": linked,
   "GET investigation": () => null,
   "GET emails": () => emails({ recipients: [] }),
+  "GET history": () => ({ items: [] }),
   "GET contacts": () => ({ items: [] }),
 };
 const usual = (call: string) => (USUAL[call] ? json(200, USUAL[call]()) : undefined);

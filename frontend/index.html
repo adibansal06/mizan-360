@@ -4,7 +4,23 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="data:," />
+    <link rel="preload" href="/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin />
     <title>Mizan 360</title>
+    <!-- Before the first paint, so nothing flashes or jumps. src/look.ts does the same later. -->
+    <script>
+      (function () {
+        var theme, menu;
+        try {
+          theme = localStorage.getItem("mizan-theme");
+          menu = localStorage.getItem("mizan-menu");
+        } catch (blocked) {}
+        if (theme !== "light" && theme !== "dark") {
+          theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.menu = menu === "folded" ? "folded" : "open";
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

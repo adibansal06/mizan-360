@@ -5,7 +5,7 @@ import { canWork, useResolveSync, useRetrySync } from "../documents";
 import { moment } from "../format";
 import { SYNC, SYNC_REASON } from "../words";
 import { ErrorText } from "./states";
-import { Button, Card, Notice, Table, Td, Th } from "./ui";
+import { Button, Card, Notice, Row, Table, Td } from "./ui";
 
 type Sync = components["schemas"]["SyncOut"];
 
@@ -21,7 +21,7 @@ export function SyncCard({ sync, id, me }: { sync: Sync; id: string; me: Me }) {
     resolve.send({ choice, attempt: sync.attempt });
   const why = sync.reason && SYNC_REASON[sync.reason];
   return (
-    <Card title="Tracker">
+    <Card title="Google Sheet">
       <div className="space-y-3">
         <Notice tone={tone}>
           <p role="status" className="font-medium">
@@ -34,25 +34,19 @@ export function SyncCard({ sync, id, me }: { sync: Sync; id: string; me: Me }) {
         {sync.status === "conflict" && (
           <Table
             label="Changed in the tracker"
-            head={
-              <>
-                <Th>Column</Th>
-                <Th>In the tracker</Th>
-                <Th>From Mizan</Th>
-              </>
-            }
+            columns={["Column", "In the tracker", "From Mizan"]}
           >
             {sync.conflicts.map(({ column, in_tracker, from_mizan }) => (
-              <tr key={column}>
+              <Row key={column}>
                 <Td>{column}</Td>
                 <Td>{in_tracker || "Empty"}</Td>
                 <Td>{from_mizan}</Td>
-              </tr>
+              </Row>
             ))}
           </Table>
         )}
         {error && (
-          <p role="alert" className="text-red-800">
+          <p role="alert" className="text-redink">
             <ErrorText error={error} />
           </p>
         )}

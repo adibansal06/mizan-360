@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     database_url: SecretStr
     demo_password: SecretStr | None = Field(default=None, min_length=12)  # for mizan.seed only
     frontend_dir: Path | None = None  # the built frontend; unset in development (Vite serves it)
+    # False on the public demo: its accounts are shared, so one visitor could lock everybody out.
+    allow_password_change: bool = True
+    # Google's Testing mode, where a permission ends after 7 days. Google doesn't tell us which.
+    google_test_mode: bool = False
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # Makes an outside call fail on purpose (mizan.external), to show what Mizan does then.
     mizan_fault: (

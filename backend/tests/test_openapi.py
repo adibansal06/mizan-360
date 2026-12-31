@@ -43,10 +43,17 @@ def test_every_declared_error_uses_our_format(spec: dict[str, Any]) -> None:
     [
         ("/api/v1/auth/login", "post", {"401", "403", "422", "429"}),
         ("/api/v1/auth/logout", "post", {"401", "403"}),
+        ("/api/v1/auth/password", "post", {"401", "403", "422", "429"}),
         ("/api/v1/auth/me", "get", {"401", "403"}),
         ("/api/v1/users", "get", {"401", "403"}),
         ("/api/v1/documents", "post", {"401", "403", "413", "415", "422"}),
         ("/api/v1/documents", "get", {"401", "403", "422"}),
+        ("/api/v1/documents/counts", "get", {"401", "403", "422"}),
+        ("/api/v1/documents/vendors", "get", {"401", "403"}),
+        ("/api/v1/ops/summary", "get", {"401", "403"}),
+        ("/api/v1/limits", "get", {"401", "403"}),
+        ("/api/v1/limits", "post", {"401", "403", "409", "422"}),
+        ("/api/v1/home", "get", {"401", "403"}),
         ("/api/v1/documents/{document_id}", "get", {"401", "403", "404", "422"}),
         ("/api/v1/documents/{document_id}/file", "get", {"401", "403", "404", "422"}),
         (
@@ -61,6 +68,7 @@ def test_every_declared_error_uses_our_format(spec: dict[str, Any]) -> None:
         ),
         ("/api/v1/documents/{document_id}/retry", "post", {"401", "403", "404", "409", "422"}),
         ("/api/v1/documents/{document_id}/result", "get", {"401", "403", "404", "422"}),
+        ("/api/v1/documents/{document_id}/history", "get", {"401", "403", "404", "422"}),
         ("/api/v1/documents/{document_id}/investigation", "get", {"401", "403", "404", "422"}),
         (
             "/api/v1/documents/{document_id}/investigation",

@@ -29,6 +29,7 @@ class Permission(StrEnum):
     EDIT_POLICY = "edit_policy"
     MANAGE_USERS = "manage_users"
     CONNECT_GOOGLE = "connect_google"
+    SEE_HEALTH = "see_health"
 
 
 # The only permissions a client app can hold. Anything not listed needs a logged-in person,
@@ -53,6 +54,7 @@ _ALLOWED: dict[Permission, frozenset[Role]] = {
     Permission.EDIT_POLICY: frozenset({Role.MANAGER, Role.ADMIN}),
     Permission.MANAGE_USERS: frozenset({Role.ADMIN}),
     Permission.CONNECT_GOOGLE: frozenset({Role.ADMIN}),
+    Permission.SEE_HEALTH: frozenset({Role.ADMIN}),
 }
 
 

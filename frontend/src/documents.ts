@@ -41,6 +41,10 @@ const isBeingChecked = (item: Schemas["ListedDocument"]) =>
 export const isBusy = (document: Document) =>
   isBeingRead(document) || document.check_status === "waiting";
 
+/** An invoice opens where it is decided, once there is a result. */
+export const pageOf = (item: Schemas["ListedDocument"]) =>
+  `/documents/${item.id}${item.outcome ? "/result" : ""}`;
+
 export const one = (id: string) => ["document", id];
 const explanationOf = (id: string) => [...one(id), "investigation"];
 export const path = (document_id: string) => ({ params: { path: { document_id } } });
@@ -55,6 +59,35 @@ export function useDocuments(filters: Filters) {
       state.data?.items.some((item) => isBeingRead(item) || isBeingChecked(item))
         ? POLL_MS
         : false,
+  });
+}
+
+/** The numbers beside the types and the steps. */
+export function useCounts(filters: Omit<Filters, "cursor" | "limit" | "sort" | "acts" | "step">) {
+  return useQuery({
+    queryKey: ["documents", "counts", filters],
+    queryFn: ({ signal }) =>
+      unwrap(api.GET("/api/v1/documents/counts", { params: { query: filters }, signal })),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Every vendor that has documents, for the filter. */
+export function useVendorOptions() {
+  return useQuery({
+    queryKey: ["documents", "vendors"],
+    queryFn: ({ signal }) => unwrap(api.GET("/api/v1/documents/vendors", { signal })),
+  });
+}
+
+const isReading = (home?: Schemas["HomeOut"]) =>
+  !!home?.steps?.some(({ step, count }) => step === "reading" && count > 0);
+
+export function useHome() {
+  return useQuery({
+    queryKey: ["documents", "home"], // so that every change to a document loads it again
+    queryFn: ({ signal }) => unwrap(api.GET("/api/v1/home", { signal })),
+    refetchInterval: ({ state }) => (isReading(state.data) ? 5 * POLL_MS : false),
   });
 }
 
@@ -76,6 +109,30 @@ export function useResult(document: Document) {
     placeholderData: keepPreviousData,
     refetchInterval: ({ state }) =>
       state.data?.sync?.status === "queued" ? SYNC_POLL_MS : false,
+  });
+}
+
+/** Who did what, and when. */
+export function useHistory(document: Document) {
+  return useQuery({
+    queryKey: [...one(document.id), "history", isBusy(document)],
+    queryFn: ({ signal }) =>
+      unwrap(api.GET("/api/v1/documents/{document_id}/history", { ...path(document.id), signal })),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Asked each time, and never kept: the oldest other invoice with this step, and how many. */
+export function useNextInvoice(id: string, step: Schemas["Step"], isStillThere: boolean) {
+  const query = { doc_type: "invoice", step, sort: "oldest", limit: 2 } as const;
+  return useQuery({
+    queryKey: ["next-invoice", id, step],
+    queryFn: async ({ signal }) => {
+      const found = await unwrap(api.GET("/api/v1/documents", { params: { query }, signal }));
+      const next = found.items.find((item) => item.id !== id) ?? null;
+      return { next, left: next ? found.total - (isStillThere ? 1 : 0) : 0 };
+    },
+    gcTime: 0,
   });
 }
 

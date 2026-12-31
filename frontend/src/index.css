@@ -1,10 +1,212 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* Every colour has a name here, and both themes give it a value. Components use only the names
+   (a test checks this), so a page is right in both. */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f2f5fa;
+  --card: #ffffff;
+  --ink: #0f1b33;
+  --mut: #526078;
+  --nav: #42506a;
+  --line: #dfe5ee;
+  --line2: #edf0f5;
+  --soft: #eaeef5;
+  --edge: #c5cfdd;
+  --field: #8593a8;
+  --link: #1d4ed8;
+  --pri: #1d4ed8;
+  --on: #ffffff;
+  --sel: #0f1b33;
+  --selink: #ffffff;
+  --navon: #e4ecfe;
+  --navink: #1a3fae;
+  --redbg: #fdeaea;
+  --redbd: #efb4b4;
+  --redink: #861414;
+  --ambbg: #fdf2d3;
+  --ambbd: #ebcd80;
+  --ambink: #633d00;
+  --grnbg: #e0f5e7;
+  --grnbd: #9ed7b2;
+  --grnink: #0d5128;
+  --grybg: #eaeef5;
+  --grybd: #c5cfdd;
+  --gryink: #2b384f;
+  --w1: #2f62e0;
+  --w2: #d98a00;
+  --w3: #7a4fb5;
+  --w4: #8493aa;
+  --hov: #f7f9fc;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0d1424;
+  --card: #162035;
+  --ink: #e9eef8;
+  --mut: #aab6cc;
+  --nav: #c3cde0;
+  --line: #2c3954;
+  --line2: #253149;
+  --soft: #2a3650;
+  --edge: #46557a;
+  --field: #6b7a99;
+  --link: #93b8ff;
+  --pri: #2f62e0;
+  --on: #ffffff;
+  --sel: #dbe6ff;
+  --selink: #0f1b33;
+  --navon: #22356a;
+  --navink: #cfdeff;
+  --redbg: #3b1b22;
+  --redbd: #80343f;
+  --redink: #ffb9b9;
+  --ambbg: #382b0f;
+  --ambbd: #79601f;
+  --ambink: #ffdc91;
+  --grnbg: #133423;
+  --grnbd: #2f7049;
+  --grnink: #a3e6ba;
+  --grybg: #25314a;
+  --grybd: #46557a;
+  --gryink: #d3dcec;
+  --w1: #5b8cff;
+  --w2: #e5a02e;
+  --w3: #a985e0;
+  --w4: #7f8da6;
+  --hov: #1b2740;
+}
+
+@theme inline {
+  --font-sans: "Inter", system-ui, sans-serif;
+
+  /* None of Tailwind's own colours or sizes. */
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-mut: var(--mut);
+  --color-nav: var(--nav);
+  --color-line: var(--line);
+  --color-line2: var(--line2);
+  --color-soft: var(--soft);
+  --color-edge: var(--edge);
+  --color-field: var(--field);
+  --color-link: var(--link);
+  --color-pri: var(--pri);
+  --color-on: var(--on);
+  --color-sel: var(--sel);
+  --color-selink: var(--selink);
+  --color-navon: var(--navon);
+  --color-navink: var(--navink);
+  --color-redbg: var(--redbg);
+  --color-redbd: var(--redbd);
+  --color-redink: var(--redink);
+  --color-ambbg: var(--ambbg);
+  --color-ambbd: var(--ambbd);
+  --color-ambink: var(--ambink);
+  --color-grnbg: var(--grnbg);
+  --color-grnbd: var(--grnbd);
+  --color-grnink: var(--grnink);
+  --color-grybg: var(--grybg);
+  --color-grybd: var(--grybd);
+  --color-gryink: var(--gryink);
+  --color-w1: var(--w1);
+  --color-w2: var(--w2);
+  --color-w3: var(--w3);
+  --color-w4: var(--w4);
+  --color-hov: var(--hov);
+
+  --text-*: initial;
+  --text-menu: 12px; /* only the words of the menu on a phone */
+  --text-label: 14px; /* only table heads and badges */
+  --text-label--line-height: 1.5;
+  --text-note: 15px;
+  --text-note--line-height: 1.5;
+  --text-base: 16px;
+  --text-base--line-height: 1.5;
+  --text-brand: 18px;
+  --text-heading: 19px;
+  --text-heading--line-height: 1.35;
+  --text-lead: 23px;
+  --text-lead--line-height: 1.3;
+  --text-title: 30px;
+  --text-title--line-height: 1.2;
+  --text-figure: 36px;
+  --text-figure--line-height: 1.15;
+  --text-count: 44px;
+  --text-count--line-height: 1.1;
+
+  --radius-control: 9px;
+  --radius-box: 12px;
+  --radius-card: 14px;
+
+  --breakpoint-md: 51.3125rem; /* 821 px: below this it is a phone */
+  --breakpoint-xl: 77.5625rem; /* 1241 px */
+}
+
+/* The menu folds only where it stands at the side. */
+@custom-variant folded {
+  @media (min-width: 51.3125rem) {
+    [data-menu="folded"] & {
+      @slot;
+    }
+  }
+}
+
 @layer base {
   body {
-    @apply bg-slate-100 text-slate-900;
+    @apply bg-bg font-sans text-base text-ink tabular-nums;
   }
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-blue-700;
+    @apply outline-3 outline-offset-2 outline-pri;
+  }
+  h1 {
+    @apply text-lead font-bold tracking-tight md:text-title;
+  }
+  h2 {
+    @apply text-heading font-[650] tracking-[-0.005em];
+  }
+  h3 {
+    @apply font-semibold;
+  }
+  a {
+    @apply underline-offset-3;
+  }
+  button,
+  select,
+  summary,
+  [type="checkbox"],
+  [type="radio"] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  /* The name above a field. A tick or a choice stands beside its words, which stay normal. */
+  label:has(> input:not([type="checkbox"], [type="radio"]), > select, > textarea) {
+    @apply text-note font-semibold;
+  }
+  [type="checkbox"],
+  [type="radio"] {
+    @apply m-0 size-4.5 shrink-0 accent-pri;
+  }
+  label:has(> [type="checkbox"], > [type="radio"]) {
+    @apply flex min-h-11 items-center gap-2.5;
+  }
+  summary {
+    @apply min-h-11 content-center;
+  }
+  ::placeholder {
+    @apply text-mut opacity-100;
   }
 }

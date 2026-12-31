@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { ErrorText, Empty, Loaded } from "../components/states";
-import { Badge, Button, Card, INPUT, LINK, Notice, Page, Table, Td, Th } from "../components/ui";
+import { Badge, Button, Card, HINT, INPUT, LINK, Notice, Page, Row, Table, Td } from "../components/ui";
 import { day } from "../format";
 import {
   usePolicies,
@@ -46,30 +46,22 @@ function Documents({ policies }: { policies: Policy[] }) {
   return (
     <Table
       label="Policies"
-      head={
-        <>
-          <Th>Document</Th>
-          <Th number>Version</Th>
-          <Th>Valid</Th>
-          <Th>Today</Th>
-          <Th>For</Th>
-        </>
-      }
+      columns={["Document", { label: "Version", number: true }, "Valid", "Today", "For"]}
     >
       {policies.map((policy) => (
-        <tr key={policy.id}>
+        <Row key={policy.id}>
           <Td>
             <Link to={`/policies/${policy.id}`} className={LINK}>
               {policy.title}
             </Link>
           </Td>
-          <Td number>{policy.version}</Td>
+          <Td>{policy.version}</Td>
           <Td>{validity(policy)}</Td>
           <Td>
             <Badge {...POLICY_STATE[policy.state]} />
           </Td>
           <Td>{policy.vendor ? nameOf(policy.vendor) : "Every vendor"}</Td>
-        </tr>
+        </Row>
       ))}
     </Table>
   );
@@ -106,7 +98,7 @@ function SearchCard({ policies }: { policies: Policy[] }) {
             required
             className={INPUT}
           />
-          <span className="text-sm text-slate-600">
+          <span className={HINT}>
             It is sent to Google's AI, so don't type personal data.
           </span>
         </label>
@@ -124,7 +116,7 @@ function SearchCard({ policies }: { policies: Policy[] }) {
               </option>
             ))}
           </select>
-          <span className="text-sm text-slate-600">
+          <span className={HINT}>
             Only vendors with a document of their own are listed.
           </span>
         </label>
@@ -136,7 +128,7 @@ function SearchCard({ policies }: { policies: Policy[] }) {
             onChange={(event) => setDate(event.target.value)}
             className={INPUT}
           />
-          <span className="text-sm text-slate-600">
+          <span className={HINT}>
             The day Mizan checked the invoice, not the date printed on it. Empty: today.
           </span>
         </label>
@@ -147,7 +139,7 @@ function SearchCard({ policies }: { policies: Policy[] }) {
         </div>
       </form>
       {search.error && (
-        <p role="alert" className="mt-4 text-red-800">
+        <p role="alert" className="mt-4 text-redink">
           <ErrorText error={search.error} />
         </p>
       )}
@@ -182,12 +174,12 @@ function SearchCard({ policies }: { policies: Policy[] }) {
 
 function Result({ found }: { found: Found }) {
   return (
-    <li className="space-y-2 rounded-md border border-slate-200 p-3">
+    <li className="space-y-2 rounded-control border border-line p-3">
       <p className="flex flex-wrap items-center justify-between gap-2">
         <span className="min-w-0 font-medium break-words">{found.heading}</span>
         <Badge {...FOUND_BY[found.found_by]} />
       </p>
-      <p className="text-sm text-slate-600">
+      <p className="text-note text-mut">
         <Link to={`/policies/${found.policy_id}`} className={LINK}>
           {found.title}
         </Link>
@@ -209,12 +201,14 @@ export function PolicyPage({ id }: { id: string }) {
     if (isLoaded && place) document.getElementById(place)?.scrollIntoView();
   }, [isLoaded, place]);
   return (
-    <Page title={query.data?.title ?? "Policy"}>
-      <p>
+    <Page
+      title={query.data?.title ?? "Policy"}
+      above={
         <Link to="/policies" className={LINK}>
           All policies
         </Link>
-      </p>
+      }
+    >
       <Loaded query={query}>
         {(policy) => (
           <>
@@ -240,7 +234,7 @@ export function PolicyPage({ id }: { id: string }) {
                 title={section.heading}
               >
                 <p className="break-words whitespace-pre-line">{section.text}</p>
-                <p className="mt-2 text-sm text-slate-600">Page {section.page}</p>
+                <p className="mt-2 text-note text-mut">Page {section.page}</p>
               </Card>
             ))}
           </>

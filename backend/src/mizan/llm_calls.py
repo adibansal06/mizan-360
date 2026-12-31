@@ -9,7 +9,7 @@ from decimal import Decimal
 from uuid import UUID
 
 import structlog
-from sqlalchemy import ColumnElement, Engine, func, insert, select, text, update
+from sqlalchemy import ColumnElement, DateTime, Engine, func, insert, select, text, update
 from sqlalchemy.orm import Session
 
 from mizan import jobs
@@ -30,7 +30,7 @@ class BudgetExceeded(Exception):
 # One at a time for each client, so two workers can't both spend the last of the budget.
 _LOCK = text("SELECT pg_advisory_xact_lock(hashtextextended('ai-budget:' || :org_id, 0))")
 
-_TODAY = text("date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'")
+TODAY = func.date_trunc("day", func.now(), "Asia/Kolkata", type_=DateTime(timezone=True))
 
 
 class CallLedger:
@@ -143,8 +143,7 @@ def check_budget(
     """Raises BudgetExceeded. Reading and embedding share one budget. The caller saves the call in
     the same transaction, which holds the lock."""
     db.execute(_LOCK, {"org_id": str(org_id)})
-    today = _spent(db, LlmCall.created_at >= _TODAY, EmbeddingCall.created_at >= _TODAY)
-    if today + worst > daily_budget:
+    if spent_today(db) + worst > daily_budget:
         raise BudgetExceeded
     if document_id is not None:
         for_it = _spent(
@@ -152,6 +151,11 @@ def check_budget(
         )
         if for_it + worst > document_budget:
             raise BudgetExceeded
+
+
+def spent_today(db: Session) -> Decimal:
+    """This client's, since midnight in India, with the highest cost of a call without an answer."""
+    return _spent(db, LlmCall.created_at >= TODAY, EmbeddingCall.created_at >= TODAY)
 
 
 def _spent(db: Session, llm: ColumnElement[bool], embedding: ColumnElement[bool]) -> Decimal:
