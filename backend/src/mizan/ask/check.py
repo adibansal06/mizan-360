@@ -2,13 +2,13 @@
 
 The AI never types a value. It writes a place, such as {I1.L1.billed}, and code puts "120 billed"
 there: the label comes with the number, so "100 billed, 120 accepted" can't be made. Outside of
-places a sentence may hold no number, date or name, no "all" or "none", no comparison that code
-didn't make, no state of an item without the item's own place for it, no "not", no judgement, and no
-word about deciding, or about something that was sent or changed.
+places every word must be on one short list (WORDS). Behind it, a sentence may hold no number, date
+or name, no "all" or "none", no comparison that code didn't make, no state of an item without the
+item's own place for it, no "not", no judgement, and no word about deciding, or about something that
+was sent or changed. A sentence about nothing but policies has its own rules.
 
-What this can't prove: the plain words between the places. The AI can say "because" where it isn't
-so, and the lists of words here will never be complete. That's why every sentence has a link to its
-source.
+What this can't prove: a sentence of allowed words can still be wrong. That's why every sentence has
+a link to its source.
 """
 
 import re
@@ -30,7 +30,7 @@ ASK_BACK = "Which one do you mean?"  # if the AI's own question can't be shown
 Code = Literal[
     "no_source", "no_such_source", "number", "name", "comparison", "decision", "done",
     "not_english", "not_in_policy", "too_many", "mixed", "state", "negation", "judgement",
-    "instruction",
+    "instruction", "word",
 ]  # fmt: skip
 
 
@@ -108,7 +108,7 @@ def check_question(
     known = _Known(results, asked)
 
     def is_good(text: str) -> bool:
-        allowed = {"no_source", "comparison", "state"}
+        allowed = {"no_source", "comparison", "state", "word"}
         return bool(text.strip()) and all(b.code in allowed for b in known.problems(text, []))
 
     good = [known.filled(each, stop="") for each in choices if is_good(each)]
@@ -119,6 +119,19 @@ def check_question(
 
 
 # ---- The rules ----
+
+# Bad words have no end, so the good ones are named: the only plain words in a sentence about
+# Mizan's data. No word that explains ("because"), tells to do something, judges, or says that
+# something happened. The rules below still count: "stopped" needs its place.
+WORDS = frozenset(
+    "a an the this these it its is are was were has have here there and but with"
+    " about at before below by for from in of on to"
+    " look see list lists result results reason reasons compared days last next most come comes"
+    " invoice invoices vendor vendors supplier suppliers order orders receipt receipts"
+    " problem problems step steps total number numbers value values decision"
+    " billed accepted stopped hold".split()
+)
+_WORD = re.compile(r"[^\W\d_]+")
 
 _MONTHS = (
     "january|february|march|april|june|july|august|september|october|november|december"
@@ -225,6 +238,12 @@ class _Known:
         names = [place.words for place in self.places.values() if place.is_name]
         self.names = {name.casefold() for name in (*names, *asked) if len(name) >= 3}
         self.names |= {key for name in (*names, *asked) if len(key := name_key(name)) >= 3}
+        # An action that wasn't possible leaves a block, but no card under the answer.
+        self.no_card = {
+            block.id
+            for result in results if result.action is None
+            for block in result.blocks if block.kind == "card"
+        }  # fmt: skip
         # "Kalpanik" of "Kalpanik Fasteners Pvt. Ltd.", but only with its capital letter.
         self.first_words = {
             words[0].casefold()
@@ -252,6 +271,8 @@ class _Known:
         plain = _PLACE.sub(" ; ", text)  # what the AI itself wrote
         wrong = [key for key in keys if key not in self.places]
         wrong += [id for id in ids if id not in self.blocks]
+        wrong += [id for id in self.no_card if id in keys]
+        wrong += [id for id in self.no_card if id in ids and f"{id}.why_not" not in keys]
         if wrong or "{" in plain or "}" in plain:
             yield Because(code="no_such_source", detail=wrong[0] if wrong else None)
             return
@@ -283,6 +304,8 @@ class _Known:
 
     def _about_mizan(self, plain: str, places: Sequence[Place]) -> Iterator[Because]:
         lower = " ".join(plain.casefold().split())
+        if unknown := next((w for w in _WORD.findall(lower) if w not in WORDS), None):
+            yield Because(code="word", detail=unknown)
         numbers = [c for c in plain if c.isnumeric()] + numbers_in_words(plain)
         numbers += [
             m[0]

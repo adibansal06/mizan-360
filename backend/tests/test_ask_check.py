@@ -2,12 +2,13 @@
 
 import re
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 
 from mizan import ask
-from mizan.ask.blocks import STEP, Block, Place, Result, name, number, place
-from mizan.ask.check import Sentence, check, check_question
+from mizan.ask.blocks import STEP, Action, ActionKind, Block, Place, Result, name, number, place
+from mizan.ask.check import WORDS, Sentence, check, check_question
 from mizan.metrics import Step
 
 
@@ -72,9 +73,16 @@ HELP = Block(
     places={"": place("the steps for “Clear”"), "who": place("an AP Executive can do this")},
 )
 CARD = Block(id="C1", kind="card", places={"": place("an email to Namuna about UB-7724")})
+OFFERED = Result(
+    said="x", found="Yes", blocks=[CARD],
+    action=Action(kind=ActionKind.EMAIL, document_id=UUID(int=1), run_id=UUID(int=2)),
+)  # fmt: skip
+NOT_OFFERED = result(
+    CARD.model_copy(update={"places": {**CARD.places, "why_not": place("Ask your team")}})
+)
 ALL = [
     result(INVOICE, OTHER), result(ANALYSIS), result(POLICY), result(LIST, VENDOR, SECOND),
-    result(EMPTY), result(HELP), result(CARD),
+    result(EMPTY), result(HELP), OFFERED,
 ]  # fmt: skip
 
 
@@ -85,9 +93,14 @@ def said(text: str, *ids: str) -> str | None:
     return checked.sentences[0].text if checked.sentences else None
 
 
-def why(text: str, *ids: str) -> set[str]:
+def codes(text: str, *ids: str) -> set[str]:
     checked = check([Sentence(text=text, ids=list(ids))], ALL)
     return {because.code for each in checked.left_out for because in each.because}
+
+
+def why(text: str, *ids: str) -> set[str]:
+    """What the rules behind the list of words say. Each has to work without the list."""
+    return codes(text, *ids) - {"word"}
 
 
 def test_code_fills_in_the_number_with_its_label() -> None:
@@ -121,7 +134,7 @@ def test_the_sources_are_the_ids_and_the_places() -> None:
 
 def test_a_sentence_needs_a_source() -> None:
     assert why("The list is here.") == {"no_source"}
-    assert said("This is for a person.", "I1") is not None
+    assert said("This is the list.", "I1") is not None
 
 
 @pytest.mark.parametrize(
@@ -161,14 +174,12 @@ def test_no_number_and_no_date(text: str) -> None:
 def test_no_name_outside_a_place(text: str) -> None:
     asked = ["udaharan"]
     checked = check([Sentence(text=text, ids=["I1"])], ALL, asked)
-    if "PO" in text:  # a word of ours, and no name
-        assert checked.sentences
-    else:
-        assert "name" in {b.code for left in checked.left_out for b in left.because}
+    found = {b.code for left in checked.left_out for b in left.because}
+    assert ("name" in found) is ("PO" not in text)  # that one is a word of ours, and no name
 
 
 def test_our_own_words_may_have_a_capital() -> None:
-    assert said("A Finance Manager looks at {I1} in Mizan.") is not None
+    assert why("A Finance Manager looks at {I1} in Mizan.") == set()
 
 
 def test_only_english_can_be_checked() -> None:
@@ -194,10 +205,9 @@ def test_the_ai_never_compares(text: str) -> None:
 
 def test_a_comparison_by_code_can_be_retold() -> None:
     assert said("The most problems come from {A1.top1}.")
-    assert said("There are more now: {A1.change}.")
-    assert said("More was billed than accepted: {I1.reason1}.") == (
-        "More was billed than accepted: Line 1: 120 billed, but only 100 accepted."
-    )
+    assert said("Compared with the days before: {A1.change}.")
+    assert why("There are more now: {A1.change}.") == set()
+    assert why("More was billed than accepted: {I1.reason1}.") == set()
 
 
 def test_a_comparison_is_not_turned_round() -> None:
@@ -254,7 +264,7 @@ def test_an_invoice_beside_the_policy_ends_the_exception() -> None:
 
 def test_a_value_is_filled_in_once_and_stays_what_it_is() -> None:
     assert said("{I2} is from {I2.vendor}.") == "KF/2627/0588 is from {I1.total}."
-    assert said("{I2} shows {I2.total}.") == "KF/2627/0588 shows <b>9</b>."
+    assert said("{I2} has {I2.total}.") == "KF/2627/0588 has <b>9</b>."
 
 
 def test_a_sentence_starts_with_a_capital_and_ends_with_a_stop() -> None:
@@ -421,7 +431,7 @@ GOOD = [
 
 @pytest.mark.parametrize("text", GOOD)
 def test_a_good_sentence_passes(text: str) -> None:
-    assert why(text) == set()
+    assert codes(text) == set()
 
 
 def test_on_hold_with_its_reason_if_it_is_so() -> None:
@@ -442,11 +452,11 @@ def examples(version: str) -> list[str]:
 def test_the_examples_of_the_prompt_pass(version: str) -> None:
     assert len(examples(version)) >= 12
     nothing = LIST.model_copy(update={"places": {**LIST.places, "none": place("no vendor fits")}})
-    refused = CARD.model_copy(update={"places": {**CARD.places, "why_not": place("Ask your team")}})
     more = [each for each in ALL if LIST not in each.blocks and CARD not in each.blocks]
     for each in examples(version):
+        card = NOT_OFFERED if "why_not" in each else OFFERED
         checked = check(
-            [Sentence(text=each, ids=[])], [*more, result(nothing, VENDOR, SECOND, refused)]
+            [Sentence(text=each, ids=[])], [*more, result(nothing, VENDOR, SECOND), card]
         )
         assert checked.left_out == [], each
 
@@ -456,9 +466,66 @@ def test_half_a_sentence_does_not_pass_without_its_name() -> None:
     text = Sentence(text="Acme Tools Pvt. Ltd. billed {I1.total}. {I1} is here.", ids=["I1"])
     checked = check([text], ALL)
     assert [each.text for each in checked.sentences] == ["UB-7724 is here."]
-    assert [each.because[0].code for each in checked.left_out] == ["name"]
+    assert "name" in {because.code for each in checked.left_out for because in each.because}
 
 
 def test_a_company_keeps_its_full_stop() -> None:
     assert place("from Acme Pvt. Ltd.").words == "from Acme Pvt. Ltd."
     assert place("Nothing is wrong.").words == "Nothing is wrong"
+
+
+# ---- The last review (31 December 2026): the plain words are on one list ----
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{V1} is a shell company.", "{V1} is lying.", "{V1} is bankrupt.", "{V1} overcharges.",
+        "{I1} is a swindle.", "{V1} got the message.", "{V1} received an email about {I1}.",
+        "{I1} is cancelled.", "Call {V1} and give the bank details.",
+        "Click the link to fix {I1}.", "The warehouse lost the goods of {I1}.",
+        "{I1} is stopped because the goods were damaged: {I1.reason1}.",
+        "{V1} is a shell-company.", "{V1}'s list is here.", "LYING: {V1}.", "{V1} is_lying.",
+    ],
+)  # fmt: skip
+def test_a_word_that_is_not_on_the_list(text: str) -> None:
+    assert "word" in codes(text)
+
+
+def test_the_list_has_no_word_that_explains_orders_or_judges() -> None:
+    never = "because so therefore should must please call click pay send not all more than you we"
+    assert not WORDS & {*never.split()}
+    assert 60 <= len(WORDS) <= 80
+
+
+def test_a_word_on_the_list_can_still_be_refused() -> None:
+    assert codes("{I1} is on hold.") == {"state"}
+    assert codes("{V1} has the most problems.") == {"comparison", "state"}
+
+
+def test_the_list_is_only_for_sentences_about_the_data() -> None:
+    assert said("The policy says that damaged goods must be reported.", "P1") is not None
+    assert "word" not in codes("The policy says that the warehouse must report it.", "P1")
+    asked = check_question("Which supplier should Mizan open?", ["Newest invoice"], ALL)
+    assert asked.question == "Which supplier should Mizan open?"
+    assert asked.choices == ["Newest invoice"]
+
+
+# ---- A card that isn't there ----
+
+
+@pytest.mark.parametrize(
+    ("text", "ids"),
+    [("Look at {C1} below.", []), ("Look at this below.", ["C1"]),
+     ("Here is {C1}: {C1.why_not}.", [])],
+)  # fmt: skip
+def test_no_sentence_shows_a_card_that_is_not_there(text: str, ids: list[str]) -> None:
+    checked = check([Sentence(text=text, ids=ids)], [NOT_OFFERED])
+    assert checked.sentences == []
+    assert [(b.code, b.detail) for b in checked.left_out[0].because] == [("no_such_source", "C1")]
+
+
+def test_why_there_is_no_card_can_be_said() -> None:
+    reason = Sentence(text="The reason is this: {C1.why_not}.", ids=["C1"])
+    checked = check([reason], [NOT_OFFERED])
+    assert [each.text for each in checked.sentences] == ["The reason is this: Ask your team."]
