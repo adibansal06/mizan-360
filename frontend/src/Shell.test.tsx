@@ -116,12 +116,12 @@ test("the browser's tab names the page", async () => {
   sessionEnded("GET me");
   open();
   await screen.findByRole("button", { name: "Log in" });
-  expect(document.title).toBe("Log in · Mizan 360");
+  await waitFor(() => expect(document.title).toBe("Log in · Mizan 360"));
 });
 
 test("a page that doesn't exist says so in the tab", async () => {
   reply("GET me", 200, CLERK);
   open("/nowhere");
   await screen.findByRole("heading", { name: "Page not found" });
-  expect(document.title).toBe("Page not found · Mizan 360");
+  await waitFor(() => expect(document.title).toBe("Page not found · Mizan 360"));
 });
