@@ -532,9 +532,7 @@ def _filters(
             " certain date is left out"
         ),
     ] = None,
-    dated_to: Annotated[
-        date | None, Query(description="The same, for this day or earlier")
-    ] = None,
+    dated_to: Annotated[date | None, Query(description="The same, for this day or earlier")] = None,
 ) -> Filters:
     return Filters(
         q=q, vendor_id=vendor_id, doc_type=doc_type, status=status, outcome=outcome, acts=acts,

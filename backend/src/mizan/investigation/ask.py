@@ -98,23 +98,23 @@ _NO_TAGS = str.maketrans({"<": "‹", ">": "›", "\uff1c": "‹", "\uff1e": "�
 
 
 def case_text(pack: Pack) -> str:
-    blocks = [_block(reason.id, (), _reason(reason)) for reason in pack.reasons]
-    blocks += [_block(value.id, value.about, _value(value)) for value in pack.values]
-    blocks += [_block(policy.id, policy.about, _policy(policy)) for policy in pack.policies]
+    blocks = [block(reason.id, (), _reason(reason)) for reason in pack.reasons]
+    blocks += [block(value.id, value.about, _value(value)) for value in pack.values]
+    blocks += [block(policy.id, policy.about, _policy(policy)) for policy in pack.policies]
     if pack.missing:
-        missing = "\n".join(f"- {_safe(each.text)}" for each in pack.missing)
+        missing = "\n".join(f"- {safe(each.text)}" for each in pack.missing)
         blocks.append(f"<missing>\n{missing}\n</missing>")
     return "\n\n".join([*blocks, "Explain this result in the form."])
 
 
-def _block(id: str, about: Iterable[str], lines: Iterable[str]) -> str:
+def block(id: str, about: Iterable[str], lines: Iterable[str]) -> str:
     """Only our own ids stand in the tag. Everything from a document is inside."""
     reasons = f' about="{" ".join(about)}"' if about else ""
-    body = "\n".join(map(_safe, lines))
+    body = "\n".join(map(safe, lines))
     return f'<evidence id="{id}"{reasons}>\n{body}\n</evidence>'
 
 
-def _safe(text: str) -> str:
+def safe(text: str) -> str:
     return " ".join(text.translate(_NO_TAGS).split())
 
 

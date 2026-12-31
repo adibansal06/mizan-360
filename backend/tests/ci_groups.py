@@ -14,6 +14,7 @@ TESTS = Path(__file__).parent
 
 GROUPS: dict[str, tuple[str, ...]] = {
     "1": (
+        "test_ask_agent.py",
         "test_ask_tools.py",
         "test_cases.py",
         "test_ci_groups.py",
@@ -45,6 +46,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
     ),
     "2": (
         "test_analysis.py",
+        "test_ask_check.py",
         "test_ask_help.py",
         "test_blank_pages.py",
         "test_corrections.py",
