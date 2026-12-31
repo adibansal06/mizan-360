@@ -5,6 +5,7 @@ clients. The spending limit in the provider's console covers the total.
 """
 
 from collections.abc import Sequence
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -27,8 +28,14 @@ class BudgetExceeded(Exception):
     """The call could cost more than is left. It wasn't made."""
 
 
+class DailyCallsUsed(BudgetExceeded):
+    """This client has asked Ask Mizan enough for today. Reading documents goes on."""
+
+
 # One at a time for each client, so two workers can't both spend the last of the budget.
 _LOCK = text("SELECT pg_advisory_xact_lock(hashtextextended('ai-budget:' || :org_id, 0))")
+
+QUESTION_BUDGET = Decimal("0.05")  # US dollars, for one question to Ask Mizan
 
 TODAY = func.date_trunc("day", func.now(), "Asia/Kolkata", type_=DateTime(timezone=True))
 
@@ -38,8 +45,9 @@ class CallLedger:
     of its own, before the next step."""
 
     def __init__(
-        self, engine: Engine, org_id: UUID, document_id: UUID, ai: Ai, purpose: str, prompt: str
-    ) -> None:
+        self, engine: Engine, org_id: UUID, document_id: UUID | None, ai: Ai, purpose: str,
+        prompt: str,
+    ) -> None:  # fmt: skip
         self._engine, self._org_id, self._document_id = engine, org_id, document_id
         self._ai, self._purpose, self._prompt = ai, purpose, prompt
 
@@ -52,14 +60,11 @@ class CallLedger:
         """The worst case counts at once, and stays if the worker dies or no answer comes."""
         provider = self._ai.provider
         with self._session() as db, db.begin():
-            check_budget(
-                db, self._org_id, worst, self._ai.daily_budget,
-                self._ai.document_budget, self._document_id,
-            )  # fmt: skip
+            self._check(db, worst)
             return db.execute(
                 insert(LlmCall)
                 .values(
-                    document_id=self._document_id,
+                    **self._about(),
                     purpose=self._purpose,
                     provider=provider.name if provider else "none",
                     model=request.model,
@@ -72,6 +77,16 @@ class CallLedger:
                 )
                 .returning(LlmCall.id)
             ).scalar_one()
+
+    def _check(self, db: Session, worst: Decimal) -> None:
+        """Raises BudgetExceeded. It keeps the lock until the call is saved."""
+        check_budget(
+            db, self._org_id, worst, self._ai.daily_budget,
+            self._ai.document_budget, self._document_id,
+        )  # fmt: skip
+
+    def _about(self) -> dict[str, UUID | None]:
+        return {"document_id": self._document_id}
 
     def finish(self, call: UUID, request: LLMRequest, outcome: Outcome[LLMResult]) -> None:
         """Cached tokens cost less, but count in full here: never less than the real cost."""
@@ -89,6 +104,34 @@ class CallLedger:
             values |= {"cost_usd": Decimal(0), "is_worst_case": False}
         with self._session() as db, db.begin():
             db.execute(update(LlmCall).where(LlmCall.id == call).values(**values))
+
+
+class QuestionLedger(CallLedger):
+    """For one question to Ask Mizan. It has a limit of its own, and so have all questions of a
+    day: they must never stop the reading of documents."""
+
+    def __init__(
+        self, engine: Engine, org_id: UUID, question_id: UUID, asked_at: datetime, ai: Ai,
+        purpose: str, prompt: str,
+    ) -> None:  # fmt: skip
+        super().__init__(engine, org_id, None, ai, purpose, prompt)
+        self._question_id, self._asked_at = question_id, asked_at
+
+    def _check(self, db: Session, worst: Decimal) -> None:
+        super()._check(db, worst)
+        today = select(func.count()).where(
+            LlmCall.purpose == self._purpose, LlmCall.created_at >= TODAY
+        )
+        if (db.scalar(today) or 0) >= self._ai.ask_daily_calls:
+            raise DailyCallsUsed
+        for_it = select(func.sum(LlmCall.cost_usd)).where(
+            LlmCall.question_id == self._question_id, LlmCall.created_at >= self._asked_at
+        )
+        if (db.scalar(for_it) or Decimal(0)) + worst > QUESTION_BUDGET:
+            raise BudgetExceeded
+
+    def _about(self) -> dict[str, UUID | None]:
+        return {"question_id": self._question_id}
 
 
 class DbLedger(CallLedger):

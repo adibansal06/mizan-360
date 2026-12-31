@@ -5,6 +5,7 @@ import {
   useContext,
   type ComponentProps,
   type ReactNode,
+  type Ref,
 } from "react";
 import { Link } from "react-router";
 import { useTitle } from "../look";
@@ -67,21 +68,22 @@ export function Page(props: {
 
 /** `aside` stands at the right of the heading. */
 export function Card(props: {
+  ref?: Ref<HTMLElement>;
   id?: string;
   title?: string;
   aside?: ReactNode;
   children: ReactNode;
 }) {
-  const { id, title, aside } = props;
+  const { ref, id, title, aside, children } = props;
   return (
-    <section id={id} tabIndex={id ? -1 : undefined} className="min-w-0 rounded-card border border-line bg-card p-5 shadow-xs">
+    <section ref={ref} id={id} tabIndex={id ? -1 : undefined} className="min-w-0 rounded-card border border-line bg-card p-5 shadow-xs">
       {title && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <h2 className="min-w-0 break-words">{title}</h2>
           {aside}
         </div>
       )}
-      {props.children}
+      {children}
     </section>
   );
 }

@@ -396,16 +396,24 @@ def _unsupported(
 
 
 def unsupported(
-    text: str, facts: Iterable[str], names: Collection[str] = (), free: Collection[str] = ()
-) -> list[LeftOutBecause]:
+    text: str, facts: Iterable[str], names: Collection[str] = (), free: Collection[str] = (),
+    policies: Collection[str] = (),
+) -> list[LeftOutBecause]:  # fmt: skip
     """The same rules for another text than an explanation, such as an email. `facts`: what it may
-    say. `names`: document numbers. `free`: descriptions, in which a number proves nothing."""
+    say. `names`: document numbers. `free`: descriptions, in which a number proves nothing.
+    `policies`: sections that it cites. It may also retell their rules about deciding."""
     known = _Known(sorted((_plainly(each).casefold() for each in free), key=len, reverse=True))
-    for fact in facts:
+    for fact in (*facts, *policies):
         known._text(fact)
     for name in names:
         known._name(name)
-    return list(_unsupported(text, known, [], {_plainly(name).casefold() for name in names}))
+    rules = [_plainly(policy).casefold() for policy in policies]
+    return list(_unsupported(text, known, rules, {_plainly(name).casefold() for name in names}))
+
+
+def numbers_in_words(text: str) -> list[str]:
+    """Every one, with nothing to support it: "three", "twice"."""
+    return _number_words(_plainly(text).casefold(), _Known())
 
 
 def _quotes(text: str) -> list[str]:

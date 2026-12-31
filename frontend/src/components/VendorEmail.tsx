@@ -1,6 +1,6 @@
 /** An email to the vendor: whether it helps, the draft, the last look, and what became of it. It
  * changes neither the result nor a decision. */
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { components } from "../api/schema";
 import type { Me } from "../auth";
 import {
@@ -32,6 +32,8 @@ type Props = {
   run_id: string;
   me: Me;
   query: ReturnType<typeof useEmails>;
+  /** On another page than the invoice's: opens the invoice at this place. */
+  onPlace?: (id: string) => void;
 };
 
 const STATUS: Partial<Record<Email["state"], string>> = {
@@ -40,7 +42,7 @@ const STATUS: Partial<Record<Email["state"], string>> = {
   sending: "Mizan is sending the email…",
 };
 
-export function VendorEmail({ document, run_id, me, query }: Props) {
+export function VendorEmail({ document, run_id, me, query, onPlace = focusOn }: Props) {
   const { data } = query;
   // Not further down: there it would be asked for again when the emails arrive.
   const isUnlinked = useDocumentVendor(document).data?.vendor === null;
@@ -50,44 +52,46 @@ export function VendorEmail({ document, run_id, me, query }: Props) {
   const status = open && STATUS[open.state];
   const isUnsettled = others.some(({ state }) => state === "unknown" || STATUS[state]);
   return (
-    <Card title="Vendor email">
-      <div className="space-y-4">
-        {/* Always there, so that a screen reader hears it change. */}
-        <p role="status" className={status ? "" : "sr-only"}>
-          {status}
-        </p>
-        {query.isPending && <p>Loading…</p>}
-        {query.error && (
-          <p className="text-redink">
-            <ErrorText error={query.error} />
+    <GoTo value={onPlace}>
+      <Card title="Vendor email">
+        <div className="space-y-4">
+          {/* Always there, so that a screen reader hears it change. */}
+          <p role="status" className={status ? "" : "sr-only"}>
+            {status}
           </p>
-        )}
-        {others.map((email) => (
-          <Earlier key={email.id} id={document.id} email={email} me={me} />
-        ))}
-        {isUnsettled && (
-          <Notice tone="amber">
-            <p>
-              An earlier email about this invoice may have been sent. Until that is clear, no other
-              one can go out.
+          {query.isPending && <p>Loading…</p>}
+          {query.error && (
+            <p className="text-redink">
+              <ErrorText error={query.error} />
             </p>
-          </Notice>
-        )}
-        {data && !open && (
-          <Start id={document.id} run_id={run_id} data={data} me={me} isUnlinked={isUnlinked} />
-        )}
-        {data && open && !status && (
-          <Open
-            key={open.id}
-            id={document.id}
-            email={open}
-            data={data}
-            me={me}
-            isUnlinked={isUnlinked}
-          />
-        )}
-      </div>
-    </Card>
+          )}
+          {others.map((email) => (
+            <Earlier key={email.id} id={document.id} email={email} me={me} />
+          ))}
+          {isUnsettled && (
+            <Notice tone="amber">
+              <p>
+                An earlier email about this invoice may have been sent. Until that is clear, no other
+                one can go out.
+              </p>
+            </Notice>
+          )}
+          {data && !open && (
+            <Start id={document.id} run_id={run_id} data={data} me={me} isUnlinked={isUnlinked} />
+          )}
+          {data && open && !status && (
+            <Open
+              key={open.id}
+              id={document.id}
+              email={open}
+              data={data}
+              me={me}
+              isUnlinked={isUnlinked}
+            />
+          )}
+        </div>
+      </Card>
+    </GoTo>
   );
 }
 
@@ -112,11 +116,13 @@ function CannotWrite({ data }: { data: Emails }) {
 }
 
 /** Takes a person to the place on this page where they can go on. */
-function goTo(id: string) {
+function focusOn(id: string) {
   (window.document.getElementById(id) ?? window.document.getElementById(VENDOR_ID))?.focus();
 }
+const GoTo = createContext(focusOn);
 
 function NoAddress({ me }: { me: Me }) {
+  const goTo = useContext(GoTo);
   return (
     <Notice tone="amber">
       <p>
@@ -129,6 +135,7 @@ function NoAddress({ me }: { me: Me }) {
 }
 
 function AskFirst({ data, me, isUnlinked }: { data: Emails; me: Me; isUnlinked: boolean }) {
+  const goTo = useContext(GoTo);
   if (data.ask_first.length === 0) return null;
   return (
     <Notice tone="amber">

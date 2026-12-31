@@ -16,6 +16,7 @@ export function Logo() {
 
 const ICONS = {
   home: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
+  ask: <path d="M4 5h16v11h-9l-4 4v-4H4zM8 9h8M8 12.5h5" />,
   documents: (
     <>
       <path d="M6 3h8l4 4v14H6z" />

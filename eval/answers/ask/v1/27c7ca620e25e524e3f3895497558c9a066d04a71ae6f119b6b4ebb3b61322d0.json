@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"use_tool\",\n  \"tool\": \"analyse_invoices\",\n  \"params\": {\n    \"measure\": \"share_stopped\"\n  }\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2599,
+ "output_tokens": 180,
+ "stored": false,
+ "cached_tokens": null
+}

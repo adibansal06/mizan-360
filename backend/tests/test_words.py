@@ -5,8 +5,10 @@ from pathlib import Path
 
 import pytest
 
+from mizan.ask import blocks, tools
 from mizan.config import REPO_ROOT
 from mizan.extraction import check, evidence, parse
+from mizan.metrics import Acts
 from mizan.reconciliation import engine
 
 assert REPO_ROOT is not None
@@ -40,3 +42,25 @@ def test_the_screens_have_words_for(code: str) -> None:
 @pytest.mark.parametrize("rule", engine._IN_WORDS)
 def test_the_engine_uses_the_same_words(rule: str) -> None:
     assert f'  {rule}: "{engine._IN_WORDS[rule]}"' in WORDS
+
+
+def written_as(name: str) -> str:
+    """The value of one constant in words.ts, on one line."""
+    found = re.search(rf"^export const {name}\b.*?^\}};", WORDS, re.MULTILINE | re.DOTALL)
+    assert found
+    return " ".join(found[0].split())
+
+
+@pytest.mark.parametrize(
+    ("name", "ours"),
+    [
+        ("ACTS", {blocks.ACTS[each] for each in (Acts.SUPPLIER, Acts.NOBODY)}),
+        ("STEP", {words for each in blocks.STEP.values() for words in each}),
+        ("NEXT", {*blocks.NEXT.values()}),
+        ("STOPS", {*blocks.STOPS.values()}),
+        ("ASK_FIRST", {*tools._ASK_FIRST.values()}),
+    ],
+)
+def test_ask_mizan_uses_the_same_words(name: str, ours: set[str]) -> None:
+    shown = written_as(name)
+    assert [words for words in ours if f'"{words}"' not in shown] == []

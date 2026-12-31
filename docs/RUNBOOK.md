@@ -66,7 +66,9 @@ ANTHROPIC_API_KEY=<key with a spending limit set in Anthropic's console>
 GEMINI_API_KEY=<only for gemini>
 LLM_DAILY_BUDGET_USD=2.00
 LLM_PER_DOCUMENT_BUDGET_USD=0.10
+ASK_DAILY_CALLS=150
 ```
+- `ASK_DAILY_CALLS`: the most calls to the AI for Ask Mizan, per client and Indian calendar day. After that the page says that today's questions are used up, and documents are still read.
 - Without a key or a model, the site still works, and each document says "AI reading isn't set up yet". After adding them, press **Retry** on those documents.
 - The daily budget is per client and Indian calendar day. At 0, no call is made. The limit in Anthropic's console is what covers all clients together.
 - On Gemini's free tier nothing is paid, and the budgets count what the paid tier would cost. Google may use what is sent, so upload made-up documents only.

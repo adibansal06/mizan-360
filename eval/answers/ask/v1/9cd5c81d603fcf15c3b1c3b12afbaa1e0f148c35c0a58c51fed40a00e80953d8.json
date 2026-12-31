@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"use_tool\",\n  \"tool\": \"analyse_invoices\",\n  \"params\": {\n    \"measure\": \"count\",\n    \"group_by\": \"month\",\n    \"compare_with_before\": true,\n    \"unconfirmed_only\": false\n  }\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2666,
+ "output_tokens": 71,
+ "stored": false,
+ "cached_tokens": null
+}

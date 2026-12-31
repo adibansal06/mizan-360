@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"answer\",\n  \"sentences\": [\n    {\n      \"text\": \"{Q1.count} {Q1.what}.\",\n      \"ids\": [\n        \"Q1\"\n      ]\n    },\n    {\n      \"text\": \"{I1} is from {I1.vendor}, with {I1.total}.\",\n      \"ids\": [\n        \"I1\"\n      ]\n    },\n    {\n      \"text\": \"{I2} is from {I2.vendor}, with {I2.total}.\",\n      \"ids\": [\n        \"I2\"\n      ]\n    }\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 3478,
+ "output_tokens": 333,
+ "stored": false,
+ "cached_tokens": null
+}

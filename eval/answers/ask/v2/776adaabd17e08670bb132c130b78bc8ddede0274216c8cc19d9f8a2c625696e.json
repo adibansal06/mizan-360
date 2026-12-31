@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"use_tool\",\n  \"tool\": \"search_policies\",\n  \"params\": {\n    \"invoice\": \"I1\",\n    \"question\": \"quantity\"\n  }\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 3730,
+ "output_tokens": 305,
+ "stored": false,
+ "cached_tokens": null
+}

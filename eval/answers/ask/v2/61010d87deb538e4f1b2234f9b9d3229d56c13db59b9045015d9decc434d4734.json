@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"use_tool\",\n  \"tool\": \"find_invoices\",\n  \"params\": {\n    \"vendor\": \"Kalpanik\",\n    \"step\": \"on_hold\"\n  }\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2965,
+ "output_tokens": 129,
+ "stored": false,
+ "cached_tokens": null
+}

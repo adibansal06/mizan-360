@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"use_tool\",\n  \"tool\": \"find_invoices\",\n  \"params\": {\n    \"vendor\": \"Udaharan\",\n    \"order_number\": \"UB-7724\"\n  }\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2605,
+ "output_tokens": 58,
+ "stored": false,
+ "cached_tokens": null
+}

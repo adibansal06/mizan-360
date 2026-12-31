@@ -1,0 +1,8 @@
+{
+ "text": "{\"next\":\"answer\",\"sentences\":[{\"text\":\"{Q1.count} {Q1.what}.\",\"ids\":[\"Q1\"]},{\"text\":\"{I1} is stopped: {I1.reason1}.\",\"ids\":[\"I1\"]}]}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2924,
+ "output_tokens": 50,
+ "stored": false,
+ "cached_tokens": null
+}

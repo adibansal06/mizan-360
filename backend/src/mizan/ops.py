@@ -76,6 +76,7 @@ class Where(StrEnum):
     EXTRACTION = "extraction"
     INVESTIGATION = "investigation"
     EMAIL_DRAFT = "email_draft"
+    ASK = "ask"  # Ask Mizan
     QUESTION = "question"  # searching the policies
     DOCUMENT = "document"  # preparing a policy for the search
     GOOGLE_SHEET = "google_sheet"

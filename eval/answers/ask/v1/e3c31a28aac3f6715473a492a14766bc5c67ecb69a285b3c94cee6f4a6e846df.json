@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"answer\",\n  \"sentences\": [\n    {\n      \"text\": \"Udaharan Bearings Pvt. Ltd billed {Q1.total} in {Q1.count}.\",\n      \"ids\": [\n        \"Q1\"\n      ]\n    }\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 3159,
+ "output_tokens": 69,
+ "stored": false,
+ "cached_tokens": null
+}

@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"answer\",\n  \"sentences\": [\n    {\n      \"text\": \"The policy says the difference is no more than 1% of the purchase order price, and no more than ₹50.00 per unit.\",\n      \"ids\": [\n        \"P1\"\n      ]\n    }\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 3430,
+ "output_tokens": 78,
+ "stored": false,
+ "cached_tokens": null
+}

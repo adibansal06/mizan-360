@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"use_tool\",\n  \"tool\": \"show_invoice\",\n  \"params\": {\n    \"invoice\": \"I1\"\n  }\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 3318,
+ "output_tokens": 448,
+ "stored": false,
+ "cached_tokens": null
+}

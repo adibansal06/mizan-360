@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"answer\",\n  \"sentences\": [\n    {\n      \"text\": \"The most problems come from {A1.top1}, {A1.top2} and {A1.top3}.\",\n      \"ids\": [\n        \"A1\"\n      ]\n    }\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 3532,
+ "output_tokens": 453,
+ "stored": false,
+ "cached_tokens": null
+}

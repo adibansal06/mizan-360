@@ -1,0 +1,8 @@
+{
+ "text": "{\"next\": \"ask_back\", \"question\": \"What counts as best?\", \"choices\": [\"number of invoices\", \"share with problems\"]}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2597,
+ "output_tokens": 435,
+ "stored": false,
+ "cached_tokens": null
+}

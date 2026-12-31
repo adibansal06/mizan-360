@@ -203,3 +203,9 @@ def says_approved(text: str, policies: Collection[str] = (), case: Collection[st
     return _says_it(text) or any(
         _has_unsupported_word(sentence, in_policies, case) for sentence in _SENTENCE.split(text)
     )
+
+
+def names_a_decision(text: str) -> str | None:
+    """The first word about approving, clearing, rejecting or paying, also in "not approved yet"."""
+    word = next(_words(text), None)
+    return word[0] if word else None

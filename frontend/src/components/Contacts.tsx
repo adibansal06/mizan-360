@@ -6,13 +6,14 @@ import { useAddContact, useContacts, useRemoveContact } from "../emails";
 import { moment } from "../format";
 import { ErrorText, Loaded } from "./states";
 import { Button, INPUT } from "./ui";
-import { ADDRESS_ID } from "./vendorPlaces";
+import { ADDRESS_ID, useArrival } from "./vendorPlaces";
 
 export function Contacts(props: { vendor_id: string; document_id: string; me: Me }) {
   const { vendor_id, document_id, me } = props;
   const query = useContacts(vendor_id);
   const add = useAddContact(vendor_id, document_id);
   const remove = useRemoveContact(vendor_id, document_id);
+  const input = useArrival<HTMLInputElement>(ADDRESS_ID);
   const [address, setAddress] = useState("");
   const isManager = canEditContacts(me);
   const isBusy = add.isPending || remove.isPending;
@@ -73,6 +74,7 @@ export function Contacts(props: { vendor_id: string; document_id: string; me: Me
             <label className="block min-w-0 grow">
               Add an address
               <input
+                ref={input}
                 id={ADDRESS_ID}
                 type="email"
                 required

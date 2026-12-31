@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"answer\",\n  \"sentences\": [\n    {\n      \"text\": \"{I1} is stopped: {I1.reason1}.\",\n      \"ids\": [\n        \"I1\"\n      ]\n    }\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 3382,
+ "output_tokens": 312,
+ "stored": false,
+ "cached_tokens": null
+}

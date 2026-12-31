@@ -130,6 +130,22 @@ test("an old link still works, and its filter can be removed", async () => {
   expect(browser.url).toBe("/documents?type=invoice");
 });
 
+test("a link from Ask Mizan shows its order and its days, and each can be removed", async () => {
+  reply("GET me", 200, MANAGER);
+  for (let n = 0; n < 5; n++) reply("GET documents", 200, list([listed()]));
+  open("/documents?order=PO-7&uploaded_from=2026-12-01&uploaded_to=2026-12-31&dated_from=2026-11-05&dated_to=broken");
+  await click("button", /^Uploaded from 1 Dec 2026 to 31 Dec 2026/);
+  await waitFor(() => expect(asked().get("uploaded_to")).toBeNull());
+  expect(asked().get("uploaded_from")).toBeNull();
+  expect(asked().get("doc_type")).toBe("invoice");
+  expect(asked().get("order_number")).toBe("PO-7");
+  expect(asked().get("dated_from")).toBe("2026-11-05");
+  expect(asked().get("dated_to")).toBeNull(); // a broken link must not break the page
+  await click("button", /^Date on the invoice: from 5 Nov 2026/);
+  await click("button", /^Order: PO-7/);
+  await waitFor(() => expect(asked().get("order_number")).toBeNull());
+});
+
 test("the list asks again until a new invoice has its result", async () => {
   reply("GET me", 200, CLERK);
   const created_at = new Date().toISOString();

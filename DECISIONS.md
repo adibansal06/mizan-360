@@ -145,7 +145,7 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 - **Decision:** the engine shows a labelled proposed adjustment; a manager enters the amount, reason code and basis; validation and audit; the proposal can never be synced as a payable amount.
 - **Consequences:** payable policy (short-pay vs credit note) stays a customer decision.
 
-### ADR-010 · Ask Mizan uses a validated, read-only query catalogue — Accepted
+### ADR-010 · Ask Mizan uses a validated, read-only query catalogue — Accepted, updated by ADR-034
 - **Decision:** the LLM selects a tool and parameters only; Pydantic validation; hand-written read-only functions over reporting views; read-only DB role, statement timeout, row limit; clarification for ambiguous metrics. No model-generated SQL is ever executed.
 
 ### ADR-011 · Synthetic data with explicit provenance tiers — Accepted
@@ -227,7 +227,7 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 
 ### ADR-028 · What is simplified to keep 2 January — Accepted (24 Dec 2026)
 - **Context:** the plan had no slack before this direction added work.
-- **Not planned before 2 Jan:** Ask Mizan, vendor profile page, policy diff view, automatic reminders (all P1 already), and typing in a whole document by hand.
+- **Not planned before 2 Jan:** Ask Mizan (**changed on 30 Dec: ADR-034**), vendor profile page, policy diff view, automatic reminders (all P1 already), and typing in a whole document by hand.
 - **Simplified:** no embedding-model comparison, and at most two LLM candidates in the spike (ADR-006); Ops page becomes a dashboard section; one full-journey test through the API instead of Playwright; the tracker must use the agreed column names, so there is no mapping screen (ADR-021); policy settings are one plain form.
 - **Moved:** scan degradation from Day 2 to Day 4, when OCR can read scans; case ownership from Day 6 to Day 5; settings screen from Day 5 to Day 8.
 - **If a day still slips:** the cut order in `MILESTONES.md`.
@@ -288,3 +288,15 @@ Format: **Context · Decision · Alternatives · Consequences.** Full reasoning 
 - **Decision:** the version that was valid on the day Mizan checked the invoice counts, in Indian time. An explanation uses the day of the result it explains. In the API, `invoice_date` of the policy search is now `checked_on`.
 - **Alternatives:** the date printed on the invoice. Then a supplier could write an old date to get older, softer rules.
 - **Consequences:** an old invoice that is checked today follows today's policy. A new result after a policy change can quote another version than the last one.
+
+### ADR-034 · Ask Mizan is an agent that reads and prepares; a person presses — Accepted (owner, 30 Dec 2026)
+Replaces what ADR-028 says about Ask Mizan, and updates ADR-010.
+- **Context:** ADR-028 had moved Ask Mizan out of the plan. The owner decided on 30 December that it is mandatory. A fixed menu with templates (ADR-010) can't answer "which are on hold, and why?", because the second question depends on the first answer.
+- **Decision:**
+  - **An agent with seven tools.** The AI chooses each next step after it has seen the last result. The tools are written by hand and only read. Limits stand in code: 4 tool runs, 6 calls, 90 seconds and $0.05 for a question, 150 calls a day for a client (assumption).
+  - **The agent prepares, a person presses.** `offer_action` adds the card that the invoice page already has, and its buttons call the routes that exist. So permissions, preview, confirmation, "never sent twice" and the audit stay in one place. Decisions never get a card.
+  - **The AI writes places, not numbers.** Checking that a number exists isn't enough: "billed 100, accepted 120" passes if the source says 120 and 100. A place brings its number and its label together, so they can't be swapped.
+  - **No SQL from the AI.** Read-only is a rule of the database: every tool runs in a read-only transaction with a time limit, under row-level security. This replaces the separate role `mizan_readonly`.
+  - **Steps are plain JSON,** not the provider's own tool calling. Gemini then wants its "thought signatures" sent back in every turn, or it refuses the request. JSON works with every provider, and with our replay, budget, call log and `MIZAN_FAULT` as they are. Pydantic checks the parameters in both cases.
+- **Alternatives:** text-to-SQL; answers only from templates; an agent framework (a dependency for a loop of about 60 lines); cards for decisions (too easy to press).
+- **Consequences:** the check leaves out some good sentences, and the page says how many. In a sentence about Mizan's data, the words between the places come from one fixed list of 66 (added after the review of 31 December), because bad words have no end. They still aren't proven: a sentence of allowed words can be wrong, so every sentence keeps a link to its source. A question takes several calls to the AI, one after another. MCP is the next step: the same tools behind another door.

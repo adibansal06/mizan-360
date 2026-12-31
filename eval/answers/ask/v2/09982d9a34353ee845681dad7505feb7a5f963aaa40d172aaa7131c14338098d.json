@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"use_tool\",\n  \"tool\": \"show_invoice\",\n  \"params\": {\n    \"invoice\": \"UB-7724\"\n  }\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2967,
+ "output_tokens": 45,
+ "stored": false,
+ "cached_tokens": null
+}

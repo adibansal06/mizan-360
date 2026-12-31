@@ -18,7 +18,7 @@ from mizan.db import Db
 from mizan.documents import ListedDocument, StepCount, listed, step_counts
 from mizan.errors import error_responses, record_error
 from mizan.listing import SHEET_STATUSES, Filters, Found, Sheet, Sort
-from mizan.metrics import ACTS_OF_ROLE, STOPPED, Acts, Step, StoppedBy
+from mizan.metrics import ACTS_OF_ROLE, Acts, Step, StoppedBy
 from mizan.models import TrackerConnection, User
 from mizan.policy import Permission, Role
 
@@ -106,25 +106,11 @@ def _invoices(db: Session) -> tuple[Counter[Step], list[ProblemCount]]:
 
 
 def _stopped(db: Session) -> StoppedOut:
-    steps = metrics.next_steps()
-    known = steps.c.total_is_certain
-    rows = db.execute(
-        select(
-            steps.c.currency, func.sum(steps.c.total).filter(known),
-            func.count().filter(known), func.count(),
-        )
-        .where(metrics.among(steps, STOPPED))
-        .group_by(steps.c.currency)
-        .order_by(func.count().desc(), steps.c.currency)
-    ).all()  # fmt: skip
+    found = listing.numbers(db, Filters(stopped=True))
     return StoppedOut(
-        count=sum(count for *_, count in rows),
-        totals=[
-            TotalOut(currency=currency, amount=amount)
-            for currency, amount, _, _ in rows
-            if amount is not None
-        ],
-        without_total=sum(count - certain for *_, certain, count in rows),
+        count=found.count,
+        totals=[TotalOut(currency=each.currency, amount=each.amount) for each in found.totals],
+        without_total=found.without_total,
     )
 
 

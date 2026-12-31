@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"use_tool\",\n  \"tool\": \"show_invoice\",\n  \"params\": {\n    \"invoice\": \"SH-G-3052\"\n  }\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2967,
+ "output_tokens": 179,
+ "stored": false,
+ "cached_tokens": null
+}

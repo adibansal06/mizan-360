@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"ask_back\",\n  \"question\": \"Which invoice?\",\n  \"choices\": [\n    \"{I1}\",\n    \"{I3}\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 3156,
+ "output_tokens": 392,
+ "stored": false,
+ "cached_tokens": null
+}

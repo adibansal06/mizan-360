@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"use_tool\",\n  \"tool\": \"find_invoices\",\n  \"params\": {\n    \"acts\": \"ap_executive\"\n  }\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2959,
+ "output_tokens": 112,
+ "stored": false,
+ "cached_tokens": null
+}

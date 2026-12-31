@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"answer\",\n  \"sentences\": [\n    {\n      \"text\": \"Here are {H1}: {H1.who}.\",\n      \"ids\": [\"H1\"]\n    }\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2812,
+ "output_tokens": 53,
+ "stored": false,
+ "cached_tokens": null
+}

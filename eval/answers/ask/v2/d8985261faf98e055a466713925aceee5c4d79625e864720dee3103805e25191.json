@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"use_tool\",\n  \"tool\": \"search_policies\",\n  \"params\": {\n    \"question\": \"price difference purchase order\"\n  }\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2965,
+ "output_tokens": 104,
+ "stored": false,
+ "cached_tokens": null
+}

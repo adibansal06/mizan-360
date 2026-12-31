@@ -45,6 +45,16 @@ export const isBusy = (document: Document) =>
 export const pageOf = (item: Schemas["ListedDocument"]) =>
   `/documents/${item.id}${item.outcome ? "/result" : ""}`;
 
+/** The address of the invoices with these filters, as the API names them. */
+export function listOf(filters: Omit<Filters, "doc_type" | "cursor" | "limit">) {
+  const params = new URLSearchParams({ type: "invoice" });
+  for (const [name, value] of Object.entries(filters)) {
+    for (const each of [value ?? []].flat()) params.append(IN_ADDRESS[name] ?? name, String(each));
+  }
+  return `/documents?${params}`;
+}
+const IN_ADDRESS: Record<string, string> = { vendor_id: "vendor", order_number: "order" };
+
 export const one = (id: string) => ["document", id];
 const explanationOf = (id: string) => [...one(id), "investigation"];
 export const path = (document_id: string) => ({ params: { path: { document_id } } });

@@ -535,6 +535,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Mizan a question
+         * @description The worker answers it. Read the conversation until `state` isn't `waiting`. The AI can look
+         *     things up, and prepare a card. It can't change, decide or send anything.
+         *
+         *     404: the conversation doesn't exist, or belongs to somebody else. 409 `question_waiting`: one
+         *     question at a time in a conversation.
+         */
+        post: operations["ask_question_api_v1_questions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/questions/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the questions and answers of one conversation
+         * @description Only for the person who asked.
+         */
+        get: operations["get_conversation_api_v1_questions_conversations__conversation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/questions/{question_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try a question again that got no answer
+         * @description It goes on from what was found, if that was today.
+         *
+         *     409: `question_waiting` · `nothing_to_retry` (it has an answer).
+         */
+        post: operations["retry_question_api_v1_questions__question_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/limits": {
         parameters: {
             query?: never;
@@ -1160,16 +1226,116 @@ export interface components {
          */
         Action: "ask_supplier_corrected_invoice" | "ask_supplier_credit_note" | "ask_supplier_to_explain" | "wait_for_receipt" | "ask_warehouse" | "ask_procurement" | "ask_finance_manager" | "check_value_on_document" | "confirm_vendor";
         /**
+         * ActionKind
+         * @enum {string}
+         */
+        ActionKind: "email" | "explain";
+        /**
+         * ActionOut
+         * @description A card that Mizan has ready. Nothing has happened yet: a person presses its buttons, which
+         *     call the routes of the invoice.
+         */
+        ActionOut: {
+            kind: components["schemas"]["ActionKind"];
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Number */
+            number: string | null;
+            /** Vendor */
+            vendor: string | null;
+            /**
+             * Out Of Date
+             * @description The invoice was checked again since. Show no card.
+             */
+            out_of_date: boolean;
+        };
+        /**
          * Acts
          * @enum {string}
          */
         Acts: "ap_executive" | "finance_manager" | "supplier" | "nobody";
+        /** Analysis */
+        Analysis: {
+            /** Title */
+            title: string;
+            /** Words */
+            words: string;
+            /** Change */
+            change: string | null;
+            /** Bars */
+            bars: components["schemas"]["Bar"][];
+            /** Notes */
+            notes: string[];
+            opens: components["schemas"]["ListFilters"] | null;
+        };
+        /**
+         * AnswerSource
+         * @description What a sentence comes from, and what a click opens. The link is made by code.
+         */
+        AnswerSource: {
+            /**
+             * Id
+             * @description Short, and only for this question: `I1`.
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "search" | "analysis" | "invoice" | "policy" | "vendor" | "help" | "card";
+            /** Label */
+            label: string;
+            /** @description The query of `GET /documents` (with `doc_type=invoice`) that gives exactly the invoices that the sentence speaks of. */
+            filters: components["schemas"]["ListFilters"] | null;
+            /**
+             * Document Id
+             * @description An invoice, or a policy document.
+             */
+            document_id: string | null;
+            /**
+             * Heading
+             * @description Of the policy section.
+             */
+            heading: string | null;
+            /** Vendor Id */
+            vendor_id: string | null;
+        };
+        /**
+         * AskError
+         * @enum {string}
+         */
+        AskError: "ai_unavailable" | "ai_not_configured" | "budget_exceeded" | "daily_questions_used" | "took_too_long" | "worker_crashed" | "internal_error";
         /**
          * AskFirst
          * @description What our own team must do, and not the vendor (the vendor communication SOP, section 3).
          * @enum {string}
          */
         AskFirst: "confirm_vendor" | "find_order" | "find_receipt" | "check_vendor_of_order" | "check_document" | "check_lines";
+        /**
+         * AskState
+         * @enum {string}
+         */
+        AskState: "waiting" | "answered" | "asked_back" | "cannot" | "unusable" | "failed";
+        /** Bar */
+        Bar: {
+            /** Label */
+            label: string;
+            /** Words */
+            words: string;
+            /** Size */
+            size: number;
+            /** Few */
+            few: boolean;
+            opens: components["schemas"]["ListFilters"] | null;
+        };
         /**
          * Because
          * @enum {string}
@@ -1310,6 +1476,11 @@ export interface components {
              */
             cost_usd: string;
         };
+        /**
+         * Cannot
+         * @enum {string}
+         */
+        Cannot: "read_only" | "not_about_mizan" | "no_tool_for_this";
         /** CaseOut */
         CaseOut: {
             /** @description `closed`: by itself, because the invoice matches now. Nobody has cleared or approved it. It opens again if a later result doesn't match. */
@@ -1488,6 +1659,19 @@ export interface components {
              * Format: date-time
              */
             added_at: string;
+        };
+        /** ConversationOut */
+        ConversationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Questions
+             * @description The oldest first.
+             */
+            questions: components["schemas"]["QuestionOut"][];
         };
         /**
          * CorrectionAction
@@ -2146,6 +2330,28 @@ export interface components {
              */
             ends_soon: boolean;
         };
+        /** HelpOut */
+        HelpOut: {
+            topic: components["schemas"]["Topic"];
+            /** Title */
+            title: string;
+            /** Steps */
+            steps: string[];
+            /**
+             * Allowed
+             * @description May this person do it?
+             */
+            allowed: boolean;
+            /** Who May */
+            who_may: string;
+            /**
+             * Page
+             * @description The page that the button opens. It does nothing else.
+             */
+            page: string;
+            /** Button */
+            button: string;
+        };
         /**
          * HistoryAction
          * @description In the order in which they happen, for those that were saved at the same moment.
@@ -2251,6 +2457,46 @@ export interface components {
             /** Finished At */
             finished_at: string | null;
         };
+        /**
+         * InvoiceRow
+         * @description Read from the database now, and not from the answer.
+         */
+        InvoiceRow: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Number */
+            number: string | null;
+            /** Vendor */
+            vendor: string | null;
+            /** Total */
+            total: string | null;
+            /** Currency */
+            currency: string | null;
+            /** Has Result */
+            has_result: boolean;
+            step: components["schemas"]["Step"] | null;
+            acts: components["schemas"]["Acts"] | null;
+            problem: components["schemas"]["StoppedBy"] | null;
+            last_decision: components["schemas"]["LastDecision"] | null;
+        };
+        /** InvoicesOut */
+        InvoicesOut: {
+            /**
+             * Rows
+             * @description At most 10.
+             */
+            rows: components["schemas"]["InvoiceRow"][];
+            /**
+             * Total
+             * @description Of the whole list. Null: there are only these.
+             */
+            total: number | null;
+            /** @description They open the whole list. */
+            filters: components["schemas"]["ListFilters"] | null;
+        };
         /** JobsOut */
         JobsOut: {
             /** Waiting */
@@ -2271,6 +2517,17 @@ export interface components {
          * @enum {string}
          */
         Kind: "timeout" | "connection" | "rate_limited" | "server_error" | "not_authorised" | "bad_request" | "bad_answer" | "daily_limit" | "expired" | "no_access" | "api_disabled" | "bad_client" | "no_answer" | "job_failed" | "nothing_done" | "unhandled" | "database" | "error";
+        /** LastDecision */
+        LastDecision: {
+            decision: components["schemas"]["Decision"];
+            /** Decided By */
+            decided_by: string;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+        };
         /** LeftOut */
         LeftOut: {
             /**
@@ -2505,6 +2762,31 @@ export interface components {
          * @enum {string}
          */
         LinkedVia: "gstin" | "person";
+        /**
+         * ListFilters
+         * @description The query of GET /documents that gives exactly the invoices of a result.
+         */
+        ListFilters: {
+            /** Q */
+            q?: string | null;
+            /** Vendor Id */
+            vendor_id?: string | null;
+            acts?: components["schemas"]["Acts"] | null;
+            step?: components["schemas"]["Step"] | null;
+            /** Problem */
+            problem?: components["schemas"]["StoppedBy"][] | null;
+            /** Order Number */
+            order_number?: string | null;
+            /** Uploaded From */
+            uploaded_from?: string | null;
+            /** Uploaded To */
+            uploaded_to?: string | null;
+            /** Dated From */
+            dated_from?: string | null;
+            /** Dated To */
+            dated_to?: string | null;
+            sort?: components["schemas"]["Sort"] | null;
+        };
         /** ListedDocument */
         ListedDocument: {
             /**
@@ -2914,6 +3196,81 @@ export interface components {
              */
             count: number;
         };
+        /** QuestionIn */
+        QuestionIn: {
+            /**
+             * Question
+             * @description Tax numbers, email addresses and phone numbers are masked.
+             */
+            question: string;
+            /**
+             * Conversation Id
+             * @description Without one, a new conversation starts.
+             */
+            conversation_id?: string | null;
+        };
+        /** QuestionOut */
+        QuestionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Conversation Id
+             * Format: uuid
+             */
+            conversation_id: string;
+            /** Question */
+            question: string;
+            /** @description `waiting`: read the conversation again. `unusable`: the AI's answers broke the form. `cannot`: see `cannot`. */
+            state: components["schemas"]["AskState"];
+            /** @description Only for `failed`. */
+            error: components["schemas"]["AskError"] | null;
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /**
+             * Started At
+             * @description Null: it waits behind other work.
+             */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Steps
+             * @description Each as soon as it is done.
+             */
+            steps: components["schemas"]["StepOut"][];
+            /**
+             * Sentences
+             * @description Written by AI, with every number and name filled in by code.
+             */
+            sentences: components["schemas"]["SentenceOut"][];
+            /**
+             * Left Out
+             * @description How many sentences the check refused.
+             */
+            left_out: number;
+            /** Asked Back */
+            asked_back: string | null;
+            /** Choices */
+            choices: string[];
+            cannot: components["schemas"]["Cannot"] | null;
+            invoices: components["schemas"]["InvoicesOut"];
+            /** Analyses */
+            analyses: components["schemas"]["Analysis"][];
+            vendors: components["schemas"]["VendorsFound"] | null;
+            help: components["schemas"]["HelpOut"] | null;
+            action: components["schemas"]["ActionOut"] | null;
+            /**
+             * Keyword Only
+             * @description The policies were searched by words, not by meaning.
+             */
+            keyword_only: boolean;
+        };
         /**
          * ReasonCode
          * @description Why another amount than the invoice's is approved.
@@ -3199,6 +3556,16 @@ export interface components {
              */
             queued: number;
         };
+        /** SentenceOut */
+        SentenceOut: {
+            /**
+             * Text
+             * @description Plain text. Never show it as HTML or Markdown.
+             */
+            text: string;
+            /** Sources */
+            sources: components["schemas"]["AnswerSource"][];
+        };
         /**
          * ServiceName
          * @enum {string}
@@ -3284,6 +3651,16 @@ export interface components {
             acts: components["schemas"]["Acts"];
             /** Count */
             count: number;
+        };
+        /** StepOut */
+        StepOut: {
+            /**
+             * Said
+             * @description What was done, in Mizan's own words.
+             */
+            said: string;
+            /** Found */
+            found: string;
         };
         /**
          * StoppedBy
@@ -3389,6 +3766,11 @@ export interface components {
          * @enum {string}
          */
         TemplateBecause: "ai_unavailable" | "ai_not_configured" | "budget_exceeded" | "check_failed";
+        /**
+         * Topic
+         * @enum {string}
+         */
+        Topic: "upload" | "check_value" | "clear" | "decide" | "confirm_vendor" | "missing_document" | "explain" | "email_supplier" | "add_address" | "connect_sheet" | "sheet_conflict" | "change_limits" | "password_and_theme";
         /** TotalOut */
         TotalOut: {
             /** Currency */
@@ -3593,11 +3975,36 @@ export interface components {
             /** Confirmed At */
             confirmed_at: string | null;
         };
+        /** VendorRow */
+        VendorRow: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Is Confirmed */
+            is_confirmed: boolean;
+            /** Invoices */
+            invoices: number;
+            /** Stopped */
+            stopped: number;
+            /** Has Address */
+            has_address: boolean;
+        };
         /**
          * VendorStatus
          * @enum {string}
          */
         VendorStatus: "unverified" | "confirmed";
+        /** VendorsFound */
+        VendorsFound: {
+            /** Total */
+            total: number;
+            /** Rows */
+            rows: components["schemas"]["VendorRow"][];
+        };
         /**
          * Way
          * @enum {string}
@@ -3607,7 +4014,7 @@ export interface components {
          * Where
          * @enum {string}
          */
-        Where: "extraction" | "investigation" | "email_draft" | "question" | "document" | "google_sheet" | "google_email" | "google_connection" | "api" | "background";
+        Where: "extraction" | "investigation" | "email_draft" | "ask" | "question" | "document" | "google_sheet" | "google_email" | "google_connection" | "api" | "background";
         /**
          * Who
          * @enum {string}
@@ -3957,6 +4364,16 @@ export interface operations {
                 problem?: components["schemas"]["StoppedBy"][] | null;
                 /** @description Only invoices whose last decision isn't in the Google Sheet: `needs_choice` until a person chooses, `not_written` until it can be written */
                 sheet?: components["schemas"]["Sheet"] | null;
+                /** @description Only invoices and goods receipts that name exactly this order */
+                order_number?: string | null;
+                /** @description Uploaded on this day or later, in Indian time */
+                uploaded_from?: string | null;
+                /** @description Uploaded on this day or earlier, in Indian time */
+                uploaded_to?: string | null;
+                /** @description Only invoices whose printed date is this day or later. One without a certain date is left out */
+                dated_from?: string | null;
+                /** @description The same, for this day or earlier */
+                dated_to?: string | null;
             };
             header?: never;
             path?: never;
@@ -4099,6 +4516,16 @@ export interface operations {
                 problem?: components["schemas"]["StoppedBy"][] | null;
                 /** @description Only invoices whose last decision isn't in the Google Sheet: `needs_choice` until a person chooses, `not_written` until it can be written */
                 sheet?: components["schemas"]["Sheet"] | null;
+                /** @description Only invoices and goods receipts that name exactly this order */
+                order_number?: string | null;
+                /** @description Uploaded on this day or later, in Indian time */
+                uploaded_from?: string | null;
+                /** @description Uploaded on this day or earlier, in Indian time */
+                uploaded_to?: string | null;
+                /** @description Only invoices whose printed date is this day or later. One without a certain date is left out */
+                dated_from?: string | null;
+                /** @description The same, for this day or earlier */
+                dated_to?: string | null;
             };
             header?: never;
             path?: never;
@@ -5042,6 +5469,200 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvestigationOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ask_question_api_v1_questions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_conversation_api_v1_questions_conversations__conversation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    retry_question_api_v1_questions__question_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionOut"];
                 };
             };
             /** @description Unauthorized */

@@ -1,0 +1,8 @@
+{
+ "text": "{\"next\":\"use_tool\",\"tool\":\"find_invoices\",\"params\":{\"vendor\":\"Dastaan\",\"order_number\":\"DE/P/2290\"}}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2606,
+ "output_tokens": 34,
+ "stored": false,
+ "cached_tokens": null
+}

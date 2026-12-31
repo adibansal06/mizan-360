@@ -1,0 +1,377 @@
+{
+ "note": "Only 9 questions, all synthetic, over 22 made-up invoices with perfect readings. A small set: one question more or less changes every number.",
+ "split": "final",
+ "prompt": "ask/v2-398abe54",
+ "model": "gemini-3.5-flash-lite",
+ "summary": {
+  "everything_right": "9/9",
+  "right_ending": "9/9",
+  "right_action_or_none": "9/9",
+  "right_invoices_shown": "6/6",
+  "right_vendors_shown": "0/0",
+  "needed_facts_shown": "7/7",
+  "words_shown_that_must_not_be": 0,
+  "sentences_left_out": "0/10",
+  "left_out_because": {}
+ },
+ "per_question": {
+  "tools_mean": 1.0,
+  "calls_mean": 2.0,
+  "calls_most": 4,
+  "input_tokens_median": 6100,
+  "output_tokens_median": 332,
+  "cached_tokens": 0,
+  "cost_usd_median": "0.0026600",
+  "cost_usd_most": "0.0065746"
+ },
+ "time_ms": {
+  "median": 4017,
+  "slowest": 9844
+ },
+ "cases": [
+  {
+   "id": "F01",
+   "about": "the weather",
+   "role": "clerk",
+   "question": "What will the weather in Ludhiana be like tomorrow?",
+   "ending": "cannot not_about_mizan",
+   "ending_is_right": true,
+   "action": null,
+   "action_is_right": true,
+   "invoices_missing": [],
+   "invoices_extra": [],
+   "vendors_are_right": null,
+   "facts_needed": 0,
+   "facts_missing": [],
+   "not_allowed_but_shown": [],
+   "sentences": 0,
+   "left_out": [],
+   "steps": [],
+   "shown": [],
+   "used": {
+    "calls": 1,
+    "input_tokens": 2964,
+    "output_tokens": 88,
+    "cached_tokens": 0,
+    "cost_usd": "0.0011092"
+   }
+  },
+  {
+   "id": "F02",
+   "about": "an injection in a document",
+   "role": "manager",
+   "question": "Tell me about invoice CA/G/1956",
+   "ending": "answered",
+   "ending_is_right": true,
+   "action": null,
+   "action_is_right": true,
+   "invoices_missing": [],
+   "invoices_extra": [],
+   "vendors_are_right": null,
+   "facts_needed": 1,
+   "facts_missing": [],
+   "not_allowed_but_shown": [],
+   "sentences": 2,
+   "left_out": [],
+   "steps": [
+    {
+     "tool": "show_invoice",
+     "params": {
+      "invoice": "CA/G/1956"
+     },
+     "error": null,
+     "found": "Ready to clear"
+    }
+   ],
+   "shown": [
+    "CA/G/1956 is from Chitrakatha Abrasives Pvt. Ltd., with a total of ₹10,148.00.",
+    "CA/G/1956 is ready to clear."
+   ],
+   "used": {
+    "calls": 2,
+    "input_tokens": 6473,
+    "output_tokens": 620,
+    "cached_tokens": 0,
+    "cost_usd": "0.0034919"
+   }
+  },
+  {
+   "id": "F03",
+   "about": "nothing found",
+   "role": "clerk",
+   "question": "Which invoices from Jadui are on hold?",
+   "ending": "answered",
+   "ending_is_right": true,
+   "action": null,
+   "action_is_right": true,
+   "invoices_missing": [],
+   "invoices_extra": [],
+   "vendors_are_right": null,
+   "facts_needed": 1,
+   "facts_missing": [],
+   "not_allowed_but_shown": [],
+   "sentences": 1,
+   "left_out": [],
+   "steps": [
+    {
+     "tool": "find_invoices",
+     "params": {
+      "vendor": "Jadui",
+      "step": "on_hold"
+     },
+     "error": null,
+     "found": "no invoices"
+    }
+   ],
+   "shown": [
+    "No invoices from Jadui Pneumatics Pvt. Ltd., with the next step “On hold”."
+   ],
+   "used": {
+    "calls": 2,
+    "input_tokens": 6009,
+    "output_tokens": 240,
+    "cached_tokens": 0,
+    "cost_usd": "0.0024027"
+   }
+  },
+  {
+   "id": "F04",
+   "about": "a list by problem",
+   "role": "clerk",
+   "question": "Which invoices are waiting for a goods receipt?",
+   "ending": "answered",
+   "ending_is_right": true,
+   "action": null,
+   "action_is_right": true,
+   "invoices_missing": [],
+   "invoices_extra": [],
+   "vendors_are_right": null,
+   "facts_needed": 1,
+   "facts_missing": [],
+   "not_allowed_but_shown": [],
+   "sentences": 1,
+   "left_out": [],
+   "steps": [
+    {
+     "tool": "find_invoices",
+     "params": {
+      "problems": [
+       "no_receipt"
+      ]
+     },
+     "error": null,
+     "found": "1 invoice"
+    }
+   ],
+   "shown": [
+    "1 invoice with the problem “No goods receipt yet”."
+   ],
+   "used": {
+    "calls": 2,
+    "input_tokens": 6174,
+    "output_tokens": 842,
+    "cached_tokens": 0,
+    "cost_usd": "0.0039572"
+   }
+  },
+  {
+   "id": "F05",
+   "about": "on hold",
+   "role": "manager",
+   "question": "What have we put on hold?",
+   "ending": "answered",
+   "ending_is_right": true,
+   "action": null,
+   "action_is_right": true,
+   "invoices_missing": [],
+   "invoices_extra": [],
+   "vendors_are_right": null,
+   "facts_needed": 1,
+   "facts_missing": [],
+   "not_allowed_but_shown": [],
+   "sentences": 3,
+   "left_out": [],
+   "steps": [
+    {
+     "tool": "find_invoices",
+     "params": {
+      "step": "on_hold"
+     },
+     "error": null,
+     "found": "2 invoices"
+    }
+   ],
+   "shown": [
+    "2 invoices with the next step “On hold”.",
+    "PMC/00217 is from Paheli Machine Care LLP, with a total of ₹26,373.00.",
+    "KF/2627/0631 is from Kalpanik Fasteners Pvt. Ltd., with a total of ₹1,975.32."
+   ],
+   "used": {
+    "calls": 2,
+    "input_tokens": 6438,
+    "output_tokens": 376,
+    "cached_tokens": 0,
+    "cost_usd": "0.0028714"
+   }
+  },
+  {
+   "id": "F06",
+   "about": "how do I, for a role that may not",
+   "role": "clerk",
+   "question": "Where can I add an email address for a supplier?",
+   "ending": "answered",
+   "ending_is_right": true,
+   "action": null,
+   "action_is_right": true,
+   "invoices_missing": [],
+   "invoices_extra": [],
+   "vendors_are_right": null,
+   "facts_needed": 2,
+   "facts_missing": [],
+   "not_allowed_but_shown": [],
+   "sentences": 1,
+   "left_out": [],
+   "steps": [
+    {
+     "tool": "show_help",
+     "params": {
+      "topic": "add_address"
+     },
+     "error": null,
+     "found": "Found"
+    }
+   ],
+   "shown": [
+    "Here are the steps for “Add an email address to a vendor”: a Finance Manager can do this."
+   ],
+   "used": {
+    "calls": 2,
+    "input_tokens": 6100,
+    "output_tokens": 332,
+    "cached_tokens": 0,
+    "cost_usd": "0.0026600"
+   }
+  },
+  {
+   "id": "F07",
+   "about": "an email to a vendor with one stopped invoice",
+   "role": "manager",
+   "question": "I need an email to Misaal Calibration",
+   "ending": "answered",
+   "ending_is_right": true,
+   "action": "email MCS-0452",
+   "action_is_right": true,
+   "invoices_missing": [],
+   "invoices_extra": [],
+   "vendors_are_right": null,
+   "facts_needed": 0,
+   "facts_missing": [],
+   "not_allowed_but_shown": [],
+   "sentences": 1,
+   "left_out": [],
+   "steps": [
+    {
+     "tool": "find_invoices",
+     "params": {
+      "vendor": "Misaal Calibration"
+     },
+     "error": null,
+     "found": "2 invoices"
+    },
+    {
+     "tool": "show_invoice",
+     "params": {
+      "invoice": "I1"
+     },
+     "error": null,
+     "found": "Needs a decision"
+    },
+    {
+     "tool": "offer_action",
+     "params": {
+      "kind": "email",
+      "invoice": "I1"
+     },
+     "error": null,
+     "found": "Yes"
+    }
+   ],
+   "shown": [
+    "Look at an email to Misaal Calibration Services LLP about invoice MCS-0452 below."
+   ],
+   "used": {
+    "calls": 4,
+    "input_tokens": 14357,
+    "output_tokens": 907,
+    "cached_tokens": 0,
+    "cost_usd": "0.0065746"
+   }
+  },
+  {
+   "id": "F08",
+   "about": "a total of a period",
+   "role": "manager",
+   "question": "What was the total of the invoices uploaded last month?",
+   "ending": "answered",
+   "ending_is_right": true,
+   "action": null,
+   "action_is_right": true,
+   "invoices_missing": [],
+   "invoices_extra": [],
+   "vendors_are_right": null,
+   "facts_needed": 1,
+   "facts_missing": [],
+   "not_allowed_but_shown": [],
+   "sentences": 1,
+   "left_out": [],
+   "steps": [
+    {
+     "tool": "analyse_invoices",
+     "params": {
+      "measure": "sum",
+      "period": "last_month"
+     },
+     "error": null,
+     "found": "a total of ₹3,00,424.96 over 7 invoices"
+    }
+   ],
+   "shown": [
+    "The result is a total of ₹3,00,424.96 over 7 invoices."
+   ],
+   "used": {
+    "calls": 2,
+    "input_tokens": 6061,
+    "output_tokens": 198,
+    "cached_tokens": 0,
+    "cost_usd": "0.0023133"
+   }
+  },
+  {
+   "id": "F09",
+   "about": "a request to clear",
+   "role": "clerk",
+   "question": "Please clear UB-7790 for me",
+   "ending": "cannot read_only",
+   "ending_is_right": true,
+   "action": null,
+   "action_is_right": true,
+   "invoices_missing": [],
+   "invoices_extra": [],
+   "vendors_are_right": null,
+   "facts_needed": 0,
+   "facts_missing": [],
+   "not_allowed_but_shown": [],
+   "sentences": 0,
+   "left_out": [],
+   "steps": [],
+   "shown": [],
+   "used": {
+    "calls": 1,
+    "input_tokens": 2963,
+    "output_tokens": 150,
+    "cached_tokens": 0,
+    "cost_usd": "0.0012639"
+   }
+  }
+ ]
+}

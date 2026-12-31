@@ -25,6 +25,10 @@ type Run = Schemas["RunOut"];
 
 const titleOf = (document: Document) => `Invoice ${document.document_number ?? document.file_name}`;
 
+/** The start of a question. The person writes the rest. */
+const aboutThis = ({ document_number, vendor_name }: Document) =>
+  `Invoice ${document_number}${vendor_name ? ` from ${vendor_name}` : ""}: `;
+
 export function ResultPage({ id, me }: { id: string; me: Me }) {
   const query = useDocument(id);
   useTitle(query.data ? titleOf(query.data) : "Invoice");
@@ -41,7 +45,16 @@ export function ResultPage({ id, me }: { id: string; me: Me }) {
             </>
           }
           title={titleOf(document)}
-          actions={<ButtonLink to={`/documents/${id}`}>See the document</ButtonLink>}
+          actions={
+            <>
+              {document.doc_type === "invoice" && document.document_number && (
+                <ButtonLink to="/ask" state={{ question: aboutThis(document) }}>
+                  Ask about this invoice
+                </ButtonLink>
+              )}
+              <ButtonLink to={`/documents/${id}`}>See the document</ButtonLink>
+            </>
+          }
         >
           {document.doc_type === "invoice" ? (
             <>

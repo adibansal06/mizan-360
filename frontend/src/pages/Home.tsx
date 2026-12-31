@@ -6,7 +6,7 @@ import type { components } from "../api/schema";
 import type { Me } from "../auth";
 import { Loaded } from "../components/states";
 import { Badge, ButtonLink, Card, LINK, NOTE, Page, Row, Table, Td, type Tone } from "../components/ui";
-import { canWork, pageOf, useHome } from "../documents";
+import { canWork, listOf, pageOf, useHome } from "../documents";
 import { age, money, today } from "../format";
 import { ACTS, STEP, STOPS } from "../words";
 
@@ -16,13 +16,6 @@ type Step = Schemas["Step"];
 type Acts = Schemas["Acts"];
 type StepCount = Schemas["StepCount"];
 
-const listOf = (filters: Record<string, string | string[]>) => {
-  const params = new URLSearchParams({ type: "invoice" });
-  for (const [name, value] of Object.entries(filters)) {
-    for (const each of [value].flat()) params.append(name, each);
-  }
-  return `/documents?${params}`;
-};
 const stepList = ({ step, acts }: StepCount) => listOf({ acts, step, sort: "oldest" });
 
 export function Home({ me }: { me: Me }) {

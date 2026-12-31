@@ -307,6 +307,62 @@ const PROBLEM: Record<string, string> = {
 export const problemWords = (problem: string | null) =>
   PROBLEM[problem ?? ""] ?? "This couldn't be verified.";
 
+// ---- Ask Mizan ----
+
+/** Why a question has no answer. */
+export const ASK_ERROR: Record<Schemas["AskError"], { title: string; what: string }> = {
+  ai_unavailable: {
+    title: "The AI didn't answer",
+    what: "It may be busy, or not reachable. Everything else in Mizan works.",
+  },
+  ai_not_configured: {
+    title: "The AI isn't set up yet",
+    what: "Or its key was refused. Ask your admin. Everything else in Mizan works.",
+  },
+  budget_exceeded: {
+    title: "The AI budget is used up",
+    what: "Of this question, or of the day. Ask for less at once, or try again tomorrow.",
+  },
+  daily_questions_used: {
+    title: "Today's questions are used up",
+    what: "You can ask again tomorrow. Documents are still read and compared.",
+  },
+  took_too_long: {
+    title: "This took too long",
+    what: "Try again, or ask for less at once.",
+  },
+  worker_crashed: {
+    title: "Mizan stopped before the answer was ready",
+    what: "Nothing was changed. Try again.",
+  },
+  internal_error: { title: "Something went wrong on our side", what: "Nothing was changed." },
+};
+
+/** What Mizan can't do, and what the person can do instead. */
+export const CANNOT: Record<Schemas["Cannot"], { title: string; what: string }> = {
+  read_only: {
+    title: "I can't decide that for you.",
+    what: "Open an invoice to look at it and decide yourself.",
+  },
+  not_about_mizan: {
+    title: "I can only help with your invoices, vendors and policies.",
+    what: "Ask about those, or how to do something in Mizan.",
+  },
+  no_tool_for_this: {
+    title: "I can't find this.",
+    what: "I can look for invoices, count them, list vendors, search the policies and show how something is done.",
+  },
+};
+
+/** "Held by Meera Shah" */
+export const DECIDED_BY: Record<Schemas["Decision"], string> = {
+  cleared: "Cleared by",
+  approve_as_invoiced: "Approved as invoiced by",
+  approve_with_adjustment: "Approved with an adjustment by",
+  hold: "Held by",
+  reject: "Rejected by",
+};
+
 // ---- The AI's explanation ----
 
 /** After "AI explanation unavailable". */
@@ -551,6 +607,7 @@ export const SERVICE: Record<Schemas["ServiceName"], Service> = {
 
 export const WHERE: Record<Schemas["Where"], string> = {
   extraction: "Reading documents",
+  ask: "Ask Mizan",
   investigation: "Explaining",
   email_draft: "Writing emails",
   question: "Searching policies",
