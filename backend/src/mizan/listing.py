@@ -5,18 +5,32 @@ import base64
 import binascii
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from enum import StrEnum
 from typing import Any, Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import ColumnElement, Text, and_, func, literal, or_, select, tuple_
+from sqlalchemy import (
+    ColumnElement,
+    Numeric,
+    Text,
+    and_,
+    any_,
+    cast,
+    func,
+    literal,
+    or_,
+    select,
+    true,
+    tuple_,
+)
 from sqlalchemy.dialects.postgresql import ARRAY, distinct_on
 from sqlalchemy.orm import Session
 
 from mizan import metrics
-from mizan.metrics import ACTS_FOR, STEPS_OF, Acts, Rows, Step, StoppedBy
+from mizan.metrics import ACTS_FOR, STEPS_OF, STOPPED, Acts, Rows, Step, StoppedBy
 from mizan.models import (
     Approval,
     Document,
@@ -27,8 +41,10 @@ from mizan.models import (
     TrackerConnection,
     Vendor,
 )
+from mizan.reconciliation.engine import cents
 
-UNKNOWN_VENDOR = "none"
+UNKNOWN_VENDOR: Literal["none"] = "none"
+INDIA = ZoneInfo("Asia/Kolkata")
 
 
 class Sort(StrEnum):
@@ -52,7 +68,9 @@ SHEET_STATUSES = {
 
 @dataclass(frozen=True)
 class Filters:
-    """The first three fit every document. All others leave only invoices, except `status`."""
+    """The first three fit every document, and so do `status` and the days of upload. An order
+    number leaves invoices and goods receipts, and all others only invoices. Days are Indian days,
+    and both ends count."""
 
     q: str = ""
     vendor_id: UUID | Literal["none"] | None = None  # "none": not linked to a vendor
@@ -63,6 +81,12 @@ class Filters:
     step: Step | None = None
     problems: Sequence[StoppedBy] = ()  # any of them
     sheet: Sheet | None = None
+    order_number: str | None = None  # exactly this one
+    uploaded_from: date | None = None
+    uploaded_to: date | None = None
+    dated_from: date | None = None  # the date printed on the invoice, if it is certain
+    dated_to: date | None = None
+    stopped: bool = False  # only metrics.STOPPED. For Python code: no route has it
 
 
 @dataclass(frozen=True)
@@ -143,12 +167,36 @@ def _conditions(filters: Filters) -> list[ColumnElement[bool]]:
         found.append(steps.c.problems.op("&&")(kinds))
     if filters.sheet:
         found.append(Document.id.in_(last_decisions(SHEET_STATUSES[filters.sheet])))
+    if filters.order_number:
+        naming = (
+            select(table.document_id).where(table.po_reference == filters.order_number)
+            for table in (Invoice, GoodsReceipt)
+        )
+        found.append(or_(*(Document.id.in_(documents) for documents in naming)))
+    if filters.uploaded_from:
+        found.append(Document.created_at >= _midnight(filters.uploaded_from))
+    if filters.uploaded_to:
+        found.append(Document.created_at < _midnight(filters.uploaded_to + timedelta(days=1)))
+    if filters.dated_from:
+        found.append(steps.c.printed_date >= filters.dated_from)
+    if filters.dated_to:
+        found.append(steps.c.printed_date <= filters.dated_to)
+    if filters.stopped:
+        found.append(metrics.among(steps, STOPPED))
     return found
 
 
-def _chosen(wanted: Rows, filters: Filters) -> Rows:
-    """The next step is only worked out if a filter asks for it."""
-    if filters.outcome or filters.acts or filters.step or filters.problems:
+def _midnight(day: date) -> datetime:
+    return datetime.combine(day, time.min, INDIA)
+
+
+def _chosen(wanted: Rows, filters: Filters, *, with_steps: bool = False) -> Rows:
+    """The next step is only worked out if a filter asks for it, or the caller."""
+    needs_steps = (
+        filters.outcome, filters.acts, filters.step, filters.problems, filters.dated_from,
+        filters.dated_to, filters.stopped,
+    )  # fmt: skip
+    if with_steps or any(needs_steps):
         steps = metrics.next_steps()
         wanted = wanted.join(steps, steps.c.document_id == Document.id)
     return wanted.where(*_conditions(filters))
@@ -210,7 +258,11 @@ def page(
     rows = db.execute(wanted.order_by(*_ORDER[sort]).limit(limit + 1)).all()
     shown = rows[:limit]
     following = _encode(sort, *shown[-1]) if len(rows) > limit else None
-    ids = [row.id for row in shown]
+    return of(db, [row.id for row in shown]), following
+
+
+def of(db: Session, ids: Sequence[UUID]) -> list[Found]:
+    """These documents, in this order."""
     steps = metrics.next_steps()
     details = (
         select(
@@ -227,7 +279,7 @@ def page(
         .where(Document.id.in_(ids))
     )  # fmt: skip
     found = {row.Document.id: _found(row) for row in db.execute(details)}
-    return [found[each] for each in ids], following
+    return [found[each] for each in ids]
 
 
 def _found(row: Any) -> Found:
@@ -277,3 +329,128 @@ def vendors(db: Session) -> list[tuple[UUID, str | None]]:
             named.order_by(func.lower(Vendor.name).nulls_last(), Vendor.id)
         )
     ]
+
+
+# ---- Numbers over many invoices. For Home and Ask Mizan ----
+
+
+@dataclass(frozen=True)
+class Total:
+    """In one currency. Different currencies are never added."""
+
+    currency: str
+    amount: Decimal
+    count: int  # invoices in it
+
+    @property
+    def average(self) -> Decimal:
+        return cents(self.amount / self.count)
+
+
+@dataclass(frozen=True)
+class Numbers:
+    count: int = 0
+    stopped: int = 0  # metrics.STOPPED
+    totals: Sequence[Total] = ()  # only certain ones. The currency of most invoices first
+    without_total: int = 0  # no certain total, or no certain currency
+    decided: int = 0  # finally: a hold isn't
+    median_days: Decimal | None = None  # from the upload to the final decision
+
+
+class GroupBy(StrEnum):
+    VENDOR = "vendor"
+    STEP = "step"
+    PROBLEM = "problem"  # an invoice can have several, so it can be in several groups
+    MONTH = "month"
+
+
+class DateOf(StrEnum):
+    UPLOAD = "upload"
+    PRINTED = "printed"  # on the invoice, if it is certain
+
+
+@dataclass(frozen=True)
+class Group:
+    key: str | None  # a vendor's id or "none", a step, a problem, or 2026-12. Null: no certain date
+    name: str | None  # a vendor's
+    numbers: Numbers
+
+
+def numbers(db: Session, filters: Filters) -> Numbers:
+    """Of all the invoices that these filters leave."""
+    return _numbers(db, filters, literal("all"), None).get("all", Numbers(totals=[]))
+
+
+def groups(
+    db: Session, filters: Filters, by: GroupBy, *, date_of: DateOf = DateOf.UPLOAD
+) -> list[Group]:
+    """In no useful order. A group without an invoice isn't there."""
+    steps = metrics.next_steps()
+    names: dict[str, str | None] = {}
+    kinds = None
+    if by is GroupBy.VENDOR:
+        key: ColumnElement[Any] = func.coalesce(cast(Document.vendor_id, Text), UNKNOWN_VENDOR)
+        names = {str(each): name for each, name in vendors(db)}
+    elif by is GroupBy.STEP:
+        key = steps.c.step
+    elif by is GroupBy.PROBLEM:
+        every_kind = literal([kind.value for kind in StoppedBy], ARRAY(Text))
+        kinds = select(func.unnest(every_kind).label("kind")).subquery("kinds")
+        key = kinds.c.kind
+    else:
+        days = {
+            DateOf.UPLOAD: func.timezone("Asia/Kolkata", Document.created_at),
+            DateOf.PRINTED: steps.c.printed_date,
+        }
+        key = func.to_char(days[date_of], "YYYY-MM")
+    found = _numbers(db, filters, key, kinds)
+    return [Group(key=each, name=names.get(each or ""), numbers=n) for each, n in found.items()]
+
+
+def _numbers(
+    db: Session, filters: Filters, key: ColumnElement[Any], kinds: Any
+) -> dict[str | None, Numbers]:
+    steps = metrics.next_steps()
+    kept = replace(filters, doc_type="invoice")
+
+    def chosen(*columns: ColumnElement[Any]) -> Rows:
+        wanted = _chosen(
+            select(key.label("key"), *columns).select_from(Document), kept, with_steps=True
+        )
+        if kinds is not None:
+            wanted = wanted.join(kinds, kinds.c.kind == any_(steps.c.problems))
+        return wanted
+
+    certain = steps.c.total_is_certain
+    counted = chosen(
+        steps.c.currency, func.count(), func.count().filter(metrics.among(steps, STOPPED)),
+        func.count().filter(certain), func.sum(steps.c.total).filter(certain),
+    )  # fmt: skip
+    found: dict[str | None, dict[str, Any]] = {}
+    by_size = counted.group_by("key", steps.c.currency).order_by(
+        func.count().desc(), steps.c.currency
+    )
+    for each, currency, count, stopped, with_total, amount in db.execute(by_size):
+        one = found.setdefault(each, {"count": 0, "stopped": 0, "totals": [], "without_total": 0})
+        one["count"] += count
+        one["stopped"] += stopped
+        one["without_total"] += count - with_total
+        if with_total:
+            one["totals"].append(Total(currency, amount, with_total))
+
+    last = (
+        select(func.max(Approval.created_at).label("at"))
+        .where(Approval.invoice_id == steps.c.invoice_id, Approval.decision != "hold")
+        .lateral("final")
+    )
+    days = func.extract("epoch", last.c.at - Document.created_at) / 86400
+    middle = func.round(cast(func.percentile_cont(0.5).within_group(days), Numeric), 1)
+    decided = (
+        chosen(func.count(), middle)
+        .join(last, true())
+        .where(steps.c.step == Step.DECIDED.value)
+        .group_by("key")
+    )
+    for each, count, days_taken in db.execute(decided):
+        found[each] |= {"decided": count, "median_days": days_taken}
+    return {each: Numbers(**one) for each, one in found.items()}

@@ -139,8 +139,9 @@ def _strings(*values: str) -> ColumnElement[Any]:
 def next_steps() -> Subquery:
     """One row for each invoice, also one that wasn't read yet: `document_id`, `invoice_id`, `step`,
     `problems` (worst first, a kind can come twice; empty unless the invoice is stopped), `outcome`
-    and `decision` (the newest), `order_number`, `total`, `currency`, `total_is_certain` and
-    `waiting_since` (for the supplier). Row-level security leaves out every other client's."""
+    and `decision` (the newest), `order_number`, `total`, `currency`, `total_is_certain`,
+    `printed_date` (null unless it is certain) and `waiting_since` (for the supplier). Row-level
+    security leaves out every other client's."""
     run = (
         select(
             ReconciliationRun.id,
@@ -183,6 +184,10 @@ def next_steps() -> Subquery:
     waiting_since = case(
         (and_(Case.status == "open", run.c.outcome.is_not(None), ~matches), email.c.sent_at)
     )
+
+    def is_certain(*names: str) -> ColumnElement[bool]:
+        unsure = run.c.unsure.op("?|", is_comparison=True)(_strings(*names))
+        return and_(run.c.id.is_not(None), ~func.coalesce(unsure, False))
 
     def has(problem: StoppedBy) -> ColumnElement[bool]:
         return literal(problem.value) == any_(reasons.c.problems)
@@ -227,12 +232,9 @@ def next_steps() -> Subquery:
             Invoice.currency,
             and_(
                 Invoice.grand_total.is_not(None), Invoice.currency.is_not(None),
-                run.c.id.is_not(None),
-                ~func.coalesce(
-                    run.c.unsure.op("?|", is_comparison=True)(_strings("grand_total", "currency")),
-                    False,
-                ),
+                is_certain("grand_total", "currency"),
             ).label("total_is_certain"),
+            case((is_certain("document_date"), Invoice.document_date)).label("printed_date"),
             waiting_since.label("waiting_since"),
         )
         .select_from(Document)

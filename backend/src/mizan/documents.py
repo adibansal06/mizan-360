@@ -3,7 +3,7 @@
 import hashlib
 import re
 from collections.abc import Iterable, Mapping
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Any, Literal
@@ -514,10 +514,33 @@ def _filters(
             " `needs_choice` until a person chooses, `not_written` until it can be written"
         ),
     ] = None,
+    order_number: Annotated[
+        str | None,
+        StringConstraints(strip_whitespace=True, max_length=100, pattern=r"^[^\x00]*$"),
+        Query(description="Only invoices and goods receipts that name exactly this order"),
+    ] = None,
+    uploaded_from: Annotated[
+        date | None, Query(description="Uploaded on this day or later, in Indian time")
+    ] = None,
+    uploaded_to: Annotated[
+        date | None, Query(description="Uploaded on this day or earlier, in Indian time")
+    ] = None,
+    dated_from: Annotated[
+        date | None,
+        Query(
+            description="Only invoices whose printed date is this day or later. One without a"
+            " certain date is left out"
+        ),
+    ] = None,
+    dated_to: Annotated[
+        date | None, Query(description="The same, for this day or earlier")
+    ] = None,
 ) -> Filters:
     return Filters(
         q=q, vendor_id=vendor_id, doc_type=doc_type, status=status, outcome=outcome, acts=acts,
-        step=step, problems=tuple(problem or ()), sheet=sheet,
+        step=step, problems=tuple(problem or ()), sheet=sheet, order_number=order_number or None,
+        uploaded_from=uploaded_from, uploaded_to=uploaded_to, dated_from=dated_from,
+        dated_to=dated_to,
     )  # fmt: skip
 
 

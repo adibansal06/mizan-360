@@ -6,7 +6,7 @@ import { Icon } from "../components/icons";
 import { Empty, Loaded } from "../components/states";
 import { Badge, Button, ButtonLink, INPUT, LINK, NOTE, Page, Row, Table, Td, type Column } from "../components/ui";
 import { canWork, pageOf, useCounts, useDocuments, useVendorOptions, type Filters } from "../documents";
-import { money, shortDay } from "../format";
+import { day, money, shortDay } from "../format";
 import { initials } from "../Shell";
 import { ACTS, DECISION, isFinal, OUTCOME, outcomeWords, SHEET, STATUS, STEP, STOPS, TYPE } from "../words";
 
@@ -14,6 +14,16 @@ type Schemas = components["schemas"];
 type Item = Schemas["ListedDocument"];
 type Tab = Schemas["DocumentType"] | "all";
 type Problem = Schemas["StoppedBy"];
+
+/** A real day such as 2026-12-31, or nothing: a broken link must not break the page. */
+const dayIn = (value: string | null) =>
+  value && new Date(value).toJSON()?.startsWith(`${value}T`) ? value : undefined;
+
+/** "From 1 Dec 2026 to 31 Dec 2026", or only one of the two. */
+const between = (from?: string | null, to?: string | null) =>
+  from && from === to
+    ? `on ${day(from)}`
+    : [from && `from ${day(from)}`, to && `to ${day(to)}`].filter(Boolean).join(" ");
 
 /** The value, if it is one that this page knows. */
 const known = <T extends string>(words: Record<T, unknown>, value: string | null) =>
@@ -31,7 +41,9 @@ const TABS: Record<Tab, { long: string; short: string; many: string; one: string
   goods_receipt: { long: "Goods receipts", short: "Receipts", many: "goods receipts", one: "goods receipt" },
   credit_note: { long: "Credit notes", short: "Credits", many: "credit notes", one: "credit note" },
 };
-const ONLY_INVOICES = ["acts", "step", "problem", "sheet"];
+/** In links from Ask Mizan. Each shows as a label that can be removed. */
+const DAYS = ["uploaded_from", "uploaded_to", "dated_from", "dated_to"] as const;
+const ONLY_INVOICES = ["acts", "step", "problem", "sheet", "order", ...DAYS];
 const SEVERAL = "several"; // the last bar on Home stands for more than one problem
 const LABELS_OF_STATUS = Object.fromEntries(
   Object.entries(STATUS).map(([status, { label }]) => [status, label]),
@@ -57,6 +69,8 @@ export function Documents({ me }: { me: Me }) {
     outcome: known(OUTCOME, params.get("outcome")),
     problem: problems.length > 0 ? problems : undefined,
     sheet: known(SHEET, params.get("sheet")),
+    order_number: params.get("order") || undefined,
+    ...Object.fromEntries(DAYS.map((name) => [name, dayIn(params.get(name))])),
   };
   const counts = useCounts(kept);
   const step = known(STEP, params.get("step"));
@@ -99,10 +113,15 @@ export function Documents({ me }: { me: Me }) {
     setParams(next, { state: { earlier: before } });
   }
 
-  const labels: [name: string, label: string][] = [];
+  const labels: [names: string | string[], label: string][] = [];
   if (kept.outcome) labels.push(["outcome", `Result: ${OUTCOME[kept.outcome].label}`]);
   if (kept.status && tab === "invoice") labels.push(["status", `State: ${STATUS[kept.status].label}`]);
   if (kept.sheet) labels.push(["sheet", SHEET[kept.sheet]]);
+  if (kept.order_number) labels.push(["order", `Order: ${kept.order_number}`]);
+  const uploaded = between(kept.uploaded_from, kept.uploaded_to);
+  if (uploaded) labels.push([["uploaded_from", "uploaded_to"], `Uploaded ${uploaded}`]);
+  const dated = between(kept.dated_from, kept.dated_to);
+  if (dated) labels.push([["dated_from", "dated_to"], `Date on the invoice: ${dated}`]);
 
   const ofType = (each: Tab) =>
     each === "all"
@@ -202,9 +221,9 @@ export function Documents({ me }: { me: Me }) {
           )}
           {labels.length > 0 && (
             <ul className="mt-3 flex flex-wrap gap-2">
-              {labels.map(([name, label]) => (
-                <li key={name}>
-                  <Button look="small" onClick={() => set({ [name]: "" })}>
+              {labels.map(([names, label]) => (
+                <li key={label}>
+                  <Button look="small" onClick={() => set(nothing([names].flat()))}>
                     {label}
                     <span aria-hidden="true" className="ml-2">
                       ×

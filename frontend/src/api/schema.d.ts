@@ -3957,6 +3957,16 @@ export interface operations {
                 problem?: components["schemas"]["StoppedBy"][] | null;
                 /** @description Only invoices whose last decision isn't in the Google Sheet: `needs_choice` until a person chooses, `not_written` until it can be written */
                 sheet?: components["schemas"]["Sheet"] | null;
+                /** @description Only invoices and goods receipts that name exactly this order */
+                order_number?: string | null;
+                /** @description Uploaded on this day or later, in Indian time */
+                uploaded_from?: string | null;
+                /** @description Uploaded on this day or earlier, in Indian time */
+                uploaded_to?: string | null;
+                /** @description Only invoices whose printed date is this day or later. One without a certain date is left out */
+                dated_from?: string | null;
+                /** @description The same, for this day or earlier */
+                dated_to?: string | null;
             };
             header?: never;
             path?: never;
@@ -4099,6 +4109,16 @@ export interface operations {
                 problem?: components["schemas"]["StoppedBy"][] | null;
                 /** @description Only invoices whose last decision isn't in the Google Sheet: `needs_choice` until a person chooses, `not_written` until it can be written */
                 sheet?: components["schemas"]["Sheet"] | null;
+                /** @description Only invoices and goods receipts that name exactly this order */
+                order_number?: string | null;
+                /** @description Uploaded on this day or later, in Indian time */
+                uploaded_from?: string | null;
+                /** @description Uploaded on this day or earlier, in Indian time */
+                uploaded_to?: string | null;
+                /** @description Only invoices whose printed date is this day or later. One without a certain date is left out */
+                dated_from?: string | null;
+                /** @description The same, for this day or earlier */
+                dated_to?: string | null;
             };
             header?: never;
             path?: never;

@@ -3,7 +3,7 @@ thousands, because nothing is read and no rule runs. See tests/reading.py for re
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
@@ -79,6 +79,9 @@ class Made:
     number: str | None = None
     order: str | None = "PO-1"
     at: datetime = NOON
+    printed: date | None = None  # the date on the invoice
+    decided_at: datetime = NOON  # the first decision. Each other one is a minute later
+    sentence: str = "x"  # of every reason
     sheet: str | None = None  # how far the last decision is
     doc_type: str = "invoice"
     more: dict[str, Any] = field(default_factory=dict)
@@ -176,7 +179,7 @@ def _snapshot(invoice: UUID, one: Made) -> dict[str, Any]:
     return ReconInput(
         invoice_id=invoice, number=one.number, po_reference=one.order, currency=one.currency,
         lines=[], vendor_confirmed=True, orders_found=0, order=None, receipts=[], earlier=[],
-        unsure=list(one.unsure),
+        unsure=list(one.unsure), document_date=one.printed,
     ).model_dump(mode="json")  # fmt: skip
 
 
@@ -232,7 +235,7 @@ def add_invoices(engine: Engine, org: UUID, made: Sequence[Made]) -> list[str]:
             invoice = add(
                 Invoice, document_id=document, run_id=read, document_number=one.number,
                 grand_total=one.total and Decimal(one.total), currency=one.currency,
-                po_reference=one.order,
+                po_reference=one.order, document_date=one.printed,
             )  # fmt: skip
             worst = min((WORST.index(r[0]) for r in one.reasons if r[0] in WORST), default=None)
             outcome = one.outcome or ("MATCHED" if worst is None else WORST[worst])
@@ -247,7 +250,7 @@ def add_invoices(engine: Engine, org: UUID, made: Sequence[Made]) -> list[str]:
                 for position, (each, rule, code) in enumerate(reasons, start=1):
                     add(
                         Discrepancy, run_id=run, position=position, outcome=each, rule_id=rule,
-                        code=code, rule_version="1", limits={}, sentence="x",
+                        code=code, rule_version="1", limits={}, sentence=one.sentence,
                         values=OTHER if rule in ("DUPLICATE_HARD", "DUPLICATE_SOFT") else {},
                     )  # fmt: skip
             case = add(
@@ -261,7 +264,7 @@ def add_invoices(engine: Engine, org: UUID, made: Sequence[Made]) -> list[str]:
                     decision=decision, reason=None if pays else "x", decided_by=person,
                     invoice_total=Decimal("100") if pays else None,
                     approved_amount=Decimal("100") if pays else None,
-                    created_at=NOON + timedelta(minutes=step),
+                    created_at=one.decided_at + timedelta(minutes=step),
                 )  # fmt: skip
                 if one.sheet:
                     is_last = step == len(one.decisions) - 1

@@ -655,6 +655,102 @@
               "title": "Sheet"
             },
             "description": "Only invoices whose last decision isn't in the Google Sheet: `needs_choice` until a person chooses, `not_written` until it can be written"
+          },
+          {
+            "name": "order_number",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100,
+                  "pattern": "^[^\\x00]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only invoices and goods receipts that name exactly this order",
+              "title": "Order Number"
+            },
+            "description": "Only invoices and goods receipts that name exactly this order"
+          },
+          {
+            "name": "uploaded_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Uploaded on this day or later, in Indian time",
+              "title": "Uploaded From"
+            },
+            "description": "Uploaded on this day or later, in Indian time"
+          },
+          {
+            "name": "uploaded_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Uploaded on this day or earlier, in Indian time",
+              "title": "Uploaded To"
+            },
+            "description": "Uploaded on this day or earlier, in Indian time"
+          },
+          {
+            "name": "dated_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only invoices whose printed date is this day or later. One without a certain date is left out",
+              "title": "Dated From"
+            },
+            "description": "Only invoices whose printed date is this day or later. One without a certain date is left out"
+          },
+          {
+            "name": "dated_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The same, for this day or earlier",
+              "title": "Dated To"
+            },
+            "description": "The same, for this day or earlier"
           }
         ],
         "responses": {
@@ -872,6 +968,102 @@
               "title": "Sheet"
             },
             "description": "Only invoices whose last decision isn't in the Google Sheet: `needs_choice` until a person chooses, `not_written` until it can be written"
+          },
+          {
+            "name": "order_number",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100,
+                  "pattern": "^[^\\x00]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only invoices and goods receipts that name exactly this order",
+              "title": "Order Number"
+            },
+            "description": "Only invoices and goods receipts that name exactly this order"
+          },
+          {
+            "name": "uploaded_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Uploaded on this day or later, in Indian time",
+              "title": "Uploaded From"
+            },
+            "description": "Uploaded on this day or later, in Indian time"
+          },
+          {
+            "name": "uploaded_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Uploaded on this day or earlier, in Indian time",
+              "title": "Uploaded To"
+            },
+            "description": "Uploaded on this day or earlier, in Indian time"
+          },
+          {
+            "name": "dated_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only invoices whose printed date is this day or later. One without a certain date is left out",
+              "title": "Dated From"
+            },
+            "description": "Only invoices whose printed date is this day or later. One without a certain date is left out"
+          },
+          {
+            "name": "dated_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The same, for this day or earlier",
+              "title": "Dated To"
+            },
+            "description": "The same, for this day or earlier"
           }
         ],
         "responses": {
