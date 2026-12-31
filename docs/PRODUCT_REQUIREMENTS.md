@@ -69,6 +69,7 @@ Supplier invoice arrives → upload → AI extraction with evidence → link PO 
 | G15 | AI is down while drafting an email | A fixed template is filled from the case data by code; same edit, confirm and send steps | "Standard template used" | Provider down → draft whose numbers all exist in the case | 7 |
 | G16 | Gmail fails | Before sending → `failed`, can be retried. Timeout or crash after sending started → `unknown`, **never resent automatically** | "The email wasn't sent" + **Send again**, or "We don't know whether this email was sent", the reference to look for, and **It was sent** / **It wasn't sent** | Connection error → `failed`; timeout → `unknown`; a job found already `sending` → `unknown`, no second send | 7 |
 | G17 | Webhook receiver is down | Retried, then `failed`; the result can still be polled | "Delivery failed" + **Send again** | 500s → retried, then `failed`; the document result is unchanged | 9 |
+| G18 | Ask Mizan: the AI is down, too slow, or today's questions are used up; the job crashes | Each step is saved when it is done. The question ends as `failed` after the second attempt; nothing is guessed | "The AI didn't answer" or "Today's questions are used up", what the tools had already found, and **Retry**. After 10 seconds in the queue: "still busy with other work". Policies found by words only: "Keyword search only" | AI down before the first and after the second step; worker killed between two steps; embeddings down; the day's limit doesn't stop the reading of a document | 9 |
 
 **Showing it in the demo.** `call_external()` reads one setting, `MIZAN_FAULT` (for example `llm:timeout`, `embedding:500`, `google:429`), so any outside failure can be shown on request. The app refuses to start with it set when `APP_ENV=demo`, so these failures are shown locally or in the video, never on the public site.
 
@@ -107,12 +108,12 @@ A case only counts as finished when all boxes are ticked. Time spent fixing a wr
 **Target:** ≥ 50% reduction (goal, not result). **Limitation:** the owner is the participant (simulated measurement), n = 5 per condition.
 
 ## 5. P1 (not planned before 2 Jan)
-Ask Mizan (catalogue queries, read-only), vendor profile page, policy diff view, automatic follow-up reminders, typing in a whole document by hand when AI extraction fails, more client settings, reopening a decided case. The time reserved for these goes to §3a and §3b (ADR-028).
+Vendor profile page, policy diff view, automatic follow-up reminders, typing in a whole document by hand when AI extraction fails, more client settings, reopening a decided case. The time reserved for these goes to §3a and §3b (ADR-028). Ask Mizan was on this list until 30 Dec; the owner made it mandatory (ADR-034).
 
 **More client settings, only when a real client asks:** limits per vendor, a small freight allowance, an approval amount threshold. The last two would change decisions Q6 and Q5 (§7), so they need the owner's decision first.
 
 ## 6. Out of scope (explicit)
-Writing to TallyPrime · supplier-portal ingestion · credit-note arithmetic · automatic email sending · reply tracking · payments or bank details of any kind · currency/unit conversion · client self-sign-up, billing and per-client branding (client *isolation* is in scope, §3a) · browser apps on other websites calling the API directly · Ask Mizan narrative answers.
+Writing to TallyPrime · supplier-portal ingestion · credit-note arithmetic · automatic email sending · reply tracking · payments or bank details of any kind · currency/unit conversion · client self-sign-up, billing and per-client branding (client *isolation* is in scope, §3a) · browser apps on other websites calling the API directly.
 
 ## 7. Decision log (resolved questions)
 

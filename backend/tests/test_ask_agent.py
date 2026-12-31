@@ -3,6 +3,7 @@
 # ruff: noqa: F811 - the fixtures of other files
 
 import json
+import re
 from collections.abc import Callable
 from dataclasses import replace
 from decimal import Decimal
@@ -260,10 +261,22 @@ def test_the_form_has_the_parameters_of_every_tool() -> None:
 
 
 def test_the_prompt_names_every_choice() -> None:
-    prompt = (Path(agent.__file__).parents[1] / "prompts/ask/v1.md").read_text("utf-8")
+    prompt = (Path(agent.__file__).parents[1] / f"prompts/ask/{agent.PROMPT}.md").read_text("utf-8")
     form = schema(with_tools=True)["properties"]
     choices = [*form["tool"]["enum"], *form["reason"]["enum"], *form["next"]["enum"]]
     for name, given in form["params"]["properties"].items():
         choices += [name, *given.get("enum", []), *given.get("items", {}).get("enum", [])]
     assert [each for each in choices if f"`{each}`" not in prompt] == []
     assert json.dumps(form)
+
+
+def test_the_examples_of_the_prompt_follow_the_order_of_the_form() -> None:
+    """Gemini writes the parameters in that order: a later one can't be added before."""
+    prompt = (Path(agent.__file__).parents[1] / f"prompts/ask/{agent.PROMPT}.md").read_text("utf-8")
+    params = list(schema(with_tools=True)["properties"]["params"]["properties"])
+    examples = [json.loads(each) for each in re.findall(r"`(\{\"[^`]*\})`", prompt)]
+    assert len(examples) >= 3
+    for each in examples:
+        assert [*each] == sorted(each, key=params.index), each
+    old = schema(with_tools=True, prompt="v1")["properties"]["params"]["properties"]
+    assert {*old} == {*params}

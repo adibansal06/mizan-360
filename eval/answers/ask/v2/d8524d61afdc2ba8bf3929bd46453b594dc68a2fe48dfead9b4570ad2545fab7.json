@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"answer\",\n  \"sentences\": [\n    {\n      \"text\": \"{I1} has {I1.L1.billed}, but {I1.L1.accepted}.\",\n      \"ids\": [\n        \"I1\"\n      ]\n    },\n    {\n      \"text\": \"The policy says that nothing may be billed beyond the accepted quantity.\",\n      \"ids\": [\n        \"P1\"\n      ]\n    }\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 4215,
+ "output_tokens": 783,
+ "stored": false,
+ "cached_tokens": null
+}

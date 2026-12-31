@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"use_tool\",\n  \"tool\": \"offer_action\",\n  \"params\": {\n    \"kind\": \"email\",\n    \"invoice\": \"I1\"\n  }\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 3761,
+ "output_tokens": 271,
+ "stored": false,
+ "cached_tokens": null
+}

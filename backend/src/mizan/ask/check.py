@@ -69,7 +69,11 @@ class AskedBack(BaseModel):
 
 
 _PLACE = re.compile(r"\{([A-Z]\d{1,3}(?:\.[A-Za-z][A-Za-z0-9_]*)*)\}")
-_NEXT_SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z{])")
+# Not after "Pvt." or "Ltd.": half a sentence could pass without its name.
+_NEXT_SENTENCE = re.compile(
+    r"(?<=[.!?])(?<!\b[Pp][Vv][Tt]\.)(?<!\b[Ll][Tt][Dd]\.)(?<!\b[Cc][Oo]\.)(?<!\b[Ii][Nn][Cc]\.)"
+    r"(?<!\b[Nn][Oo]\.)\s+(?=[A-Z{])"
+)
 
 
 def check(

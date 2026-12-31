@@ -174,7 +174,7 @@ class ConversationOut(BaseModel):
 # ---- What is shown under an answer ----
 
 
-def _show(db: Session, row: AskQuestion, role: Role) -> QuestionOut:
+def show(db: Session, row: AskQuestion, role: Role) -> QuestionOut:
     done = [Done.model_validate(step) for step in row.steps]
     results = [each.result for each in done if each.result]
     ending = Ending.model_validate(row.checked) if row.checked else None
@@ -380,7 +380,7 @@ def ask_question(db: Db, _: Asker, person: CurrentUser, body: QuestionIn) -> Que
         raise _waiting() from None
     db.refresh(row)
     _start(db, person, row)
-    shown = _show(db, row, Role(person.role))
+    shown = show(db, row, Role(person.role))
     db.commit()
     return shown
 
@@ -396,7 +396,7 @@ def get_conversation(
     """Only for the person who asked."""
     rows = _of_conversation(db, person, conversation_id)
     return ConversationOut(
-        id=conversation_id, questions=[_show(db, row, Role(person.role)) for row in rows]
+        id=conversation_id, questions=[show(db, row, Role(person.role)) for row in rows]
     )
 
 
@@ -436,6 +436,6 @@ def retry_question(db: Db, _: Asker, person: CurrentUser, question_id: UUID) -> 
         raise _waiting() from None
     db.refresh(row)
     _start(db, person, row)
-    shown = _show(db, row, Role(person.role))
+    shown = show(db, row, Role(person.role))
     db.commit()
     return shown

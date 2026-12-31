@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"use_tool\",\n  \"tool\": \"offer_action\",\n  \"params\": {\n    \"kind\": \"email\",\n    \"topic\": \"email_supplier\"\n  }\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 3439,
+ "output_tokens": 372,
+ "stored": false,
+ "cached_tokens": null
+}

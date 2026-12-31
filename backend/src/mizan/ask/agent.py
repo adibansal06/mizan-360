@@ -25,7 +25,7 @@ from mizan.ask.check import MAX_CHOICES, AskedBack, Checked, Sentence, check, ch
 from mizan.ask.help import ROLE_NAMES, Topic
 from mizan.ask.numbers import Measure
 from mizan.ask.periods import Period
-from mizan.ask.tools import NewestOrOldest, NotPossible, Tool, Toolbox, parse_params
+from mizan.ask.tools import ORDER, NewestOrOldest, NotPossible, Tool, Toolbox, parse_params
 from mizan.external import call_external
 from mizan.investigation.ask import Ledger, safe
 from mizan.listing import DateOf, GroupBy
@@ -33,7 +33,7 @@ from mizan.llm import LLMRequest, LLMResult, Text, worst_cost
 from mizan.metrics import Acts, Step, StoppedBy
 from mizan.policy import Role
 
-PROMPT = "v1"
+PROMPT = "v2"
 PURPOSE = "ask"
 UNAVAILABLE = "ai_unavailable"
 MAX_TOKENS = 2000  # the model's thinking, and one step
@@ -188,7 +188,7 @@ class Agent[Call]:
                 Text("\n\n".join([question_text(self.asked), *steps])),
                 Text(_LAST if is_last else _NEXT),
             ],
-            schema=schema(with_tools=not is_last),
+            schema=schema(with_tools=not is_last, prompt=self.prompt),
             max_tokens=MAX_TOKENS,
         )
 
@@ -318,9 +318,10 @@ def _one_of(values: type[StrEnum]) -> dict[str, Any]:
     return {"type": "string", "enum": [value.value for value in values]}
 
 
-def schema(*, with_tools: bool) -> dict[str, Any]:
+def schema(*, with_tools: bool, prompt: str = PROMPT) -> dict[str, Any]:
     """Written out, so that both providers accept it. The parameters of all tools are in one list,
-    and `tools.parse_params` checks which ones belong to the tool."""
+    and `tools.parse_params` checks which ones belong to the tool. v1 keeps the form that it was
+    measured with."""
     text, yes = {"type": "string"}, {"type": "boolean"}
     texts = {"type": "array", "items": text}
     sentence = {
@@ -345,6 +346,8 @@ def schema(*, with_tools: bool) -> dict[str, Any]:
             "unconfirmed_only": yes, "without_address_only": yes, "kind": _one_of(ActionKind),
             "topic": _one_of(Topic),
         }  # fmt: skip
+        if prompt != "v1":
+            params = {name: params[name] for name in ORDER}
         properties |= {
             "tool": _one_of(Tool),
             "params": {"type": "object", "properties": params, "additionalProperties": False},

@@ -29,7 +29,7 @@ const question = (changes: Partial<Question> = {}): Question => ({
   action: null, keyword_only: false, ...changes,
 });
 const row: Schemas["InvoiceRow"] = {
-  document_id: "inv-1", number: "K-1", vendor: "Kalpanik Fasteners", total: "17818", currency: "INR",
+  document_id: "inv-1", number: "K-1", vendor: "Kalpanik Fasteners Pvt. Ltd.", total: "17818", currency: "INR",
   has_result: true, step: "on_hold", acts: "finance_manager", problem: "price",
   last_decision: { decision: "hold", decided_by: "Meera Shah", decided_at: "2026-12-28T06:00:00Z" },
 };
@@ -93,7 +93,7 @@ test("sentences are plain text, and their sources are our own links", async () =
   expect(document.querySelector('a[href*="evil"]')).toBeNull();
 
   const list = within(screen.getByRole("region", { name: "The invoices" }));
-  expect(list.getByText(/Kalpanik Fasteners\. Held by Meera Shah, 28 Dec/)).toBeTruthy();
+  expect(list.getByText(/Kalpanik Fasteners Pvt\. Ltd\. Held by Meera Shah, 28 Dec/)).toBeTruthy();
   expect(list.getByText("On hold")).toBeTruthy();
   expect(list.getByText("₹17,818.00")).toBeTruthy();
   expect(screen.getByText(/The AI wrote the sentences\. Every number/)).toBeTruthy();

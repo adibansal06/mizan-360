@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"use_tool\",\n  \"tool\": \"find_invoices\",\n  \"params\": {\n    \"vendor\": \"Dastan Electrical\"\n  }\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2961,
+ "output_tokens": 148,
+ "stored": false,
+ "cached_tokens": null
+}

@@ -5,6 +5,7 @@ be mistyped, and can't get another number's label. The words for steps and probl
 screens, and tests/test_words.py compares them with the frontend's words.ts.
 """
 
+import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import fields
 from datetime import date
@@ -152,11 +153,16 @@ class Block(_Shape):
     is_opened: bool = False  # an invoice with everything about it, and not only its row
 
 
+_SHORT = re.compile(r"\b(?:ltd|pvt|co|inc)\.$", re.IGNORECASE)
+
+
 def place(words: str, *, compares: bool = False, keep: Collection[str] = ()) -> Place:
     """Masked, on one line, and without the full stop that would end a sentence too early. `keep`:
     numbers of documents, which can look like a phone number."""
     shown = " ".join(masked(words, keep).split())
-    return Place(words=shown.rstrip(". ") or shown, compares=compares)
+    without = shown.rstrip(". ") or shown
+    return Place(words=f"{without}." if _SHORT.search(f"{without}.") and shown[-1] == "."
+                 else without, compares=compares)  # fmt: skip
 
 
 def name(words: str) -> Place:

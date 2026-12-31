@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"answer\",\n  \"sentences\": [\n    {\n      \"text\": \"Look at {C1} below.\",\n      \"ids\": [\n        \"C1\"\n      ]\n    }\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 3848,
+ "output_tokens": 214,
+ "stored": false,
+ "cached_tokens": null
+}

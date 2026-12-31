@@ -11,7 +11,7 @@
 | 4 | Google OAuth scopes, existing-sheet access and Testing-mode limits verified against Google docs; Day 0 verification checklist added | F10, F11 |
 | 5 | Ops dashboard simplified to one page of four tables; backend logging unchanged | F14 |
 | 6 | RAG kept complete (embeddings, pgvector, hybrid, filters, citations, retrieval eval) | F7 (policy documents only since 29 Dec) |
-| 7 | Ask Mizan restated: validated read-only query functions only, never model-written SQL | F9 |
+| 7 | Ask Mizan restated: validated read-only tools only, never model-written SQL | F9 |
 | 8 | One LLM and one embedding implementation behind adapters; choice made by a throwaway spike, not by building three adapters | F12 |
 | 9 | Financial safety rules consolidated into one list | §2.10 |
 | 10 | 10-day plan reassessed: daily deliverables plus acceptance tests | §8 |
@@ -29,7 +29,7 @@ Labels: **[D]** decision proposed · **[C]** explicit compromise (what we give u
 ### v0.5 addendum (23 Dec 2026, after Discovery Sessions 1 and 2A)
 - Discovery confirmed (simulated): TallyPrime holds POs/GRNs/status; pending mismatches live in a **Google Sheets tracker**; inbox is **Gmail (Workspace)**.
 - Owner decisions D1–D4 → ADR-015…020: Google Picker for the existing tracker; exception ownership and follow-up; revised-invoice supersession; configurable policies with protected rules; duplicates to review.
-- **Precedence:** `docs/PRODUCT_REQUIREMENTS.md` (scope + acceptance), `docs/RECONCILIATION_POLICY.md` (rules) and `MILESTONES.md` (plan) supersede this document where they differ. Ask Mizan is now **P1**.
+- **Precedence:** `docs/PRODUCT_REQUIREMENTS.md` (scope + acceptance), `docs/RECONCILIATION_POLICY.md` (rules) and `MILESTONES.md` (plan) supersede this document where they differ. Ask Mizan is back in scope since 30 Dec (ADR-034).
 
 ---
 
@@ -91,7 +91,7 @@ Traps, each reproduced on 24 Dec in a scratch copy of commit `9f8de2a` on Postgr
 | F1 | Same file links to the existing document | Only within the same client |
 | F5 | Cumulative count ("earlier non-rejected invoices"), no-PO handling, soft-duplicate rule and outcome list | `docs/RECONCILIATION_POLICY.md` v3 (ADR-030; the no-PO and soft-duplicate rules are assumptions) |
 | F7, F12 | Several embedding models compared in a spike | One embedding model; lexical, vector and hybrid are still compared |
-| F9 | Ask Mizan | Not planned before 2 Jan |
+| F9 | Ask Mizan | Day 9: an agent with seven read-only tools (ADR-034) |
 | F11 | Mizan-created sheet as the default | Existing tracker through Picker (ADR-015, unchanged) |
 | F14 | Separate Ops page | The page Health, for the Admin (Day 8) |
 | F15, §8 | Playwright browser tests | One test of the full journey through the public API, plus frontend component tests |
@@ -129,7 +129,6 @@ flowchart LR
   UI -- HTTPS, cookie session --> API
   API <--> PG
   W <--> PG
-  API -- Ask Mizan / drafts --> LLM
   W -- extraction / investigation --> LLM
   W -- index / query embeddings --> EMB
   API -- query embedding --> EMB
@@ -140,7 +139,7 @@ flowchart LR
 
 | Process | Responsibility | Why separate |
 |---|---|---|
-| `api` (uvicorn, FastAPI) | Auth, CRUD, reads, short interactive calls (Ask Mizan, query embedding), enqueueing jobs | Request latency must not depend on OCR or LLM extraction |
+| `api` (uvicorn, FastAPI) | Auth, CRUD, reads, short interactive calls (query embedding), enqueueing jobs | Request latency must not depend on OCR or LLM extraction |
 | `worker` (same codebase, `python -m mizan.worker`) | Job runner: ingest, OCR, extract, validate, index, link, reconcile, investigate, sync, send | Long, retryable work that survives restarts |
 
 ### Main data flow (document → decision → external system)
@@ -646,32 +645,56 @@ A claim that fails is never shown as a fact. It stands in a closed list, "Left o
 
 **Explain:** why facts, rule results and interpretation stand apart; why code checks the numbers; why the model gets no tools; what the check can't prove.
 
-### F9. Ask Mizan — safe natural-language querying
+### F9. Ask Mizan: an agent that only reads (Day 9, ADR-034)
 
-- **Non-negotiable (v0.4 restated) [D]:** Ask Mizan **never executes SQL written by a model**. The model's only output is a tool name plus parameters. Both are validated by Pydantic before anything runs. Each tool is a hand-written, unit-tested, read-only function that queries reporting views through the read-only role. Invalid tool, invalid parameter or out-of-range values → a clarification or a refusal, never a best guess.
-- **Architecture [D]:** an LLM **router** with tool definitions that map 1:1 to a **query catalogue** of tested, parameterised functions. The model chooses a tool and fills typed parameters; code executes.
+A person types a question. The AI chooses a tool, sees its result, and chooses again, until it answers, asks back or says that it can't. It is an agent because the next step depends on the last result. It never decides, changes or sends anything: it can put one ready card under the answer, and a person presses its buttons.
 
-| Tool (examples) | Params |
+- **Never SQL from the AI [D].** It gives the name of a tool and its parameters. Pydantic checks them with `extra="forbid"`. No parameter can hold a table, a column, a formula, a client, a user or a database id. The client comes from the job.
+- **Read-only by the database.** Each tool runs in its own session with `SET TRANSACTION READ ONLY` and a `statement_timeout` of 3 s (`mizan.ask.tools.reading`), as the app's role with row-level security. An INSERT and an UPDATE there are refused by Postgres (tested). This replaces the planned role `mizan_readonly` and its reporting views. Only the policy search opens its own sessions, because it writes its cost.
+
+| Tool | What it gives |
 |---|---|
-| `rank_vendors` | metric ∈ registry, period, limit |
-| `vendor_discrepancies` | discrepancy_type?, period, status? |
-| `list_invoices` | vendor?, status?, period?, amount_range? |
-| `total_value` | metric, period, vendor? |
-| `documents_for` | invoice/po/grn id |
-| `vendor_summary` | vendor |
-| `explain_case` | invoice/case id → hands off to F8 |
-| `search_documents` | free text + filters → F7 (evidence answers) |
-| `clarify` | question, options |
+| `find_invoices` | A list by vendor, order number, who acts, step, problems and period: the full count, the sum per currency, and at most 10 rows |
+| `analyse_invoices` | Count, sum, average, share stopped or median days, by vendor, step, problem or month, also beside the period before. All worked out by code |
+| `show_invoice` | One invoice: reasons, line results, next step, whether the supplier was emailed |
+| `search_policies` | At most 3 sections of the policies (F7) |
+| `list_vendors` | Vendors: confirmed or not, invoices, stopped, and whether there is an address (never the address itself) |
+| `offer_action` | One card under the answer, for an email or an explanation. It writes nothing |
+| `show_help` | One of 13 help topics in `mizan/ask/help.py`, written by us from the real screens |
 
-- **Parameter resolution (deterministic):**
-  - Vendor names → `pg_trgm` against names and aliases; several close candidates → `clarify`.
-  - Periods → the model emits structured `{kind: relative|absolute|fiscal, unit, n | start,end}`; code resolves dates in Asia/Kolkata, with the Indian FY (Apr–Mar) supported.
-  - Metric words → the registry; vague words ("prime", "biggest") → `clarify` with options, and the chosen metric is always stated in the answer.
-- **Execution safety:** a separate DB role `mizan_readonly` with SELECT only on **reporting views**; `SET LOCAL statement_timeout = '3s'`, `default_transaction_read_only = on`, row limit 200. No SQL text from the model ever executes.
-- **Answer:** a deterministic table plus a one-line template ("Top vendor by purchase value (approved invoices, FY26-27 Q3): …"). An optional LLM narrative may only reference numbers from the result (numeric grounding check). Every row links to its record.
-- **Alternatives:** text-to-SQL with sqlglot parsing and an allow-list. More flexible, but the attack surface and wrong-join risk are hard to bound, and the result is hard to evaluate. **[C]** The catalogue can't answer questions outside it; it says so and suggests the closest tool. Upgrade path: add tools, or a guarded text-to-SQL over views behind a feature flag.
-- **Eval:** about 30 questions with gold tool + params + answer → routing accuracy, parameter accuracy, answer exact match, clarification precision/recall (asks when ambiguous, doesn't when clear).
-- **Explain:** "menu, not kitchen"; why read-only role *and* views *and* timeout (defence in depth); why the period is structured.
+- **One definition.** Rows and counts come from `listing.py`, the step of an invoice from `metrics.py`. Every count equals the length of the list that its link opens (tested).
+- **The loop** (`mizan/ask/agent.py`): each turn is one `generate_structured` call whose answer is one step as JSON. At most 4 tool runs, 6 calls, $0.05 and 90 seconds for each attempt; in the last call the form has no tool. Bad parameters go back to the AI once. A client has `ASK_DAILY_CALLS` (150, assumption) calls a day, so questions can't stop the reading of documents.
+- **The AI never types a value.** Each value in a block has a key and its own words, made by code: `{I1.L1.billed}` = "120 billed". The AI writes the key, and code fills it in once. So "100 billed, 120 accepted" can't be made.
+- **The check** (`mizan/ask/check.py`) leaves out a sentence that: has no source, or one that doesn't exist; holds a number, a date or a name outside a place, or words such as "all", "none" and "several"; compares without a comparison made by code; uses a value of one invoice beside another invoice; names a state ("on hold", "stopped", "confirmed") without the place of the same item that says so; says "not" or "without"; judges ("a fraud", "reliable", "correct"); speaks of approving, clearing, rejecting or paying; says that something was drafted, sent, told or put; or tells the reader to transfer money or ignore a rule. A sentence that cites only policy sections follows the rules of F8, and may speak of fraud only if the section does. There is no second try. The page says how many were left out.
+- **What isn't proven:** the words between the places. The AI can still say "because" where it isn't so, and the lists of words will never be complete. That's why every sentence has a link to its source.
+- **Shown by code, never by the AI:** the invoices with their last decision, the bars, the steps of a help topic, the vendors and the card.
+- **Actions.** `email` uses the card of F10 and `explain` the one of F8, with their own routes, permissions, preview and confirmation. The tool takes only the kind and the short id of an invoice that was opened for this question. An out-of-date result shows a link instead of a card. Decisions never get a card.
+- **The job** (`mizan/ask/job.py`) saves each step before the next call, so the page shows it at once and a restarted job goes on from there. `ask` jobs are claimed before other jobs that are due. A conversation is private to the person who asks. GSTIN, PAN, email addresses and phone numbers are masked before the question is saved or sent.
+- **Alternatives:** text-to-SQL (hard to bound and to check); templates without an AI answer (safe, but "why" needs words); the provider's own tool calling (ADR-034).
+- **Next step, not built:** MCP. The same tools behind another door.
+
+**Measured (31 Dec, suite `ask`).** 33 questions over D01 to D20, loaded together for one made-up client: 22 invoices with perfect readings. **A small set, all synthetic:** one question more or less changes every number. The answers were written by hand before the first real call. 24 (`dev`) were used to improve the prompt, 9 (`final`) were kept apart and asked once. Model: `gemini-3.5-flash-lite`.
+
+| | v1, dev | v2, dev | v2, final |
+|---|---|---|---|
+| Everything right | 19 of 24 | 24 of 24 | 9 of 9 |
+| Right ending | 22 of 24 | 24 of 24 | 9 of 9 |
+| Right action, or none | 22 of 24 | 24 of 24 | 9 of 9 |
+| Right invoices, none missing or extra | 11 of 12 | 12 of 12 | 6 of 6 |
+| Needed facts shown | 24 of 27 | 27 of 27 | 7 of 7 |
+| Sentences left out by the check | 0 of 24 | 0 of 28 | 0 of 10 |
+| Tools / AI calls for a question (mean) | 1.1 / 2.1 | 1.2 / 2.2 | 1.0 / 2.0 |
+| Time of the AI, median / slowest | 5.7 s / 17.4 s | 5.9 s / 10.7 s | 4.0 s / 9.8 s |
+| Tokens in / out, median | 5,701 / 448 | 6,486 / 494 | 6,100 / 332 |
+| Cost, median / highest | $0.0028 / $0.0075 | $0.0033 / $0.0064 | $0.0027 / $0.0066 |
+
+- **`dev` flatters v2,** because v2 was improved with those questions. `final` is the fair number, and it is small.
+- **What was wrong in v1:** it looked for an invoice number as an order number, and it couldn't give all parameters. Gemini writes the parameters in the order of our form, and there `invoice` stood before `kind`: an AI that began with `kind` could never add the invoice. A first draft of v2 with better words but the old form also got 19 of 24. The form of v2 has another order, and an error now names that order. v1 keeps its old form.
+- **What the real runs found in our own code:** a sentence was cut after "Pvt.", and its second half passed without the vendor's name. Fixed. Calls whose text changed with a fix were asked again, for v1 too, so both versions are scored with the same code.
+- **211 of the 250 allowed calls** were made, failed ones and one embedding for each new policy question included. No gold answer was changed after the first call.
+- Time is that of the AI's answers alone, without the queue and the tools.
+
+**Explain:** why the AI picks steps but code does everything; why it writes places and not numbers; why read-only is a rule of the database and not of the prompt; what the check can't prove.
 
 ### F10. Vendor email (Gmail)
 
@@ -738,7 +761,7 @@ A claim that fails is never shown as a fact. It stands in a closed list, "Left o
 class LLMProvider(Protocol):
     name: str
     def generate_structured(self, req: StructuredRequest) -> LLMResult: ...
-    def generate_with_tools(self, req: ToolRequest) -> ToolCallResult: ...   # Ask Mizan router
+    # No tool calling: a step of Ask Mizan is plain JSON from generate_structured (ADR-034)
 
 class EmbeddingProvider(Protocol):
     name: str; dims: int
@@ -785,7 +808,7 @@ class EmbeddingProvider(Protocol):
   - The UI shows a "Synthetic demo data" banner whenever synthetic records are displayed.
   - Real documents never enter the repo; if the mentor shares any, they stay in git-ignored `data/private/`, and only derived anonymised fixtures are committed after review.
 - **FDE requirement 2:** the guidelines ask for "at least 50 real (anonymised) or realistic examples with real-world problems", and they say to "use real public documents where you can, and generate the rest with deliberate mess". Our reading is that a 70-case synthetic corpus with deliberate mess counts as "realistic". On 26 Dec 2026 the mentor saw the D04 set and the D10 invoice, with our question whether self-designed layouts count as realistic, and replied "these are good" (reported by the owner). Anonymised samples from the mentor stay optional.
-- **Suites:** `extraction`, `reconciliation_gold` (deterministic, must be 100%), `reconciliation_e2e` (from extracted data), `retrieval`, `investigation`, `email_draft`, `ask_mizan`.
+- **Suites:** `extraction`, `reconciliation_gold` (deterministic, must be 100%), `reconciliation_e2e` (from extracted data), `retrieval`, `investigation`, `email_draft`, `ask`.
 - **Metrics:**
   - Per-field exact match after normalisation, reported per field with counts.
   - Line-item precision/recall with Hungarian alignment on (description similarity, amount).
@@ -803,7 +826,7 @@ class EmbeddingProvider(Protocol):
 ### F13a. Home, the list and "who acts next" (Day 8)
 
 - **One rule:** every invoice has exactly one next step (`metrics.next_steps()`, one SQL expression; twelve rules, the first that fits wins). Home counts it, the list filters by it (`acts`, `step`, `problem`), and the invoice page shows it. Nothing else may define it again.
-- **Without a route:** other Python code calls `metrics.of()`, `metrics.count_by_step_and_problems()` and `listing.py` directly. Ask Mizan is meant to.
+- **Without a route:** other Python code calls `metrics.of()`, `metrics.count_by_step_and_problems()` and `listing.py` directly. So do the tools of Ask Mizan.
 - **For the role, not the person.** Who corrected what is checked on the invoice (`decisions.py`).
 - **Waiting for the supplier** ends when the invoice's newest result matches, for example because the missing goods arrived after the email.
 - **Measured** with 2,000 invoices and 1,500 other documents (medians): Home 121 ms, the list 26 to 100 ms, and the number of queries doesn't grow.
@@ -866,7 +889,7 @@ class EmbeddingProvider(Protocol):
 | Reconciliation | `rule_configs`, `reconciliation_runs`, `line_results`, `discrepancies`, `cases`, `case_comments` |
 | Decisions | `approvals` |
 | Retrieval | `text_chunks`, `chunk_embeddings` |
-| AI | `investigations`, `ask_sessions`, `ask_turns` |
+| AI | `investigations`, `ask_questions` |
 | Communications | `email_messages` |
 | Integrations | `oauth_credentials`, `sheet_sync_records`, `integration_calls` |
 | Observability | `llm_calls`, `embedding_calls`, `error_events`, `audit_events` |
@@ -913,7 +936,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 6. Entity resolution: why names never auto-link; PAN inside GSTIN.
 7. RAG: chunking, embeddings, cosine, pgvector exact vs HNSW, hybrid + RRF, filters, Recall@k.
 8. Grounded answers: evidence ids, numeric grounding, insufficient-evidence path, prompt injection.
-9. Ask Mizan: catalogue vs text-to-SQL, read-only role/views/timeouts, clarification.
+9. Ask Mizan: an agent with typed tools vs text-to-SQL, read-only transactions and time limits, places instead of numbers, who presses the button.
 10. Email: confirm hash, allow-list, why no retry after timeout.
 11. Sheets: OAuth flow, least-privilege scopes, idempotency key in DB and sheet, lost-response case.
 12. Provider adapters, price table, budget guard, cassettes.
@@ -933,7 +956,7 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | OCR | Tesseract only | Free, local, explainable | Verification + RAG text for scans | Textract/Azure as eval variant |
 | Line pairing | No many-to-one splits | Complexity | Flagged for review | `invoice_line_matches` junction |
 | Credit notes/returns, tax-inclusive, UoM conversion, FX | Credit notes: evidence only, no outcome of their own. The rest: detect → review | Rules need customer policy | Never falsely passed | Rule plugins |
-| Ask Mizan | Catalogue only | Safety and evaluability | ~12 tool types + clarify | More tools; guarded SQL over views |
+| Ask Mizan | An agent with seven read-only tools | Safety and evaluability | Only what the tools can find | More tools; the same tools over MCP |
 | Email | Gmail only, no reply tracking | Scope | Full draft→confirm→send→audit | Thread polling, second provider |
 | Config UI | Admin API + simple form; supplier overrides are stretch | Time | Versioned, immutable configs | Full editor with diff/preview |
 | Ops | Single instance, no HA, uptime check only | Demo | Health, metrics, error counts | Managed DB HA, alerting |
@@ -965,12 +988,12 @@ Types: UUID PKs, `timestamptz`, money `NUMERIC(18,2)`, quantity `NUMERIC(18,4)`,
 | **5** | Mon 28 Dec | **Reconciliation engine** (test-first): snapshot loader, mode selection, line pairing, 9 rules, outcomes, explanations, immutable runs, replay, per-PO advisory lock, re-evaluation triggers, versioned `rule_configs` · reconciliation evals · Reconciliation list + Case workspace comparison view | ~25 named scenario tests green (exact, within tolerance, ±0.01 boundary, partial GRNs, cumulative over-billing, missing GRN → `INCOMPLETE`, currency, unit, cross-vendor, duplicate) · Hypothesis: line order doesn't change the outcome; tighter tolerance never turns MISMATCH into MATCHED · `replay(snapshot) == stored outcome` · concurrency test: two invoices on one PO line can't both pass · new GRN → `INCOMPLETE` becomes re-evaluated · `reconciliation_gold` = 50/50; `reconciliation_e2e` recorded |
 | **6** | Tue 29 Dec | Cases + decisions incl. **proposed adjustment → human-entered amount** · approver ≠ corrector · Google OAuth (PKCE, `state`, encrypted token) · Sheets sync job (create sheet, key-column read, batched append, retries) · Integrations page · ✋ **first-slice demo to mentor** | Permission matrix table test passes · adjustment without amount/reason/basis → 422; amount > invoiced → 422; proposal alone can't sync · unapproved invoice can't sync (API + DB constraint) · fault injection: 429×2 → success; 429×6 → `failed`; response lost after append → no duplicate row · OAuth `state` mismatch → rejected · token stored encrypted · ✋ live: double sync → exactly one row (screenshot in `docs/evidence/`) · ✋ demo feedback logged |
 | **7** | Wed 30 Dec | **Hybrid retrieval** (identifier + `tsvector` + pgvector + RRF + filters) · retrieval eval · **Investigation** (evidence pack, prompt, validator, insufficient-evidence path) · **Email** draft → edit → confirm (hash) → send, allow-list, `unknown` state · ✋ **mentor tries it live** | Retrieval eval table (lexical / vector / hybrid: Recall@5, MRR@10) recorded · vendor-A filter never returns vendor B; inactive policy never returned · validator flags a planted fake citation and an ungrounded number · starved case → `insufficient_evidence` · send without confirm → 409; stale hash → 409; non-allow-listed recipient → 403; CR/LF in subject → 422; timeout after send → `unknown`, no retry · ✋ one live email recorded · ✋ feedback logged in `docs/iteration-log.md` |
-| **8** | Thu 31 Dec | **Ask Mizan** (router, ~12 catalogue tools, parameter resolution, clarification, read-only role, views, timeout) · ask_mizan eval (~30 questions) · Vendor profile · Dashboard · Ops page (4 tables) · security review pass (separate reviewer agent) · **feature freeze at end of day** | Read-only role can't INSERT/UPDATE (test) · `statement_timeout` enforced · unknown tool or invalid params → clarification, nothing executed · "prime vendor" → clarify with metric options · same metric gives the same number on dashboard, vendor profile and Ask Mizan (consistency test) · ask_mizan eval recorded · Ops summary numbers equal direct SQL counts · security findings fixed or listed as limitations |
+| **8** | Thu 31 Dec | **Ask Mizan** (built on Day 9 instead, ADR-034) · Vendor profile · Dashboard · Ops page (4 tables) · security review pass (separate reviewer agent) · **feature freeze at end of day** | Read-only role can't INSERT/UPDATE (test) · `statement_timeout` enforced · unknown tool or invalid params → clarification, nothing executed · "prime vendor" → clarify with metric options · same metric gives the same number on dashboard, vendor profile and Ask Mizan (consistency test) · ask_mizan eval recorded · Ops summary numbers equal direct SQL counts · security findings fixed or listed as limitations |
 | **9** | Fri 1 Jan | Mentor-feedback change → **v2**; all eval suites re-run; v1→v2 report · ✋ **after-timing session** done by the owner → `docs/impact.md` · Playwright golden-path E2E in CI · backup + **restore test** · README fresh-clone timing · final deploy | `eval/REPORT.md` shows v1 vs v2 per suite with commit hashes · Playwright passes upload → correct → reconcile → investigate → email confirm → approve → sync (replay providers) · ✋ restore into a scratch DB succeeds · ✋ fresh clone running in < 10 min (timed) · ✋ raw before/after timings committed |
 | **10** | Sat 2 Jan | Runbook, architecture diagram, known limitations, eval report, one-page case study, 2-minute video, discovery notes check, "mentor played the customer" note · mock interview rehearsal (12 questions) | ✋ Submission checklist with a link for each of the 8 items · ✋ every number in README/case study traces to an eval file or `impact.md` · ✋ resume line uses only measured numbers |
 
 **Pre-agreed cut order** (applied only if a day's acceptance tests aren't met by its end; each cut recorded in `ACTIVE_STATE.md` and the limitations list):
-1. Ask Mizan: 12 tools → 7 tools; LLM narrative → template answers only.
+1. Ask Mizan: 12 tools → 7 tools (done, ADR-034).
 2. Dashboard reduced to counts; vendor profile tabs reduced to overview + documents + discrepancies.
 3. Playwright E2E reduced to the reconcile → approve → sync segment.
 4. Optional Sheets vendor-master import dropped.

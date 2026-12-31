@@ -432,19 +432,33 @@ def test_on_hold_with_its_reason_if_it_is_so() -> None:
     assert check([text], [result(held)]).sentences
 
 
-def examples() -> list[str]:
+def examples(version: str) -> list[str]:
     """Every sentence that the prompt gives as an example."""
-    prompt = (Path(ask.__file__).parents[1] / "prompts/ask/v1.md").read_text("utf-8")
+    prompt = (Path(ask.__file__).parents[1] / f"prompts/ask/{version}.md").read_text("utf-8")
     return [each for each in re.findall(r"`([^`\n]*\{[^`\n]*)`", prompt) if each.endswith(".")]
 
 
-def test_the_examples_of_the_prompt_pass() -> None:
-    assert len(examples()) >= 12
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_the_examples_of_the_prompt_pass(version: str) -> None:
+    assert len(examples(version)) >= 12
     nothing = LIST.model_copy(update={"places": {**LIST.places, "none": place("no vendor fits")}})
     refused = CARD.model_copy(update={"places": {**CARD.places, "why_not": place("Ask your team")}})
     more = [each for each in ALL if LIST not in each.blocks and CARD not in each.blocks]
-    for each in examples():
+    for each in examples(version):
         checked = check(
             [Sentence(text=each, ids=[])], [*more, result(nothing, VENDOR, SECOND, refused)]
         )
         assert checked.left_out == [], each
+
+
+def test_half_a_sentence_does_not_pass_without_its_name() -> None:
+    """The first real run (31 December 2026): it was cut after "Pvt.", and the rest passed."""
+    text = Sentence(text="Acme Tools Pvt. Ltd. billed {I1.total}. {I1} is here.", ids=["I1"])
+    checked = check([text], ALL)
+    assert [each.text for each in checked.sentences] == ["UB-7724 is here."]
+    assert [each.because[0].code for each in checked.left_out] == ["name"]
+
+
+def test_a_company_keeps_its_full_stop() -> None:
+    assert place("from Acme Pvt. Ltd.").words == "from Acme Pvt. Ltd."
+    assert place("Nothing is wrong.").words == "Nothing is wrong"

@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"ask_back\",\n  \"question\": \"Which vendor do you mean?\",\n  \"choices\": [\n    \"{V1}\",\n    \"{V2}\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 3056,
+ "output_tokens": 378,
+ "stored": false,
+ "cached_tokens": null
+}

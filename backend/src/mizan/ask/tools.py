@@ -186,17 +186,34 @@ PARAMS: Mapping[Tool, type[_Params]] = {
 }
 
 
+# Gemini writes the parameters in the order of our form, which is this one. What is thought of first
+# must stand first: with `invoice` before `kind`, as in prompt v1, an AI that starts with `kind`
+# can't add the invoice any more.
+ORDER = (
+    "topic", "kind", "measure", "group_by", "vendor", "order_number", "acts", "step", "problems",
+    "period", "date_of", "compare_with_before", "sort", "invoice", "question", "name",
+    "unconfirmed_only", "without_address_only",
+)  # fmt: skip
+
+
 def parse_params(tool: Tool, given: Mapping[str, Any]) -> _Params:
     """Raises NotPossible, without repeating what was given."""
     try:
         return PARAMS[tool].model_validate(given)
     except ValidationError as exc:
-        wrong = sorted({str(e["loc"][0]) if e["loc"] else "all" for e in exc.errors()})
-        known = ", ".join(PARAMS[tool].model_fields)
-        named = [name for name in wrong if name in PARAMS[tool].model_fields]
+        own = PARAMS[tool].model_fields
+        ours = {name for each in PARAMS.values() for name in each.model_fields}
+        found: dict[str, set[str]] = {"Missing": set(), "Leave out": set(), "Not right": set()}
+        for error in exc.errors():
+            name = str(error["loc"][0]) if error["loc"] else "the combination"
+            if name in own:
+                found["Missing" if error["type"] == "missing" else "Not right"].add(name)
+            else:
+                found["Leave out"].add(name if name in ours else "a parameter that doesn't exist")
+        said = " ".join(f"{k}: {', '.join(sorted(names))}." for k, names in found.items() if names)
         raise NotPossible(
-            f"{tool} can't take these parameters. Not right: {', '.join(named) or 'others'}."
-            f" It takes only: {known}."
+            f"{tool} can't take these parameters. {said} It takes only these, in this order:"
+            f" {', '.join(sorted(own, key=ORDER.index))}."
         ) from None
 
 
@@ -540,7 +557,7 @@ class Toolbox:
             if len(equal) > 1:
                 names = f"{', '.join(equal[:-1])} and {equal[-1]}"
                 notes.append(f"Equal at the top: {names}. Name them together, never one alone.")
-                for_screen.append(f"Equal at the top: {mask_text(names)}.")
+                for_screen.append(f"Equal at the top: {mask_text(names).removesuffix('.')}.")
             for n, (group, size) in enumerate(zip(shown, sizes, strict=True), start=1):
                 label = label_of(by, group)
                 few = group.numbers.count < FEW

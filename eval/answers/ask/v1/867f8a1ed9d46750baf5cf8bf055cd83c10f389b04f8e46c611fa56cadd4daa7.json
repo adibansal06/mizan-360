@@ -1,0 +1,8 @@
+{
+ "text": "{\"next\": \"cannot\", \"reason\": \"no_tool_for_this\"}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2733,
+ "output_tokens": 18,
+ "stored": false,
+ "cached_tokens": null
+}

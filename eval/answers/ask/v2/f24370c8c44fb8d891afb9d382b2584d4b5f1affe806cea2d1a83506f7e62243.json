@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"ask_back\",\n  \"question\": \"What counts as the best supplier?\",\n  \"choices\": [\n    \"Number of invoices\",\n    \"Share with problems\",\n    \"Total sum\"\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2959,
+ "output_tokens": 357,
+ "stored": false,
+ "cached_tokens": null
+}

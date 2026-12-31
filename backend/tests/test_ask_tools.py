@@ -21,7 +21,7 @@ from mizan.ask.blocks import ActionKind, Block, ListFilters, Result, dump, every
 from mizan.ask.check import Sentence, check
 from mizan.ask.help import Topic
 from mizan.ask.periods import Period, days_before, days_of
-from mizan.ask.tools import PARAMS, NotPossible, Tool, Toolbox, reading
+from mizan.ask.tools import PARAMS, NotPossible, Tool, Toolbox, parse_params, reading
 from mizan.listing import INDIA, GroupBy
 from mizan.metrics import STOPPED, Acts, Step, StoppedBy
 from mizan.policy import Role
@@ -261,7 +261,7 @@ def test_a_part_or_the_printed_name_finds_an_unconfirmed_vendor(
 ) -> None:
     found = box().run(Tool.FIND_INVOICES, {"vendor": name})
     assert sorted(numbers_of(found)) == ["K-0", "K-1", "K-2"]
-    assert words(found, "Q1.what") == "from Kalpanik Fasteners Pvt. Ltd"
+    assert words(found, "Q1.what") == "from Kalpanik Fasteners Pvt. Ltd."
     assert found.blocks[0].opens and found.blocks[0].opens.vendor_id == str(
         vendors["Kalpanik Fasteners Pvt. Ltd."]
     )
@@ -682,6 +682,16 @@ def test_help_says_who_may(box: Open) -> None:
     assert words(clerk, "H1.who") == "a Finance Manager can do this"
     [block] = clerk.blocks
     assert isinstance(block, Block) and any("can't do this yourself" in n for n in block.notes)
+
+
+def test_an_error_says_what_to_change() -> None:
+    with pytest.raises(NotPossible) as error:
+        parse_params(Tool.OFFER_ACTION, {"kind": "email", "topic": "clear", "Mallory <b>": "x"})
+    assert str(error.value) == (
+        "offer_action can't take these parameters. Missing: invoice."
+        " Leave out: a parameter that doesn't exist, topic."
+        " It takes only these, in this order: kind, invoice."
+    )
 
 
 def test_the_good_sentences_pass_with_real_blocks(

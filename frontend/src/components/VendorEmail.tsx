@@ -54,42 +54,42 @@ export function VendorEmail({ document, run_id, me, query, onPlace = focusOn }: 
   return (
     <GoTo value={onPlace}>
       <Card title="Vendor email">
-      <div className="space-y-4">
-        {/* Always there, so that a screen reader hears it change. */}
-        <p role="status" className={status ? "" : "sr-only"}>
-          {status}
-        </p>
-        {query.isPending && <p>Loading…</p>}
-        {query.error && (
-          <p className="text-redink">
-            <ErrorText error={query.error} />
+        <div className="space-y-4">
+          {/* Always there, so that a screen reader hears it change. */}
+          <p role="status" className={status ? "" : "sr-only"}>
+            {status}
           </p>
-        )}
-        {others.map((email) => (
-          <Earlier key={email.id} id={document.id} email={email} me={me} />
-        ))}
-        {isUnsettled && (
-          <Notice tone="amber">
-            <p>
-              An earlier email about this invoice may have been sent. Until that is clear, no other
-              one can go out.
+          {query.isPending && <p>Loading…</p>}
+          {query.error && (
+            <p className="text-redink">
+              <ErrorText error={query.error} />
             </p>
-          </Notice>
-        )}
-        {data && !open && (
-          <Start id={document.id} run_id={run_id} data={data} me={me} isUnlinked={isUnlinked} />
-        )}
-        {data && open && !status && (
-          <Open
-            key={open.id}
-            id={document.id}
-            email={open}
-            data={data}
-            me={me}
-            isUnlinked={isUnlinked}
-          />
-        )}
-      </div>
+          )}
+          {others.map((email) => (
+            <Earlier key={email.id} id={document.id} email={email} me={me} />
+          ))}
+          {isUnsettled && (
+            <Notice tone="amber">
+              <p>
+                An earlier email about this invoice may have been sent. Until that is clear, no other
+                one can go out.
+              </p>
+            </Notice>
+          )}
+          {data && !open && (
+            <Start id={document.id} run_id={run_id} data={data} me={me} isUnlinked={isUnlinked} />
+          )}
+          {data && open && !status && (
+            <Open
+              key={open.id}
+              id={document.id}
+              email={open}
+              data={data}
+              me={me}
+              isUnlinked={isUnlinked}
+            />
+          )}
+        </div>
       </Card>
     </GoTo>
   );

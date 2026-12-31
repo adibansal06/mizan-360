@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"answer\",\n  \"sentences\": [\n    {\n      \"text\": \"{Q1.count} {Q1.what}.\",\n      \"ids\": [\n        \"Q1\"\n      ]\n    },\n    {\n      \"text\": \"{V1} {V1.confirmed}.\",\n      \"ids\": [\n        \"V1\"\n      ]\n    },\n    {\n      \"text\": \"{V2} {V2.confirmed}.\",\n      \"ids\": [\n        \"V2\"\n      ]\n    }\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2856,
+ "output_tokens": 439,
+ "stored": false,
+ "cached_tokens": null
+}

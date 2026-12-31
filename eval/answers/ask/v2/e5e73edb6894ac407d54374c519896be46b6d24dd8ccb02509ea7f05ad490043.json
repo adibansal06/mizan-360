@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"answer\",\n  \"sentences\": [\n    {\n      \"text\": \"The reason is this: {C1.why_not}.\",\n      \"ids\": [\n        \"C1\"\n      ]\n    }\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 3835,
+ "output_tokens": 253,
+ "stored": false,
+ "cached_tokens": null
+}

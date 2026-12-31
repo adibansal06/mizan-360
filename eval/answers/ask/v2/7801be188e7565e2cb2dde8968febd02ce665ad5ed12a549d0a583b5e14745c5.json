@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"use_tool\",\n  \"tool\": \"find_invoices\",\n  \"params\": {\n    \"acts\": \"finance_manager\"\n  }\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2960,
+ "output_tokens": 99,
+ "stored": false,
+ "cached_tokens": null
+}

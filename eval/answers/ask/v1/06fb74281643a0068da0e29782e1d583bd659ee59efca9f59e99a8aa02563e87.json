@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"answer\",\n  \"sentences\": [\n    {\n      \"text\": \"{Q1.count} {Q1.what} with {Q1.total}.\",\n      \"ids\": [\n        \"Q1\"\n      ]\n    }\n  ]\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 3160,
+ "output_tokens": 65,
+ "stored": false,
+ "cached_tokens": null
+}

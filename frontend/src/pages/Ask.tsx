@@ -187,11 +187,11 @@ function Answer(props: {
   return (
     <>
       <Card>
+        {/* Always there, so that a screen reader hears it change. */}
+        <div role="status">
+          {isWaiting ? <Waiting question={question} /> : <span className="sr-only">The answer is here.</span>}
+        </div>
         <div className="space-y-4">
-          {/* Always there, so that a screen reader hears it change. */}
-          <div role="status">
-            {isWaiting ? <Waiting question={question} /> : <span className="sr-only">The answer is here.</span>}
-          </div>
           {!isWaiting && <Ended question={question} />}
           <Sentences question={question} />
           {question.asked_back && (
@@ -384,7 +384,8 @@ function Invoices({ found }: { found: Schemas["InvoicesOut"] }) {
                 {row.number ?? "Without a number"}
               </Link>
               <p className={`break-words ${NOTE}`}>
-                {row.vendor ?? "Vendor not known"}.{" "}
+                {/* "Pvt. Ltd." has its full stop already. */}
+                {(row.vendor ?? "Vendor not known").replace(/\.$/, "")}.{" "}
                 {row.last_decision
                   ? `${DECIDED_BY[row.last_decision.decision]} ${row.last_decision.decided_by}, ${shortDay(row.last_decision.decided_at)}`
                   : "Nobody has decided yet"}

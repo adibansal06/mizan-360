@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"use_tool\",\n  \"tool\": \"find_invoices\",\n  \"params\": {\n    \"problems\": [\n      \"no_receipt\"\n    ]\n  }\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2962,
+ "output_tokens": 359,
+ "stored": false,
+ "cached_tokens": null
+}

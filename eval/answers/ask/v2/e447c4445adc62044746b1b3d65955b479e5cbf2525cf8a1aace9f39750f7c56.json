@@ -1,0 +1,8 @@
+{
+ "text": "{\n  \"next\": \"use_tool\",\n  \"tool\": \"find_invoices\",\n  \"params\": {\n    \"vendor\": \"Udaharan Bearings\"\n  }\n}",
+ "stop_reason": "end_turn",
+ "input_tokens": 2962,
+ "output_tokens": 149,
+ "stored": false,
+ "cached_tokens": null
+}

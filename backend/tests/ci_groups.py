@@ -87,6 +87,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "test_email_sending.py",
         "test_identity.py",
         "test_investigation_eval.py",
+        "test_ask_eval.py",
         "test_investigation_evidence.py",
         "test_investigations.py",
         "test_pictures.py",
