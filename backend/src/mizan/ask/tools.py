@@ -402,7 +402,10 @@ class Toolbox:
             known = ", ".join(mask_text(name) for name in vendor.similar)
             return Result(
                 said=said, found="No such vendor",
-                blocks=self._names([(None, name) for name in vendor.similar]),
+                blocks=[
+                    self._nothing(f"no vendor is called “{mask_text(asked)}”"),
+                    *self._names([(None, name) for name in vendor.similar]),
+                ],
                 note="No vendor has this name." + (
                     f" Similar names: {known}." if known else " No name is similar."
                 ),
@@ -414,6 +417,11 @@ class Toolbox:
             note=f"{n} vendors fit this name, so no invoices are given. Ask back which one is"
                  " meant, with these names as choices.",
         )  # fmt: skip
+
+    def _nothing(self, words: str, keep: Sequence[str] = ()) -> Block:
+        """The AI may not write "no" itself, so what wasn't found has a place too."""
+        places = {"": place("this search"), "none": place(words, keep=keep)}
+        return Block(id=self._id("search"), kind="search", places=places)
 
     def _names(self, names: Sequence[tuple[UUID | None, str]]) -> list[Block]:
         return [
@@ -523,13 +531,28 @@ class Toolbox:
             key = "month" if by is GroupBy.MONTH else "top"
             sizes = [size_of(measure, group.numbers, now) for group in shown]
             longest = max(sizes, default=Decimal(0))
+            # "The most" isn't true for one of them alone.
+            equal = [
+                label_of(by, group)
+                for group, size in zip(shown, sizes, strict=True)
+                if by is not GroupBy.MONTH and size == longest > 0
+            ]
+            if len(equal) > 1:
+                names = f"{', '.join(equal[:-1])} and {equal[-1]}"
+                notes.append(f"Equal at the top: {names}. Name them together, never one alone.")
+                for_screen.append(f"Equal at the top: {mask_text(names)}.")
             for n, (group, size) in enumerate(zip(shown, sizes, strict=True), start=1):
                 label = label_of(by, group)
                 few = group.numbers.count < FEW
                 words = value_of(measure, group.numbers, short=True)
                 places[f"{key}{n}"] = place(
                     f"{label} with {value_of(measure, group.numbers)}"
-                    + (" (few invoices)" if few else ""),
+                    + (" (few invoices)" if few else "")
+                    + (
+                        f", equal with {counted(len(equal) - 1, 'other', 'others')} at the top"
+                        if label in equal and len(equal) > 1
+                        else ""
+                    ),
                     compares=key == "top",
                 )
                 bars.append(
@@ -572,9 +595,12 @@ class Toolbox:
                 if vendor.id or vendor.printed:
                     found = [each for each in found if _is_among(db, each, of_vendor)]
             if not found:
+                asked = blocks.number(params.invoice).words
+                nothing = self._nothing(f"no invoice has the number {asked}", keep=[asked])
                 return Result(
-                    said=said, found="No such invoice", note="No invoice has this number."
-                )
+                    said=said, found="No such invoice", blocks=[nothing],
+                    note="No invoice has this number.",
+                )  # fmt: skip
             if len(found) > 1:
                 rows = listing.of(db, found[:MAX_ROWS])
                 ids = self._invoice_ids([row.document.id for row in rows])
@@ -623,9 +649,12 @@ class Toolbox:
                     document_id=section.document_id, heading=section.heading,
                 )
             )  # fmt: skip
+        n = len(found)
+        if not found:
+            found.append(self._nothing("no policy section answers this"))
         return Result(
-            said=said, found=counted(len(found), "section", "sections"), blocks=found,
-            note=None if found else "No policy section answers this.",
+            said=said, found=counted(n, "section", "sections"), blocks=found,
+            note=None if n else "No policy section answers this.",
             keyword_only=answer.keyword_only,
         )  # fmt: skip
 
@@ -673,7 +702,11 @@ class Toolbox:
         if not vendors:
             known = f" Similar names: {', '.join(map(mask_text, similar))}." if similar else ""
             return Result(
-                said=said, found="No vendor", blocks=self._names([(None, n) for n in similar]),
+                said=said, found="No vendor",
+                blocks=[
+                    self._nothing("no vendor fits" + (f": {what}" if what else "")),
+                    *self._names([(None, name) for name in similar]),
+                ],
                 note="No vendor fits." + known,
             )  # fmt: skip
         unconfirmed = sum(not vendor.is_confirmed for vendor in vendors)

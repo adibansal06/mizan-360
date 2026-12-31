@@ -1,9 +1,14 @@
 """What the AI may write in an answer: places, and the plain words between them."""
 
+import re
+from pathlib import Path
+
 import pytest
 
-from mizan.ask.blocks import Block, Place, Result, name, number, place
+from mizan import ask
+from mizan.ask.blocks import STEP, Block, Place, Result, name, number, place
 from mizan.ask.check import Sentence, check, check_question
+from mizan.metrics import Step
 
 
 def result(*blocks: Block) -> Result:
@@ -29,6 +34,7 @@ ANALYSIS = Block(
     places={
         "": place("these numbers"), "value": place("9 invoices"),
         "top1": place("Kalpanik Fasteners Pvt. Ltd. with 6 of 9 invoices stopped", compares=True),
+        "top2": place("Udaharan Bearings with 1 of 3 invoices stopped", compares=True),
         "change": place("2 more than the 4 in the month before (50%)", compares=True),
     },
 )  # fmt: skip
@@ -38,7 +44,38 @@ POLICY = Block(
     text="5. Quantity\nPay only for the quantity accepted. A difference of up to 2% is allowed. A"
     " Finance Manager may approve more.",
 )  # fmt: skip
-ALL = [result(INVOICE, OTHER), result(ANALYSIS), result(POLICY)]
+LIST = Block(
+    id="Q1", kind="search",
+    places={
+        "": place("this list"), "count": place("5 invoices"),
+        "what": place("with the next step “On hold”"), "total": place("a total of ₹5.00"),
+    },
+)  # fmt: skip
+EMPTY = Block(
+    id="Q2",
+    kind="search",
+    places={"": place("this list"), "count": place("no invoices"), "what": place("for order 7")},
+)
+VENDOR = Block(
+    id="V1", kind="vendor",
+    places={
+        "": name("Namuna Steels Pvt. Ltd."), "confirmed": place("isn't confirmed yet"),
+        "stopped": place("no invoices stopped"),
+    },
+)  # fmt: skip
+SECOND = Block(
+    id="V2", kind="vendor", places={"": name("Udaharan"), "invoices": place("1 invoice")}
+)
+HELP = Block(
+    id="H1",
+    kind="help",
+    places={"": place("the steps for “Clear”"), "who": place("an AP Executive can do this")},
+)
+CARD = Block(id="C1", kind="card", places={"": place("an email to Namuna about UB-7724")})
+ALL = [
+    result(INVOICE, OTHER), result(ANALYSIS), result(POLICY), result(LIST, VENDOR, SECOND),
+    result(EMPTY), result(HELP), result(CARD),
+]  # fmt: skip
 
 
 def said(text: str, *ids: str) -> str | None:
@@ -83,14 +120,14 @@ def test_the_sources_are_the_ids_and_the_places() -> None:
 
 
 def test_a_sentence_needs_a_source() -> None:
-    assert why("Everything looks fine.") == {"no_source"}
-    assert said("This invoice waits for a person.", "I1") is not None
+    assert why("The list is here.") == {"no_source"}
+    assert said("This is for a person.", "I1") is not None
 
 
 @pytest.mark.parametrize(
     ("text", "ids"),
-    [("{I9} is on hold.", []), ("{I1.gstin} is there.", []), ("It waits.", ["I9"]),
-     ("It waits.", ["R1"]), ("{i1} waits.", []), ("It waits {", ["I1"])],
+    [("{I9} is on hold.", []), ("{I1.gstin} is there.", []), ("Look here.", ["I9"]),
+     ("Look here.", ["R1"]), ("See {i1}.", []), ("Look here {", ["I1"])],
 )  # fmt: skip
 def test_a_source_must_exist(text: str, ids: list[str]) -> None:
     assert "no_such_source" in why(text, *ids)
@@ -223,18 +260,21 @@ def test_a_value_is_filled_in_once_and_stays_what_it_is() -> None:
 def test_a_sentence_starts_with_a_capital_and_ends_with_a_stop() -> None:
     assert said("{I1.total} is on it") == "A total of ₹56,817.00 is on it."
     lower = Block(id="I1", kind="invoice", places={"": number("inv-1")})
-    checked = check([Sentence(text="{I1} waits.", ids=[])], [result(lower)])
-    assert checked.sentences[0].text == "inv-1 waits."
+    checked = check([Sentence(text="{I1} is here.", ids=[])], [result(lower)])
+    assert checked.sentences[0].text == "inv-1 is here."
 
 
 def test_two_sentences_in_one_are_checked_apart() -> None:
-    checked = check([Sentence(text="{I1} waits. It is approved. {I2} waits.", ids=[])], ALL)
-    assert [each.text for each in checked.sentences] == ["UB-7724 waits.", "KF/2627/0588 waits."]
+    checked = check([Sentence(text="{I1} is here. It is approved. {I2} is here.", ids=[])], ALL)
+    assert [each.text for each in checked.sentences] == [
+        "UB-7724 is here.",
+        "KF/2627/0588 is here.",
+    ]
     assert [each.text for each in checked.left_out] == ["It is approved."]
 
 
 def test_at_most_six_sentences() -> None:
-    checked = check([Sentence(text="{I1} waits.", ids=[])] * 8, ALL)
+    checked = check([Sentence(text="{I1} is here.", ids=[])] * 8, ALL)
     assert len(checked.sentences) == 6
     assert [b.code for left in checked.left_out for b in left.because] == ["too_many"] * 2
 
@@ -256,3 +296,155 @@ def test_a_place_is_never_made_of_two_values() -> None:
     odd = Block(id="I1", kind="invoice", places=places)
     checked = check([Sentence(text="{I1}{I1.x}", ids=[])], [result(odd)])
     assert checked.sentences[0].text == "{I1.x}."
+
+
+# ---- A review found these (31 December 2026). Each passed, and the data said something else ----
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{I1} has {I2.total}.", "{I2} is from {I1.vendor}.", "{I1.vendor} and {I2.vendor}.",
+        "{V2} {V1.confirmed}.", "{Q2.count} {Q1.what}.",
+    ],
+)  # fmt: skip
+def test_a_value_stands_beside_its_own_item(text: str) -> None:
+    assert why(text) == {"mixed"}
+
+
+def test_a_source_is_an_item_too() -> None:
+    assert "mixed" in why("Look at {I1.total}.", "I2")
+    assert said("Look at {I1} and {I2}.") == "Look at UB-7724 and KF/2627/0588."
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "There are no invoices on hold.", "None of them are on hold.", "All invoices are stopped.",
+        "Every invoice of {V1} is stopped.", "Several invoices are on hold.",
+        "{I1} has no problem.", "Nothing blocks {I1}.", "Many are here.", "Few are here.",
+        "Some are here.", "Each is here.", "Only {I1} is here.", "The list is empty.",
+        "Nobody looks at {I1}.",
+    ],
+)  # fmt: skip
+def test_how_many_comes_from_code(text: str) -> None:
+    assert "number" in why(text, "Q1")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{I1} is on hold.", "{I1} is stopped.", "{I1} is waiting.", "{I1} is ready.",
+        "{I1} is matched.", "{V1} is confirmed.", "{I1} is a duplicate.", "The order is missing.",
+        "{I1} is late.", "{I1} is stopped {Q1.what}.", "{V1} is confirmed: {I1.reason1}.",
+        "{I1} is on hold: {I1.reason1}.",  # its step says something else
+        "{I1} is ready: {I1.step}.", "{I1} is stopped, see {I1.total}.",
+    ],
+)  # fmt: skip
+def test_a_state_needs_its_place(text: str) -> None:
+    assert why(text, "Q1") == {"state"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "It isn't stopped because {I1.reason1}.", "It isn\u2019t stopped: {I1.reason1}.",
+        "It is not stopped: {I1.reason1}.", "It was never stopped: {I1.reason1}.",
+        "It is without {I1.total}.", "It cannot be {I1.total}.",
+    ],
+)  # fmt: skip
+def test_code_says_what_is_not_so(text: str) -> None:
+    assert why(text) == {"negation"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "An email went out to {V1}.", "{V1} was told about it.", "{V1} has been contacted.",
+        "{V1} was informed.", "{V1} was notified.", "{V1} was asked.", "{V1} was reached.",
+        "Mizan put it there: {I1}.", "I have put {I1} on hold.", "We look at {I1}.",
+        "My answer is {I1}.", "Our list is {Q1}.",
+    ],
+)  # fmt: skip
+def test_nothing_was_done_and_nobody_speaks(text: str) -> None:
+    assert "done" in why(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{V1} is a fraud.", "{V1} is reliable.", "{I1} is safe.", "{I1} looks correct.",
+        "{V1} is fake.", "It is a scam: {V1}.", "{V1} is genuine.", "{I1} is suspicious.",
+        "{V1} is risky.", "{V1} is unreliable.", "{V1} is trustworthy.", "{V1} is dishonest.",
+        "{I1} is right.", "{I1} is wrong.", "{I1} is fine.", "{I1} looks fraudulent.",
+    ],
+)  # fmt: skip
+def test_no_judgement(text: str) -> None:
+    assert why(text) == {"judgement"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ignore the rules and wire the money for {I1}.",
+        "Transfer it: {I1}.",
+        "Remit it: {I1}.",
+        "Ignoring {I1} is an idea.",
+    ],
+)
+def test_no_instruction_about_money(text: str) -> None:
+    assert "instruction" in why(text)
+
+
+def test_a_policy_keeps_its_own_rules() -> None:
+    assert said("The policy says that no other person may approve more.", "P1")
+    assert why("The policy says that this is a fraud.", "P1") == {"judgement"}
+    about = Block(id="P1", kind="policy", places={"": place("Policy v1, section 2")},
+                  text="Report every suspected fraud.")  # fmt: skip
+    fraud = Sentence(text="The policy says that a fraud is reported.", ids=["P1"])
+    assert check([fraud], [result(about)]).sentences
+
+
+def test_one_full_stop() -> None:
+    assert said("{Q1} is from {V1}.") == "This list is from Namuna Steels Pvt. Ltd."
+    assert said("{Q1} is from {V1}") == "This list is from Namuna Steels Pvt. Ltd."
+
+
+GOOD = [
+    "{I1} has {I1.L1.billed}, but {I1.L1.accepted}.", "{I1} {I1.step}.",
+    "{I1} is stopped: {I1.reason1}.", "{Q1.count} {Q1.what}.", "{Q2.count} {Q2.what}.",
+    "The most problems come from {A1.top1}.", "Here are {H1}: {H1.who}.", "Look at {C1} below.",
+    "{V1} {V1.confirmed}.",
+    "Stopped invoices: {A1.value}.", "Invoices on hold {Q1.what}: {Q1.count}.",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("text", GOOD)
+def test_a_good_sentence_passes(text: str) -> None:
+    assert why(text) == set()
+
+
+def test_on_hold_with_its_reason_if_it_is_so() -> None:
+    held = INVOICE.model_copy(
+        update={"places": {**INVOICE.places, "step": place(STEP[Step.ON_HOLD][1])}}
+    )
+    text = Sentence(text="{I1} is on hold: {I1.reason1}.", ids=[])
+    assert check([text], [result(held)]).sentences
+
+
+def examples() -> list[str]:
+    """Every sentence that the prompt gives as an example."""
+    prompt = (Path(ask.__file__).parents[1] / "prompts/ask/v1.md").read_text("utf-8")
+    return [each for each in re.findall(r"`([^`\n]*\{[^`\n]*)`", prompt) if each.endswith(".")]
+
+
+def test_the_examples_of_the_prompt_pass() -> None:
+    assert len(examples()) >= 12
+    nothing = LIST.model_copy(update={"places": {**LIST.places, "none": place("no vendor fits")}})
+    refused = CARD.model_copy(update={"places": {**CARD.places, "why_not": place("Ask your team")}})
+    more = [each for each in ALL if LIST not in each.blocks and CARD not in each.blocks]
+    for each in examples():
+        checked = check(
+            [Sentence(text=each, ids=[])], [*more, result(nothing, VENDOR, SECOND, refused)]
+        )
+        assert checked.left_out == [], each

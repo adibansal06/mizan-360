@@ -140,11 +140,11 @@ def test_the_row_is_fresh_and_not_the_answer(
     add_invoices(owner_engine, org, [Made([PRICE], number="K-1", decisions=["hold"])])
     client = seen_by("clerk")
     asked = ask(client)
-    run(engine, use("find_invoices"), say("{I1} waits."))
+    run(engine, use("find_invoices"), say("{I1} is here."))
     with owner_engine.begin() as conn:
         conn.execute(text("UPDATE documents SET document_number = 'K-2'"))
     answer = seen(client, asked)
-    assert texts(answer) == ["K-1 waits."] and answer["invoices"]["rows"][0]["number"] == "K-2"
+    assert texts(answer) == ["K-1 is here."] and answer["invoices"]["rows"][0]["number"] == "K-2"
 
 
 def test_a_question_is_masked_before_it_is_saved_or_sent(
@@ -175,11 +175,11 @@ def test_a_follow_up_knows_what_was_shown(
     add_invoices(owner_engine, org, [Made([PRICE], number="K-1")])
     client = seen_by("clerk")
     first = ask(client, "Which one is stopped?")
-    run(engine, use("find_invoices"), say("{I1} is stopped.", "It is approved."))
+    run(engine, use("find_invoices"), say("{I1} is stopped: {I1.reason1}.", "It is approved."))
     ask(client, "And why?", conversation_id=first["conversation_id"])
     [request] = run(engine, say("x"))
     sent = read_by_ai(request)
-    assert "Question: Which one is stopped?\nShown: K-1 is stopped." in sent
+    assert "Question: Which one is stopped?\nShown: K-1 is stopped: x." in sent
     assert "approved" not in sent  # what was refused isn't context either
     assert "<evidence" not in sent
 
@@ -407,8 +407,8 @@ def test_the_limit_of_one_question(engine: Engine, owner_engine: Engine, seen_by
     assert (answer["error"], len(requests)) == ("budget_exceeded", 1)
     # Retry starts again, with the whole limit.
     client.post(f"{URL}/{asked['id']}/retry", headers=csrf(client))
-    run(engine, use("find_invoices"), say("{Q1} is empty."))
-    assert texts(seen(client, asked)) == ["This list is empty."]
+    run(engine, use("find_invoices"), say("Look at {Q1}."))
+    assert texts(seen(client, asked)) == ["Look at this list."]
 
 
 # ---- What can fail ----
@@ -423,7 +423,7 @@ def test_the_ai_is_down_at_once(engine: Engine, owner_engine: Engine, seen_by: S
     assert (answer["state"], answer["error"]) == ("failed", "ai_unavailable")
     response = client.post(f"{URL}/{asked['id']}/retry", headers=csrf(client))
     assert (response.status_code, response.json()["state"]) == (202, "waiting")
-    run(engine, use("find_invoices"), say("{Q1} is empty."))
+    run(engine, use("find_invoices"), say("Look at {Q1}."))
     assert seen(client, asked)["state"] == "answered"
 
 
@@ -438,9 +438,9 @@ def test_the_ai_is_down_after_the_second_step(
     assert answer["error"] == "ai_unavailable" and len(answer["steps"]) == 2
     assert [row["number"] for row in answer["invoices"]["rows"]] == ["K-1"]
     client.post(f"{URL}/{asked['id']}/retry", headers=csrf(client))
-    [only] = run(engine, say("{I1} is stopped."))  # it goes on from there
+    [only] = run(engine, say("{I1} is here."))  # it goes on from there
     assert "Step 2: show_invoice" in read_by_ai(only)
-    assert texts(seen(client, asked)) == ["K-1 is stopped."]
+    assert texts(seen(client, asked)) == ["K-1 is here."]
 
 
 def test_a_worker_that_dies_between_two_steps(
@@ -459,9 +459,9 @@ def test_a_worker_that_dies_between_two_steps(
     assert run(engine, say("{Q1}")) == []  # the other worker may still be there
     with owner_engine.begin() as conn:
         conn.execute(text("UPDATE jobs SET locked_until = now() - interval '1 second'"))
-    [only] = run(engine, say("{Q1} is empty."))
+    [only] = run(engine, say("Look at {Q1}."))
     assert "Step 1: find_invoices" in read_by_ai(only)
-    assert texts(seen(client, asked)) == ["This list is empty."]
+    assert texts(seen(client, asked)) == ["Look at this list."]
 
 
 def test_a_worker_that_dies_twice(engine: Engine, owner_engine: Engine, seen_by: See) -> None:

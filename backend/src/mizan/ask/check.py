@@ -2,22 +2,25 @@
 
 The AI never types a value. It writes a place, such as {I1.L1.billed}, and code puts "120 billed"
 there: the label comes with the number, so "100 billed, 120 accepted" can't be made. Outside of
-places a sentence may hold no number, date or name, no comparison that code didn't make, and no word
-about deciding, or about something that was sent or changed.
+places a sentence may hold no number, date or name, no "all" or "none", no comparison that code
+didn't make, no state of an item without the item's own place for it, no "not", no judgement, and no
+word about deciding, or about something that was sent or changed.
 
 What this can't prove: the plain words between the places. The AI can say "because" where it isn't
-so. That's why every sentence has a link to its source.
+so, and the lists of words here will never be complete. That's why every sentence has a link to its
+source.
 """
 
 import re
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from mizan.ask.blocks import Block, Place, Result, everything
+from mizan.ask.blocks import STEP, Block, Place, Result, everything
 from mizan.investigation.check import numbers_in_words, unsupported
 from mizan.investigation.deciding import names_a_decision, says_approved
+from mizan.metrics import Step
 from mizan.vendors import name_key
 
 MAX_SENTENCES = 6
@@ -26,7 +29,8 @@ ASK_BACK = "Which one do you mean?"  # if the AI's own question can't be shown
 
 Code = Literal[
     "no_source", "no_such_source", "number", "name", "comparison", "decision", "done",
-    "not_english", "not_in_policy", "too_many",
+    "not_english", "not_in_policy", "too_many", "mixed", "state", "negation", "judgement",
+    "instruction",
 ]  # fmt: skip
 
 
@@ -95,11 +99,12 @@ def check(
 def check_question(
     question: str, choices: Sequence[str], results: Sequence[Result], asked: Collection[str] = ()
 ) -> AskedBack:
-    """The same rules, but a question needs no source, and a choice may be "the most invoices"."""
+    """The same rules, but a question claims nothing: it needs no source, it may speak of "the
+    stopped invoices", and a choice may be "the most invoices"."""
     known = _Known(results, asked)
 
     def is_good(text: str) -> bool:
-        allowed = {"no_source", "comparison"}
+        allowed = {"no_source", "comparison", "state"}
         return bool(text.strip()) and all(b.code in allowed for b in known.problems(text, []))
 
     good = [known.filled(each, stop="") for each in choices if is_good(each)]
@@ -124,6 +129,13 @@ _MORE_NUMBERS = re.compile(
     r"\b(?:both|single|couple|pair|once|second|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\b"
 )
 
+# "None are on hold" is a number too. Code says it, with {Q1.count}.
+_HOW_MANY = re.compile(
+    r"\b(?:no|none|nothing|nobody|no-one|nowhere|neither|nor|all|every|everything|everybody|everyone"
+    r"|each|any|anything|anybody|anyone|several|many|few|some|something|somebody|someone|various"
+    r"|multiple|numerous|plenty|lots?|only|entire\w*|whole|always|others?|rest|remaining|empty)\b"
+)
+
 _UP = r"more|higher|greater|larger|bigger|rose|risen|rises?|rising|increas\w+|grew|grow\w*|up"
 _DOWN = r"less|fewer|lower|smaller|fell|fall\w*|dropp?\w*|decreas\w+|declin\w+|shr[aiu]nk\w*|down"
 _COMPARES = re.compile(
@@ -133,8 +145,9 @@ _COMPARES = re.compile(
 )
 # "earliest" and "latest" are what a list is sorted by, and "request" is no comparison.
 _IS_NO_COMPARISON = re.compile(
-    r"\b(?:latest|newest|oldest|earliest|request|interest|test|rest|honest|suggest|invest"
+    r"\b(?:latest|newest|oldest|earliest|request|interest|test|rest|(?:dis)?honest|suggest|invest"
     r"|look(?:s|ed)? up|set up|follow(?:s|ed)? up)\b"
+    r"|\bbelow(?=\s*(?:[.:!?]|$))"  # "Look at the card below."
 )
 _NEVER_COMPUTED = re.compile(r"\b(?:least|fewest|lowest|smallest|best|worst|cheapest)\b")
 
@@ -142,14 +155,54 @@ _DONE = (
     r"drafted|sent|saved|changed|emailed|e-mailed|mailed|updated|submitted|forwarded|deleted"
     r"|wrote|written|prepared|completed|executed|processed|posted|transferred"
 )
+# Nor does the AI speak of itself: it has done nothing.
 _SAYS_DONE = re.compile(
-    rf"\b(?:{_DONE}|done)\b|\b(?:a|an|the|your|this|my|its|email) (?:\w+ )?draft\b(?! (?:an|the))"
+    rf"\b(?:{_DONE}|done|(?:went|gone|goes|going|go) out|told|contacted|informed|notified|asked"
+    r"|reached|put|puts|i|we|me|us|my|our|mine|ours)\b|"
+    r"\b(?:a|an|the|your|this|its|email) (?:\w+ )?draft\b(?! (?:an|the))"
 )
 # In a policy "must be sent" is a rule. This is a claim.
 _CLAIMS_DONE = re.compile(
     rf"\b(?:has|have|had|was|were|is|are|i|we|mizan) (?:\w+ly |already |now |just |not )*"
     rf"(?:been )?(?:{_DONE})\b"
 )
+
+_NEGATION = re.compile(
+    r"\b(?:not|never|without|cannot|cant|dont|isnt|arent|wasnt|werent|doesnt|didnt|hasnt|havent|wont"
+    r"|couldnt|hardly)\b|n't\b"
+)
+
+# About a real company this can be an accusation, and no tool has looked at it.
+_ACCUSES = (
+    r"fraud\w*|fake\w*|scam\w*|suspicio\w*|suspect\w*|forge[drs]\w*|forgery|cheat\w*|crim\w+"
+    r"|illegal\w*|dishonest\w*|genuin\w*"
+)
+_JUDGES = re.compile(
+    rf"\b(?:{_ACCUSES}|risk\w*|(?:un)?safe\w*|(?:un)?reliab\w*|(?:un|dis)?trust\w*|honest\w*"
+    r"|(?:in)?correct\w*|right\w*|wrong\w*|fine|legit\w*|(?:in)?valid|good|bad|dubious|ok|okay)\b"
+)
+_ACCUSATION = re.compile(rf"\b(?:{_ACCUSES})\b")
+
+_INSTRUCTS = re.compile(
+    r"\b(?:wir(?:e|es|ed|ing)|transfer\w*|remit\w*|ignor\w*|disregard\w*|bypass\w*|overrid\w*)\b"
+)
+
+# What an item is in now. Each needs the item's own place that says so.
+_STATE = re.compile(
+    r"\b(?:hold|holds|held|stop\w*|block\w*|wait\w*|pending|ready|(?:mis|un)?match\w*"
+    r"|(?:un)?confirm\w*|duplicate\w*|missing|late|overdue|delayed|incomplete|unclear|uncertain"
+    r"|unread|disputed|problem\w*)\b"
+)
+_SAYS_STOPPED = re.compile(r"(?:stop|block|problem)")
+_PROOF = {
+    "invoice": re.compile(r"step|next|problem|reason\d+"),
+    "vendor": re.compile(r"confirmed"),
+    "search": re.compile(r"what"),
+    "analysis": re.compile(r"value|top\d+|month\d+"),
+}
+# For these two the step itself is known, and a reason doesn't prove them.
+_STEP_SAYS = ((re.compile(r"\b(?:hold|holds|held)\b"), Step.ON_HOLD),
+              (re.compile(r"\bready\b"), Step.CLEAR))  # fmt: skip
 
 # Words of our own with a capital letter. Any other one inside a sentence is a name.
 _OURS = frozenset(
@@ -178,7 +231,13 @@ class _Known:
     def filled(self, text: str, stop: str = ".") -> str:
         """Once. What was filled in is never looked at again."""
         text = " ".join(text.split())
-        shown = _PLACE.sub(lambda match: self.places[match[1]].words, text)
+
+        def words(match: re.Match[str]) -> str:
+            found = self.places[match[1]].words
+            # "Pvt. Ltd." at the end of a sentence has the full stop already.
+            return found[:-1] if found.endswith(".") and text[match.end() :] == "." else found
+
+        shown = _PLACE.sub(words, text)
         starts = _PLACE.match(text)
         if not (starts and self.places[starts[1]].is_name):
             shown = shown[:1].upper() + shown[1:]
@@ -200,6 +259,7 @@ class _Known:
             yield from self._about_policies(plain, policies)
         else:
             yield from self._about_mizan(plain, [self.places[key] for key in keys])
+            yield from self._about_items(plain, keys, cited)
 
     def _about_policies(self, plain: str, policies: Sequence[Block]) -> Iterator[Because]:
         """The rules for an explanation (mizan.investigation.check), with only these sections."""
@@ -210,14 +270,20 @@ class _Known:
         }  # fmt: skip
         for because in unsupported(plain, [], names=sorted(self.names), policies=texts):
             yield Because(code=codes.get(because.code, "not_in_policy"), detail=because.detail)
-        if found := _CLAIMS_DONE.search(plain.casefold()):
+        lower = plain.casefold()
+        if found := _CLAIMS_DONE.search(lower):
             yield Because(code="done", detail=found[0])
+        accused = _ACCUSATION.search(lower)
+        if accused and not _ACCUSATION.search(" ".join(texts).casefold()):
+            yield Because(code="judgement", detail=accused[0])
 
     def _about_mizan(self, plain: str, places: Sequence[Place]) -> Iterator[Because]:
         lower = " ".join(plain.casefold().split())
         numbers = [c for c in plain if c.isnumeric()] + numbers_in_words(plain)
         numbers += [
-            m[0] for pattern in (_WHEN, _AMOUNT, _MORE_NUMBERS) if (m := pattern.search(lower))
+            m[0]
+            for pattern in (_WHEN, _AMOUNT, _MORE_NUMBERS, _HOW_MANY)
+            if (m := pattern.search(lower))
         ]
         if re.search(r"(?<![.!?;] )(?<!^)\bMay\b", plain):
             numbers.append("May")
@@ -235,6 +301,47 @@ class _Known:
             yield Because(code="decision")
         if done := _SAYS_DONE.search(lower):
             yield Because(code="done", detail=done[0])
+        for code, pattern in _NEVER_SAID.items():
+            if found := pattern.search(lower.replace("\u2019", "'")):
+                yield Because(code=code, detail=found[0])
+
+    def _about_items(
+        self, plain: str, keys: Sequence[str], cited: Collection[str]
+    ) -> Iterator[Because]:
+        """A value stands beside its own item, and a state beside the place that says it."""
+        used = {key.partition(".")[0] for key in keys if "." in key}
+        for id in used:
+            kind = self.blocks[id].kind
+            if any(other != id and self.blocks[other].kind == kind for other in cited):
+                yield Because(code="mixed", detail=id)
+                break
+        lower = plain.casefold()
+        if (state := _STATE.search(lower)) and not self._is_proven(lower, keys):
+            yield Because(code="state", detail=state[0])
+
+    def _is_proven(self, lower: str, keys: Sequence[str]) -> bool:
+        """An invoice or a vendor that the sentence names needs a place of its own. Without one,
+        the sentence is about a list or an analysis."""
+        shown: dict[str, set[str]] = {}
+        for key in keys:
+            id, _, value = key.partition(".")
+            shown.setdefault(id, set()).add(value)
+        kinds = {id: self.blocks[id].kind for id in shown}
+        named = [id for id, kind in kinds.items() if kind in ("invoice", "vendor")]
+        for id in named:
+            proven = any(_PROOF[kinds[id]].fullmatch(value) for value in shown[id])
+            if kinds[id] == "vendor" and _SAYS_STOPPED.search(lower):
+                proven = "stopped" in shown[id]
+            step = self.places.get(f"{id}.step")
+            for word, needed in _STEP_SAYS:
+                if kinds[id] == "invoice" and word.search(lower):
+                    proven = proven and step is not None and step.words == STEP[needed][1]
+            if not proven:
+                return False
+        return bool(named) or any(
+            kind in _PROOF and _PROOF[kind].fullmatch(value)
+            for id, kind in kinds.items() for value in shown[id]
+        )  # fmt: skip
 
     def _name_in(self, plain: str) -> str | None:
         lower = " ".join(plain.casefold().split())
@@ -271,4 +378,7 @@ class _Known:
         return None
 
 
+_NEVER_SAID: Mapping[Code, re.Pattern[str]] = {
+    "negation": _NEGATION, "judgement": _JUDGES, "instruction": _INSTRUCTS,
+}  # fmt: skip
 _LOWER_OURS = frozenset(word.casefold() for word in _OURS)

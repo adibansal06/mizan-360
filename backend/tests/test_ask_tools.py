@@ -18,6 +18,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from mizan.ask.blocks import ActionKind, Block, ListFilters, Result, dump, everything
+from mizan.ask.check import Sentence, check
 from mizan.ask.help import Topic
 from mizan.ask.periods import Period, days_before, days_of
 from mizan.ask.tools import PARAMS, NotPossible, Tool, Toolbox, reading
@@ -283,8 +284,9 @@ def test_a_name_that_is_only_printed(box: Open, vendors: dict[str, UUID]) -> Non
 def test_a_misspelled_name_gives_similar_ones(box: Open, vendors: dict[str, UUID]) -> None:
     found = box().run(Tool.FIND_INVOICES, {"vendor": "Kalpnik"})
     assert found.found == "No such vendor"
-    assert [block.places[""].words for block in found.blocks] == ["Kalpanik Fasteners Pvt. Ltd."]
-    assert box().run(Tool.FIND_INVOICES, {"vendor": "Zzyzx"}).blocks == []
+    assert words(found, "V1") == "Kalpanik Fasteners Pvt. Ltd."
+    assert words(found, "Q1.none") == "no vendor is called “Kalpnik”"
+    assert ids(box().run(Tool.FIND_INVOICES, {"vendor": "Zzyzx"}), "vendor") == []
 
 
 def test_invoices_that_only_print_the_name_are_mentioned(
@@ -531,6 +533,22 @@ def test_compared_with_the_period_before(owner_engine: Engine, org: UUID, box: O
     assert change("median_days").endswith("that is not known")
 
 
+def test_two_that_are_equal_at_the_top(owner_engine: Engine, org: UUID, box: Open) -> None:
+    for name, stopped in (("Alpha", 2), ("Beta", 2), ("Gamma", 1)):
+        vendor = add_vendor(owner_engine, org, name)
+        add_invoices(owner_engine, org, [Made([PRICE], vendor=vendor)] * stopped)
+    asked = {"measure": "share_stopped", "group_by": "vendor"}
+    found = box().run(Tool.ANALYSE_INVOICES, asked)
+    assert found.analysis and "Equal at the top: Alpha and Beta." in found.analysis.notes
+    assert any(
+        note.startswith("Equal at the top: Alpha and Beta.") for note in found.blocks[0].notes
+    )
+    assert words(found, "A1.top1").endswith(", equal with 1 other at the top")
+    assert "equal" not in words(found, "A1.top3")
+    one = box().run(Tool.ANALYSE_INVOICES, {**asked, "vendor": "alpha"})
+    assert one.analysis and not any("Equal" in note for note in one.analysis.notes)
+
+
 def test_nothing_is_not_known(box: Open) -> None:
     for measure in ("share_stopped", "average", "sum", "median_days"):
         found = box().run(Tool.ANALYSE_INVOICES, {"measure": measure, "group_by": "vendor"})
@@ -664,6 +682,38 @@ def test_help_says_who_may(box: Open) -> None:
     assert words(clerk, "H1.who") == "a Finance Manager can do this"
     [block] = clerk.blocks
     assert isinstance(block, Block) and any("can't do this yourself" in n for n in block.notes)
+
+
+def test_the_good_sentences_pass_with_real_blocks(
+    vendor_confirmed: Any, box: Open, d04: str, owner_engine: Engine, org: UUID
+) -> None:
+    confirm_vendors(owner_engine)
+    add_invoices(owner_engine, org, [Made([PRICE], number="HELD", decisions=["hold"])])
+    asked = box()
+    asked.run(Tool.SHOW_INVOICE, {"invoice": d04})
+    asked.run(Tool.FIND_INVOICES, {"step": "on_hold"})
+    asked.run(Tool.ANALYSE_INVOICES, {"measure": "share_stopped", "group_by": "vendor"})
+    asked.run(Tool.OFFER_ACTION, {"kind": "email", "invoice": "I1"})
+    asked.run(Tool.SHOW_HELP, {"topic": "clear"})
+    asked.run(Tool.LIST_VENDORS, {})
+    asked.run(Tool.SHOW_INVOICE, {"invoice": "X-9"})
+    good = [
+        "{I1} has {I1.L1.billed}, but {I1.L1.accepted}.", "{I1} {I1.step}.",
+        "{I1} is stopped: {I1.reason1}.", "{I2} is on hold: {I2.reason1}.",
+        "{Q1.count} {Q1.what}.", "The most problems come from {A1.top1}.",
+        "Here are {H1}: {H1.who}.", "Look at {C1} below.", "{V1} {V1.confirmed}.", "{Q3.none}.",
+    ]  # fmt: skip
+    for text_ in good:
+        checked = check([Sentence(text=text_, ids=[])], asked.results)
+        assert checked.left_out == [], text_
+        shown = checked.sentences[0].text
+        assert "{" not in shown and ".." not in shown
+    bad = [
+        "{I1} has {I2.total}.", "{I1} is on hold: {I1.reason1}.", "{I2} is from {I1.vendor}.",
+        "{I1} isn't stopped: {I1.reason1}.", "{V1} is a fraud.", "All invoices are here: {Q1}.",
+    ]  # fmt: skip
+    for text_ in bad:
+        assert check([Sentence(text=text_, ids=[])], asked.results).sentences == [], text_
 
 
 def test_every_step_can_be_named() -> None:
