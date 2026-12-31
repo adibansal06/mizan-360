@@ -1,5 +1,5 @@
 /** Health: only for an Admin, and never better than it is. */
-import { screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { ADMIN, MANAGER, open, reply } from "../testing";
@@ -12,12 +12,14 @@ const calls = (more = {}) => ({
   purpose: "extraction", calls: 64, failed: 2, median_ms: 3400, p95_ms: 7900, input_tokens: 182100,
   output_tokens: 32200, cached_tokens: 0, cost_usd: "0.1384", ...more,
 });
+const unexpected = (today: number, week: number) => ({ unexpected: { today, week } });
 const summary = (more = {}) => ({
   checked_at: NOW,
   services: [working("ai"), working("policy_search"), working("google"), working("jobs")],
   today: [calls()], week: [calls({ calls: 300 })],
   budget: { spent_usd: "0.171", limit_usd: "2.00", used_percent: 8 },
-  jobs: { waiting: 1, running: 1, failed_today: 0, oldest_due_s: 4 }, errors: [], ...more,
+  jobs: { waiting: 1, running: 1, failed_today: 0, oldest_due_s: 4 }, errors: [],
+  ...unexpected(0, 0), ...more,
 });
 function show(more = {}, me: object = ADMIN) {
   reply("GET me", 200, me);
@@ -37,6 +39,32 @@ test("all four work", async () => {
   screen.getByText("$0.17");
   await userEvent.click(screen.getByRole("button", { name: "Last 7 days" }));
   screen.getByText("300 calls, 2 failed");
+});
+
+test("unexpected errors of the shown period are in the title, and the parts keep their state", async () => {
+  show(unexpected(1, 4));
+  await title("Working, with 1 unexpected error today");
+  expect(screen.getAllByText("Working")).toHaveLength(4);
+  await userEvent.click(screen.getByRole("button", { name: "Last 7 days" }));
+  await title("Working, with 4 unexpected errors in the last 7 days");
+});
+
+test("errors from before today aren't in today's title", async () => {
+  show(unexpected(0, 4));
+  await title("Everything is working");
+});
+
+test("unexpected errors never hide that a part fails, or was never used", async () => {
+  const failed = { state: "failing", problem: "timeout", since: NOW };
+  const unused = { state: "no_calls", last_ok_at: null };
+  show({ services: [working("ai", failed), working("google", unused)], ...unexpected(2, 2) });
+  await title("The AI isn't working, with 2 unexpected errors today");
+  cleanup();
+  show({ services: [working("ai"), working("google", unused)], ...unexpected(2, 2) });
+  await title("Working so far, with 2 unexpected errors today");
+  cleanup();
+  show({ services: [working("ai", unused), working("google", unused)], ...unexpected(2, 2) });
+  await title("2 unexpected errors today");
 });
 
 test("one that fails is in the title, with what and since when", async () => {

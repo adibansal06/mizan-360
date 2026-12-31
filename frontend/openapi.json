@@ -9733,6 +9733,10 @@
           "jobs": {
             "$ref": "#/components/schemas/JobsOut"
           },
+          "unexpected": {
+            "$ref": "#/components/schemas/UnexpectedOut",
+            "description": "For the same two periods as the calls."
+          },
           "errors": {
             "items": {
               "$ref": "#/components/schemas/ErrorOut"
@@ -9750,6 +9754,7 @@
           "week",
           "budget",
           "jobs",
+          "unexpected",
           "errors"
         ],
         "title": "SummaryOut"
@@ -9997,6 +10002,25 @@
           "count"
         ],
         "title": "TypeCount"
+      },
+      "UnexpectedOut": {
+        "properties": {
+          "today": {
+            "type": "integer",
+            "title": "Today"
+          },
+          "week": {
+            "type": "integer",
+            "title": "Week"
+          }
+        },
+        "type": "object",
+        "required": [
+          "today",
+          "week"
+        ],
+        "title": "UnexpectedOut",
+        "description": "Errors in Mizan itself. A service's own failure, or a scan without text, isn't one."
       },
       "UploadOut": {
         "properties": {

@@ -29,12 +29,31 @@ export const earlierWords = (line: Schemas["LineResultOut"]) => {
   return before === null ? null : `and ${quantity(before)} on earlier invoices`;
 };
 
+/** The stored sentence, with GSTIN and GST in capitals in the names of the values. */
+export const sentenceOf = ({ rule, sentence }: Pick<Schemas["ReasonOut"], "rule" | "sentence">) => {
+  if (rule !== "TRUST_GATE") return sentence;
+  const [names = "", ...others] = sentence.split(" on ");
+  return [names.replace(/\b([cis]?gst|gstin)\b/gi, (name) => name.toUpperCase()), ...others].join(" on ");
+};
+
+/** The first sentence, and what follows. Only where one of our own sentences starts, because a point
+ * also stands inside a name: "Pvt. Ltd." */
+function split(text: string) {
+  const at = text.search(/(?<=\.) (?=(Until then|A person|Mizan|The|It|They|On) )/);
+  return at < 0 ? { title: text } : { title: text.slice(0, at), rest: text.slice(at + 1) };
+}
+
 /** The first problem in one line, from what the check has stored. */
-export function headline(run: Run) {
+function headline(run: Run): { title: string; rest?: string } {
   const [first] = problemsOf(run);
-  if (!first) return "Everything that was checked agrees.";
+  if (!first) return { title: "Everything that was checked agrees." };
+  const numbers = inNumbers(run, first);
+  return numbers === null ? split(sentenceOf(first)) : { title: numbers };
+}
+
+function inNumbers(run: Run, first: Schemas["ReasonOut"]) {
   const line = run.lines.find((each) => each.line === first.line);
-  if (!line) return first.sentence;
+  if (!line) return null;
   const { invoiced, accepted, ordered, order_price, invoice_price } = line;
   const isReceived = first.rule === "QTY_VS_RECEIVED";
   const limit = isReceived ? accepted : first.rule === "QTY_VS_ORDERED" ? ordered : null;
@@ -46,12 +65,13 @@ export function headline(run: Run) {
     const price = (text: string) => money(text, run.currency);
     return `${nameOf(line)}: billed at ${price(invoice_price)}, ordered at ${price(order_price)}`;
   }
-  return first.sentence;
+  return null;
 }
 
 export function InvoiceTop(props: { document: Document; result: Result; emails: EmailQuery }) {
   const { document, result, emails } = props;
   const { run, next_step } = result;
+  const { title, rest } = run ? headline(run) : { title: "This invoice has no result yet." };
   const decision = result.decisions.at(-1)?.decision;
   const total = document.fields.find(({ name }) => name === "grand_total")?.value ?? null;
   const currency = document.fields.find(({ name }) => name === "currency")?.value ?? null;
@@ -66,8 +86,9 @@ export function InvoiceTop(props: { document: Document; result: Result; emails: 
             <Badge {...(run ? outcomeWords(run.outcome, decision) : STATUS[document.status])} />
           </p>
           <p className="text-heading font-semibold break-words md:text-lead">
-            {run ? headline(run) : "This invoice has no result yet."}
+            {title}
           </p>
+          {rest && <p className="break-words">{rest}</p>}
           <p className={`break-words ${NOTE}`}>
             {document.vendor_name && `${document.vendor_name.replace(/\.$/, "")}. `}
             {NEXT[next_step.step]}

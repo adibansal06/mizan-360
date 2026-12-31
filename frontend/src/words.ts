@@ -212,7 +212,7 @@ export const DECISION: Record<Schemas["Decision"], Words> = {
   cleared: { label: "Cleared", tone: "done" },
   approve_as_invoiced: { label: "Approved as invoiced", tone: "done" },
   approve_with_adjustment: { label: "Approved with an adjustment", tone: "done" },
-  hold: { label: "On hold", tone: "amber" },
+  hold: { label: "On hold", tone: "grey" },
   reject: { label: "Rejected", tone: "red" },
 };
 /** The same as a choice. */
@@ -362,6 +362,9 @@ export const ASK_FIRST: Record<Schemas["AskFirst"], string> = {
   check_document: "Yourself: check the uncertain values on the documents, and correct them.",
   check_lines: "Procurement: which line of the order does each line of the invoice belong to?",
 };
+
+/** In place of `confirm_vendor` while the invoice has no vendor. */
+export const ASK_WHICH_VENDOR = "Which vendor is this? The invoice isn't linked to one yet.";
 
 export const BEFORE: Record<Schemas["Before"], string> = {
   count_confirmed: "Has the warehouse confirmed its count?",

@@ -817,7 +817,7 @@ class EmbeddingProvider(Protocol):
 
 | Part | What it shows |
 |---|---|
-| Services | AI, policy search, Google, background jobs. **Working** only if the last call that ended succeeded; "No calls yet" if there was none; else the kind of failure, and since when: the first failure after the last success. The page's title follows from these four |
+| Services | AI, policy search, Google, background jobs. **Working** only if the last call that ended succeeded; "No calls yet" if there was none; else the kind of failure, and since when: the first failure after the last success. The page's title follows from these four, and adds the number of unexpected errors (`error_events`) in the shown period |
 | AI calls | By purpose, today and the last seven days (Indian time): calls, failed, median, 95th percentile (from 20 calls on), tokens in, out and cached, cost |
 | Budget today | `llm_calls.spent_today()`, the same sum that `check_budget` uses, against the real limit |
 | Jobs | Waiting, running, failed today, the age of the oldest one that is due. `jobs` has no row-level security, so every query names the client |

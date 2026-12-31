@@ -97,6 +97,16 @@ def test_each_invoice_has_one_next_step(
     assert (row.problem in problems) if problems else row.problem is None
 
 
+def test_the_made_up_invoices_open(
+    owner_engine: Engine, org: UUID, seen_by: Callable[[str], TestClient]
+) -> None:
+    manager = seen_by("manager")
+    for document in add_invoices(owner_engine, org, [made for made, _, _ in EXAMPLES.values()]):
+        for part in ("result", "history"):
+            answer = manager.get(f"/api/v1/documents/{document}/{part}")
+            assert answer.status_code == 200, answer.text
+
+
 def test_every_step_belongs_to_one_who_acts() -> None:
     listed = [step for steps in STEPS_OF.values() for step in steps]
     assert sorted(listed) == sorted(Step) and {step for _, step, _ in EXAMPLES.values()} == {*Step}

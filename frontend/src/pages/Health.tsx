@@ -24,7 +24,7 @@ export function Health() {
   const { data } = summary;
   return (
     <Page
-      title={data ? headline(data.services) : "System health"}
+      title={data ? headline(data, isWeek) : "System health"}
       tab="System health"
       below={data && below(data)}
       actions={
@@ -64,14 +64,30 @@ function Period(props: { isChosen: boolean; onClick: () => void; children: strin
   return <Button look={isChosen ? "chosen" : "plain"} aria-pressed={isChosen} {...rest} />;
 }
 
-/** Never says that all is well when one of them isn't, or was never tried. */
-function headline(services: Service[]) {
+/** Never hides that something unexpected went wrong in the shown period. */
+function headline({ services, unexpected }: Summary, isWeek: boolean) {
+  const count = isWeek ? unexpected.week : unexpected.today;
+  const { alone, before } = howTheyAre(services);
+  if (count === 0) return alone;
+  const when = isWeek ? "in the last 7 days" : "today";
+  const errors = `${count} unexpected ${count === 1 ? "error" : "errors"} ${when}`;
+  return before ? `${before}, with ${errors}` : errors;
+}
+
+/** Never says that all is well when one of them isn't, or was never tried. `before`: in front of the
+ * number of errors. */
+function howTheyAre(services: Service[]): { alone: string; before?: string } {
   const failing = services.filter(({ state }) => state === "failing");
-  if (failing.length === 1) return SERVICE[failing[0]!.name].broken;
-  if (failing.length > 1) return `${failing.length} parts aren't working`;
+  const broken =
+    failing.length > 1
+      ? `${failing.length} parts aren't working`
+      : failing[0] && SERVICE[failing[0].name].broken;
+  if (broken) return { alone: broken, before: broken };
   const working = services.filter(({ state }) => state === "working");
-  if (working.length === services.length) return "Everything is working";
-  return working.length ? "Everything used so far is working" : "Nothing has run yet";
+  if (working.length === 0) return { alone: "Nothing has run yet" };
+  return working.length === services.length
+    ? { alone: "Everything is working", before: "Working" }
+    : { alone: "Everything used so far is working", before: "Working so far" };
 }
 
 function below({ checked_at, services }: Summary) {

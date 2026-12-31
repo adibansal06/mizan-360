@@ -314,6 +314,25 @@ def test_the_last_twenty_errors_without_anything_secret(
     assert "ecret" not in admin.get(SUMMARY).text
 
 
+def test_unexpected_errors_are_counted_for_the_day_and_the_week(
+    admin: TestClient, org: UUID, other: UUID, owner_engine: Engine
+) -> None:
+    def event(client: UUID | None, days: int = 0) -> ErrorEvent:
+        return ErrorEvent(
+            org_id=client, occurred_at=ago(days=days), source="api", category="unhandled",
+            error_type="E",
+        )  # fmt: skip
+
+    save(
+        owner_engine,
+        *(event(org) for _ in range(25)),  # more than the list shows
+        *(event(org, days) for days in (2, 6, 8)),
+        event(other), event(None),
+        google(org, "server_error"),  # a service's own failure isn't unexpected
+    )  # fmt: skip
+    assert summary(admin)["unexpected"] == {"today": 25, "week": 27}
+
+
 def test_another_clients_calls_never_count(
     admin: TestClient, org: UUID, other: UUID, owner_engine: Engine
 ) -> None:

@@ -308,5 +308,16 @@ test("ready to clear and cleared look clearly different", async () => {
   expect(ready.className).not.toBe(cleared.className);
   expect(cleared.closest("tr")!.textContent).toContain("Matched");
   expect(cleared.closest("tr")!.textContent).not.toContain("ready to clear");
-  expect(screen.getByText("On hold", { selector: "span" })).toBeTruthy();
+  // Grey, as on Home and on the invoice.
+  expect(screen.getByText("On hold", { selector: "span" }).className).toContain("bg-grybg");
+});
+
+test("an order number never breaks over two lines", async () => {
+  reply("GET me", 200, CLERK);
+  const items = [listed({ order_number: "NIS-PO-2369" })];
+  reply("GET documents", 200, { items, next_cursor: null, total: 1 });
+  open("/documents?type=invoice");
+  const orders = await screen.findAllByText("NIS-PO-2369"); // in its column, and on a phone
+  expect(orders).toHaveLength(2);
+  for (const order of orders) expect(order.className).toContain("whitespace-nowrap");
 });

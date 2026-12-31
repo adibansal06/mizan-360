@@ -13,6 +13,7 @@ import {
   LEFT_OUT,
   sectionId,
 } from "../words";
+import { sentenceOf } from "./InvoiceTop";
 import { ErrorText } from "./states";
 import { Badge, Button, Card, LINK, NOTE, Notice } from "./ui";
 
@@ -151,7 +152,7 @@ function Explained({ found, evidence }: { found: Investigation; evidence: Pack }
         <ol className="space-y-1">
           {evidence.reasons.map((reason, n) => (
             <li key={reason.id} id={`reason-${reason.id}`} className="scroll-mt-4 break-words">
-              <span className="font-medium">Reason {n + 1}:</span> {reason.sentence}
+              <span className="font-medium">Reason {n + 1}:</span> {sentenceOf(reason)}
             </li>
           ))}
         </ol>

@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { ApiError } from "../api/client";
 import type { components } from "../api/schema";
 import { useDecide, type Document } from "../documents";
-import { moment, money, shownAs } from "../format";
+import { moment, money, shownAs, typedAmount } from "../format";
 import { CHOICE, DECISION, fieldWords, inSentence, MARK, REASON_CODE, TYPE } from "../words";
 import { ErrorText } from "./states";
 import { Badge, Button, Card, INPUT, LINK, Notice, NOTE, Problem, ROWS } from "./ui";
@@ -183,11 +183,11 @@ function Decide({ document, result, run, loading, onSend }: Props) {
   const total = document.fields.find(({ name }) => name === "grand_total")?.value;
 
   function review() {
-    const typed = amount.trim();
+    const typed = typedAmount(amount);
     const isAmount = choice === "approve_with_adjustment";
     const wrong = !choice
       ? "Choose what should happen first"
-      : isAmount && !/^\d{1,15}(\.\d{1,2})?$/.test(typed)
+      : isAmount && typed === null
         ? "Write the amount in figures, such as 1250.50"
         : isAmount && !code
           ? "Choose why another amount is approved"

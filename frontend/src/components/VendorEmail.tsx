@@ -3,7 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { components } from "../api/schema";
 import type { Me } from "../auth";
-import { canConfirmVendor, canEditContacts, canWork, type Document } from "../documents";
+import {
+  canConfirmVendor,
+  canEditContacts,
+  canWork,
+  useDocumentVendor,
+  type Document,
+} from "../documents";
 import {
   useChangeEmail,
   useDraftEmail,
@@ -14,10 +20,10 @@ import {
   type Emails,
 } from "../emails";
 import { moment } from "../format";
-import { ASK_FIRST, BEFORE, EMAIL_ERROR, REQUEST, TEMPLATE_BECAUSE } from "../words";
+import { ASK_FIRST, ASK_WHICH_VENDOR, BEFORE, EMAIL_ERROR, REQUEST, TEMPLATE_BECAUSE } from "../words";
 import { ErrorText } from "./states";
 import { Button, Card, INPUT, Notice } from "./ui";
-import { ADDRESS_ID, CONFIRM_ID } from "./vendorPlaces";
+import { ADDRESS_ID, CONFIRM_ID, VENDOR_ID } from "./vendorPlaces";
 
 type Schemas = components["schemas"];
 type Request = Schemas["Request"];
@@ -36,6 +42,8 @@ const STATUS: Partial<Record<Email["state"], string>> = {
 
 export function VendorEmail({ document, run_id, me, query }: Props) {
   const { data } = query;
+  // Not further down: there it would be asked for again when the emails arrive.
+  const isUnlinked = useDocumentVendor(document).data?.vendor === null;
   if (data?.about === null && data.ask_first.length + data.emails.length === 0) return null;
   const open = data?.emails.find((email) => email.run_id === run_id && email.state !== "sent");
   const others = data?.emails.filter((email) => email !== open) ?? [];
@@ -65,9 +73,18 @@ export function VendorEmail({ document, run_id, me, query }: Props) {
             </p>
           </Notice>
         )}
-        {data && !open && <Start id={document.id} run_id={run_id} data={data} me={me} />}
+        {data && !open && (
+          <Start id={document.id} run_id={run_id} data={data} me={me} isUnlinked={isUnlinked} />
+        )}
         {data && open && !status && (
-          <Open key={open.id} id={document.id} email={open} data={data} me={me} />
+          <Open
+            key={open.id}
+            id={document.id}
+            email={open}
+            data={data}
+            me={me}
+            isUnlinked={isUnlinked}
+          />
         )}
       </div>
     </Card>
@@ -96,7 +113,7 @@ function CannotWrite({ data }: { data: Emails }) {
 
 /** Takes a person to the place on this page where they can go on. */
 function goTo(id: string) {
-  (window.document.getElementById(id) ?? window.document.getElementById("vendor"))?.focus();
+  (window.document.getElementById(id) ?? window.document.getElementById(VENDOR_ID))?.focus();
 }
 
 function NoAddress({ me }: { me: Me }) {
@@ -111,7 +128,7 @@ function NoAddress({ me }: { me: Me }) {
   );
 }
 
-function AskFirst({ data, me }: { data: Emails; me: Me }) {
+function AskFirst({ data, me, isUnlinked }: { data: Emails; me: Me; isUnlinked: boolean }) {
   if (data.ask_first.length === 0) return null;
   return (
     <Notice tone="amber">
@@ -120,12 +137,18 @@ function AskFirst({ data, me }: { data: Emails; me: Me }) {
       </p>
       <ul className="list-disc space-y-1 pl-5">
         {data.ask_first.map((code) => (
-          <li key={code}>{ASK_FIRST[code]}</li>
+          <li key={code}>
+            {code === "confirm_vendor" && isUnlinked ? ASK_WHICH_VENDOR : ASK_FIRST[code]}
+          </li>
         ))}
       </ul>
       {data.ask_first.includes("confirm_vendor") &&
         (canConfirmVendor(me) ? (
-          <Button onClick={() => goTo(CONFIRM_ID)}>Go to “Confirm this vendor”</Button>
+          <Button onClick={() => goTo(isUnlinked ? VENDOR_ID : CONFIRM_ID)}>
+            {isUnlinked ? "Go to “Vendor”" : "Go to “Confirm this vendor”"}
+          </Button>
+        ) : isUnlinked ? (
+          <p>The vendor must be linked on this page before an email can go out.</p>
         ) : (
           <p>A Finance Manager must confirm the vendor on this page before an email can go out.</p>
         ))}
@@ -135,8 +158,14 @@ function AskFirst({ data, me }: { data: Emails; me: Me }) {
 
 // ---- Before ----
 
-function Start(props: { id: string; run_id: string; data: Emails; me: Me }) {
-  const { id, run_id, data, me } = props;
+function Start(props: {
+  id: string;
+  run_id: string;
+  data: Emails;
+  me: Me;
+  isUnlinked: boolean;
+}) {
+  const { id, run_id, data, me, isUnlinked } = props;
   const draft = useDraftEmail(id);
   const [chosen, setChosen] = useState<Request | null>(null);
   const request = chosen ?? data.proposed_request;
@@ -144,7 +173,7 @@ function Start(props: { id: string; run_id: string; data: Emails; me: Me }) {
   if (data.about && data.cannot_write) return <CannotWrite data={data} />;
   return (
     <>
-      <AskFirst data={data} me={me} />
+      <AskFirst data={data} me={me} isUnlinked={isUnlinked} />
       {data.about && request && (
         <>
           {!wasSent && (
@@ -213,7 +242,7 @@ function RequestSelect(props: { value: Request; onChange: (request: Request) => 
 
 type OpenProps = { id: string; email: Email; data: Emails; me: Me };
 
-function Open({ id, email, data, me }: OpenProps) {
+function Open({ id, email, data, me, isUnlinked }: OpenProps & { isUnlinked: boolean }) {
   const [isEditing, setEditing] = useState(email.state === "draft");
   const [hasMoved, setMoved] = useState(false); // only a click moves the focus, not the loading
   const go = (editing: boolean) => {
@@ -229,7 +258,7 @@ function Open({ id, email, data, me }: OpenProps) {
           <p>{EMAIL_ERROR[email.error]}</p>
         </Notice>
       )}
-      <AskFirst data={data} me={me} />
+      <AskFirst data={data} me={me} isUnlinked={isUnlinked} />
       <CannotWrite data={data} />
       {!canWork(me) || data.cannot_write ? (
         <>

@@ -30,6 +30,7 @@ from mizan.models import (
     VendorContact,
 )
 from mizan.policy_config import DEFAULT_POLICY
+from mizan.reconciliation.engine import ReconInput
 
 NOON = datetime(2026, 12, 1, 6, 30, tzinfo=UTC)
 
@@ -47,6 +48,7 @@ SUMS = ("MISMATCH", "TOTALS", None)
 CHARGE = ("NEEDS_REVIEW", "EXTRA_CHARGE", None)
 UNIT = ("NEEDS_REVIEW", "UNIT", None)
 BUYER = ("NEEDS_REVIEW", "BUYER", "another_buyer")
+OTHER = {"document_id": str(uuid4()), "number": "INV-0", "date": None, "amount": None}
 WORST = ("HOLD", "MISMATCH", "INCOMPLETE", "NEEDS_REVIEW")
 
 
@@ -168,6 +170,16 @@ def add_vendor(engine: Engine, org: UUID, name: str | None) -> UUID:
         return vendor.id
 
 
+def _snapshot(invoice: UUID, one: Made) -> dict[str, Any]:
+    """Enough to open the invoice's page. It has no lines, and its order isn't found.
+    The reasons have no values, so the page's email card can't be loaded for some of them."""
+    return ReconInput(
+        invoice_id=invoice, number=one.number, po_reference=one.order, currency=one.currency,
+        lines=[], vendor_confirmed=True, orders_found=0, order=None, receipts=[], earlier=[],
+        unsure=list(one.unsure),
+    ).model_dump(mode="json")  # fmt: skip
+
+
 def add_invoices(engine: Engine, org: UUID, made: Sequence[Made]) -> list[str]:
     """Their documents' ids. `engine` is the owner's, and `org` has at least one person."""
     rows: dict[Any, list[dict[str, Any]]] = {}
@@ -228,14 +240,15 @@ def add_invoices(engine: Engine, org: UUID, made: Sequence[Made]) -> list[str]:
                 result = "HOLD" if run_no == 1 else outcome
                 run = add(
                     ReconciliationRun, invoice_id=invoice, run_no=run_no, rule_config_id=policy,
-                    outcome=result, snapshot={"unsure": list(one.unsure)}, snapshot_hash="x",
+                    outcome=result, snapshot=_snapshot(invoice, one), snapshot_hash="x",
                     engine_version="1", limits={}, not_checked=[],
                 )  # fmt: skip
                 reasons = [NO_ORDER] if run_no == 1 else one.reasons
                 for position, (each, rule, code) in enumerate(reasons, start=1):
                     add(
                         Discrepancy, run_id=run, position=position, outcome=each, rule_id=rule,
-                        code=code, rule_version="1", values={}, limits={}, sentence="x",
+                        code=code, rule_version="1", limits={}, sentence="x",
+                        values=OTHER if rule in ("DUPLICATE_HARD", "DUPLICATE_SOFT") else {},
                     )  # fmt: skip
             case = add(
                 Case, invoice_id=invoice, status=one.case,

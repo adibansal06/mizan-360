@@ -153,6 +153,13 @@ class ErrorOut(BaseModel):
     request_id: str | None
 
 
+class UnexpectedOut(BaseModel):
+    """Errors in Mizan itself. A service's own failure, or a scan without text, isn't one."""
+
+    today: int
+    week: int
+
+
 class SummaryOut(BaseModel):
     checked_at: datetime
     services: list[ServiceOut]
@@ -160,6 +167,7 @@ class SummaryOut(BaseModel):
     week: list[CallsOut] = Field(description="Today and the six days before it.")
     budget: BudgetOut
     jobs: JobsOut
+    unexpected: UnexpectedOut = Field(description="For the same two periods as the calls.")
     errors: list[ErrorOut] = Field(description="The last 20, the newest first.")
 
 
@@ -185,6 +193,7 @@ def get_summary(request: Request, db: Db, user: CurrentUser, principal: Admin) -
         week=_calls(db, TODAY - timedelta(days=6)),
         budget=_budget(db, request.app.state.embedder.daily_budget),
         jobs=jobs,
+        unexpected=_unexpected(db),
         errors=_errors(db),
     )
 
@@ -333,6 +342,13 @@ def _background(
 
 
 # ---- Errors ----
+
+
+def _unexpected(db: Session) -> UnexpectedOut:
+    at = ErrorEvent.occurred_at
+    counts = select(func.count(), func.count().filter(at >= TODAY))
+    week, today = db.execute(counts.where(at >= TODAY - timedelta(days=6))).one()
+    return UnexpectedOut(today=today, week=week)
 
 
 def _errors(db: Session) -> list[ErrorOut]:

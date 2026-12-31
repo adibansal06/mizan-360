@@ -3333,6 +3333,8 @@ export interface components {
             week: components["schemas"]["CallsOut"][];
             budget: components["schemas"]["BudgetOut"];
             jobs: components["schemas"]["JobsOut"];
+            /** @description For the same two periods as the calls. */
+            unexpected: components["schemas"]["UnexpectedOut"];
             /**
              * Errors
              * @description The last 20, the newest first.
@@ -3442,6 +3444,16 @@ export interface components {
             doc_type: components["schemas"]["DocumentType"];
             /** Count */
             count: number;
+        };
+        /**
+         * UnexpectedOut
+         * @description Errors in Mizan itself. A service's own failure, or a scan without text, isn't one.
+         */
+        UnexpectedOut: {
+            /** Today */
+            today: number;
+            /** Week */
+            week: number;
         };
         /** UploadOut */
         UploadOut: {

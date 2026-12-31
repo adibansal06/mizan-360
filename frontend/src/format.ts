@@ -24,6 +24,20 @@ export function money(text: string, currency: string | null) {
   return amount.sign + mark + amount.digits;
 }
 
+const TYPED = [
+  /^\d+(\.\d\d?)?$/,
+  /^[1-9]\d?(,\d\d)*,\d{3}(\.\d\d?)?$/, // Indian: 1,23,456.50
+  /^[1-9]\d{0,2}(,\d{3})+(\.\d\d?)?$/, // international: 123,456.50
+];
+
+/** An amount that a person typed, as the API takes it: without commas. Null if a comma or point
+ * stands where it shouldn't, because then it isn't certain which amount is meant. */
+export function typedAmount(text: string) {
+  const typed = text.trim();
+  const amount = typed.replaceAll(",", "");
+  return TYPED.some((form) => form.test(typed)) && /^\d{1,15}(\.|$)/.test(amount) ? amount : null;
+}
+
 export function quantity(text: string) {
   const amount = group(text, 0);
   return amount ? amount.sign + amount.digits : text;

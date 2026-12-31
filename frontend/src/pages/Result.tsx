@@ -6,7 +6,7 @@ import { DecisionCard } from "../components/DecisionCard";
 import { DocumentNotices } from "../components/DocumentNotices";
 import { Explanation } from "../components/Explanation";
 import { History } from "../components/History";
-import { InvoiceTop, isUnbuilt } from "../components/InvoiceTop";
+import { InvoiceTop, isUnbuilt, sentenceOf } from "../components/InvoiceTop";
 import { Lines } from "../components/Lines";
 import { NextInvoice } from "../components/NextInvoice";
 import { Empty, Loaded } from "../components/states";
@@ -166,7 +166,7 @@ function Reasons({ run, case_ }: { run: Run; case_: Schemas["CaseOut"] | null })
                 <Badge {...LINE_OUTCOME[reason.outcome]} />
               </span>
               <span className="min-w-0 break-words">
-                {reason.sentence}
+                {sentenceOf(reason)}
                 {reason.other_invoice && (
                   <>
                     {" "}

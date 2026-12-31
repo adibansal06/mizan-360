@@ -166,7 +166,7 @@ test("the proposed difference is never filled in as the amount", async () => {
   const amount = screen.getByLabelText<HTMLInputElement>(/Amount to pay/);
   expect(amount.value).toBe("");
 
-  await userEvent.type(amount, "9,000");
+  await userEvent.type(amount, "9,00");
   await userEvent.click(button("Review and confirm")!);
   await screen.findByText(/Write the amount in figures/);
   await userEvent.clear(amount);
@@ -186,6 +186,35 @@ test("the proposed difference is never filled in as the amount", async () => {
     run_id: "run-1", decision: "approve_with_adjustment", reason: null,
     approved_amount: "9000.50", reason_code: "awaiting_credit_note", basis: "CN-332 follows",
   });
+});
+
+test("an amount may be typed as the app shows it, is sent without commas and confirmed in full", async () => {
+  const doc = document_({ fields: [field("grand_total", "123456.50"), field("currency", "INR")] });
+  show(result(), MANAGER, doc);
+  await choose("Approve another amount");
+  await userEvent.type(screen.getByLabelText(/Amount to pay/), "51,035.00");
+  await userEvent.selectOptions(screen.getByLabelText("Why another amount"), "other");
+  await userEvent.type(screen.getByLabelText("What the amount is based on"), "CN-332");
+  await review();
+  await screen.findByText(/^Approve ₹51,035\.00 for .* asks for ₹1,23,456\.50\. This is final\.$/);
+  reply("POST decisions", 201, decision());
+  await userEvent.click(button("Yes, approve it")!);
+  await waitFor(() => expect(requests("POST decisions")).toHaveLength(1));
+  expect(await requests("POST decisions")[0]!.json()).toMatchObject({ approved_amount: "51035.00" });
+});
+
+test("the top shows the first sentence as the title, the rest below it, and GSTIN in capitals", async () => {
+  const gate = reason(
+    "Vendor gstin on invoice X02/001 must be checked by a person. Until then Mizan can't check: the supplier's GSTIN.",
+    { outcome: "NEEDS_REVIEW", rule: "TRUST_GATE", line: null },
+  );
+  show(result({ run: run({ reasons: [gate], lines: [] }) }));
+  const top = within(await screen.findByRole("region", { name: "Where this invoice stands" }));
+  const title = top.getByText("Vendor GSTIN on invoice X02/001 must be checked by a person.");
+  const rest = top.getByText("Until then Mizan can't check: the supplier's GSTIN.");
+  expect(title.className).toContain("font-semibold");
+  expect(rest.className).not.toMatch(/font-(semi)?bold|text-lead/);
+  expect(text()).not.toContain("gstin");
 });
 
 test("an adjustment shows both amounts, the reason and the basis", async () => {
@@ -504,4 +533,23 @@ test("a vendor to confirm: a Finance Manager gets there, an AP Executive reads w
   show(result(), CLERK);
   await screen.findByText(/A Finance Manager must confirm the vendor on this page/);
   expect(button("Go to “Confirm this vendor”")).toBeNull();
+});
+
+test("a vendor that isn't linked: the email card leads to the vendor card, not to a missing button", async () => {
+  const waiting = emails({ about: null, proposed_request: null, ask_first: ["confirm_vendor"], before: [] });
+  const link = linked({ status: "none", vendor: null, linked_via: null, linked_at: null });
+  reply("GET emails", 200, waiting);
+  reply("GET vendor", 200, link);
+  show(result());
+  await userEvent.click(await screen.findByRole("button", { name: "Go to “Vendor”" }));
+  expect(document.activeElement).toBe(document.getElementById("vendor"));
+  expect(text()).toContain("Which vendor is this? The invoice isn't linked to one yet.");
+  expect(text()).not.toMatch(/Confirm this vendor|Nobody has confirmed it/);
+  cleanup();
+
+  reply("GET emails", 200, waiting);
+  reply("GET vendor", 200, link);
+  show(result(), CLERK);
+  await screen.findByText(/The vendor must be linked on this page before an email can go out/);
+  expect(button("Go to “Vendor”")).toBeNull();
 });

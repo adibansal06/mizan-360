@@ -17,7 +17,7 @@ import { BECAUSE, VENDOR_STATUS } from "../words";
 import { Contacts } from "./Contacts";
 import { ErrorText, Loaded } from "./states";
 import { Badge, Button, Card, INPUT, Notice } from "./ui";
-import { CONFIRM_ID } from "./vendorPlaces";
+import { CONFIRM_ID, VENDOR_ID } from "./vendorPlaces";
 
 type Schemas = components["schemas"];
 type Link = Schemas["DocumentVendorOut"];
@@ -27,7 +27,7 @@ export function VendorCard({ document, me }: { document: Document; me: Me }) {
   const query = useDocumentVendor(document);
   return (
     <Card
-      id="vendor"
+      id={VENDOR_ID}
       title="Vendor"
       aside={query.data && <Badge {...VENDOR_STATUS[query.data.status]} />}
     >

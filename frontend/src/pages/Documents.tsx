@@ -390,6 +390,9 @@ const COLUMNS: Record<Tab, Column[]> = {
   credit_note: [{ label: "Credit note", width: "19%" }, { label: "Vendor", width: "40%" }, "State", UPLOADED],
 };
 
+/** A very long number is cut off with dots, so that it never makes the page wider. */
+const ONE_LINE = "inline-block max-w-56 truncate align-bottom whitespace-nowrap";
+
 function Rows({ tab, items }: { tab: Tab; items: Item[] }) {
   const hasAmount = tab === "invoice" || tab === "purchase_order";
   const hasOrder = tab === "invoice" || tab === "goods_receipt";
@@ -408,7 +411,7 @@ function Rows({ tab, items }: { tab: Tab; items: Item[] }) {
               {item.vendor && (
                 <span
                   aria-hidden="true"
-                  className="-my-1 flex size-8 shrink-0 items-center justify-center rounded-lg bg-soft text-label font-semibold text-nav max-md:hidden"
+                  className="-my-1 flex size-8 shrink-0 items-center justify-center rounded-lg bg-soft text-label font-semibold text-nav max-xl:hidden"
                 >
                   {initials(item.vendor)}
                 </span>
@@ -418,13 +421,19 @@ function Rows({ tab, items }: { tab: Tab; items: Item[] }) {
                 {tab === "all" && <span className="md:hidden">{TYPE[item.doc_type]}, </span>}
                 {item.vendor ?? "Vendor not known"}
                 {hasOrder && item.order_number && (
-                  <span className="md:hidden">, {item.order_number}</span>
+                  <span className="md:hidden">
+                    , <span className={ONE_LINE}>{item.order_number}</span>
+                  </span>
                 )}
               </span>
             </div>
           </Td>
           {tab === "all" && <Td phone="hidden">{TYPE[item.doc_type]}</Td>}
-          {hasOrder && <Td phone="hidden">{item.order_number ?? "—"}</Td>}
+          {hasOrder && (
+            <Td phone="hidden">
+              <span className={ONE_LINE}>{item.order_number ?? "—"}</span>
+            </Td>
+          )}
           {hasAmount && <Td phone="end">{item.total ? money(item.total, item.currency) : "—"}</Td>}
           <Td phone={hasAmount && tab !== "invoice" ? "last" : "whole"}>
             <State item={item} />
