@@ -122,14 +122,15 @@ def check_question(
 
 # Bad words have no end, so the good ones are named: the only plain words in a sentence about
 # Mizan's data. No word that explains ("because"), tells to do something, judges, or says that
-# something happened. The rules below still count: "stopped" needs its place.
+# something happened. "Accepted" reads like an approval: {I1.L1.accepted} brings the word itself.
+# The rules below still count: "stopped" needs its place.
 WORDS = frozenset(
     "a an the this these it its is are was were has have here there and but with"
     " about at before below by for from in of on to"
     " look see list lists result results reason reasons compared days last next most come comes"
     " invoice invoices vendor vendors supplier suppliers order orders receipt receipts"
     " problem problems step steps total number numbers value values decision"
-    " billed accepted stopped hold".split()
+    " stopped hold".split()
 )
 _WORD = re.compile(r"[^\W\d_]+")
 
@@ -342,9 +343,29 @@ class _Known:
             if any(other != id and self.blocks[other].kind == kind for other in cited):
                 yield Because(code="mixed", detail=id)
                 break
+        else:
+            if stranger := self._vendor_of_another(cited):
+                yield Because(code="mixed", detail=stranger)
         lower = plain.casefold()
         if (state := _STATE.search(lower)) and not self._is_proven(lower, keys):
             yield Because(code="state", detail=state[0])
+
+    def _vendor_of_another(self, cited: Collection[str]) -> str | None:
+        """A vendor that isn't the one of every invoice in the sentence, as far as is known."""
+        invoices = [id for id in cited if self.blocks[id].kind == "invoice"]
+        for id in cited if invoices else ():
+            if self.blocks[id].kind != "vendor":
+                continue
+            name = self.places[id].words
+            # Two companies can have the same name. Then it doesn't say which one is meant.
+            same = {
+                block.vendor_id for block in self.blocks.values()
+                if block.kind == "vendor" and block.places[""].words == name
+            }  # fmt: skip
+            theirs = [self.places.get(f"{each}.vendor") for each in invoices]
+            if len(same) > 1 or any(own is None or own.words != name for own in theirs):
+                return id
+        return None
 
     def _is_proven(self, lower: str, keys: Sequence[str]) -> bool:
         """An invoice or a vendor that the sentence names needs a place of its own. Without one,

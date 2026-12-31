@@ -346,13 +346,17 @@ def test_how_many_comes_from_code(text: str) -> None:
     [
         "{I1} is on hold.", "{I1} is stopped.", "{I1} is waiting.", "{I1} is ready.",
         "{I1} is matched.", "{V1} is confirmed.", "{I1} is a duplicate.", "The order is missing.",
-        "{I1} is late.", "{I1} is stopped {Q1.what}.", "{V1} is confirmed: {I1.reason1}.",
+        "{I1} is late.", "{I1} is stopped {Q1.what}.",
         "{I1} is on hold: {I1.reason1}.",  # its step says something else
         "{I1} is ready: {I1.step}.", "{I1} is stopped, see {I1.total}.",
     ],
 )  # fmt: skip
 def test_a_state_needs_its_place(text: str) -> None:
     assert why(text, "Q1") == {"state"}
+
+
+def test_a_reason_of_an_invoice_does_not_confirm_a_vendor() -> None:
+    assert why("{V1} is confirmed: {I1.reason1}.") == {"state", "mixed"}
 
 
 @pytest.mark.parametrize(
@@ -494,7 +498,7 @@ def test_a_word_that_is_not_on_the_list(text: str) -> None:
 
 def test_the_list_has_no_word_that_explains_orders_or_judges() -> None:
     never = "because so therefore should must please call click pay send not all more than you we"
-    assert not WORDS & {*never.split()}
+    assert not WORDS & {*never.split(), "accepted", "billed"}
     assert 60 <= len(WORDS) <= 80
 
 
@@ -529,3 +533,52 @@ def test_why_there_is_no_card_can_be_said() -> None:
     reason = Sentence(text="The reason is this: {C1.why_not}.", ids=["C1"])
     checked = check([reason], [NOT_OFFERED])
     assert [each.text for each in checked.sentences] == ["The reason is this: Ask your team."]
+
+
+# ---- After that review: two sentences that were still wrong ----
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["{I1} is accepted.", "{I1} was accepted by {V1}.", "{I1} is billed.", "{V1} billed for {I1}."],
+)
+def test_accepted_and_billed_come_only_with_their_place(text: str) -> None:
+    assert "word" in codes(text)
+
+
+OF_INVOICE = Block(
+    id="V3", kind="vendor",
+    places={"": name("Kalpanik Fasteners Pvt. Ltd."), "confirmed": place("is confirmed")},
+)  # fmt: skip
+NO_VENDOR = Block(id="I3", kind="invoice", places={"": number("X-1")})
+
+
+@pytest.mark.parametrize(
+    ("text", "ids", "passes"),
+    [
+        ("{I1} is from {V3}.", [], True),
+        ("{V3} {V3.confirmed}.", ["I1"], True),
+        ("{I1} is from {V1}.", [], False),
+        ("{I1} is from this vendor.", ["V1"], False),
+        ("{V1} {V1.confirmed}.", ["I1"], False),
+        ("{I1} and {I2} are from {V3}.", [], False),  # the second one isn't
+        ("{I1} is from {V3} and {V1}.", [], False),
+        ("{I3} is from {V3}.", [], False),  # nobody knows its vendor
+    ],
+)  # fmt: skip
+def test_a_vendor_beside_an_invoice_is_its_own(text: str, ids: list[str], passes: bool) -> None:
+    more = [*ALL, result(OF_INVOICE, NO_VENDOR)]
+    checked = check([Sentence(text=text, ids=ids)], more)
+    found = [because.code for each in checked.left_out for because in each.because]
+    assert found == ([] if passes else ["mixed"])
+
+
+def test_two_vendors_with_one_name_prove_nothing() -> None:
+    twins = [
+        OF_INVOICE.model_copy(update={"id": id, "vendor_id": UUID(int=n)})
+        for n, id in enumerate(["V3", "V4"])
+    ]
+    text = Sentence(text="{I1} is from {V3}.", ids=[])
+    assert check([text], [result(INVOICE, *twins)]).sentences == []
+    again = [each.model_copy(update={"vendor_id": UUID(int=1)}) for each in twins]
+    assert check([text], [result(INVOICE, *again)]).sentences  # one vendor, found twice

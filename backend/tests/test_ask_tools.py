@@ -726,6 +726,19 @@ def test_the_good_sentences_pass_with_real_blocks(
         assert check([Sentence(text=text_, ids=[])], asked.results).sentences == [], text_
 
 
+def test_an_invoice_is_only_from_its_own_vendor(box: Open, vendors: dict[str, UUID]) -> None:
+    asked = box()
+    asked.run(Tool.SHOW_INVOICE, {"invoice": "K-0"})  # another name is printed on it
+    asked.run(Tool.LIST_VENDORS, {})
+    names = {b.id: b.places[""].words for b in asked.results[1].blocks if b.kind == "vendor"}
+    assert {*vendors} <= {*names.values()}
+    right = [
+        name for id, name in names.items()
+        if check([Sentence(text=f"{{I1}} is from {{{id}}}.", ids=[])], asked.results).sentences
+    ]  # fmt: skip
+    assert right == ["Kalpanik Fasteners Pvt. Ltd."]
+
+
 def test_every_step_can_be_named() -> None:
     from mizan.ask.blocks import ACTS, NEXT, STEP, STOPS
 
