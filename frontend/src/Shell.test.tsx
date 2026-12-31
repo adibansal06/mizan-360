@@ -89,8 +89,8 @@ test("the folded menu keeps every name, says that it is folded, and stays so on 
   expect(button.getAttribute("aria-expanded")).toBe("false");
   const menu = within(screen.getByRole("navigation", { name: "Main" }));
   for (const link of menu.getAllByRole("link")) {
-    expect(link.title).toBe(link.textContent);
     expect(link.title).not.toBe("");
+    expect(menu.getByRole("link", { name: link.title })).toBe(link);
   }
   browser.go("/nowhere");
   await screen.findByRole("heading", { name: "Page not found" });

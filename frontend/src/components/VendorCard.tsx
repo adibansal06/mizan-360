@@ -17,7 +17,7 @@ import { BECAUSE, VENDOR_STATUS } from "../words";
 import { Contacts } from "./Contacts";
 import { ErrorText, Loaded } from "./states";
 import { Badge, Button, Card, INPUT, Notice } from "./ui";
-import { CONFIRM_ID, VENDOR_ID } from "./vendorPlaces";
+import { CONFIRM_ID, useArrival, VENDOR_ID } from "./vendorPlaces";
 
 type Schemas = components["schemas"];
 type Link = Schemas["DocumentVendorOut"];
@@ -25,8 +25,10 @@ type Vendor = Schemas["VendorOut"];
 
 export function VendorCard({ document, me }: { document: Document; me: Me }) {
   const query = useDocumentVendor(document);
+  const card = useArrival<HTMLElement>(VENDOR_ID);
   return (
     <Card
+      ref={card}
       id={VENDOR_ID}
       title="Vendor"
       aside={query.data && <Badge {...VENDOR_STATUS[query.data.status]} />}
@@ -39,6 +41,7 @@ export function VendorCard({ document, me }: { document: Document; me: Me }) {
 }
 
 function Details({ document, link, me }: { document: Document; link: Link; me: Me }) {
+  const button = useArrival<HTMLButtonElement>(CONFIRM_ID);
   const confirm = useConfirmVendor(document.id);
   const choose = useLinkVendor(document.id);
   const [reason, setReason] = useState("");
@@ -158,6 +161,7 @@ function Details({ document, link, me }: { document: Document; link: Link; me: M
             )}
             {reasonInput}
             <Button
+              ref={button}
               id={CONFIRM_ID}
               disabled={disabled}
               onClick={() =>

@@ -39,6 +39,9 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
           <MenuLink to="/" icon="home" isFolded={isFolded}>
             Home
           </MenuLink>
+          <MenuLink to="/ask" icon="ask" isFolded={isFolded} short="Ask">
+            Ask Mizan
+          </MenuLink>
           <MenuLink to="/documents" icon="documents" isFolded={isFolded}>
             Documents
           </MenuLink>
@@ -122,7 +125,15 @@ export const initials = (name: string) =>
     .map((word) => word.charAt(0).toUpperCase())
     .join("");
 
-function MenuLink(props: { to: string; icon: IconName; isFolded: boolean; children: string }) {
+/** `short`: on a phone, where a screen reader still says the whole name. */
+function MenuLink(props: {
+  to: string;
+  icon: IconName;
+  isFolded: boolean;
+  short?: string;
+  children: string;
+}) {
+  const { short, children } = props;
   return (
     <NavLink
       to={props.to}
@@ -131,7 +142,12 @@ function MenuLink(props: { to: string; icon: IconName; isFolded: boolean; childr
       className="flex min-h-13.5 flex-[1_1_auto] flex-col items-center justify-center gap-0.75 rounded-control px-0.5 py-1.5 text-menu font-medium text-nav hover:bg-bg aria-[current=page]:bg-navon aria-[current=page]:font-semibold aria-[current=page]:text-navink md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-2.75 md:px-3 md:py-0 md:text-base folded:justify-center folded:px-0"
     >
       <Icon name={props.icon} />
-      <span className="folded:sr-only">{props.children}</span>
+      <span className={`folded:sr-only ${short ? "max-md:sr-only" : ""}`}>{children}</span>
+      {short && (
+        <span aria-hidden="true" className="md:hidden">
+          {short}
+        </span>
+      )}
     </NavLink>
   );
 }

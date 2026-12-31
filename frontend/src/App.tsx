@@ -4,6 +4,7 @@ import { canSeeHealth, useSession, type Me } from "./auth";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ErrorState, Loading } from "./components/states";
 import { Page } from "./components/ui";
+import { Ask } from "./pages/Ask";
 import { DocumentPage } from "./pages/Document";
 import { Documents } from "./pages/Documents";
 import { Health } from "./pages/Health";
@@ -57,6 +58,8 @@ function Pages() {
     <Shell key={session.id} me={session}>
       <Routes>
         <Route path="/" element={<Home me={session} />} />
+        <Route path="/ask" element={<Ask key="new" id={null} me={session} />} />
+        <Route path="/ask/:id" element={<ForOne page={Ask} me={session} />} />
         <Route path="/documents" element={<Documents me={session} />} />
         <Route path="/documents/:id" element={<ForOne page={DocumentPage} me={session} />} />
         <Route path="/documents/:id/result" element={<ForOne page={ResultPage} me={session} />} />
