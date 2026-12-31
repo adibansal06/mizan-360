@@ -105,6 +105,13 @@ def test_every_declared_error_uses_our_format(spec: dict[str, Any]) -> None:
             )
             for step in ("confirm", "send", "settle")
         ),
+        ("/api/v1/questions", "post", {"401", "403", "404", "409", "422"}),
+        (
+            "/api/v1/questions/conversations/{conversation_id}",
+            "get",
+            {"401", "403", "404", "422"},
+        ),
+        ("/api/v1/questions/{question_id}/retry", "post", {"401", "403", "404", "409", "422"}),
         ("/api/v1/policies", "get", {"401", "403"}),
         ("/api/v1/policies/{policy_id}", "get", {"401", "403", "404", "422"}),
         ("/api/v1/policies/search", "post", {"401", "403", "404", "422"}),

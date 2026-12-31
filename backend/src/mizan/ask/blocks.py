@@ -196,7 +196,7 @@ class VendorRow(_Shape):
     has_address: bool
 
 
-class VendorList(_Shape):
+class VendorsFound(_Shape):
     total: int
     rows: Sequence[VendorRow]
 
@@ -220,7 +220,7 @@ class Result(_Shape):
     blocks: Sequence[Block] = ()
     note: str | None = None  # to the AI, when there is no block: nothing found, or not possible
     analysis: Analysis | None = None
-    vendors: VendorList | None = None
+    vendors: VendorsFound | None = None
     topic: Topic | None = None  # of the help that was asked for
     action: Action | None = None
     keyword_only: bool = False  # the policies were searched by words only

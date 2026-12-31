@@ -333,20 +333,24 @@ def _number() -> Mapped[Decimal | None]:
 
 class LlmCall(Base):
     """One attempt at asking the AI. Saved before the call with its highest possible cost, then
-    updated. Never holds the question or the answer."""
+    updated. Never holds the question or the answer. About a document, a question to Ask Mizan, or
+    neither."""
 
     __tablename__ = "llm_calls"
     __table_args__ = (
         _link("document_id", "documents"),
+        _link("question_id", "ask_questions"),
         CheckConstraint("cost_usd >= 0", name="cost_usd"),
         UniqueConstraint("org_id", "id"),
         Index(None, "org_id", "created_at"),
         Index(None, "org_id", "document_id"),
+        Index(None, "org_id", "question_id"),
     )
 
     id: Mapped[UUID] = _id()
     org_id: Mapped[UUID] = _org()
     document_id: Mapped[UUID | None]
+    question_id: Mapped[UUID | None]
     purpose: Mapped[str] = mapped_column(Text)
     provider: Mapped[str] = mapped_column(Text)
     model: Mapped[str] = mapped_column(Text)
@@ -853,6 +857,53 @@ class Investigation(Base):
     prompt_version: Mapped[str | None] = _text()
     asked_by: Mapped[UUID | None]  # null: a client app
     asked_at: Mapped[datetime] = _now()
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AskQuestion(Base):
+    """One question to Ask Mizan, with its steps and its answer. Only the person who asked may see
+    it: row-level security keeps other clients out, and mizan.questions other people."""
+
+    __tablename__ = "ask_questions"
+    __table_args__ = (
+        _link("asked_by", "users"),
+        CheckConstraint(
+            "state IN ('waiting', 'answered', 'asked_back', 'cannot', 'unusable', 'failed')",
+            name="state",
+        ),
+        CheckConstraint("(state = 'failed') = (error IS NOT NULL)", name="error"),
+        CheckConstraint("(state = 'waiting') = (finished_at IS NULL)", name="finished_at"),
+        CheckConstraint(
+            "state NOT IN ('answered', 'asked_back', 'cannot') OR (answer IS NOT NULL"
+            " AND checked IS NOT NULL AND model IS NOT NULL AND prompt_version IS NOT NULL)",
+            name="answer",
+        ),
+        CheckConstraint("char_length(question) BETWEEN 1 AND 1000", name="question"),
+        UniqueConstraint("org_id", "id"),
+        Index(None, "org_id", "conversation_id", "created_at"),
+        # One question at a time in a conversation.
+        Index(
+            "uq_ask_questions_waiting", "org_id", "conversation_id", unique=True,
+            postgresql_where=text("state = 'waiting'"),
+        ),
+    )  # fmt: skip
+
+    id: Mapped[UUID] = _id()
+    org_id: Mapped[UUID] = _org()
+    conversation_id: Mapped[UUID]
+    asked_by: Mapped[UUID]
+    question: Mapped[str] = mapped_column(Text)  # masked
+    attempt: Mapped[int] = mapped_column(server_default=text("1"))
+    state: Mapped[str] = mapped_column(Text)  # mizan.ask.job.AskState
+    error: Mapped[str | None] = _text()
+    steps: Mapped[list[Any]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    answer: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))  # as it came
+    checked: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    model: Mapped[str | None] = _text()
+    prompt_version: Mapped[str | None] = _text()
+    created_at: Mapped[datetime] = _now()
+    asked_at: Mapped[datetime] = _now()  # again with each Retry
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # by the worker
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

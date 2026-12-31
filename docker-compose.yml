@@ -31,6 +31,7 @@ x-ai-environment: &ai-environment
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   LLM_PROVIDER: ${LLM_PROVIDER:-}
   LLM_MODEL: ${LLM_MODEL:-}
+  ASK_DAILY_CALLS: ${ASK_DAILY_CALLS:-}
 
 # The api connects the account, and the worker writes to the tracker. Without these, the
 # Integrations page says that Google isn't set up.

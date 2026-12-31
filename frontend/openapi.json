@@ -2366,6 +2366,246 @@
         }
       }
     },
+    "/api/v1/questions": {
+      "post": {
+        "tags": [
+          "ask"
+        ],
+        "summary": "Ask Mizan a question",
+        "description": "The worker answers it. Read the conversation until `state` isn't `waiting`. The AI can look\nthings up, and prepare a card. It can't change, decide or send anything.\n\n404: the conversation doesn't exist, or belongs to somebody else. 409 `question_waiting`: one\nquestion at a time in a conversation.",
+        "operationId": "ask_question_api_v1_questions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/questions/conversations/{conversation_id}": {
+      "get": {
+        "tags": [
+          "ask"
+        ],
+        "summary": "Read the questions and answers of one conversation",
+        "description": "Only for the person who asked.",
+        "operationId": "get_conversation_api_v1_questions_conversations__conversation_id__get",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Conversation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/questions/{question_id}/retry": {
+      "post": {
+        "tags": [
+          "ask"
+        ],
+        "summary": "Try a question again that got no answer",
+        "description": "It goes on from what was found, if that was today.\n\n409: `question_waiting` · `nothing_to_retry` (it has an answer).",
+        "operationId": "retry_question_api_v1_questions__question_id__retry_post",
+        "parameters": [
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Question Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
     "/api/v1/limits": {
       "get": {
         "tags": [
@@ -4577,6 +4817,69 @@
         "title": "Action",
         "description": "What a person could do next. No code decides about the invoice, and there must never be one:\nnot approve, clear, reject, hold or pay. The words for each are ours (frontend/src/words.ts)."
       },
+      "ActionKind": {
+        "type": "string",
+        "enum": [
+          "email",
+          "explain"
+        ],
+        "title": "ActionKind"
+      },
+      "ActionOut": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ActionKind"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          },
+          "out_of_date": {
+            "type": "boolean",
+            "title": "Out Of Date",
+            "description": "The invoice was checked again since. Show no card."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "document_id",
+          "run_id",
+          "number",
+          "vendor",
+          "out_of_date"
+        ],
+        "title": "ActionOut",
+        "description": "A card that Mizan has ready. Nothing has happened yet: a person presses its buttons, which\ncall the routes of the invoice."
+      },
       "Acts": {
         "type": "string",
         "enum": [
@@ -4586,6 +4889,163 @@
           "nobody"
         ],
         "title": "Acts"
+      },
+      "Analysis": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "words": {
+            "type": "string",
+            "title": "Words"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          },
+          "bars": {
+            "items": {
+              "$ref": "#/components/schemas/Bar"
+            },
+            "type": "array",
+            "title": "Bars"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "opens": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListFilters"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "words",
+          "change",
+          "bars",
+          "notes",
+          "opens"
+        ],
+        "title": "Analysis"
+      },
+      "AnswerSource": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Short, and only for this question: `I1`."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "search",
+              "analysis",
+              "invoice",
+              "policy",
+              "vendor",
+              "help",
+              "card"
+            ],
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "filters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListFilters"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The query of `GET /documents` (with `doc_type=invoice`) that gives exactly the invoices that the sentence speaks of."
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id",
+            "description": "An invoice, or a policy document."
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading",
+            "description": "Of the policy section."
+          },
+          "vendor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "filters",
+          "document_id",
+          "heading",
+          "vendor_id"
+        ],
+        "title": "AnswerSource",
+        "description": "What a sentence comes from, and what a click opens. The link is made by code."
+      },
+      "AskError": {
+        "type": "string",
+        "enum": [
+          "ai_unavailable",
+          "ai_not_configured",
+          "budget_exceeded",
+          "daily_questions_used",
+          "took_too_long",
+          "worker_crashed",
+          "internal_error"
+        ],
+        "title": "AskError"
       },
       "AskFirst": {
         "type": "string",
@@ -4599,6 +5059,58 @@
         ],
         "title": "AskFirst",
         "description": "What our own team must do, and not the vendor (the vendor communication SOP, section 3)."
+      },
+      "AskState": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "answered",
+          "asked_back",
+          "cannot",
+          "unusable",
+          "failed"
+        ],
+        "title": "AskState"
+      },
+      "Bar": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "words": {
+            "type": "string",
+            "title": "Words"
+          },
+          "size": {
+            "type": "number",
+            "title": "Size"
+          },
+          "few": {
+            "type": "boolean",
+            "title": "Few"
+          },
+          "opens": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListFilters"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "words",
+          "size",
+          "few",
+          "opens"
+        ],
+        "title": "Bar"
       },
       "Because": {
         "type": "string",
@@ -4919,6 +5431,15 @@
           "cost_usd"
         ],
         "title": "CallsOut"
+      },
+      "Cannot": {
+        "type": "string",
+        "enum": [
+          "read_only",
+          "not_about_mizan",
+          "no_tool_for_this"
+        ],
+        "title": "Cannot"
       },
       "CaseOut": {
         "properties": {
@@ -5294,6 +5815,29 @@
           "added_at"
         ],
         "title": "ContactOut"
+      },
+      "ConversationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionOut"
+            },
+            "type": "array",
+            "title": "Questions",
+            "description": "The oldest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "questions"
+        ],
+        "title": "ConversationOut"
       },
       "CorrectionAction": {
         "type": "string",
@@ -6981,6 +7525,53 @@
         ],
         "title": "GoogleOut"
       },
+      "HelpOut": {
+        "properties": {
+          "topic": {
+            "$ref": "#/components/schemas/Topic"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "allowed": {
+            "type": "boolean",
+            "title": "Allowed",
+            "description": "May this person do it?"
+          },
+          "who_may": {
+            "type": "string",
+            "title": "Who May"
+          },
+          "page": {
+            "type": "string",
+            "title": "Page",
+            "description": "The page that the button opens. It does nothing else."
+          },
+          "button": {
+            "type": "string",
+            "title": "Button"
+          }
+        },
+        "type": "object",
+        "required": [
+          "topic",
+          "title",
+          "steps",
+          "allowed",
+          "who_may",
+          "page",
+          "button"
+        ],
+        "title": "HelpOut"
+      },
       "HistoryAction": {
         "type": "string",
         "enum": [
@@ -7294,6 +7885,160 @@
         ],
         "title": "InvestigationOut"
       },
+      "InvoiceRow": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "has_result": {
+            "type": "boolean",
+            "title": "Has Result"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Step"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "acts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Acts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoppedBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastDecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "number",
+          "vendor",
+          "total",
+          "currency",
+          "has_result",
+          "step",
+          "acts",
+          "problem",
+          "last_decision"
+        ],
+        "title": "InvoiceRow",
+        "description": "Read from the database now, and not from the answer."
+      },
+      "InvoicesOut": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceRow"
+            },
+            "type": "array",
+            "title": "Rows",
+            "description": "At most 10."
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total",
+            "description": "Of the whole list. Null: there are only these."
+          },
+          "filters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListFilters"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "They open the whole list."
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "total",
+          "filters"
+        ],
+        "title": "InvoicesOut"
+      },
       "JobsOut": {
         "properties": {
           "waiting": {
@@ -7354,6 +8099,29 @@
         ],
         "title": "Kind",
         "description": "What went wrong. Never a service's own words: they can quote us."
+      },
+      "LastDecision": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/Decision"
+          },
+          "decided_by": {
+            "type": "string",
+            "title": "Decided By"
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Decided At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision",
+          "decided_by",
+          "decided_at"
+        ],
+        "title": "LastDecision"
       },
       "LeftOut": {
         "properties": {
@@ -7907,6 +8675,139 @@
           "person"
         ],
         "title": "LinkedVia"
+      },
+      "ListFilters": {
+        "properties": {
+          "q": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q"
+          },
+          "vendor_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Id"
+          },
+          "acts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Acts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Step"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StoppedBy"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "order_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Number"
+          },
+          "uploaded_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded From"
+          },
+          "uploaded_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded To"
+          },
+          "dated_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dated From"
+          },
+          "dated_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dated To"
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ListFilters",
+        "description": "The query of GET /documents that gives exactly the invoices of a result."
       },
       "ListedDocument": {
         "properties": {
@@ -8944,6 +9845,218 @@
         ],
         "title": "ProblemCount"
       },
+      "QuestionIn": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Question",
+            "description": "Tax numbers, email addresses and phone numbers are masked."
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id",
+            "description": "Without one, a new conversation starts."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "QuestionIn"
+      },
+      "QuestionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "conversation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Conversation Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AskState",
+            "description": "`waiting`: read the conversation again. `unusable`: the AI's answers broke the form. `cannot`: see `cannot`."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskError"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for `failed`."
+          },
+          "asked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Asked At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At",
+            "description": "Null: it waits behind other work."
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepOut"
+            },
+            "type": "array",
+            "title": "Steps",
+            "description": "Each as soon as it is done."
+          },
+          "sentences": {
+            "items": {
+              "$ref": "#/components/schemas/SentenceOut"
+            },
+            "type": "array",
+            "title": "Sentences",
+            "description": "Written by AI, with every number and name filled in by code."
+          },
+          "left_out": {
+            "type": "integer",
+            "title": "Left Out",
+            "description": "How many sentences the check refused."
+          },
+          "asked_back": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked Back"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choices"
+          },
+          "cannot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cannot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "invoices": {
+            "$ref": "#/components/schemas/InvoicesOut"
+          },
+          "analyses": {
+            "items": {
+              "$ref": "#/components/schemas/Analysis"
+            },
+            "type": "array",
+            "title": "Analyses"
+          },
+          "vendors": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VendorsFound"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "help": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HelpOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "keyword_only": {
+            "type": "boolean",
+            "title": "Keyword Only",
+            "description": "The policies were searched by words, not by meaning."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "conversation_id",
+          "question",
+          "state",
+          "error",
+          "asked_at",
+          "started_at",
+          "finished_at",
+          "steps",
+          "sentences",
+          "left_out",
+          "asked_back",
+          "choices",
+          "cannot",
+          "invoices",
+          "analyses",
+          "vendors",
+          "help",
+          "action",
+          "keyword_only"
+        ],
+        "title": "QuestionOut"
+      },
       "ReasonCode": {
         "type": "string",
         "enum": [
@@ -9614,6 +10727,28 @@
         ],
         "title": "SentOut"
       },
+      "SentenceOut": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Plain text. Never show it as HTML or Markdown."
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerSource"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "sources"
+        ],
+        "title": "SentenceOut"
+      },
       "ServiceName": {
         "type": "string",
         "enum": [
@@ -9821,6 +10956,25 @@
           "count"
         ],
         "title": "StepCount"
+      },
+      "StepOut": {
+        "properties": {
+          "said": {
+            "type": "string",
+            "title": "Said",
+            "description": "What was done, in Mizan's own words."
+          },
+          "found": {
+            "type": "string",
+            "title": "Found"
+          }
+        },
+        "type": "object",
+        "required": [
+          "said",
+          "found"
+        ],
+        "title": "StepOut"
       },
       "StoppedBy": {
         "type": "string",
@@ -10070,6 +11224,25 @@
           "check_failed"
         ],
         "title": "TemplateBecause"
+      },
+      "Topic": {
+        "type": "string",
+        "enum": [
+          "upload",
+          "check_value",
+          "clear",
+          "decide",
+          "confirm_vendor",
+          "missing_document",
+          "explain",
+          "email_supplier",
+          "add_address",
+          "connect_sheet",
+          "sheet_conflict",
+          "change_limits",
+          "password_and_theme"
+        ],
+        "title": "Topic"
       },
       "TotalOut": {
         "properties": {
@@ -10620,6 +11793,53 @@
         ],
         "title": "VendorOut"
       },
+      "VendorRow": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "is_confirmed": {
+            "type": "boolean",
+            "title": "Is Confirmed"
+          },
+          "invoices": {
+            "type": "integer",
+            "title": "Invoices"
+          },
+          "stopped": {
+            "type": "integer",
+            "title": "Stopped"
+          },
+          "has_address": {
+            "type": "boolean",
+            "title": "Has Address"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "is_confirmed",
+          "invoices",
+          "stopped",
+          "has_address"
+        ],
+        "title": "VendorRow"
+      },
       "VendorStatus": {
         "type": "string",
         "enum": [
@@ -10627,6 +11847,28 @@
           "confirmed"
         ],
         "title": "VendorStatus"
+      },
+      "VendorsFound": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/VendorRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "total",
+          "rows"
+        ],
+        "title": "VendorsFound"
       },
       "Way": {
         "type": "string",
@@ -10643,6 +11885,7 @@
           "extraction",
           "investigation",
           "email_draft",
+          "ask",
           "question",
           "document",
           "google_sheet",

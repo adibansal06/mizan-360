@@ -69,6 +69,7 @@ EXPECTED = {
     Permission.MANAGE_USERS: {ADMIN},
     Permission.CONNECT_GOOGLE: {ADMIN},
     Permission.SEE_HEALTH: {ADMIN},
+    Permission.ASK_QUESTIONS: {CLERK, MANAGER, ADMIN},
 }
 
 
@@ -93,6 +94,7 @@ RUN_ID = UUID("00000000-0000-4000-8000-0000000000aa")
 VENDOR_ID = UUID("00000000-0000-4000-8000-0000000000bb")
 CONTACT_ID = UUID("00000000-0000-4000-8000-0000000000cc")
 EMAIL_ID = UUID("00000000-0000-4000-8000-0000000000dd")
+QUESTION_ID = UUID("00000000-0000-4000-8000-0000000000ee")  # and its conversation
 CONTACTS = "/api/v1/vendors/{vendor_id}/contacts"
 EMAILS = f"{DOCUMENT}/emails"
 EMAIL_TO = "x@y.example"
@@ -122,6 +124,13 @@ ROUTES = {
     ("get", "/api/v1/documents/vendors"): Access(frozenset(Role), apps=True),
     ("get", "/api/v1/home"): Access(frozenset(Role), apps=True),
     ("get", "/api/v1/ops/summary"): Access(frozenset({ADMIN}), apps=False),
+    ("post", "/api/v1/questions"): Access(
+        frozenset(Role), apps=False, body={"question": "Which invoices are on hold?"}
+    ),
+    ("get", "/api/v1/questions/conversations/{conversation_id}"): Access(
+        frozenset(Role), apps=False
+    ),
+    ("post", "/api/v1/questions/{question_id}/retry"): Access(frozenset(Role), apps=False),
     ("get", "/api/v1/limits"): Access(frozenset(Role), apps=False),
     ("post", "/api/v1/limits"): Access(
         frozenset({MANAGER, ADMIN}),
@@ -323,6 +332,19 @@ def add_hold(engine: Engine, status: str) -> None:
         )  # fmt: skip
 
 
+def add_question(engine: Engine, person: UUID) -> None:
+    """That failed, in a conversation of this person."""
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO ask_questions (id, org_id, conversation_id, asked_by, question, state,"
+                " error, finished_at) SELECT :id, org_id, :id, id, 'x', 'failed', 'ai_unavailable',"
+                " now() FROM users WHERE id = :person"
+            ),
+            {"id": QUESTION_ID, "person": person},
+        )
+
+
 def add_email(engine: Engine, state: str) -> None:
     """An email about the result above, to an address of the vendor."""
     with Session(engine) as db, db.begin():
@@ -466,7 +488,11 @@ def test_every_route_with_every_caller(
         vendor_id=VENDOR_ID,
         contact_id=CONTACT_ID,
         email_id=EMAIL_ID,
+        question_id=QUESTION_ID,
+        conversation_id=QUESTION_ID,
     )
+    if "/questions/" in path and caller in set(Role):
+        add_question(owner_engine, users[Role(caller)])
     if access.email:
         add_email(owner_engine, access.email)
         app.state.allowed_recipients = {EMAIL_TO}

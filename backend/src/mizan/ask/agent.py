@@ -120,14 +120,13 @@ class Agent[Call]:
     save: Callable[[Done], None] = lambda done: None  # before the next call
     prompt: str = PROMPT
     seconds: Callable[[], float] = time.monotonic  # since any moment
-    started: float | None = None  # by the same clock. An earlier attempt counts
 
     def __post_init__(self) -> None:
         self.tools.results = [done.result for done in self.done if done.result]
 
     def run(self) -> tuple[Ending, Turn]:
         """Raises Unusable, TookTooLong, and what the ledger and the call raise."""
-        started = self.seconds() if self.started is None else self.started
+        started = self.seconds()
         while True:
             passed = self.seconds() - started
             if passed >= MAX_SECONDS:

@@ -94,6 +94,9 @@ class AiSettings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     llm_daily_budget_usd: Decimal = Field(default=Decimal("2.00"), ge=0)  # per client
     llm_per_document_budget_usd: Decimal = Field(default=Decimal("0.10"), ge=0)
+    # Calls to the AI for Ask Mizan, per client and Indian day. An assumption: Google gives 500 a
+    # day for everything, and questions must never stop the reading of documents.
+    ask_daily_calls: int = Field(default=150, ge=0)
 
     @model_validator(mode="before")
     @classmethod

@@ -78,8 +78,9 @@ OnFailed = Callable[[Session, ClaimedJob, str], None]
 
 
 def enqueue(
-    db: Session, job_type: str, payload: Mapping[str, Any], *, org_id: UUID, key: str
-) -> bool:
+    db: Session, job_type: str, payload: Mapping[str, Any], *, org_id: UUID, key: str,
+    max_attempts: int = MAX_ATTEMPTS,
+) -> bool:  # fmt: skip
     """Add a job to the caller's transaction. Returns False if this client already used the key."""
     statement = (
         insert(Job)
@@ -88,6 +89,7 @@ def enqueue(
             type=job_type,
             payload=dict(payload),
             idempotency_key=key,
+            max_attempts=max_attempts,
             correlation_id=structlog.contextvars.get_contextvars().get("request_id"),
         )
         .on_conflict_do_nothing(index_elements=[Job.org_id, Job.idempotency_key])
@@ -141,6 +143,9 @@ _LOOK_AGAIN_LATER = text("""
     WHERE id = :id AND status = 'running' AND attempts = :attempts
 """)
 
+# A person waits in front of the screen for these, so they go before other jobs that are due.
+FIRST = "ask"
+
 # SKIP LOCKED makes a second worker pass over a row that another is claiming, not wait for it.
 _CLAIM = text("""
     UPDATE jobs
@@ -151,7 +156,7 @@ _CLAIM = text("""
                 WHERE (status = 'queued' AND run_after <= now())
                    OR (status = 'running' AND locked_until < now()  -- its worker died
                        AND attempts < max_attempts)
-                ORDER BY run_after, created_at, id
+                ORDER BY (type = :first) DESC, run_after, created_at, id
                 FOR UPDATE SKIP LOCKED LIMIT 1)
     RETURNING id, org_id, type, payload, attempts, max_attempts, correlation_id
 """)
@@ -171,7 +176,11 @@ def claim(
     with Session(engine) as db, db.begin():
         row = db.execute(
             _CLAIM,
-            {"leases": json.dumps(seconds), "default_lease": DEFAULT_LEASE.total_seconds()},
+            {
+                "leases": json.dumps(seconds),
+                "default_lease": DEFAULT_LEASE.total_seconds(),
+                "first": FIRST,
+            },
         ).one_or_none()
     return ClaimedJob(**row._mapping) if row else None
 

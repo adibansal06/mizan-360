@@ -30,6 +30,7 @@ class Permission(StrEnum):
     MANAGE_USERS = "manage_users"
     CONNECT_GOOGLE = "connect_google"
     SEE_HEALTH = "see_health"
+    ASK_QUESTIONS = "ask_questions"  # Ask Mizan. It only reads what the person may read anyway
 
 
 # The only permissions a client app can hold. Anything not listed needs a logged-in person,
@@ -55,6 +56,7 @@ _ALLOWED: dict[Permission, frozenset[Role]] = {
     Permission.MANAGE_USERS: frozenset({Role.ADMIN}),
     Permission.CONNECT_GOOGLE: frozenset({Role.ADMIN}),
     Permission.SEE_HEALTH: frozenset({Role.ADMIN}),
+    Permission.ASK_QUESTIONS: frozenset({Role.CLERK, Role.MANAGER, Role.ADMIN}),
 }
 
 

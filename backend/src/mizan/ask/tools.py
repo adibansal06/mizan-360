@@ -35,8 +35,8 @@ from mizan.ask.blocks import (
     Kind,
     Place,
     Result,
-    VendorList,
     VendorRow,
+    VendorsFound,
     counted,
     in_words,
     list_filters,
@@ -709,7 +709,7 @@ class Toolbox:
         ]  # fmt: skip
         return Result(
             said=said, found=counted(len(vendors), "vendor", "vendors"), blocks=found,
-            vendors=VendorList(total=len(vendors), rows=vendors[:MAX_VENDORS]),
+            vendors=VendorsFound(total=len(vendors), rows=vendors[:MAX_VENDORS]),
         )  # fmt: skip
 
     # ---- offer_action ----

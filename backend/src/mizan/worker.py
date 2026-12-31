@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from mizan import jobs, policies, sync
 from mizan.ai import Ai, ai_from
+from mizan.ask import job as asking
 from mizan.config import (
     AiSettings,
     EmailSettings,
@@ -72,6 +73,11 @@ def job_types(
             partial(investigation.investigate, ai=ai, embedder=embedder or Embedder()),
             investigation.LEASE,
             investigation.give_up,
+        ),
+        asking.JOB: JobType(
+            partial(asking.answer, ai=ai, embedder=embedder or Embedder()),
+            asking.LEASE,
+            asking.give_up,
         ),
         draft.JOB: JobType(partial(draft.draft, ai=ai), draft.LEASE, draft.give_up),
         sending.JOB: JobType(

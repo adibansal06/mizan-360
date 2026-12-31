@@ -199,7 +199,7 @@ def test_an_answer_that_breaks_the_form(start: Start, bad: LLMResult) -> None:
 
 
 def test_ninety_seconds(start: Start) -> None:
-    clock = iter([0, 0, 59, 61])
+    clock = iter([0, 0, 59, 61, 5, 100])
     asked, provider, _ = start(
         use("show_help", topic="upload"), use("show_help", topic="clear"), say("Here are {H1}."),
         seconds=lambda: float(next(clock)),
@@ -207,7 +207,7 @@ def test_ninety_seconds(start: Start) -> None:
     asked.run()
     kinds = [request.schema["properties"]["next"]["enum"] for request in provider.requests]
     assert ["use_tool" in each for each in kinds] == [True, True, False]
-    late, provider, _ = start(say("x"), seconds=lambda: 100.0, started=5.0)
+    late, provider, _ = start(say("x"), seconds=lambda: float(next(clock)))
     with pytest.raises(TookTooLong):
         late.run()
     assert provider.requests == []
